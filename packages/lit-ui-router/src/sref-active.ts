@@ -1,4 +1,4 @@
-import { RawParams, Transition, TransitionOptions } from '@uirouter/core';
+import type { RawParams, Transition, TransitionOptions } from '@uirouter/core';
 import { noChange, nothing, AttributePart } from 'lit';
 import {
   AttributePartInfo,
@@ -11,11 +11,12 @@ import type { ClassInfo } from 'lit/directives/class-map.js';
 import { AsyncDirective } from 'lit/async-directive.js';
 
 import { getScopedRouter } from './context.js';
-import { UIRouterLit } from './core.js';
+import type { UIRouterLit } from './core.js';
 import { warnMissingRouter } from './dev-warn.js';
 import { subscribeRouter } from './router-subscription.js';
 import { resolveAriaCurrent, SrefTargets } from './sref-status.js';
 import {
+  followInFlight,
   TransEvt,
   UI_SREF_TARGET_EVENT,
   UI_SREF_TARGET_REMOVED_EVENT,
@@ -26,8 +27,8 @@ import {
   AriaCurrentValues,
   SrefStatus,
 } from './ui-sref-active.js';
+import { seekParentView } from './events.js';
 import type { ParentView } from './events.js';
-import { UiView } from './ui-view.js';
 
 /**
  * Which state an attribute-part active directive watches. Name a state, or
@@ -188,7 +189,7 @@ export abstract class SrefStatusDirective<
       this._deregister.push(unsubscribe);
     }
 
-    this.parentView = UiView.seekParentView(element, router);
+    this.parentView = seekParentView(element, router);
     this.targets.connect(this.parentView, element, this.onViewKnown);
     this.targets.attach(this.uiRouter);
     this.targets.setExplicit();
@@ -208,6 +209,7 @@ export abstract class SrefStatusDirective<
 
     this._firstUpdated = true;
     this.refresh();
+    followInFlight(router, this.onTransitionStart);
   }
 
   private listenForLinks(): void {
@@ -258,6 +260,7 @@ export abstract class SrefStatusDirective<
     this.targets.rebuild(true);
     this.watch(router);
     this.refresh();
+    followInFlight(router, this.onTransitionStart);
   };
 
   /** The enclosing view learned its state: build the name that waited for it, once. */

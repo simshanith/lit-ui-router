@@ -5,7 +5,7 @@
 import type { Exec } from '@tools/shared/exec.ts';
 import { defaultExec, readExecFailure } from '@tools/shared/exec.ts';
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
-import { loadWorkspace } from '@tools/shared/workspace.ts';
+import { loadWorkspace } from '@tools/pnpm/workspace.ts';
 import { memberDir } from './release-package-info.core.ts';
 import { releaseTagName } from './release-tag-push.core.ts';
 import type { TagState } from './release-tag-state.core.ts';

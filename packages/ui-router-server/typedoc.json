@@ -4,6 +4,7 @@
     "src/index.ts",
     "src/url-matcher.ts",
     "src/strategies-simulate.ts",
+    "src/strategies-simulate-router.ts",
     "src/redirects.ts",
     "src/prerender.ts",
     "src/headless.ts",
@@ -25,6 +26,15 @@
     "typedoc-plugin-markdown",
     "typedoc-vitepress-theme",
     "@tools/typedoc-plugin-lit-ui-router/kind-indexes"
+  ],
+  "intentionallyNotExported": [
+    "ActiveViewConfig",
+    "SsrHook",
+    "SsrHookCriteria",
+    "SsrPathNode",
+    "SsrQueue",
+    "SsrState",
+    "SsrUrlService"
   ],
   "excludeExternals": true,
   "excludeInternal": true,

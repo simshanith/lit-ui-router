@@ -95,6 +95,12 @@
   );
   --site-see-it-run-scrim: 40%;
 
+  /* The Sample App Map's marks: the devtools' depth and exit roles in this site's hues, and its log's caution lines. */
+  --site-color-map-depth-2: #00838c;
+  --site-color-map-depth-3: #9a6a00;
+  --site-color-map-exit: #c2410c;
+  --site-color-map-caution: #9a6a00;
+
   /* The home footer's mark: the ink between two neighbours that hold a mark's contrast on the soft surface, under a highlight that crosses it once, and the glint on the footer's top edge. test/site-footer-mark.test.ts holds the highlight's peak to 3:1. */
   --site-color-footer-mark-start: #00577f;
   --site-color-footer-mark-end: #007b8a;
@@ -144,6 +150,10 @@
   --site-color-identity-sweep-start: var(--site-color-identity-start);
   --site-color-identity-sweep-end: #50ffff;
   --site-color-diagram-wash: rgb(0 152 220 / 0.16);
+  --site-color-map-depth-2: #41d1c6;
+  --site-color-map-depth-3: #ffe0a3;
+  --site-color-map-exit: #ff9f6e;
+  --site-color-map-caution: #ffe0a3;
   --site-see-it-run-gradient: linear-gradient(
     120deg,
     #283198,

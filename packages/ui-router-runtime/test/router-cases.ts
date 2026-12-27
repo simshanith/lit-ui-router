@@ -6,7 +6,7 @@ import type {
   RouterUnderTest,
 } from './engine-router.ts';
 
-/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns, anti-slop/no-unsafe-dictionary-type -- rule handlers, params and matches are core's untyped (`any`) values */
+/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unsafe-dictionary-type -- rule handlers, params and matches are core's untyped (`any`) values */
 
 export interface RouterCase {
   label: string;
@@ -1252,6 +1252,76 @@ export const routerCases: RouterCase[] = [
       trace.log('undeferred', urlService.interceptDeferred);
     },
     expected: ['initial false', 'deferred true', 'undeferred false'],
+  },
+  {
+    label: 'listen() returns one stop function until listen(false) clears it',
+    async run(router, trace) {
+      const { urlService } = router;
+      const first = urlService.listen();
+      trace.log('same', urlService.listen() === first);
+      trace.log('same with true', urlService.listen(true) === first);
+      urlService.url('/home');
+      await settle();
+      trace.where('listening');
+      trace.log('listen(false)', urlService.listen(false));
+      trace.log('listen(false) again', urlService.listen(false));
+      urlService.url('/users');
+      await settle();
+      trace.where('stopped');
+      trace.log('new after false', urlService.listen() !== first);
+      urlService.url('/users/5');
+      await settle();
+      trace.where('listening again');
+    },
+    expected: [
+      'same true',
+      'same with true true',
+      'listening home {"#":null} /home',
+      'listen(false) undefined',
+      'listen(false) again undefined',
+      'stopped home {"#":null} /users',
+      'new after false true',
+      'listening again users.user {"#":null,"page":1,"id":5} /users/5',
+    ],
+  },
+  {
+    label:
+      'the stop function stops listening, and listen() hands it back until listen(false)',
+    async run(router, trace) {
+      const { urlService } = router;
+      const stop = urlService.listen();
+      stop();
+      urlService.url('/home');
+      await settle();
+      trace.where('stopped');
+      trace.log('same', urlService.listen() === stop);
+      urlService.url('/users');
+      await settle();
+      trace.where('still stopped');
+      urlService.listen(false);
+      urlService.listen();
+      urlService.url('/users/5');
+      await settle();
+      trace.where('listening');
+    },
+    expected: [
+      'stopped (root) {} /home',
+      'same true',
+      'still stopped (root) {} /users',
+      'listening users.user {"#":null,"page":1,"id":5} /users/5',
+    ],
+  },
+  {
+    label: 'listen() syncs a url with no state rule through otherwise()',
+    async run(router, trace) {
+      const { urlService } = router;
+      urlService.rules.otherwise('/home');
+      urlService.listen();
+      urlService.url('/nowhere');
+      await settle();
+      trace.where();
+    },
+    expected: ['at home {"#":null} /home'],
   },
   {
     label: 'plugin() installs by name, and dispose() disposes every plugin',

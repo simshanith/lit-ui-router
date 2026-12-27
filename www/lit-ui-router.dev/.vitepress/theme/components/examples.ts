@@ -1,9 +1,13 @@
 // The manifest lives with the examples it describes; build-embeds.ts and
 // vite.config.ts derive from the same one. Re-exported here so doc components
 // keep importing their embed data from the theme.
-import { EXAMPLES, type ExampleName } from 'examples/embeds';
+import {
+  EXAMPLES,
+  type DevtoolsExampleName,
+  type ExampleName,
+} from 'examples/embeds';
 
-export { EXAMPLES, type ExampleName };
+export { EXAMPLES, type DevtoolsExampleName, type ExampleName };
 
 /** `default`, which is also omitting it, shows both panes only when wide. */
 export type StackBlitzView = 'default' | 'editor' | 'preview';
@@ -18,8 +22,20 @@ export function githubTreeSrc(name: ExampleName): string {
   return `${GITHUB_TREE}/${name}`;
 }
 
-export function staticSrc(name: ExampleName): string {
-  return `/examples/${name}/`;
+/** The page of a built example; `devtools` adds the `?devtools` that mounts its `ui-router-devtools` panel. */
+export function staticSrc(
+  name: DevtoolsExampleName,
+  options?: { devtools?: boolean },
+): string;
+export function staticSrc(
+  name: ExampleName,
+  options?: { devtools?: false },
+): string;
+export function staticSrc(
+  name: ExampleName,
+  { devtools = false }: { devtools?: boolean } = {},
+): string {
+  return `/examples/${name}/${devtools ? '?devtools' : ''}`;
 }
 
 export function stackblitzEmbedSrc(

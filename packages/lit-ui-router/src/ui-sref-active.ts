@@ -1,4 +1,4 @@
-import {
+import type {
   RawParams,
   TargetState,
   Transition,
@@ -9,10 +9,11 @@ import { directive, PartInfo, PartType } from 'lit/directive.js';
 import type { DirectiveResult } from 'lit/directive.js';
 import { AsyncDirective } from 'lit/async-directive.js';
 
-import { UIRouterLit } from './core.js';
+import type { UIRouterLit } from './core.js';
 import { inLitDevMode, warnMissingRouter } from './dev-warn.js';
 import { subscribeRouter } from './router-subscription.js';
 import {
+  followInFlight,
   isNativeLink,
   mergeSrefStatus,
   sameRouterLink,
@@ -28,8 +29,8 @@ import {
   UI_SREF_TARGET_REMOVED_EVENT,
   unresolvableRelative,
 } from './sref-internals.js';
+import { seekParentView } from './events.js';
 import type { ParentView } from './events.js';
-import { UiView } from './ui-view.js';
 import { ViewBase } from './view-state.js';
 
 export {
@@ -230,7 +231,7 @@ export class UiSrefActiveDirective extends AsyncDirective {
   parentView: ParentView | null = null;
   /** @internal */
   seekParentView(): void {
-    this.parentView = UiView.seekParentView(this.element!, this.uiRouter);
+    this.parentView = seekParentView(this.element!, this.uiRouter);
     this.base.view = this.parentView;
   }
 
@@ -518,6 +519,7 @@ export class UiSrefActiveDirective extends AsyncDirective {
       }
 
       this.firstUpdated({ targetStates });
+      followInFlight(this.uiRouter, this.onTransitionStart);
     }
 
     if (this.uiRouter && this._firstUpdated) {
@@ -664,6 +666,7 @@ export class UiSrefActiveDirective extends AsyncDirective {
 
     this.watch(router);
     this.onStatesChanged();
+    followInFlight(router, this.onTransitionStart);
   };
 
   /** @internal */
@@ -730,11 +733,7 @@ export class UiSrefActiveDirective extends AsyncDirective {
     }
 
     // whatever is in flight either started, or was let go, while disconnected
-    const inFlight = this.uiRouter?.globals.transition;
-
-    if (inFlight) {
-      this.onTransitionStart(inFlight);
-    }
+    followInFlight(this.uiRouter, this.onTransitionStart);
   }
 
   /** @internal */

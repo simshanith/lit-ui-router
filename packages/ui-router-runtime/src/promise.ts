@@ -11,12 +11,11 @@
 
 /** `$q.when`: a new promise resolved with the value, so a thenable adopts after two more ticks. */
 export const when = <T>(value: T | PromiseLike<T>): Promise<T> =>
-  // oxlint-disable-next-line promise/avoid-new -- core's executor form: Promise.resolve would return a promise as is
   new Promise((resolve) => resolve(value));
 
 /** `$q.reject`: a new promise rejected with the reason. */
 export const rejectWith = (reason: unknown): Promise<never> =>
-  // oxlint-disable-next-line promise/avoid-new, typescript/prefer-promise-reject-errors -- core rejects with Rejections and strings
+  // oxlint-disable-next-line typescript/prefer-promise-reject-errors -- core rejects with Rejections and strings
   new Promise((_resolve, reject) => reject(reason));
 
 export interface Deferred<T> {
@@ -30,7 +29,6 @@ export const defer = <T>(): Deferred<T> => {
   let resolve!: (value: T) => void;
   let reject!: (reason: unknown) => void;
 
-  // oxlint-disable-next-line promise/avoid-new -- a deferred exposes its executor's functions
   const promise = new Promise<T>((onResolve, onReject) => {
     resolve = onResolve;
     reject = onReject;

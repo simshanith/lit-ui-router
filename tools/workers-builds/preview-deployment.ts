@@ -27,7 +27,7 @@ import { messageOf } from '@tools/shared/errors.ts';
 import { type Exec, defaultCapture, defaultExec } from '@tools/shared/exec.ts';
 import { ensureGh } from '@tools/shared/gh.ts';
 
-import { isCommitSha } from './pages-deploy.core.ts';
+import { isCommitSha } from './worker-deploy.core.ts';
 import {
   type CheckRun,
   type GitHubDeployment,

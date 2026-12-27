@@ -1,12 +1,21 @@
 // The subscribe half of the router context: a provider's provisional router, and the one upgrade it may make.
-import { isFunction } from '@uirouter/core';
-
-import { isContextRequest, requestRouter, routerContext } from './context.js';
-import type { ContextType, RouterContext, UnknownContext } from './context.js';
+import {
+  isContextRequest,
+  requestContext,
+  requestRouter,
+  routerContext,
+} from './context.js';
+import type {
+  ContextCallback,
+  ContextType,
+  RouterContext,
+  UnknownContext,
+} from './context.js';
 import type { UIRouterLit } from './core.js';
-import { uiRouterContextEventName } from './events.js';
+import { contextRequester, uiRouterContextEventName } from './events.js';
 import type { UiRouterContextEvent } from './events.js';
 import { noUnsubscribe } from './no-unsubscribe.js';
+import { isFunction } from './predicates.js';
 
 export { noUnsubscribe };
 
@@ -18,12 +27,22 @@ interface ContextSubscriber<V> {
 
 /**
  * The `subscribe: true` requests a provider answered while its value was
- * provisional, each owed the value that settles it.
+ * provisional, each owed the value that settles it, and the ones it was sent
+ * before it had a value at all.
  *
  * @internal
  */
 export class ContextSubscribers<T extends UnknownContext> {
   private readonly pending = new Set<ContextSubscriber<ContextType<T>>>();
+
+  /** The callbacks of each requester {@link hold} kept. Weak: they have no unsubscribe, so they must not outlive their requester. */
+  private readonly held = new WeakMap<
+    EventTarget,
+    Set<ContextCallback<ContextType<T>>>
+  >();
+
+  /** The keys of `held`, in the order they first asked. */
+  private requesters: WeakRef<EventTarget>[] = [];
 
   /** Counts deliveries, so one overtaken from inside a subscriber can tell. */
   private deliveries = 0;
@@ -48,12 +67,27 @@ export class ContextSubscribers<T extends UnknownContext> {
     event.stopImmediatePropagation();
     const { callback, subscribe } = event;
 
+    // A requester that asked again has its answer here.
+    this.held.get(contextRequester(event)!)?.delete(callback);
+
     if (!subscribe) {
-      return callback(value);
+      callback(value);
+
+      return;
     }
 
+    this.answerSubscriber(callback, value, provisional);
+  }
+
+  private answerSubscriber(
+    callback: ContextCallback<ContextType<T>>,
+    value: ContextType<T>,
+    provisional: boolean,
+  ): void {
     if (!provisional) {
-      return callback(value, noUnsubscribe);
+      callback(value, noUnsubscribe);
+
+      return;
     }
 
     const subscriber: ContextSubscriber<ContextType<T>> = {
@@ -63,6 +97,76 @@ export class ContextSubscribers<T extends UnknownContext> {
 
     this.pending.add(subscriber);
     callback(value, subscriber.unsubscribe);
+  }
+
+  /**
+   * Keeps a `subscribe: true` request that arrived before there was a value,
+   * for {@link answerHeld}, and returns whether it did. The callback is not
+   * called until then. Any other event is left alone.
+   */
+  hold(event: Event): boolean {
+    if (!isContextRequest(event, this.key) || !event.subscribe) {
+      return false;
+    }
+
+    event.stopImmediatePropagation();
+    const requester = contextRequester(event)!;
+    const callbacks = this.held.get(requester);
+
+    if (callbacks) {
+      callbacks.add(event.callback);
+
+      return true;
+    }
+
+    // Collected requesters leave their refs behind, dropped at every 64th.
+    if (this.requesters.length % 64 === 0) {
+      this.requesters = this.requesters.filter((ref) => ref.deref());
+    }
+
+    this.held.set(requester, new Set([event.callback]));
+    this.requesters.push(new WeakRef(requester));
+
+    return true;
+  }
+
+  /**
+   * Answers every held request with the provider's first `value`, as
+   * {@link answer} would have, in the order they came in.
+   *
+   * Only a requester that would be given `value` if it asked now is answered:
+   * one that has moved to another provider asked that one when it connected.
+   * Failures are reported as {@link deliver} does.
+   */
+  answerHeld(value: ContextType<T>, provisional: boolean): void {
+    const failures: unknown[] = [];
+    const { requesters } = this;
+    this.requesters = [];
+
+    for (const ref of requesters) {
+      const requester = ref.deref();
+      const callbacks = requester && this.held.get(requester);
+
+      if (!callbacks) {
+        continue;
+      }
+
+      this.held.delete(requester);
+
+      if (requestContext(requester, this.key) !== value) {
+        continue;
+      }
+
+      for (const callback of callbacks) {
+        try {
+          this.answerSubscriber(callback, value, provisional);
+        } catch (thrown) {
+          failures.push(thrown);
+        }
+      }
+    }
+
+    reportFailures(failures);
   }
 
   /**
@@ -183,7 +287,9 @@ export const subscribeRouter = (
   const callback = (value: UIRouterLit | undefined, next?: () => void) => {
     if (!live) {
       // A provider that mounted late, or ignores unsubscribe, reaching a dropped subscription.
-      return next?.();
+      next?.();
+
+      return;
     }
 
     const previous = offered;

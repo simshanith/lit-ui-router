@@ -38,7 +38,7 @@ import {
   type SourceFile,
   SyntaxKind,
   type TaggedTemplateExpression,
-} from 'typescript-7.1/ast';
+} from 'typescript/ast';
 
 import type { Binding, Span, TemplateSite } from './lower.ts';
 

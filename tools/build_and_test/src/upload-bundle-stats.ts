@@ -16,30 +16,24 @@ import type { Manifest } from 'vite';
 // but is re-exported by neither the analyzer nor its bundler-plugin-core.
 type UploadedAsset = { name: string; size: number };
 
-const args = process.argv.slice(2);
+export interface UploadBundleStatsOptions {
+  bundleName: string;
+  buildDir?: string;
+  noManifest?: boolean;
+}
 
-const noManifest = args.includes('--no-manifest');
-
-const [bundleName, buildDir = 'dist'] = args.filter(
-  (arg) => arg !== '--no-manifest',
-);
-
-const main = async (): Promise<void> => {
-  if (!bundleName) {
-    console.error(
-      'usage: upload-bundle-stats.ts <bundle-name> [build-dir] [--no-manifest]',
-    );
-    process.exitCode = 1;
-
-    return;
-  }
-
+/** Uploads one bundle's stats to Codecov; returns false only on a missing/unreadable Vite manifest. */
+export async function uploadBundleStats({
+  bundleName,
+  buildDir = 'dist',
+  noManifest = false,
+}: UploadBundleStatsOptions): Promise<boolean> {
   if (!process.env.CODECOV_TOKEN) {
     console.log(
       `[codecov] CODECOV_TOKEN unset; skipping ${bundleName} bundle stats upload.`,
     );
 
-    return;
+    return true;
   }
 
   const manifestPath = path.resolve(buildDir, '.vite', 'manifest.json');
@@ -85,9 +79,8 @@ const main = async (): Promise<void> => {
       `[codecov] ${bundleName}: cannot read ${manifestPath}:`,
       error,
     );
-    process.exitCode = 1;
 
-    return;
+    return false;
   }
 
   // Manifest membership when a manifest describes the dir; manifest-less mode
@@ -135,6 +128,30 @@ const main = async (): Promise<void> => {
     // in-build plugin, which swallowed upload errors).
     console.error(`[codecov] ${bundleName} bundle stats upload failed:`, error);
   }
+
+  return true;
+}
+
+const main = async (): Promise<void> => {
+  const args = process.argv.slice(2);
+  const noManifest = args.includes('--no-manifest');
+
+  const [bundleName, buildDir = 'dist'] = args.filter(
+    (arg) => arg !== '--no-manifest',
+  );
+
+  if (!bundleName) {
+    console.error(
+      'usage: upload-bundle-stats.ts <bundle-name> [build-dir] [--no-manifest]',
+    );
+    process.exitCode = 1;
+
+    return;
+  }
+
+  const ok = await uploadBundleStats({ bundleName, buildDir, noManifest });
+
+  if (!ok) process.exitCode = 1;
 };
 
 if (import.meta.main) await main();

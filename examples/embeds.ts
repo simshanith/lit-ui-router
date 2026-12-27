@@ -28,6 +28,8 @@ export interface ExampleEntry {
   links?: readonly ExampleLink[];
   height: string;
   file: string;
+  /** Set on an example whose `src/main.ts` mounts the `ui-router-devtools` panel when the page URL has `?devtools`; embeds.test.ts holds the sources to it. */
+  devtools?: true;
 }
 
 const IMPORT_MAP = {
@@ -71,6 +73,14 @@ export const EXAMPLES = {
     height: '190px',
     file: 'public/main.js',
   },
+  'helloworld-runtime': {
+    title: 'Hello World (Runtime)',
+    summary:
+      'Experimental: the same starter with its router built from the modular [`ui-router-runtime`] through `lit-ui-router/runtime`, with a hash location and url rules as plugins, and no `@uirouter/core` in the bundle',
+    links: [{ label: '`ui-router-runtime`', package: 'ui-router-runtime' }],
+    height: '190px',
+    file: 'src/main.ts',
+  },
   'features-tour': {
     title: 'Features Tour',
     summary:
@@ -86,6 +96,7 @@ export const EXAMPLES = {
       'Solar System tour: route parameters and async `resolve` data with a list/detail flow',
     height: '800px',
     file: 'src/main.ts',
+    devtools: true,
   },
   'hellosolarsystem-mobx': {
     title: 'Hello Solar System (MobX)',
@@ -110,6 +121,7 @@ export const EXAMPLES = {
     ],
     height: '810px',
     file: 'src/main.ts',
+    devtools: true,
   },
   'hellosolarsystem-eleventy': {
     title: 'Hello Solar System (Eleventy SSR)',
@@ -140,6 +152,7 @@ export const EXAMPLES = {
     links: [{ label: '`<model-viewer>`', href: 'https://modelviewer.dev/' }],
     height: '920px',
     file: 'src/main.ts',
+    devtools: true,
   },
   'hellogalaxy-effect': {
     title: 'Hello Galaxy (Effect)',
@@ -150,6 +163,7 @@ export const EXAMPLES = {
     // later than hellogalaxy's — re-measure over several runs, not one.
     height: '1120px',
     file: 'src/main.ts',
+    devtools: true,
   },
   'hellogalaxy-signals': {
     title: 'Hello Galaxy (Signals)',
@@ -165,6 +179,7 @@ export const EXAMPLES = {
     ],
     height: '930px',
     file: 'src/main.ts',
+    devtools: true,
   },
   'design-system-links': {
     title: 'Design System Links',
@@ -235,12 +250,43 @@ export const EXAMPLES = {
     height: '410px',
     file: 'src/main.ts',
   },
+  'uirouter-react': {
+    title: 'UI-Router for React',
+    summary:
+      '[`@uirouter/react`] with no Lit: [`ui-router-navigation-location-plugin`], [`ui-router-signals`], and [`ui-router-registry`] on a React router',
+    links: [
+      {
+        label: '`@uirouter/react`',
+        href: 'https://ui-router.github.io/react/',
+      },
+      {
+        label: '`ui-router-navigation-location-plugin`',
+        package: 'ui-router-navigation-location-plugin',
+      },
+      { label: '`ui-router-signals`', package: 'ui-router-signals' },
+      { label: '`ui-router-registry`', package: 'ui-router-registry' },
+    ],
+    // check:embeds walks hash links only, so it measures the list; a planet view is no taller.
+    height: '300px',
+    file: 'src/main.tsx',
+  },
 } as const satisfies Record<string, ExampleEntry>;
 
 export type ExampleName = keyof typeof EXAMPLES;
 
 // SAFETY: EXAMPLES is a const literal, so its own keys are exactly ExampleName
 export const EXAMPLE_NAMES = Object.keys(EXAMPLES) as ExampleName[];
+
+/** The examples that mount the `ui-router-devtools` panel on `?devtools`. */
+export type DevtoolsExampleName = {
+  [Name in ExampleName]: (typeof EXAMPLES)[Name] extends { devtools: true }
+    ? Name
+    : never;
+}[ExampleName];
+
+export const isDevtoolsExample = (
+  name: ExampleName,
+): name is DevtoolsExampleName => 'devtools' in EXAMPLES[name];
 
 /** Docs pages under the site's /examples/, beside the built examples at /examples/<name>/: no example may take one's slug. */
 export const RESERVED_NAMES = ['live'] as const;

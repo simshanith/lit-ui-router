@@ -51,7 +51,7 @@ export async function serveExamples(examplesDir: string): Promise<Server> {
         ? normalize(join(examplesDir, match[1], 'dist', rest))
         : undefined;
 
-      if (!file || !file.startsWith(examplesDir)) {
+      if (!file?.startsWith(examplesDir)) {
         res.writeHead(404).end('not found');
 
         return;

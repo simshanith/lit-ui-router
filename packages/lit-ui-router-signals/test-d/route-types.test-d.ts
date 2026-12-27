@@ -4,6 +4,7 @@
 import type { ReactiveControllerHost } from 'lit';
 import type {
   RawParams,
+  Rejection,
   StateDeclaration,
   Transition,
   UIRouter,
@@ -92,3 +93,17 @@ new RouterSignalController(host, (route) =>
   // @ts-expect-error the selector's snapshot is typed
   route.route.get().includes('contacts.contct'),
 );
+
+// The controller's signals keep core's Transition and Rejection.
+const injected = new RouterSignalController(host, (route) =>
+  route.transition.get()?.injector(),
+);
+
+accepts<Rejection | undefined>(injected.signals?.error.get());
+
+type ControllerCurrent = ReturnType<
+  NonNullable<typeof injected.signals>['current']['get']
+>;
+
+// @ts-expect-error current is the structural RouterStateDeclaration, without core's url
+export type ControllerCurrentUrl = NonNullable<ControllerCurrent>['url'];

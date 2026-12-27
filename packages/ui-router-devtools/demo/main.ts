@@ -6,6 +6,7 @@ import { demoStates, delay } from './states.ts';
 import { demoSequence, goByUrl, goQuietly } from './sequence.ts';
 import { stressSequence, stressStates } from './stress.ts';
 import { demoTracing } from './spans.ts';
+import { demoViews } from './views.ts';
 
 const query = new URLSearchParams(location.search);
 
@@ -21,6 +22,9 @@ const devtools = router.plugin(DevtoolsPlugin, { timeResolves: true });
 const trace = query.has('spans')
   ? demoTracing(router, devtools.element)
   : <S>(state: S) => state;
+
+// `?views` registers stub ui-views and gives each state a view, for the Views and the Map's view path.
+if (query.has('views')) demoViews(router);
 
 (query.has('stress') ? stressStates() : demoStates()).forEach((s) =>
   router.stateRegistry.register(trace(s)),

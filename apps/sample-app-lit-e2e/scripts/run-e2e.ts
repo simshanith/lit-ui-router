@@ -2,7 +2,7 @@ import { availableParallelism } from 'node:os';
 import { join } from 'node:path';
 
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
-import { loadWorkspace } from '@tools/shared/workspace.ts';
+import { loadWorkspace } from '@tools/pnpm/workspace.ts';
 
 import { serveAndTest } from './serve-and-test.ts';
 import { PREFIX, defaultSuites, suites } from './suites.ts';

@@ -5,10 +5,11 @@ import assert from 'node:assert/strict';
 import { accessSync, constants, readFileSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
-import { parse as parseJsonc } from 'jsonc-parser';
 import { parse } from 'yaml';
 
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
+import { readJsonc } from '@tools/shared/jsonc.ts';
+import * as v from 'valibot';
 
 const load = (file: string): string =>
   readFileSync(join(workspaceRoot, file), 'utf8');
@@ -34,11 +35,6 @@ type Job = {
   permissions?: Record<string, string>;
 };
 
-/** As much of the ledger's wrangler.jsonc as this check reads. */
-type Wrangler = {
-  vars: { OIDC_ENVIRONMENT: string; OIDC_WORKFLOWS: string[] };
-};
-
 // SAFETY: actionlint holds workflows to the Actions schema, which Job subsets
 const jobs = (parse(load(WORKFLOW)) as { jobs: Record<string, Job> }).jobs;
 
@@ -52,10 +48,15 @@ const claimIndex = steps.findIndex(
 
 const claim = steps[claimIndex];
 
-// SAFETY: wrangler rejects a config whose vars lack these at deploy
-const { vars } = parseJsonc(
-  load('www/release-ledger.lit-ui-router.dev/wrangler.jsonc'),
-) as Wrangler;
+const { vars } = readJsonc(
+  join(workspaceRoot, 'www/release-ledger.lit-ui-router.dev/wrangler.jsonc'),
+  v.object({
+    vars: v.object({
+      OIDC_ENVIRONMENT: v.string(),
+      OIDC_WORKFLOWS: v.array(v.string()),
+    }),
+  }),
+);
 
 describe('publish-npm ledger claim', () => {
   it('is a publish_npm step after Publish that follows its dry run', () => {

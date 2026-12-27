@@ -24,67 +24,48 @@ export const addListener = <T>(list: T[], item: T): (() => void) => {
   return () => removeFrom(list, item);
 };
 
-/** A queue that evicts its oldest item past a limit: core's `Queue`. */
+/** A queue that evicts its oldest item past a limit: the part of core's `Queue` the globals and plugins use. `ui-router-runtime/compat` adds the rest. */
 export class Queue<T> {
-  #items: T[];
+  /** @internal The queued items, oldest first: core's field. */
+  _items: T[];
   readonly #limit: number | null;
-  readonly #evictListeners: ((item: T) => void)[] = [];
+  readonly #listeners: ((item: T) => void)[] = [];
+
+  /** Listens for evicted items and returns a deregister function; bound to its queue, as core's is. */
+  readonly onEvict = (listener: (item: T) => void): (() => void) =>
+    addListener(this.#listeners, listener);
 
   constructor(items: T[] = [], limit: number | null = null) {
-    this.#items = items;
+    this._items = items;
     this.#limit = limit;
   }
 
-  /** Listens for evicted items. */
-  onEvict(listener: (item: T) => void): void {
-    this.#evictListeners.push(listener);
-  }
-
   enqueue(item: T): T {
-    this.#items.push(item);
+    this._items.push(item);
 
-    if (this.#limit && this.#items.length > this.#limit) this.evict();
+    if (this.#limit && this._items.length > this.#limit) this.evict();
 
     return item;
   }
 
   evict(): T | undefined {
-    const item = this.#items.shift();
+    const item = this._items.shift();
 
-    for (const listener of this.#evictListeners) listener(item!);
+    for (const listener of this.#listeners) listener(item!);
 
     return item;
   }
 
-  dequeue(): T | undefined {
-    return this.#items.shift();
-  }
-
   /** Empties the queue and returns what it held. */
   clear(): T[] {
-    const items = this.#items;
-    this.#items = [];
+    const items = this._items;
+    this._items = [];
 
     return items;
   }
 
-  size(): number {
-    return this.#items.length;
-  }
-
-  /** Removes the item, returning it, or false when it isn't queued. */
-  remove(item: T): T | false {
-    const index = this.#items.indexOf(item);
-
-    return index > -1 && this.#items.splice(index, 1)[0];
-  }
-
   peekTail(): T | undefined {
-    return this.#items.at(-1);
-  }
-
-  peekHead(): T | undefined {
-    return this.#items[0];
+    return this._items.at(-1);
   }
 }
 

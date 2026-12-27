@@ -1,0 +1,5 @@
+{
+  // The graph without ./compat, whose augmentations would type core's members the root entries leave out.
+  "extends": "./tsconfig.json",
+  "exclude": ["src/compat.ts"]
+}

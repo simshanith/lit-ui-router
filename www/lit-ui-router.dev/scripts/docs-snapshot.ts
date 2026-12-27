@@ -24,10 +24,10 @@ import {
   snapshotPages,
   writeSnapshotRules,
 } from '../.vitepress/snapshot.ts';
-import { BUNDLED_MANIFEST } from '../.vitepress/versions.ts';
+import { BUNDLED_MANIFEST, type DocsVersion } from '../.vitepress/versions.ts';
 
 // Builds a frozen docs snapshot: the whole site at a release tag, under its version's base, into
-// the assets directory of that version's Worker package (www/<id>.versions.lit-ui-router.dev/dist/).
+// www/<id>.versions.lit-ui-router.dev/dist/, which docs-snapshot-publish.ts uploads to the bucket.
 // Usage: docs-snapshot.ts [version-id] [--bake-only], default v1. --bake-only skips the tag build
 // and redoes the last step on the snapshot already there: its canonical links, _redirects and
 // _headers. That step reads this checkout's built site, so build it first.
@@ -36,8 +36,8 @@ const SITE = 'www/lit-ui-router.dev';
 
 const PACKAGE = join(import.meta.dirname, '..');
 
-/** The version mechanism the tag predates, carried into its checkout so the snapshot renders the banner, and the menu when WWW_VERSION_MENU is on. */
-const VERSION_FILES = [
+/** The version mechanism the tag predates, carried into its checkout so the snapshot renders the banner and the menu. */
+export const VERSION_FILES = [
   '.vitepress/versions.ts',
   '.vitepress/version-menu.ts',
   '.vitepress/lines.ts',
@@ -47,8 +47,8 @@ const VERSION_FILES = [
   'public/versions.json',
 ] as const;
 
-/** Text edits that register the copied components, each of which must match once. */
-const VERSION_EDITS: readonly (readonly [
+/** Text edits that register the copied components and the nav plugin, each of which must match once. */
+export const VERSION_EDITS: readonly (readonly [
   file: string,
   from: string,
   to: string,
@@ -70,13 +70,13 @@ const VERSION_EDITS: readonly (readonly [
   ],
   [
     '.vitepress/config.ts',
-    '    nav: NAV,\n',
-    '    nav: withVersionMenu(NAV, process.env),\n',
+    "    configFile: './.vitepress/vite.config.ts',\n",
+    "    configFile: './.vitepress/vite.config.ts',\n    plugins: [versionMenuPlugin(NAV, process.env)],\n",
   ],
   [
     '.vitepress/config.ts',
     "import { analyticsHead } from './analytics.ts';\n",
-    "import { analyticsHead } from './analytics.ts';\nimport { withVersionMenu } from './version-menu.ts';\n",
+    "import { analyticsHead } from './analytics.ts';\nimport { versionMenuPlugin } from './version-menu.ts';\n",
   ],
 ];
 
@@ -84,6 +84,33 @@ const run = (cwd: string, command: string, args: readonly string[]): void => {
   console.log(`$ ${command} ${args.join(' ')}`);
   execFileSync(command, args, { cwd, stdio: 'inherit' });
 };
+
+/** The main build's index guard as tags before config.ts's base check carry it; it fails any build under a version's base. */
+const INDEX_GUARD =
+  '      ...(await indexProblems(BUNDLED_MANIFEST, outDir)),\n';
+
+/** Drops the index guard from the tag's config, where the tag has it. */
+export function dropIndexGuard(site: string): void {
+  const path = join(site, '.vitepress/config.ts');
+
+  writeFileSync(path, readFileSync(path, 'utf8').replace(INDEX_GUARD, ''));
+}
+
+/** Packages whose page and API reference come from another tag than the version's: those that tag documents at an API the version's line doesn't take. */
+interface PackageSource {
+  version: string;
+  tag: string;
+  packages: readonly string[];
+}
+
+export const PACKAGE_SOURCES: readonly PackageSource[] = [
+  {
+    version: 'v1',
+    // The last release tag with ui-router-mobx 0.3, the range lit-ui-router-mobx 1.x peers on; the adapter's reference documents the store it re-exports.
+    tag: 'ui-router-navigation-location-plugin@1.3.0',
+    packages: ['ui-router-mobx', 'lit-ui-router-mobx'],
+  },
+];
 
 /** Copies the version mechanism into the tag's site and registers it, unless the tag already has it. */
 function overlayVersions(site: string): void {
@@ -110,16 +137,12 @@ const sampleAppAssets = (site: string): string[] =>
     (file) => basename(file),
   );
 
-/** Builds the tag's site under the version's base into `target`, finished but without canonical links. */
-async function buildAtTag(
+/** Runs `use` on a throwaway worktree of the tag, set up, and removes it after. */
+async function withCheckout(
   tag: string,
-  path: string,
-  label: string,
-  target: string,
+  use: (checkout: string) => Promise<void>,
 ): Promise<void> {
   const checkout = mkdtempSync(join(tmpdir(), 'docs-snapshot-'));
-  const out = join(checkout, 'snapshot-out');
-  const site = join(checkout, SITE);
 
   // Outside the try: a failed add registers no worktree for the cleanup to remove.
   run(workspaceRoot, 'git', [
@@ -131,10 +154,62 @@ async function buildAtTag(
   ]);
 
   try {
-    overlayVersions(site);
     run(checkout, 'mise', ['trust', '--quiet']);
     run(checkout, 'mise', ['install']);
     run(checkout, 'mise', ['run', 'setup']);
+    await use(checkout);
+  } finally {
+    run(workspaceRoot, 'git', ['worktree', 'remove', '--force', checkout]);
+  }
+}
+
+/** Replaces the packages' pages and generated API references in `site` with those in `source`. */
+export async function overlayPackages(
+  site: string,
+  source: string,
+  packages: readonly string[],
+): Promise<void> {
+  for (const name of packages) {
+    const page = join('packages', `${name}.md`);
+    const reference = join('reference', name);
+
+    copyFileSync(join(source, page), join(site, page));
+    // Emptied first, so a symbol only the version's tag has leaves no page behind.
+    await rm(join(site, reference), { recursive: true });
+    await cp(join(source, reference), join(site, reference), {
+      recursive: true,
+    });
+  }
+}
+
+/** Generates the packages' API references at the tag and overlays them, with their pages, on `site`. */
+const overlayFromTag = (
+  site: string,
+  { tag, packages }: PackageSource,
+): Promise<void> =>
+  withCheckout(tag, async (checkout) => {
+    run(checkout, 'mise', [
+      'exec',
+      '--',
+      'turbo',
+      'run',
+      'docs:api',
+      ...packages.map((name) => `--filter=${name}`),
+    ]);
+    await overlayPackages(site, join(checkout, SITE), packages);
+  });
+
+/** Builds the tag's site under the version's base into `target`, finished but without canonical links. */
+const buildAtTag = (
+  { id, path, label }: DocsVersion,
+  tag: string,
+  target: string,
+): Promise<void> =>
+  withCheckout(tag, async (checkout) => {
+    const out = join(checkout, 'snapshot-out');
+    const site = join(checkout, SITE);
+
+    overlayVersions(site);
     // The site's dependencies and generated pages; the base-path build below reruns only VitePress.
     run(checkout, 'mise', [
       'exec',
@@ -144,9 +219,18 @@ async function buildAtTag(
       'build',
       '--filter=@www/lit-ui-router.dev',
     ]);
+
+    // After that build, which would regenerate the references and needs the guard's cache key.
+    for (const source of PACKAGE_SOURCES)
+      if (source.version === id) await overlayFromTag(site, source);
+
+    dropIndexGuard(site);
     run(site, 'mise', [
       'exec',
       '--',
+      // Tags before versionMenuPlugin have the menu in the nav only with the switch on.
+      'env',
+      'WWW_VERSION_MENU=1',
       'pnpm',
       'exec',
       'vitepress',
@@ -165,10 +249,7 @@ async function buildAtTag(
     await rm(target, { recursive: true, force: true });
     await mkdir(join(target, '..'), { recursive: true });
     await cp(out, target, { recursive: true });
-  } finally {
-    run(workspaceRoot, 'git', ['worktree', 'remove', '--force', checkout]);
-  }
-}
+  });
 
 const main = async (): Promise<void> => {
   const args = process.argv.slice(2);
@@ -200,7 +281,7 @@ const main = async (): Promise<void> => {
   const root = join(workspaceRoot, snapshotPackage(id), 'dist');
   const target = join(root, id);
 
-  if (!bakeOnly) await buildAtTag(tag, version.path, version.label, target);
+  if (!bakeOnly) await buildAtTag(version, tag, target);
 
   if (!existsSync(join(target, 'index.html'))) {
     console.error(

@@ -1,5 +1,8 @@
 #!/usr/bin/env node
 // Every member a release lane runs in must be inside the closure `setup --release` installs.
+import { glob, readFile } from 'node:fs/promises';
+import { join } from 'node:path';
+
 import { requireEnv } from '../lib/env.core.ts';
 import { defaultCapture, defaultExec } from '@tools/shared/exec.ts';
 import {
@@ -9,6 +12,7 @@ import {
   missingFromClosure,
   plannedScriptPackages,
   publishNpmDryRunArgs,
+  releaseInstallTaskDirs,
   selectedNames,
   unselectedWorkspaceEdges,
 } from './check-release-closure.core.ts';
@@ -17,7 +21,7 @@ import {
   isPublishable,
   loadWorkspace,
   type Member,
-} from '@tools/shared/workspace.ts';
+} from '@tools/pnpm/workspace.ts';
 
 const CHECK = 'check-release-closure';
 
@@ -57,6 +61,21 @@ const PUBLISH_NPM: ClosureRule = {
   why: `publish-npm runs \`turbo run <pkg>#build\` and reconcile's @tools/release#pack:all, and package-qualified edges reach members no manifest names; ${FIX}`,
 };
 
+/** Directories of the member tasks the `setup --release` jobs run, across every workflow. */
+const releaseTaskDirs = async (): Promise<Set<string>> => {
+  const dirs = new Set<string>();
+
+  for await (const file of glob('.github/workflows/*.{yml,yaml}', {
+    cwd: workspaceRoot,
+  })) {
+    const workflow = await readFile(join(workspaceRoot, file), 'utf8');
+
+    for (const dir of releaseInstallTaskDirs(workflow)) dirs.add(dir);
+  }
+
+  return dirs;
+};
+
 const main = async (): Promise<void> => {
   const closure = requireEnv(process.env, 'RELEASE_CLOSURE');
 
@@ -70,6 +89,17 @@ const main = async (): Promise<void> => {
   ]);
 
   const selected = selectedNames(stdout);
+
+  const taskDirs = await releaseTaskDirs();
+
+  const rules = [
+    ...RULES,
+    {
+      need: 'members whose mise tasks the release workflows run',
+      select: ({ dir }: Member) => taskDirs.has(dir),
+      why: `a job that installs with \`setup --release\` runs their scripts, which resolve only what it linked; ${FIX}`,
+    },
+  ];
 
   const publishable = members
     .filter(isPublishable)
@@ -86,7 +116,7 @@ const main = async (): Promise<void> => {
 
   let failed = false;
 
-  for (const rule of RULES) {
+  for (const rule of rules) {
     const required = members.filter(rule.select).map((member) => member.name);
 
     if (required.length === 0) {

@@ -2,6 +2,72 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-devtools/).
 
+## 0.5.0 (2026-12-23)
+
+<!-- notes-through: 91fa4cabbd12ffe20cdab6d6576b465e180d29d7 -->
+
+### Features
+
+* **ui-router-devtools:** export map layout, routing and an SVG renderer, plus a token sheet ([#2848](https://github.com/simshanith/lit-ui-router/issues/2848)) ([27b64ff](https://github.com/simshanith/lit-ui-router/commit/27b64fff1c4187211cb7e2bae861161b749ab40c))
+* **ui-router-devtools:** render inline in page flow, sized by its container ([#2839](https://github.com/simshanith/lit-ui-router/issues/2839)) ([15ae0f7](https://github.com/simshanith/lit-ui-router/commit/15ae0f7003a653cb4ef391c0f4b2c1216b3080da))
+
+### Bug Fixes
+
+* **ui-router-devtools:** draw view and path names in ink with a depth marker ([#2885](https://github.com/simshanith/lit-ui-router/issues/2885)) ([0c8f65a](https://github.com/simshanith/lit-ui-router/commit/0c8f65a3d7b8a3149d9c7f0abf0b71c7a9664724))
+* **ui-router-devtools:** mark `@uirouter/core` as an optional peer ([#2968](https://github.com/simshanith/lit-ui-router/issues/2968)) ([7aa34ed](https://github.com/simshanith/lit-ui-router/commit/7aa34ed8894c80b0ba163e213e0fc976bc8d2665))
+* **ui-router-devtools:** start accessible names with the visible text ([#2847](https://github.com/simshanith/lit-ui-router/issues/2847)) ([d819bcd](https://github.com/simshanith/lit-ui-router/commit/d819bcd7432046c5fd125d7b555b9bf73a2a8019))
+
+### Code Refactoring
+
+* **ui-router-devtools:** drop packing internals from the new map and tokens entries ([#2983](https://github.com/simshanith/lit-ui-router/issues/2983)) ([69d2ec4](https://github.com/simshanith/lit-ui-router/commit/69d2ec4bfbe2a1b4eb1f46818dabe8ee7db5e01d))
+
+### Peer Dependencies
+
+* **ui-router-devtools:** the `@uirouter/core` peer is now optional (^6.0.8).
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-devtools/0.5.0/) · [Diff from 0.4.0](https://lit-ui-router.dev/releases/ui-router-devtools/diff/0.4.0...0.5.0/)
+
+## 0.4.0 (2026-12-20)
+
+<!-- notes-through: 3a14c8e95a35bb0bd7bd95f2c0d02adcecdfbc10 -->
+
+### Bug Fixes
+
+* **shared:** accept undefined on optional structural router members ([#2838](https://github.com/simshanith/lit-ui-router/issues/2838)) ([3a14c8e](https://github.com/simshanith/lit-ui-router/commit/3a14c8e95a35bb0bd7bd95f2c0d02adcecdfbc10)), closes [#2818](https://github.com/simshanith/lit-ui-router/issues/2818)
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-devtools/0.4.0/) · [Diff from 0.3.0](https://lit-ui-router.dev/releases/ui-router-devtools/diff/0.3.0...0.4.0/)
+
+## 0.3.0 (2026-12-14)
+
+<!-- notes-through: 8f4218fbd9aed3b977a4d83c17f82148fed816df -->
+
+### ⚠ BREAKING CHANGES
+
+* **ui-router-devtools:** the \<ui-router-devtools> element's router property, observe(), record()
+  and litViewLocator take the structural ObservableRouter, so reading element.router gives
+  that type, not `@uirouter/core`'s UIRouter. An inline viewLocator arrow now gets
+  ObservableRouter as its parameter, so { viewLocator: (r) => myLocator(r) } with
+  myLocator(router: UIRouter) fails to compile (TS2740). Pass the locator by reference,
+  { viewLocator: myLocator }, or cast: (r) => myLocator(r as UIRouter).
+
+### Features
+
+* **ui-router-devtools:** observe any router that fits the structural ObservableRouter ([#2763](https://github.com/simshanith/lit-ui-router/issues/2763)), closes [#2745](https://github.com/simshanith/lit-ui-router/issues/2745)
+
+### Bug Fixes
+
+* **router-events:** guard optional viewService and urlService for headless routers ([#2708](https://github.com/simshanith/lit-ui-router/issues/2708)) ([a71c01c](https://github.com/simshanith/lit-ui-router/commit/a71c01c90cb794993a8360241ddac662e6579674)), references [#2700](https://github.com/simshanith/lit-ui-router/issues/2700) [#2636](https://github.com/simshanith/lit-ui-router/issues/2636)
+
+### Performance Improvements
+
+* **ci:** avoid duplicating test alongside test:coverage in ci:pull_request ([#2755](https://github.com/simshanith/lit-ui-router/issues/2755)) ([f1cad62](https://github.com/simshanith/lit-ui-router/commit/f1cad6265f644d4ec6f106ecf92c02824011294d))
+
+### Build System
+
+* **lint:** fail on unused disable directives ([#2778](https://github.com/simshanith/lit-ui-router/issues/2778)) ([3253bf2](https://github.com/simshanith/lit-ui-router/commit/3253bf2ad92b6a343d3f92c8125585e297c8a564))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-devtools/0.3.0/) · [Diff from 0.2.1](https://lit-ui-router.dev/releases/ui-router-devtools/diff/0.2.1...0.3.0/)
+
 ## 0.2.1 (2026-12-10)
 
 <!-- notes-through: 81c60b009500c74579bd18533bcbdb0201cf4843 -->

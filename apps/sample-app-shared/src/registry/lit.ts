@@ -1,5 +1,4 @@
 /** Stand-in for `lit-ui-router` typing `uiSref` itself; drops with that change. */
-/* oxlint-disable typescript/no-redundant-type-constituents -- StateName is `string` until an app registers */
 import {
   uiSref as untypedUiSref,
   type UiSrefTransitionOptions,

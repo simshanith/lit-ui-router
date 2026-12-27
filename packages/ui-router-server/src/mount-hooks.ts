@@ -197,8 +197,7 @@ export interface SimulateStateService {
 /**
  * The router a 'simulate' mount's {@link index!MountConfig.setup | setup}
  * receives: hook registration and redirect targets, and nothing else.
- * `@uirouter/core`'s `UIRouter` satisfies it today, and a lighter runtime
- * must satisfy it to stand behind 'simulate'.
+ * `@uirouter/core`'s `UIRouter` and `ui-router-runtime`'s both satisfy it.
  */
 export interface SimulateRouter {
   /** Hook registration. */

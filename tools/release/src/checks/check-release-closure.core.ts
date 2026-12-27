@@ -1,6 +1,7 @@
 // Pure logic for check-release-closure.ts, which owns the IO.
 
 import * as v from 'valibot';
+import { parse } from 'yaml';
 
 /** Members a release lane needs installed, and which lane needs them. */
 export type ClosureRule = {
@@ -51,6 +52,30 @@ export function formatMissing(
   missing: readonly string[],
 ): string {
   return `${rule.need} outside RELEASE_CLOSURE: ${missing.join(', ')}: ${rule.why}`;
+}
+
+/** As much of a workflow as this check reads. */
+type Workflow = { jobs?: Record<string, { steps?: { run?: string }[] }> };
+
+const RELEASE_INSTALL = /\bmise run setup --release\b/u;
+
+const MEMBER_TASK = /\bmise run ["']?\/\/(?<dir>[^:\s"']+):/gu;
+
+/** Directories of the `mise run //<dir>:<task>` steps in jobs that install with `setup --release`, sorted. */
+export function releaseInstallTaskDirs(workflow: string): string[] {
+  // SAFETY: actionlint holds workflows to the Actions schema, which Workflow subsets
+  const { jobs = {} } = parse(workflow) as Workflow;
+
+  const dirs = Object.values(jobs)
+    .map(({ steps = [] }) => steps.map(({ run = '' }) => run).join('\n'))
+    .filter((script) => RELEASE_INSTALL.test(script))
+    .flatMap((script) =>
+      [...script.matchAll(MEMBER_TASK)].flatMap(
+        ({ groups }) => groups?.dir ?? [],
+      ),
+    );
+
+  return [...new Set(dirs)].sort();
 }
 
 /** Dependency fields pnpm links a workspace member through. */

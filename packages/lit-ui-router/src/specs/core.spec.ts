@@ -1,7 +1,12 @@
 import { describe, it, expect, beforeEach } from 'vitest';
 import { html, LitElement } from 'lit';
 import { customElement } from 'lit/decorators.js';
-import { StateObject, PathNode } from '@uirouter/core';
+import {
+  StateObject,
+  PathNode,
+  ResolveContext,
+  UIRouter,
+} from '@uirouter/core';
 
 import { UIRouterLit, LitViewConfig, isRoutedLitElement } from '../core.js';
 import { isLitViewDeclarationTemplate } from '../view-builder.js';
@@ -75,6 +80,49 @@ describe('UIRouterLit', () => {
 
     it('should have urlService available', () => {
       expect(router.urlService).toBeDefined();
+    });
+  });
+
+  describe('its resolve context builder', () => {
+    const build = (router: UIRouterLit) =>
+      // SAFETY: the untyped builder resolveContextOf reads off a router
+      (router as { _resolveContext?: (path: PathNode[]) => ResolveContext })
+        ._resolveContext;
+
+    const pathOf = (router: UIRouterLit) => [
+      new PathNode(router.stateRegistry.root()),
+    ];
+
+    it("adds no key to the router's own", () => {
+      expect(Object.keys(new UIRouterLit())).toEqual([
+        ...Object.keys(new UIRouter()),
+        'started',
+      ]);
+
+      const enumerated: string[] = [];
+
+      for (const key in new UIRouterLit()) enumerated.push(key);
+
+      expect(enumerated).not.toContain('_resolveContext');
+    });
+
+    it('is there on a subclass, and after dispose()', () => {
+      class AppRouter extends UIRouterLit {
+        extra = 1;
+      }
+
+      const router = new AppRouter();
+
+      expect(Object.keys(router)).toEqual([
+        ...Object.keys(new UIRouterLit()),
+        'extra',
+      ]);
+      expect(build(router)?.(pathOf(router))).toBeInstanceOf(ResolveContext);
+
+      const path = pathOf(router);
+      router.dispose();
+
+      expect(build(router)?.(path)).toBeInstanceOf(ResolveContext);
     });
   });
 

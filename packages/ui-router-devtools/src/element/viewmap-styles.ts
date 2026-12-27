@@ -45,10 +45,6 @@ export const viewMapStyles: CSSResult = css`
     flex: 0 1 auto;
   }
 
-  .vm-fill {
-    color: var(--uird-line, var(--uird-muted));
-  }
-
   .vm-boxes .head > .tag {
     margin-inline-start: 0;
   }
@@ -174,6 +170,10 @@ export const viewMapStyles: CSSResult = css`
     flex: none;
   }
 
+  .vp-chip > .glyph {
+    align-self: center;
+  }
+
   /* Names and the count are read left to right in either direction, so a leading $ or + stays at the start. */
   :is(.vp-chip, .vp-of) > .name,
   .vp-of,
@@ -205,7 +205,7 @@ export const viewMapStyles: CSSResult = css`
   }
 
   /* In the dock the path is one row; a path longer than the room scrolls, and a focused item scrolls into view. */
-  @media (width > 880px) {
+  @container uird (width >= 640px) and (height >= 240px) {
     .vp {
       flex-direction: row;
       align-items: center;
@@ -261,7 +261,7 @@ export const viewMapStyles: CSSResult = css`
     }
   }
 
-  @media (width > 880px) {
+  @container uird (width >= 640px) and (height >= 240px) {
     .panel[data-view='map']:not([data-max])[data-inspect='view']
       .inspector-pane {
       display: grid;

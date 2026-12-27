@@ -70,6 +70,9 @@ const combined = (file: string, stem: string): string => {
   return entry;
 };
 
+// The router and the strategy together, in KiB; most of the bytes are ui-router-runtime's, so its growth needs room here.
+const SIMULATE_ROUTER_CEILING = { min: 63.5, gzip: 23.25 };
+
 const gzipBytes = (code: string): number => gzipSync(code).byteLength;
 
 for (const bundler of bundlers) {
@@ -122,6 +125,41 @@ for (const bundler of bundlers) {
       assert.deepEqual(loop, [], 'ssr pulled in the prerender loop');
     });
 
+    // With nothing external, an import of either router would bundle it.
+    for (const label of ['ssr', 'ssr/client']) {
+      for (const build of ['production', 'development']) {
+        it(`bundles ${label} (${build}) without a router`, async () => {
+          const entry = entries.find((candidate) => candidate.label === label);
+          assert.ok(entry, `expected an ${label} export`);
+
+          const file =
+            build === 'production'
+              ? entry.file
+              : path.join(
+                  path.dirname(entry.file),
+                  'development',
+                  basename(entry.file),
+                );
+
+          const { chunks, inputs } = await bundleEntry(file, bundler, {
+            annotations: false,
+            define: DEVELOPMENT_DEFINE,
+          });
+
+          assert.ok(inputs.some((input) => input.endsWith('state-params.js')));
+          assert.deepEqual(
+            inputs.filter((input) =>
+              /@uirouter[/\\]core|ui-router-runtime/.test(input),
+            ),
+            [],
+          );
+
+          for (const { code } of chunks)
+            assert.doesNotMatch(code, /@uirouter\/core/);
+        });
+      }
+    }
+
     it('keeps URLPattern code out of the entries that take a string table', async () => {
       for (const label of [
         'index',
@@ -132,6 +170,7 @@ for (const bundler of bundlers) {
         'hono',
         'url-matcher',
         'strategies/simulate',
+        'strategies/simulate-router',
       ]) {
         const entry = entries.find((candidate) => candidate.label === label);
         assert.ok(entry, `expected a ${label} export`);
@@ -270,6 +309,48 @@ for (const bundler of bundlers) {
         });
       }
     }
+
+    // The factory an app writes, with every plugin a mount can use.
+    it('bundles the runtime simulate strategy with its router, without @uirouter/core, under its ceiling', async (t) => {
+      const entry = entries.find(
+        (candidate) => candidate.label === 'strategies/simulate-router',
+      );
+
+      assert.ok(entry, 'expected a strategies/simulate-router export');
+
+      // Beside this file, so ui-router-runtime resolves.
+      const app = fileURLToPath(
+        new URL('fixtures/simulate-router-app.ts', import.meta.url),
+      );
+
+      const probe = path.join(probeDir, `simulate-router-${bundler}.ts`);
+
+      writeFileSync(
+        probe,
+        [
+          `import { createSimulateStrategy } from ${JSON.stringify(entry.file)};`,
+          `import { createRouter } from ${JSON.stringify(app)};`,
+          'export const simulateStrategy = createSimulateStrategy(createRouter);',
+        ].join('\n'),
+      );
+
+      const { entry: chunk, inputs } = await bundleEntry(probe, bundler, {
+        minify: true,
+      });
+
+      assert.deepEqual(
+        inputs.filter((input) => input.includes('@uirouter/core')),
+        [],
+      );
+
+      const min = chunk.bytes / 1024;
+      const gzip = gzipBytes(chunk.code) / 1024;
+      t.diagnostic(
+        `simulate-router with its router: ${min.toFixed(2)} KiB minified, ${gzip.toFixed(2)} KiB gzip`,
+      );
+      assert.ok(min <= SIMULATE_ROUTER_CEILING.min, `${min} KiB minified`);
+      assert.ok(gzip <= SIMULATE_ROUTER_CEILING.gzip, `${gzip} KiB gzip`);
+    });
 
     it('reports the remaining entry sizes (visibility, not a gate)', async (t) => {
       for (const { label, file } of reported) {

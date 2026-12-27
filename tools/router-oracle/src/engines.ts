@@ -222,8 +222,8 @@ export interface EngineRouter {
  * `pipeline` the async transition pipeline `pipeline()` exposes, without
  * views, resolves or url sync;
  * `transitions` the `StateService` and `TransitionService`, `href` url
- * building, `urlRules` url sync and matching. `urlListen` and
- * `urlRuleFunctions` are Milestone 2.
+ * building, `urlRules` url sync and matching, `urlListen` syncing each url
+ * change through `listen()`, and `urlRuleFunctions` function url rule handlers.
  */
 export const CAPABILITIES = [
   'stateTree',

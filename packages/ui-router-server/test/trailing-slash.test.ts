@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import { servicesPlugin, UIRouter } from '@uirouter/core';
+import type { UIRouter } from '@uirouter/core';
 
 import { mergeSearch, routeTrie } from '../src/index.ts';
 import type { MountConfig, RouteDeclaration } from '../src/index.ts';
@@ -12,6 +12,7 @@ import { onceSettled } from '../src/headless.ts';
 import { respell } from '../src/trailing-slash.ts';
 import { applyUrlConfig } from '../src/url-config.ts';
 import type { RouterUrlConfig } from '../src/url-config.ts';
+import { createRouter } from './router-kind.ts';
 import { createServerRouter } from './server-router.ts';
 
 const TIERS = ['matcher', 'trie', 'simulate'] as const;
@@ -171,7 +172,7 @@ describe('trailingSlash configuration', () => {
         /trailingSlash needs strict: false/,
       );
       assert.throws(
-        () => applyUrlConfig(new UIRouter(), config),
+        () => applyUrlConfig(createRouter(), config),
         /trailingSlash needs strict: false/,
       );
     }
@@ -192,8 +193,7 @@ describe('trailingSlash configuration', () => {
 });
 
 const clientRouter = (config: RouterUrlConfig, url?: string): UIRouter => {
-  const router = new UIRouter();
-  router.plugin(servicesPlugin);
+  const router = createRouter();
   installServerLocation(router, { url, baseHref: '/app/', urlConfig: config });
   router.stateService.defaultErrorHandler(() => {});
 
@@ -294,8 +294,7 @@ describe('trailingSlash under a search-param ancestor', () => {
   }
 
   it('formats the client href with the slash before the query', () => {
-    const client = new UIRouter();
-    client.plugin(servicesPlugin);
+    const client = createRouter();
     installServerLocation(client, {
       baseHref: '/app/',
       urlConfig: pagesSlashed,

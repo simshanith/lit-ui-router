@@ -1,8 +1,8 @@
 /**
  * Core's state `Param`s for the modular runtime (#2636): the params a state
  * owns, their values, defaults and equality, which transitions compare to
- * build tree changes. Headless states build config params only; a url plugin
- * installs url compilation to add path and search params.
+ * build tree changes. Headless states build config params only;
+ * `urlRulesPlugin` installs url compilation to add path and search params.
  *
  * @internal
  * @module
@@ -27,6 +27,9 @@ import type {
   RawParamDeclaration as ParamDeclaration,
 } from '@repo/router-url/compiled-param';
 
+// Core's full message, except in dist/ (production), which throws a short code: see the README's error codes.
+const DEV = import.meta.env?.DEV !== false;
+
 export { isString, unwrapShorthand };
 
 export type { ParamDeclaration };
@@ -39,6 +42,8 @@ export interface StateParamType extends ParamType {
   readonly inherit?: boolean;
   readonly dynamic?: boolean;
 }
+
+const { hasOwn } = Object;
 
 const identity = (value: unknown): unknown => value;
 
@@ -53,13 +58,11 @@ const equalKeys = (left: object, right: object): boolean => {
   const two = right as Record<string, unknown>;
   const keys = new Set<string>();
 
-  // oxlint-disable-next-line guard-for-in -- core compares inherited enumerable keys too
   for (const key in one) {
     if (!deepEquals(one[key], two[key])) return false;
     keys.add(key);
   }
 
-  // oxlint-disable-next-line guard-for-in -- as above
   for (const key in two) if (!keys.has(key)) return false;
 
   return true;
@@ -140,8 +143,8 @@ export const extraTypes: Readonly<
 };
 
 const lookupHeadlessType = (name: string): StateParamType | undefined =>
-  Object.hasOwn(extraTypes, name)
-    ? // SAFETY: Object.hasOwn narrowed name to an own key of extraTypes.
+  hasOwn(extraTypes, name)
+    ? // SAFETY: hasOwn narrowed name to an own key of extraTypes.
       extraTypes[name as keyof typeof extraTypes]
     : undefined;
 
@@ -167,6 +170,8 @@ export class Param {
   readonly dynamic: boolean;
   /** Whether a relative transition inherits the current value. */
   readonly inherit: boolean;
+  /** The url squash policy: false, true, or the placeholder string. */
+  readonly squash: boolean | string;
   readonly #compiled: CompiledParam;
 
   constructor(
@@ -180,9 +185,10 @@ export class Param {
     this.type = compiled.type;
     this.location = location;
     this.isOptional = compiled.isOptional;
+    this.squash = compiled.squash;
 
     // The declaration's own key, even undefined, replaces the owner's default.
-    const dynamic = Object.hasOwn(declaration, 'dynamic')
+    const dynamic = hasOwn(declaration, 'dynamic')
       ? declaration.dynamic
       : owner.dynamic ||
         (owner.reloadOnSearch === false && location === 'search') ||
@@ -251,20 +257,7 @@ export class Param {
   isSearch(): boolean {
     return this.location === 'search';
   }
-
-  /** Core's debug string for the param. */
-  toString(): string {
-    // Core wraps a search param's type in an array type, which has no toString of its own.
-    const type = this.isSearch()
-      ? '[object Object]'
-      : `{ParamType:${this.type.name}}`;
-
-    return `{Param:${this.id} ${type} squash: '${String(this.#compiled.squash)}' optional: ${String(this.isOptional)}}`;
-  }
 }
-
-const unsupported = (id: string, what: string) =>
-  new Error(`${what} are not supported by the runtime (param '${id}')`);
 
 /** @internal A config param, typed `any` unless declared: core's DefType.CONFIG. */
 export const configParam = (
@@ -273,25 +266,34 @@ export const configParam = (
   id: string,
   config: ParamDeclaration,
 ): CompiledParam => {
-  const array = config.array ?? id.endsWith('[]');
-
-  if (array) throw unsupported(id, 'Array parameters');
-
-  if (config.replace !== undefined) throw unsupported(id, "'replace' configs");
+  if (config.replace !== undefined)
+    throw new Error(
+      DEV
+        ? `'replace' configs are not supported by the runtime (param '${id}')`
+        : `UIR19 ${id}`,
+    );
 
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core injects a function default; the runtime has no injector
   if (typeof config.value === 'function')
-    throw unsupported(id, 'Function (injected) defaults');
+    throw new Error(
+      DEV
+        ? `Function (injected) defaults are not supported by the runtime (param '${id}')`
+        : `UIR20 ${id}`,
+    );
 
   const { type: declared = 'any' } = config;
-  let type: StateParamType | undefined;
 
-  if (isString(declared)) {
-    type = lookupType(declared);
+  const type: StateParamType | undefined = isString(declared)
+    ? lookupType(declared)
+    : declared;
 
-    if (!type) throw new Error(`Unknown type '${declared}' for '${id}'`);
-  } else {
-    type = declared;
+  if (!type) {
+    // SAFETY: only a name can lack a type.
+    const name = declared as string;
+
+    throw new Error(
+      DEV ? `Unknown type '${name}' for '${id}'` : `UIR21 ${name} ${id}`,
+    );
   }
 
   const isOptional = config.value !== undefined;
@@ -320,6 +322,14 @@ export const buildConfigParams = (state: StateObject): void => {
   state.params = Object.fromEntries(
     Object.entries(declaredParamsOf(state)).map(([id, raw]) => {
       const config = unwrapShorthand(raw);
+
+      // As core's getArrayMode: an own `array` key, even undefined, outranks the `[]` suffix.
+      if (hasOwn(config, 'array') ? config.array : id.endsWith('[]'))
+        throw new Error(
+          DEV
+            ? `Array parameters need the url rules plugin (param '${id}')`
+            : `UIR18 ${id}`,
+        );
 
       return [
         id,
@@ -363,22 +373,50 @@ const urlParameter = (
     (param) => param.id === id && param.location !== 'config',
   );
 
-  if (own || !inherit || !state.parent || state.self.url?.startsWith('^'))
+  const { url } = state.self;
+
+  // A url that is a matcher appends to its parent's, as a string without `^`.
+  if (
+    own ||
+    !inherit ||
+    !state.parent ||
+    (isString(url) && url.startsWith('^'))
+  )
     return own;
 
   return urlParameter(state.parent.navigable ?? state.path[0], id, inherit);
 };
 
 /**
+ * Core's `StateObject.parameters()`: the state's own params, after its
+ * ancestors' unless `inherit` is false; with `matchingKeys`, only params whose
+ * id is a key on it. `ui-router-runtime/compat` puts the method back on `StateObject`.
+ */
+export const stateParameters = (
+  state: StateObject,
+  opts: { inherit?: boolean; matchingKeys?: object | null } = {},
+): Param[] => {
+  // As core's defaults(): an own `inherit: undefined` key overrides the default.
+  const inherit = 'inherit' in opts ? opts.inherit : true;
+  const { matchingKeys } = opts;
+  const params = parametersOf(state, { inherit: Boolean(inherit) });
+
+  return matchingKeys
+    ? params.filter(({ id }) => hasOwn(matchingKeys, id))
+    : [...params];
+};
+
+/**
  * Core's `StateObject.parameter()`: param `id` from the state's url (its
  * ancestors' url params included), then its own params, then, with
- * `inherit`, its parent's `parameter(id)`.
+ * `inherit`, its parent's. `ui-router-runtime/compat` puts the method back
+ * on `StateObject`.
  */
-export const parameterOf = (
+export const stateParameter = (
   state: StateObject,
   id: string,
   opts: { inherit?: boolean } = {},
 ): Param | undefined =>
   urlParameter(state, id, opts.inherit !== false) ??
   parametersOf(state, { inherit: false }).find((param) => param.id === id) ??
-  (opts.inherit ? state.parent?.parameter(id) : undefined);
+  (opts.inherit && state.parent ? stateParameter(state.parent, id) : undefined);

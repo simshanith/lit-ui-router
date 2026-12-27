@@ -108,7 +108,7 @@ That resolve-without-`node_modules` constraint is lint-enforced, not just docume
 builtins plus an explicit list of relative paths. Bare specifiers are refused because nothing
 resolves them at that point, and same-package siblings are refused because the rule is
 per-file and cannot see what a sibling imports — `workers-builds-triggers.core.ts` pulls
-`valibot` and `jsonc-parser`. Adding a relative import means adding it to that list, and it
+`valibot`. Adding a relative import means adding it to that list, and it
 has to be a file whose own imports are node builtins all the way down — which for
 `@tools/bootstrap` is its package's own structural guarantee rather than a case-by-case read.
 
@@ -235,21 +235,29 @@ it.
 
 ### Frozen 1.x docs at `/v1/`
 
-The 1.x docs are their own Worker, `lit-ui-router-docs-v1`, configured in
-[`www/v1.versions.lit-ui-router.dev`](v1.versions.lit-ui-router.dev/README.md). It has static
-assets and no script: the snapshot sits under `v1/` in its assets, so it answers `/v1/...` paths
-itself, with the docs site's `auto-trailing-slash` HTML handling and its own `/v1/404.html` for a
-miss. Its `_redirects` sends `/v1/<mount>` and `/v1/<mount>/*` to the unversioned mount for every
-worker row in `catalog/surfaces.ts` but its own, since the VitePress client renders some nav links
-with the `/v1/` base, such as the mobile menu. Its `_headers` is the main site's, moved under
-`/v1/`.
+The docs lines live in one R2 bucket, `lit-ui-router-docs-snapshots`, which the docs worker binds as
+`DOCS_SNAPSHOTS` and serves itself (`worker/snapshot.ts`). The bucket mirrors the URL space: an
+object's key is its URL path without the leading slash, so `/v1/guides/` is `v1/guides/index.html`.
+A line's keys sit under the paths it owns: a site-wide version such as `v1` under `v1/`, and a
+package line (none is baked yet) at `packages/<pkg>/vN.html` and under `reference/<pkg>/vN/`. A
+publish also writes `_manifests/<line>.json`, the record of the upload, outside every line so the
+worker never serves it.
 
-The docs worker lists `/v1` and `/v1/*` in `run_worker_first` and hands those requests unchanged to
-the `DOCS_V1` service binding (`worker/snapshot.ts`). A service binding reaches the bound Worker's
-production deployment, so the docs worker's branch versions serve `/v1/` too. Without the binding,
-or when the snapshot Worker fails, `/v1/*` answers a plain 503. The snapshot Worker has no route,
-custom domain, `workers.dev` URL or Workers Builds trigger, and no deploy of the docs site touches
-it; the docs build and its tests run without the snapshot.
+Which paths are lines comes from `public/versions.json`, bundled into the worker: each of
+`others` owns its `path`, and each package line its page and reference. Every root must also be in
+`run_worker_first`, bare and with `/*`, or the assets binding answers before the worker; a test
+fails until it is. The route answers the way the assets binding answered for the snapshot:
+`auto-trailing-slash` HTML handling (`307` to the canonical URL, query kept), the nearest
+`404.html` up to the line's root at status 404, content types by extension, the object's ETag
+with a `304` on a match, and `public, max-age=0, must-revalidate` except a line's hashed
+`assets/`, which are immutable. Every response carries the cross-origin isolation headers that
+`public/_headers` sets on the main site (`ISOLATION_HEADERS` in `catalog/security-headers.ts`),
+which the WebContainer embeds need. A site-wide line also gets the main site's `Link` header moved
+under its base and a `301` from `/v1/<mount>` to the unversioned mount for every worker row in
+`catalog/surfaces.ts`, since the VitePress client renders some nav links with the `/v1/` base,
+such as the mobile menu. A missing binding or a failed read answers a plain 503, never a main-site
+page. Branch previews bind the same bucket, so they serve `/v1/` too; no deploy of the docs site
+writes to it, and the docs build and its tests run without it.
 
 The repo keeps a manifest instead of the files:
 [`catalog/snapshots/v1.json`](lit-ui-router.dev/catalog/snapshots/v1.json) records the tag, the file
@@ -270,30 +278,52 @@ reactivity hubs and the package and reference indexes, the site page and the rel
 was baked after it, as far as its own menu reads the manifest: the published `/v1/` snapshot
 predates package lines and lists the site-wide versions only, until it is rebuilt.
 
-The version menu is off by default. `WWW_VERSION_MENU=1` in the build's environment appends it to
-the top nav (`.vitepress/version-menu.ts`); the site's `build` and `docs` tasks declare the variable
-in `turbo.json`, and `docs:snapshot` passes it to the snapshot's build. The version banner is not
-behind the switch: it renders only on a build that is not the current version, where it names the
-version and links the same page in the current docs.
+A build that is not the current version, such as the `/v1/` snapshot, shows the version banner and
+has the version menu in its top nav. The banner names the version and links the same page in the
+current docs. Both follow one test, `bannerKind` in `.vitepress/versions.ts`: the build's base,
+looked up in the version manifest. The banner reads the live manifest once the page has loaded; the
+nav entry is fixed at build time, from the manifest bundled into the build. A Vite plugin sets the
+top nav (`versionMenuPlugin` in `.vitepress/version-menu.ts`) and not `config.ts`, because `--base`
+reaches the build only after that file is read.
 
-To produce, deploy or replace the snapshot (mise and git required; `cf` logged in to the account):
+On the current version the menu is off by default, and `WWW_VERSION_MENU=1` in the build's
+environment appends it to the top nav; the site's `build` and `docs` tasks declare the variable in
+`turbo.json`. The switch governs the current version only: a snapshot's build has the menu whether
+the variable is unset, `0` or `1`. Any other value fails either build.
+
+To produce, publish or replace the snapshot (mise and git required; `cf` logged in to the account):
 
 1. Build this checkout's site: `mise exec -- turbo run build --filter=@www/lit-ui-router.dev`.
 2. `pnpm run docs:snapshot` in the site package
    ([`scripts/docs-snapshot.ts`](lit-ui-router.dev/scripts/docs-snapshot.ts)). It checks out the tag
    named as the version's `tag` in `public/versions.json` in a throwaway worktree,
    copies in this checkout's version banner and menu, runs `mise run setup` and the site's turbo
-   build there, then rebuilds the site with `vitepress build --base /v1/` into
+   build there, then rebuilds the site with `vitepress build --base /v1/`, with the version menu on
+   and without the main build's check that its indexes list no `/v1/` URL, into
    `www/v1.versions.lit-ui-router.dev/dist/v1/` (gitignored). It removes what the main site serves
    (`_headers`, `_redirects`, the sitemaps, `robots.txt`, `versions.json`, the sample-app shells and
    bundles, the release-page script and stylesheet), points links into the worker's mounts at the
    unversioned paths, moves the embedded examples under `/v1/examples/`, and rewrites `llms.txt` and
    `llms-full.txt` to list the `/v1/` pages. Last, it gives every page a canonical link to the same
    path in step 1's build, else where `catalog/redirects.ts` sends it, else the home page, and
-   writes `_redirects` and `_headers`. `--bake-only` redoes only that last step.
+   writes `_redirects` and `_headers`, which only the retiring assets-only Worker reads.
+   `--bake-only` redoes only that last step.
 3. `pnpm run docs:snapshot:publish -- --dry-run`, then without `--dry-run`
    ([`scripts/docs-snapshot-publish.ts`](lit-ui-router.dev/scripts/docs-snapshot-publish.ts)). It
-   runs `cf deploy` in the Worker's package and writes the manifest; commit it.
+   uploads the line's files to the bucket with `cf r2 objects put`, then the upload record, and
+   writes the manifest; commit it. It is safe to rerun: when the digest equals the committed
+   manifest's and the bucket's record matches, it uploads nothing, and otherwise it uploads only
+   the files whose MD5 differs from the bucket's ETag. Objects the new build lacks stay in the
+   bucket. It spaces its requests under the API's limit of 1200 per five minutes and backs off on
+   a 429, so a first upload of `/v1/` takes about ten minutes.
+
+`PACKAGE_SOURCES` in the script names the packages whose page and API reference come from another
+tag. A package belongs there when the version's tag documents it at an API that the version's line
+doesn't take: `lit-ui-router-mobx` 1.x peers on `ui-router-mobx` 0.3, and the `/v1/` tag documents
+0.5. List it with every package whose reference re-exports it. Its tag is the newest release tag
+before the commit that changed the API, the first line of
+`git tag --merged <commit>^ --sort=-creatordate`. The script generates those references in a second
+throwaway worktree and copies them in, with the pages, before the `--base` build.
 
 The snapshot is refreshed by hand, once per release round and not per release: when the last
 package of a round has published, set the version's `tag` in `public/versions.json` to that release's tag and run the three steps
@@ -515,6 +545,30 @@ emits that script from
 [`worker/releases/release-diff.ts`](lit-ui-router.dev/worker/releases/release-diff.ts)
 in a Vite build of its own (`.vitepress/vite.config.ts`).
 
+A version page, `/releases/<pkg>/<version>/`, also answers
+`Accept: application/json`, with the `VersionDocument` of
+[`tools/release-ledger/src/version-document.ts`](../tools/release-ledger/src/version-document.ts)
+as `application/hal+json`. A request that prefers JSON gets every 400, 404 and
+503 under both mounts as
+[problem details](https://www.rfc-editor.org/rfc/rfc9457), and a 500 problem for
+a row its mapper can't read. A problem's `title` is the status phrase, and its
+`detail` says what the mount knows beyond that. In the document, `conflicts`
+names each region by its own group (`tag`, `npm`, `github`), and `npm.distTags`
+is `null` when the dist-tags could not be read, `[]` when none points at the
+version. The state names its
+mapper under `representations` in `worker/releases/states.ts`,
+[`worker/releases/serve.ts`](lit-ui-router.dev/worker/releases/serve.ts)
+chooses between it and the page once the transition settles, and
+[`worker/releases/accept.ts`](lit-ui-router.dev/worker/releases/accept.ts)
+reads the header. Pages and errors send `Vary: Accept`, and neither a page nor
+its JSON enters the Cache API, which keys on the url alone.
+
+The header is read as [`negotiator`](https://github.com/jshttp/negotiator)
+reads it, which a test holds the matcher to. Two of its answers may surprise:
+`Accept: application/json;charset=utf-8` gets the page, because a range with a
+parameter matches only a type that carries it, and `Accept: text/html;q=0.9, */*`
+gets JSON, because `*/*` gives JSON the higher quality.
+
 The browser never fetches a tarball. The script reads the page's data routes,
 `<layout>/index.json`, `<layout>/files/<preset>` and `<layout>/patch`, which the
 worker answers only for a pair the ledger validates and the layout this build
@@ -537,24 +591,36 @@ pnpm --filter @www/lit-ui-router.dev wrangler:dev -c wrangler.jsonc -c worker/te
 
 See Cloudflare Workers Testing Docs: [Local Development](https://developers.cloudflare.com/workers/testing/local-development/)
 
-## [Cloudflare Pages](https://developers.cloudflare.com/pages/): The Altitude Atlas
+## [Cloudflare Workers](https://developers.cloudflare.com/workers/): The Altitude Atlas
 
 [![Build and Test - Altitude Atlas](https://img.shields.io/github/check-runs/simshanith/lit-ui-router/www%2Fatlas?nameFilter=build_and_test%20%28branch%29%20%2F%20run&label=Build%20and%20Test%20-%20Altitude%20Atlas)](https://github.com/simshanith/lit-ui-router/actions/workflows/build-test-branch.yml?query=branch%3Awww%2Fatlas)
 [![E2E - Altitude Atlas](https://img.shields.io/github/check-runs/simshanith/lit-ui-router/www%2Fatlas?nameFilter=build_and_test%20%28branch%29%20%2F%20e2e%20result&label=E2E%20-%20Altitude%20Atlas)](https://github.com/simshanith/lit-ui-router/actions/workflows/build-test-branch.yml?query=branch%3Awww%2Fatlas)
 [![Website](https://img.shields.io/website?url=https%3A%2F%2Fatlas.lit-ui-router.dev)](https://atlas.lit-ui-router.dev)
-[![Deploy - Altitude Atlas](https://img.shields.io/github/check-runs/simshanith/lit-ui-router/www%2Fatlas?nameFilter=pages-deploy%20%28altitude-atlas%29&label=Deploy%20-%20Altitude%20Atlas)](https://github.com/simshanith/lit-ui-router/actions/workflows/release-signals.yml)
+[![Deploy - Altitude Atlas](https://img.shields.io/github/check-runs/simshanith/lit-ui-router/www%2Fatlas?nameFilter=worker-deploy%20%28altitude-atlas%29&label=Deploy%20-%20Altitude%20Atlas)](https://github.com/simshanith/lit-ui-router/actions/workflows/release-signals.yml)
 
 The Altitude Atlas is a drawing set of this repository and a consumer app served by
 `lit-ui-router-ssr`. It lives in `www/atlas.lit-ui-router.dev/` on the `www/atlas` branch and
 never on `main`: `main` merges into `www/atlas`, nothing merges back, and the app pins the
 published packages it draws, so every sheet measures a release. The tree's own README holds
-the build and deploy recipe.
+the build recipe.
 
 - **Branch.** `www/atlas` runs the same [`build-test-branch.yml`](../.github/workflows/build-test-branch.yml)
   lane every branch gets, with the atlas tree inside the graph, so the root lint lanes cover
   the app too. It has no PR lane: the branch takes direct pushes.
-- **Site.** [atlas.lit-ui-router.dev](https://atlas.lit-ui-router.dev) is the Cloudflare Pages
-  project `altitude-atlas`, production branch `www/atlas`. A deploy is a `wrangler pages deploy`
-  direct upload from a checkout of the branch, so no build check reports it. The deploy badge is
-  the `pages-deploy (altitude-atlas)` check run that [`release-signals.yml`](../.github/workflows/release-signals.yml)
-  posts on the branch head: it compares the latest production deployment's commit with that head.
+- **Site.** [atlas.lit-ui-router.dev](https://atlas.lit-ui-router.dev) is the Worker
+  `altitude-atlas`, a Worker with static assets described by the tree's
+  [`worker/wrangler.jsonc`](https://github.com/simshanith/lit-ui-router/blob/www/atlas/www/atlas.lit-ui-router.dev/worker/wrangler.jsonc). A
+  push deploys nothing: a deploy is run by hand from a checkout of the branch, through the steps
+  of [`generator/ship.mjs`](https://github.com/simshanith/lit-ui-router/blob/www/atlas/www/atlas.lit-ui-router.dev/generator/ship.mjs), and its `verify` step checks the live
+  site. [`docs/SHIPPING.md`](https://github.com/simshanith/lit-ui-router/blob/www/atlas/www/atlas.lit-ui-router.dev/docs/SHIPPING.md) on the branch holds the order.
+- **Deploy signal.** The deploy badge is the `worker-deploy (altitude-atlas)` check run that
+  [`release-signals.yml`](../.github/workflows/release-signals.yml) posts on the branch head. The
+  deploy records the first eight characters of the commit it ships as the deployment message, and
+  the check compares the message of the Worker's active deployment with the head: green when the
+  head starts with it, orange (`action_required`) when it names another commit or none, or when the deployment splits
+  traffic across versions, gray
+  (`neutral`) when the check could not run. It reads with the
+  [same two secrets](#cd-pipeline-verification-signal) as the trigger check, through the token's
+  **Workers Scripts: Read**.
+- **Observability.** The Worker's config carries the `observability` block the Workers on
+  `main` have ([OBSERVABILITY.md](./OBSERVABILITY.md)).

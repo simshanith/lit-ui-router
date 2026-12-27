@@ -5,6 +5,7 @@
 //
 // Usage: enqueue.ts (--all | <name>@<version>...) --actor <label> [--dry-run]
 import { readFileSync } from 'node:fs';
+import { fileURLToPath } from 'node:url';
 import { parseArgs } from 'node:util';
 
 import {
@@ -12,9 +13,9 @@ import {
   listQueues,
 } from '@distilled.cloud/cloudflare/queues';
 import { type CloudflareApi, callResult } from '@tools/cloudflare-api/call.ts';
+import { parseJsonc } from '@tools/shared/jsonc.ts';
 import { Effect, Schema, Stream } from 'effect';
 import { FetchHttpClient } from 'effect/http';
-import { parse } from 'jsonc-parser';
 
 import { Claim } from './claim.ts';
 import { CLAIMS_QUEUE } from './consume.ts';
@@ -193,14 +194,13 @@ const WranglerVars = Schema.Struct({
 });
 
 /** The repository the worker is pinned to, from wrangler.jsonc. */
-const deployedRepository = (): string =>
-  Schema.decodeUnknownSync(WranglerVars)(
-    parse(
-      readFileSync(new URL('../wrangler.jsonc', import.meta.url), 'utf8'),
-      [],
-      { allowTrailingComma: true },
-    ),
+const deployedRepository = (): string => {
+  const path = fileURLToPath(new URL('../wrangler.jsonc', import.meta.url));
+
+  return Schema.decodeUnknownSync(WranglerVars)(
+    parseJsonc(readFileSync(path, 'utf8'), path),
   ).vars.OIDC_REPOSITORY;
+};
 
 const fail = (error: string): void => {
   console.error(`enqueue: ${error}`);

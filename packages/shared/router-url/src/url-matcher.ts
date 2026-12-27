@@ -35,7 +35,12 @@ import {
   paramValidates,
   paramValue,
 } from './compiled-param.ts';
-import type { CompiledParam, ParamType, Replace } from './compiled-param.ts';
+import type {
+  CompiledParam,
+  ParamType,
+  Replace,
+  SplitParam,
+} from './compiled-param.ts';
 import {
   builtinTypes,
   compileParam,
@@ -55,6 +60,10 @@ import type {
   UrlMatcherCompileOptions,
   UrlMatcherCompilerConfig,
 } from './url-format.ts';
+
+// Full messages, except in ui-router-runtime's production emit (oxc-emit --error-codes), which throws short codes its README lists.
+// shared-source-allow -- a build-time constant: oxc-emit folds it in each consumer's emit, and nothing writes it
+const MESSAGES = !import.meta.env?.ERROR_CODES;
 
 export {
   compileParam,
@@ -255,7 +264,11 @@ export function exec(
 
   // A custom inline regexp with its own capture group would misalign values.
   if (match.length - 1 !== matcher.pathParams.length)
-    throw new Error(`Unbalanced capture group in route '${matcher.pattern}'`);
+    throw new Error(
+      MESSAGES
+        ? `Unbalanced capture group in route '${matcher.pattern}'`
+        : 'UIR40',
+    );
 
   return decodeCaptures(matcher, match.slice(1), search, hash);
 }
@@ -263,7 +276,7 @@ export function exec(
 // Core's _getDecodedParamValue: replaced, percent-decoded per element, typed, then defaulted.
 const decodeValue = (
   decodeParams: boolean,
-  param: CompiledParam,
+  param: SplitParam,
   input: unknown,
 ): unknown => {
   let value = input;
@@ -272,8 +285,12 @@ const decodeValue = (
     if (from === value) value = to;
   }
 
+  if (value && param.split)
+    // SAFETY: only a path param has `split`, and its value is captured text.
+    value = param.split(value as string);
+
   if (value !== undefined) {
-    // SAFETY: as core, a defined value is the url's string, or an array of them for a repeated key.
+    // SAFETY: as core, a defined value is the url's string, or an array of them for a repeated key or a split path value.
     const decode = (each: unknown) => decodeURIComponent(each as string);
 
     if (decodeParams && !param.type.raw)
@@ -356,7 +373,9 @@ export function resolveCompilerConfig(
   for (const [name, type] of Object.entries(config.types ?? {})) {
     if (type.name !== name)
       throw new Error(
-        `Param type '${name}' is registered with name '${type.name}'; a type's name must be its key`,
+        MESSAGES
+          ? `Param type '${name}' is registered with name '${type.name}'; a type's name must be its key`
+          : `UIR41 ${name}`,
       );
   }
 
@@ -369,7 +388,9 @@ export function resolveCompilerConfig(
     !isString(defaultSquashPolicy)
   )
     throw new Error(
-      `Invalid squash policy: ${String(defaultSquashPolicy)}. Valid policies: false, true, arbitrary-string`,
+      MESSAGES
+        ? `Invalid squash policy: ${String(defaultSquashPolicy)}. Valid policies: false, true, arbitrary-string`
+        : 'UIR42',
     );
 
   return { strict, caseInsensitive, decodeParams, defaultSquashPolicy, types };

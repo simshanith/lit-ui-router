@@ -1,12 +1,15 @@
-import { isString } from '@uirouter/core';
-import type { PathNode, Transition } from '@uirouter/core';
-
-import { isJsonValue, isNowait, urlParams } from './resolve-payload.ts';
+import {
+  isJsonValue,
+  isNowait,
+  isString,
+  urlParams,
+} from './resolve-payload.ts';
 import type {
   JsonValue,
   ResolvePayload,
   Transporter,
 } from './resolve-payload.ts';
+import type { SsrPathNode, SsrTransition } from './ssr-router.ts';
 
 type Mark = NonNullable<ResolvePayload['transported']>[string][string][number];
 
@@ -145,7 +148,7 @@ export interface DehydrateResult {
  * ```
  */
 export const dehydrate = (
-  transition: Transition,
+  transition: SsrTransition,
   { shouldDehydrate, transport = {} }: DehydrateOptions = {},
 ): DehydrateResult => {
   const resolves: Record<string, Record<string, JsonValue>> = {};
@@ -180,7 +183,7 @@ export const dehydrate = (
 };
 
 const drawState = (
-  { state, resolvables }: PathNode,
+  { state, resolvables = [] }: SsrPathNode,
   shouldDehydrate: DehydrateOptions['shouldDehydrate'],
   transport: Transport,
 ) => {
@@ -189,11 +192,10 @@ const drawState = (
   const marked: Record<string, Mark[]> = {};
   const unserializable: string[] = [];
 
-  for (const own of state.resolvables) declared.add(own.token);
+  for (const own of state.resolvables ?? []) declared.add(own.token);
 
   for (const resolvable of resolvables) {
-    const token: unknown = resolvable.token;
-    const data: unknown = resolvable.data;
+    const { token, data } = resolvable;
 
     if (!isString(token) || !declared.has(token) || !resolvable.resolved)
       continue;

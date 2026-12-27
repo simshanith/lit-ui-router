@@ -103,8 +103,9 @@ neither event can instantiate the other's jobs:
 
 `run` is the turbo graph. `plan` groups the default e2e suites
 `suitesPerJob` at a time, and each `e2e (<suites>)` job runs one group on its own
-runner. PRs and `main` use one suite per job; the branch lane uses three, or the
-`E2E_SUITES_PER_JOB_BRANCH` repo variable. `e2e result` fails unless every suite succeeded, so the rulesets
+runner. PRs and `main` use two suites per job, or the `E2E_SUITES_PER_JOB` repo
+variable; the branch lane uses three, or `E2E_SUITES_PER_JOB_BRANCH`. `e2e result`
+fails unless every suite succeeded, so the rulesets
 require one e2e check however many suites there are.
 
 Branch-head pushes are gated: `build_and_test (signal gate)` asks whether a
@@ -214,10 +215,13 @@ the matching `peerFloor*` pin in `pnpm-workspace.yaml`: `publishedPeerMobx`
 and `peerFloorMobx` for mobx, `publishedPeerEffect` and `peerFloorEffect` for
 effect, `publishedPeerSignals` and `peerFloorSignals` for signals, and
 `publishedPeerSsr` and `peerFloorSsr` for ssr, which floors its
-`ui-router-server` peer the same way.
+`ui-router-server` peer the same way. `lit-ui-router` itself and
+`ui-router-registry` both floor their optional `ui-router-runtime` peer through
+the same `publishedPeer` and `peerFloor` entries, so raising them changes both
+packages: each `ui-router-runtime` minor needs a minor of both in the same round.
 
 These run in the `release signals (npm)` job. A separate `release signals (cloudflare)`
-job posts the `workers-builds (triggers)` and `pages-deploy (altitude-atlas)` check runs
+job posts the `workers-builds (triggers)` and `worker-deploy (altitude-atlas)` check runs
 ([`www/DEPLOY.md`](../www/DEPLOY.md)), so a failure in one job never skips the other.
 
 On the post-publish dispatch, Publish to NPM passes the new release as the
@@ -277,12 +281,11 @@ in `bumpArgs`, `tools/release/src/steps/release-it.core.ts`), which fetches the
 alias from the registry. On a bump made by hand, `floor-guard` names a
 still-linked alias and that command.
 
-A peer range on a 0.x workspace package keeps two legs: the dep's current minor
-and the one before it. When the dep ships a new minor, the dependent's next
-release adds the new leg and drops the oldest, which narrows the range and so
-ships as a minor. A leg goes early when keeping it needs a shim or version
-branch in the dependent, or blocks a new API of the dep. `floor-guard` warns,
-without failing, on each leg outside the window.
+A peer range on a 0.x workspace package covers the dep's current minor alone.
+When the dep ships a new minor, the dependent narrows its range to that minor,
+which ships as a minor of the dependent in the same release round, so the
+`latest` of each package agrees. `floor-guard` still accepts the minor before,
+and warns, without failing, on any leg older than that.
 
 `published-diff` picks that tag from the workspace version by the same rule
 release-it publishes under: a prerelease answers to its own channel tag,
@@ -319,6 +322,24 @@ gates nothing: Tag & push needs only `build_and_test`. The README badges read
 these check runs.
 
 ## Step-by-Step Release Process
+
+### Choosing the increment
+
+A change that breaks a program bumps the major in the release that carries it,
+however small that release is. A planned major does not hold the number: if a
+break lands first, it takes the next major and the planned work takes a later
+one.
+
+Three kinds of change ship in a minor:
+
+- A break confined to surface the package documents as experimental, such as
+  `lit-ui-router`'s runtime entries. Its release note starts with the
+  surface's name, as in "experimental runtime entry: …", and gives the fix. A
+  break that can reach a program importing nothing experimental is not
+  confined.
+- A narrowed peer range, which the notes still list under
+  `⚠ BREAKING CHANGES` (see [Release notes](#release-notes)).
+- Any break in a 0.x package.
 
 ### Standard Release
 
@@ -538,6 +559,49 @@ bumped by the old drivers, so its notes are not where the new publish reads
 them. Merge or close open release PRs first, or re-run their bump after the
 change lands.
 
+#### Testing the release install
+
+The release workflows install with `mise run setup --release`: the workspace
+root plus the packages selected by `release_closure` in
+[`.config/mise/config.toml`](../.config/mise/config.toml). PR jobs don't use
+that install, so a change that breaks it passes on the PR and fails on `main`.
+These changes can break it:
+
+- moving or removing a dependency in the root `package.json`: a script in a
+  package without its own `node_modules` resolves through the root's
+- moving a module between `tools/` packages, which changes what their
+  importers have to declare
+- adding a mise task to a release workflow from a package outside the closure
+
+`check:release-closure` runs in the PR lane's `lint`. It fails when a job that
+runs `setup --release` has a `mise run //<dir>:<task>` step whose package is
+outside the closure, or when a selected package declares a workspace dependency
+that is. It doesn't read imports, so it misses one the package never declares,
+and it doesn't follow a root mise task into the tasks that one calls.
+
+To cover those, commit the change and run the job's tasks on the same install.
+Use a fresh worktree: packages linked by an earlier full install hide the
+failure.
+
+```bash
+git worktree add --detach ../release-install HEAD
+cd ../release-install
+mise trust
+mise run setup --release
+mise run //tools/turbo-summary:mark_session # the job's task, with its step's env
+```
+
+Take the task and its `env:` from the workflow step. The bump, tag, tag push and
+publish tasks create commits, tags and releases, so pass them `--dry-run`, and set
+`CI=true` to skip release-it's prompts. A bump dry run prints its `after:bump` hook
+without running it, so the dependent floor gate stays untested. The scripts
+that post the npm job's check runs take `--dry-run` when run directly:
+
+```bash
+CI=true mise run //tools/release:bump --package <package> --increment minor --pr-base main --dry-run
+mise exec -- node tools/release/src/checks/peer-floor-check-runs.ts --dry-run
+```
+
 ## Milestones
 
 A milestone gates one package's release train and is named for it:
@@ -638,8 +702,8 @@ The config defaults most options to `false` so workflows can enable them explici
 
 A package's range is the commits that touched its directory, plus commits to
 `pnpm-workspace.yaml` that changed a catalog entry its `dependencies`,
-`peerDependencies` or `optionalDependencies` resolve through `catalog:`
-(`tools/release-config/src/catalog-commits.ts`).
+`peerDependencies` or `optionalDependencies` resolve through `catalog:` in the
+manifest at that commit (`tools/release-config/src/catalog-commits.ts`).
 
 The changelog lists its commit types explicitly, with the `conventionalcommits`
 preset's section names. A package range made only of unlisted types opens

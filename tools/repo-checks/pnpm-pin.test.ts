@@ -72,8 +72,8 @@ describe('pnpm version pins', () => {
     }
   });
 
-  // Read as text: node has no YAML parser that does not cost an install, and a
-  // document separator is a line of its own.
+  // Read as text: a parser reads a leading `---` as no separator at all, where
+  // pnpm reads the lockfile behind it as empty.
   it('pnpm-lock.yaml is a single document', () => {
     const lock = readFileSync(join(workspaceRoot, 'pnpm-lock.yaml'), 'utf8');
     assert.match(

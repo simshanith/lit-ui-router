@@ -4,12 +4,18 @@
 // built, never typechecked and never seeded with node_modules by postinstall —
 // it rots silently, so fail the build instead.
 import assert from 'node:assert/strict';
-import { existsSync, readFileSync, readdirSync, statSync } from 'node:fs';
+import {
+  existsSync,
+  globSync,
+  readFileSync,
+  readdirSync,
+  statSync,
+} from 'node:fs';
 import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { EXAMPLE_NAMES, RESERVED_NAMES } from './embeds.ts';
+import { EXAMPLE_NAMES, isDevtoolsExample, RESERVED_NAMES } from './embeds.ts';
 
 const root = dirname(fileURLToPath(import.meta.url));
 
@@ -38,6 +44,47 @@ describe('embeds manifest', () => {
 
     assert.deepEqual(
       exampleDirs().filter((dir) => reserved.includes(dir)),
+      [],
+    );
+  });
+});
+
+const READS_DEVTOOLS_QUERY =
+  "new URLSearchParams(location.search).has('devtools')";
+
+const MOUNTS_DEVTOOLS_PLUGIN = /\.plugin\(\s*DevtoolsPlugin\b/;
+
+/** Whether one of the example's own sources mounts the devtools panel when the page URL has `?devtools`. */
+const mountsDevtoolsOnQuery = (example: string, files: string[]): boolean =>
+  globSync(files, { cwd: join(root, example) })
+    .map((file) => readFileSync(join(root, example, file), 'utf8'))
+    .some(
+      (source) =>
+        source.includes(READS_DEVTOOLS_QUERY) &&
+        MOUNTS_DEVTOOLS_PLUGIN.test(source),
+    );
+
+describe('devtools flag', () => {
+  const flagged = EXAMPLE_NAMES.filter(isDevtoolsExample);
+
+  it('is set on some example', () => {
+    assert.notDeepEqual(flagged, []);
+  });
+
+  it('is set only where src/main.ts mounts the panel on ?devtools', () => {
+    assert.deepEqual(
+      flagged.filter((name) => !mountsDevtoolsOnQuery(name, ['src/main.ts'])),
+      [],
+    );
+  });
+
+  it('is set wherever a source mounts the panel on ?devtools', () => {
+    assert.deepEqual(
+      EXAMPLE_NAMES.filter(
+        (name) =>
+          !isDevtoolsExample(name) &&
+          mountsDevtoolsOnQuery(name, ['src/**/*.{ts,js}', 'public/*.js']),
+      ),
       [],
     );
   });

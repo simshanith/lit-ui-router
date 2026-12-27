@@ -10,6 +10,8 @@
 //
 // A source that reads `import.meta.env.PACKAGE_VERSION` gets the manifest's version
 // defined, so a package can name its own release without importing package.json.
+// A source that reads `import.meta.env.ERROR_CODES` gets it defined: true in the
+// production pass of a package built with `--error-codes`, false in every other.
 // A pass with nothing to define passes no `define`, keeping its emit unchanged.
 // A pass with a `define` drops the bare imports its folding leaves (folded-imports.ts).
 import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
@@ -33,6 +35,7 @@ import {
 
 const main = (): void => {
   const dual = process.argv.includes('--development');
+  const errorCodes = process.argv.includes('--error-codes');
 
   // production first, so a `--development` package's dist/*.js is byte-identical
   // to what the single-pass build emitted for it before the split
@@ -72,7 +75,7 @@ const main = (): void => {
       });
 
     for (const { out: outDir, dev } of passes) {
-      const define = passDefine(source, version, dev);
+      const define = passDefine(source, version, dev, errorCodes);
 
       const transformed = transform(define);
 

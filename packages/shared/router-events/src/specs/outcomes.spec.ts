@@ -196,6 +196,22 @@ describe('core rejections', () => {
     expect(raw[0]?.message).not.toContain('Transition Rejection');
   });
 
+  it("record a hook's own error on an invalid target as an error", async () => {
+    const { raw } = await run(async (router) => {
+      router.transitionService.onBefore({ to: 'n' }, () => {
+        throw new Error('hook boom');
+      });
+      await go(router, 'n', { num: 'x' });
+    });
+
+    expect(raw).toHaveLength(1);
+    expect(raw[0]).toMatchObject({
+      outcome: 'error',
+      errorName: 'Error',
+      message: 'hook boom',
+    });
+  });
+
   it('record a redirect to an abstract state as invalid', async () => {
     const { raw } = await run(async (router) => {
       await go(router, 'toAbstract');

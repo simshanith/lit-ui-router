@@ -41,6 +41,9 @@ export interface LedgerReader {
 /** A package's npm dist-tags, by the version each points at. */
 export type DistTags = ReadonlyMap<string, readonly string[]>;
 
+/** The dist-tags of a package the ledger could not list: empty, and told from a list that names none by identity. */
+export const UNREAD_DIST_TAGS: DistTags = new Map();
+
 /** A package or version the ledger has no row for. */
 export class NotInLedger extends Error {
   override name = 'NotInLedger';
@@ -201,7 +204,7 @@ export const taggedOf =
     return row;
   };
 
-/** Each tagged version's dist-tags, `latest` first; empty while the ledger cannot list them, as one deployed before `distTags` cannot. */
+/** Each tagged version's dist-tags, `latest` first; `UNREAD_DIST_TAGS` while the ledger cannot list them, as one deployed before `distTags` cannot. */
 export const distTagsOf =
   (ledger: LedgerReader) =>
   async ({ pkg }: { pkg: string }): Promise<DistTags> => {
@@ -211,7 +214,7 @@ export const distTagsOf =
       for (const { tag, version } of await ledger.distTags(pkg))
         byVersion.set(version, [...(byVersion.get(version) ?? []), tag]);
     } catch {
-      return new Map();
+      return UNREAD_DIST_TAGS;
     }
 
     for (const tags of byVersion.values())

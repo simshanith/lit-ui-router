@@ -15,7 +15,13 @@ import {
   warnDeferredNeverWoken,
   warnDeferredWithoutClient,
 } from '../dev-warn.js';
-import { heldElement } from '../served-view.js';
+import {
+  findSlotPair,
+  markSlotless,
+  recordSlotPart,
+  servedPair,
+} from '../served-slot.js';
+import { dropHeldRender, heldElement } from '../served-view.js';
 import type { ServedUiView } from '../served-view.js';
 import '../register.js';
 
@@ -545,6 +551,53 @@ describe('the served <ui-view>', () => {
         warn.mockRestore();
       }
     });
+
+    describe('in a shadow root whose host hydrated no slot part', () => {
+      /** Wakes one view in a plain shadow root, in the task that parses it. */
+      const wakeInShadow = async (markup: string): Promise<View> => {
+        router = createTestRouter(homeStates);
+        router.start();
+        await routerGo(router, 'home');
+        const uiRouterEl = document.createElement('ui-router');
+        uiRouterEl.uiRouter = router;
+        const host = document.createElement('div');
+        uiRouterEl.append(host);
+        container.append(uiRouterEl);
+        const shadow = host.attachShadow({ mode: 'open' });
+        shadow.innerHTML = `<ui-view defer-hydration>${markup}</ui-view>`;
+        const uiView = shadow.querySelector<View>('ui-view')!;
+        uiView.removeAttribute('defer-hydration');
+        await waitForUpdate(uiView);
+
+        return uiView;
+      };
+
+      it('should keep every child as the fallback set, bindings included, when nothing answers', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        const uiView = await wakeInShadow(
+          '<!--lit-part--><p class="bound">bound</p><!--/lit-part-->',
+        );
+
+        expect(warn).not.toHaveBeenCalled();
+        expect(uiView.querySelector('.home-content')).not.toBeNull();
+        expect(uiView.querySelector('.bound')).toBeNull();
+        expect(uiView['fallback']?.querySelector('.bound')).not.toBeNull();
+      });
+
+      it('should still drop a render whose prefixed markers it holds', async () => {
+        const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+        const uiView = await wakeInShadow(
+          '<!--lit-part--><!--served:lit-part--><p class="held">held</p><!--served:/lit-part--><!--/lit-part-->',
+        );
+
+        expect(warn).toHaveBeenCalledTimes(1);
+        expect(uiView.querySelector('.home-content')).not.toBeNull();
+        expect(uiView.querySelector('.held')).toBeNull();
+        expect(uiView['fallback']?.querySelector('.held') ?? null).toBeNull();
+      });
+    });
   });
 
   describe('never waking from defer-hydration', () => {
@@ -925,9 +978,138 @@ describe('heldElement', () => {
     expect(heldElement(holding('<p class="fallback"></p>'))).toBeUndefined();
   });
 
+  it('reads nothing from a slotless view, whatever its fallback holds', () => {
+    const host = document.createElement('div');
+    host.innerHTML = '<!--lit-part--><p></p><!--/lit-part-->';
+    markSlotless(host);
+
+    expect(heldElement(host)).toBeUndefined();
+  });
+
   it('reads nothing from an empty render', () => {
     expect(
       heldElement(holding('<!--lit-part--><!--/lit-part-->')),
     ).toBeUndefined();
+  });
+
+  it('reads the element inside the recorded slot pair, past a preceding parent part', () => {
+    const host = holding(
+      '<!--lit-part--><a class="fallback">go</a><!--/lit-part-->' +
+        '<!--lit-part BRUAAAUVAAA--><routed-card></routed-card><!--/lit-part-->' +
+        '<p class="after">after</p>',
+    );
+
+    const comments = [...host.childNodes].filter(
+      (node): node is Comment => node.nodeType === Node.COMMENT_NODE,
+    );
+
+    // SAFETY: minimal ChildPart shape (`startNode`, `endNode`) for slot lookup.
+    recordSlotPart(host, {
+      startNode: comments[2],
+      endNode: comments[3],
+    } as never);
+
+    expect(heldElement(host)?.localName).toBe('routed-card');
+
+    dropHeldRender(host);
+    expect(host.querySelector('routed-card')).toBeNull();
+    expect(host.querySelector('a.fallback')?.textContent).toBe('go');
+    expect(host.querySelector('p.after')?.textContent).toBe('after');
+  });
+});
+
+describe('the slot pair of a served element', () => {
+  const holding = (markup: string): HTMLElement => {
+    const host = document.createElement('div');
+    host.innerHTML = markup;
+
+    return host;
+  };
+
+  const markersOf = (host: Element): Comment[] =>
+    [...host.childNodes].filter(
+      (node): node is Comment => node.nodeType === Node.COMMENT_NODE,
+    );
+
+  /** Records a part spanning `startNode` to `endNode`, the two members the lookup reads. */
+  const record = (
+    host: Element,
+    startNode: ChildNode,
+    endNode: ChildNode | null,
+  ): void => {
+    // SAFETY: the lookup reads only the two nodes off a `ChildPart`.
+    recordSlotPart(host, { startNode, endNode } as never);
+  };
+
+  it('closes on the marker balancing the opening one', () => {
+    const host = holding(
+      '<!--lit-part--><!--lit-part--><!--/lit-part--><!--/lit-part-->',
+    );
+
+    const [open, , , close] = markersOf(host);
+
+    expect(findSlotPair(host)).toEqual({ open, close });
+  });
+
+  it('is missing where the opening marker is never closed', () => {
+    const host = holding('<!--lit-part--><p>cut short</p>');
+    const [open] = markersOf(host);
+
+    expect(servedPair(host)).toBe(open);
+    expect(findSlotPair(host)).toBeUndefined();
+
+    record(host, open, null);
+
+    expect(findSlotPair(host)).toBeUndefined();
+  });
+
+  it('closes a recorded part with no end of its own on the balancing marker', () => {
+    const host = holding(
+      '<!--lit-part--><!--/lit-part--><!--lit-part--><!--/lit-part-->',
+    );
+
+    const [, , open, close] = markersOf(host);
+    record(host, open, null);
+
+    expect(servedPair(host)).toBe(open);
+    expect(findSlotPair(host)).toEqual({ open, close });
+  });
+
+  it('is missing once the recorded part has left the element', () => {
+    const host = holding('<!--lit-part--><!--/lit-part-->');
+    const [open, close] = markersOf(host);
+    record(host, open, close);
+    open.remove();
+
+    expect(servedPair(host)).toBeUndefined();
+    expect(findSlotPair(host)).toBeUndefined();
+  });
+
+  it('is missing where the recorded part opens on no served marker', () => {
+    const host = holding('<!----><!--lit-part--><!--/lit-part-->');
+    record(host, host.firstChild!, null);
+
+    expect(servedPair(host)).toBeUndefined();
+    expect(findSlotPair(host)).toBeUndefined();
+  });
+
+  it('is missing in a view marked slotless, whatever its fallback holds', () => {
+    const host = holding('<!--lit-part--><!--/lit-part-->');
+    markSlotless(host);
+
+    expect(servedPair(host)).toBeUndefined();
+    expect(findSlotPair(host)).toBeUndefined();
+  });
+
+  it('leaves the render of an element whose recorded pair is gone to the marker scan', () => {
+    const host = holding(
+      '<p class="fallback"></p><!--lit-part--><p class="held"></p>',
+    );
+
+    record(host, host.querySelector('.fallback')!, null);
+    dropHeldRender(host);
+
+    expect(host.querySelector('.fallback')).not.toBeNull();
+    expect(host.querySelector('.held')).toBeNull();
   });
 });

@@ -13,14 +13,14 @@ import type { RawParams } from './target-state.ts';
 import { installLocation } from './url-service.ts';
 import type {
   LocationConfig,
-  LocationPlugin,
+  InstalledLocation,
   LocationServices,
   UrlChangeEvent,
 } from './url-service.ts';
 import { splitUrl } from '@repo/router-url/url-parts';
 
-// Core's getParams: `a=1&a=2&b` to { a: ['1', '2'], b: '' }, values left encoded.
-const searchValues = (query: string): RawParams => {
+// Core's getParams: `a=1&a=2&b` to { a: ['1', '2'], b: '' }, values left encoded. Here so the memory location keeps its module set.
+export const searchValues = (query: string): RawParams => {
   const values: RawParams = {};
 
   for (const pair of query.split('&')) {
@@ -51,15 +51,14 @@ const searchValues = (query: string): RawParams => {
 /** Core's `MemoryLocationService`: the url lives in memory, and setting it notifies listeners. */
 export class MemoryLocationService implements LocationServices {
   #url: string | undefined;
-  #listeners: ((event: UrlChangeEvent) => void)[] = [];
+  readonly #listeners: ((event: UrlChangeEvent) => void)[] = [];
 
   /** Gets, or sets and then gets, the url; in memory, replacing and pushing are the same. */
   url(newUrl?: string): string {
     if (newUrl !== undefined && newUrl !== this.#url) {
       this.#url = newUrl;
 
-      // Live, as core: a listener removed mid-notify isn't called, and one added is.
-      // oxlint-disable-next-line unicorn/no-array-for-each -- forEach's fixed bound is core's order
+      // As core: a listener removed mid-notify isn't called, and one added waits for the next change.
       this.#listeners.forEach((listener) => listener({ url: newUrl }));
     }
 
@@ -93,19 +92,21 @@ export class MemoryLocationService implements LocationServices {
     return addListener(this.#listeners, callback);
   }
 
-  // Core also calls each listener once, with no event; the runtime doesn't port that.
+  // Drops the listeners without calling them, unlike core; emptied in place, so a notify in progress stops.
   dispose(): void {
-    this.#listeners = [];
+    this.#listeners.length = 0;
   }
 }
 
-/** Core's `MemoryLocationConfig`: `http://localhost`, no base, html5 as configured. */
+/** Core's `MemoryLocationConfig`: `http://localhost`, with the base href and html5 mode as configured. */
 export class MemoryLocationConfig implements LocationConfig {
   readonly #html5Mode: boolean;
+  readonly #baseHref: string;
   #hashPrefix = '';
 
-  constructor(html5Mode = false) {
+  constructor(html5Mode = false, baseHref = '') {
     this.#html5Mode = html5Mode;
+    this.#baseHref = baseHref;
   }
 
   port(): number {
@@ -121,7 +122,7 @@ export class MemoryLocationConfig implements LocationConfig {
   }
 
   baseHref(): string {
-    return '';
+    return this.#baseHref;
   }
 
   html5Mode(): boolean {
@@ -143,10 +144,17 @@ export class MemoryLocationConfig implements LocationConfig {
 export interface MemoryLocationOptions {
   /** Whether hrefs are paths (`/a/b`) rather than fragments (`#/a/b`); core's memory location uses fragments. */
   html5Mode?: boolean;
+  /**
+   * The base href the app is mounted under, such as `/docs/`; none by
+   * default. Path hrefs go under it, as with a page's `<base href>`; a
+   * fragment href carries it only when absolute. The location's own url stays
+   * relative to it: `/a/b`, not `/docs/a/b`.
+   */
+  baseHref?: string;
 }
 
 /**
- * Core's `memoryLocationPlugin`, with the url shape as an option.
+ * Core's `memoryLocationPlugin`, with the url shape and base href as options.
  *
  * @example
  * ```ts nocheck
@@ -157,11 +165,11 @@ export interface MemoryLocationOptions {
 export function memoryLocationPlugin(
   router: UIRouter,
   options: MemoryLocationOptions = {},
-): LocationPlugin {
+): InstalledLocation {
   return installLocation(
     router,
     'vanilla.memoryLocation',
     new MemoryLocationService(),
-    new MemoryLocationConfig(options.html5Mode),
+    new MemoryLocationConfig(options.html5Mode, options.baseHref),
   );
 }

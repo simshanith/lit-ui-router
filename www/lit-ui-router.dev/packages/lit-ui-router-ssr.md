@@ -40,14 +40,16 @@ never both. `@lit-labs/ssr-client` is optional: install it when you import
 `ui-router-server/vite`, so it takes `vite` through that package's optional
 peer.
 
-The `lit-ui-router` peer is `^1.20.0`: the server renders a view through the
-helper `<ui-view>` renders through, and the client hands a served class element
-to the view it wakes.
+The `lit-ui-router` peer is `^1.26.0`: the server renders a view through the
+helper `<ui-view>` renders through, and the client hands the view it wakes its
+served class element and the fallback around its served slot, which core takes
+from 1.26.
 
-The `ui-router-server` peer is `^0.14.0`: `prerender` asks its `redirectedTo`
-whether a page's `redirectTo` fired, and reads the status from the redirecting
-state's `redirectStatusCode`. This package re-exports `isMalformedUrlError`,
-which 0.14 adds.
+The `ui-router-server` peer is `^0.16.0`, the current server minor: while both
+packages are 0.x, this peer tracks the server's latest minor alone. `prerender`
+asks its `redirectedTo` whether a page's `redirectTo` fired, and reads the
+status from the redirecting state's `redirectStatusCode`. This package
+re-exports `isMalformedUrlError`, which the server has exported since 0.14.
 
 ## What this package owns
 
@@ -641,9 +643,9 @@ renders as its bare tag, empty, and the views inside it are missing with it.
 Under `shadowElementRenderers`, the `<ui-view>` in its shadow root renders,
 hydrates and adopts. A list of your own keeps `LitElementRenderer` after
 the package's own renderers, `UiViewRenderer` and `LightElementRenderer`: the first renderer that matches a class wins. In development, `prerender()` and
-`renderToString()` warn once per tag when a shadow-DOM `LitElement` reaches no
-renderer that draws it; `<ui-router>`, whose shadow root is a bare slot, is left
-out.
+`renderToString()` warn once per tag when a shadow-DOM `LitElement`, or an
+unbranded one that overrides `createRenderRoot()`, reaches no renderer that draws it;
+`<ui-router>`, whose shadow root is a bare slot, is left out.
 
 ## Development and production builds
 
@@ -652,18 +654,20 @@ them through the `development` export condition — see
 [Development and Production Builds](/guides/development-builds) for the
 mechanism.
 
-Four warnings can fire during `prerender()`. Two come from the
+Five warnings can fire during `prerender()`. Two come from the
 `ui-router-server/prerender` loop, prefixed `ui-router-server: prerender:`, and
 follow that package's build: a path that verdicts `notFound` with no
 `otherwise` projection logs a console warning naming that path (`result.warnings`
 carries the same list in both builds), and a mount that refuses the first page's
 trailing-slash spelling logs one warning naming that page — see
-[Static hosts add a trailing slash](#static-hosts-add-a-trailing-slash). Two
+[Static hosts add a trailing slash](#static-hosts-add-a-trailing-slash). Three
 more come from `lit-ui-router-ssr`: a registry that holds no `<ui-view>` when
 the call starts logs one warning (every view on those pages would render empty),
-and a shadow-DOM `LitElement` that reaches no renderer logs once per tag. This
-package's other ten fire in the browser, during hydration and adoption (twelve
-`lit-ui-router-ssr` development warnings in total). Plain `node` resolves the development build through the `node` export condition and
+a shadow-DOM `LitElement` that reaches no renderer logs once per tag, and an
+unbranded `LitElement` that overrides `createRenderRoot()` and reaches
+no renderer logs once per tag. This package's other ten fire in the browser,
+during hydration and adoption (thirteen `lit-ui-router-ssr` development warnings
+in total). Plain `node` resolves the development build through the `node` export condition and
 warns unless `NODE_ENV=production`; pass `node -C production` or set
 `NODE_ENV=production` to silence them.
 
@@ -686,8 +690,9 @@ core and `<ui-view>` with
 to core's `UiView`. Every value the app takes from the router — `UIRouterLit`,
 `srefHref`, `srefActiveClass`, `srefAriaCurrent` — comes from
 `lit-ui-router/pure`, which registers nothing; the root entry registers the
-plain `<ui-view>` as a side effect, and imported after this one it warns that
-the tag is already defined. Then one call boots the router and adopts the page:
+plain `<ui-view>` as a side effect, which makes this entry throw if it runs
+first and changes nothing if it runs after. For the types of the two tags, see
+[Tag types](#tag-types). Then one call boots the router and adopts the page:
 
 ```ts
 import 'lit-ui-router-ssr/register';
@@ -766,6 +771,80 @@ renderer of your own.
 [`lit-ui-router-effect`](/packages/lit-ui-router-effect) from 0.1.1 and
 [`lit-ui-router-mobx`](/packages/lit-ui-router-mobx) from 1.0.2 import `lit-ui-router/pure`,
 so they register nothing and compose with any of the three.
+
+### Tag types
+
+`lit-ui-router-ssr/register` defines `<ui-router>` and `<ui-view>` but does not
+declare their types, because those depend on your router. A core app that takes
+its names from `lit-ui-router/pure` alone adds them with one type-only line:
+
+```ts
+import type {} from 'lit-ui-router/register';
+```
+
+It adds no code and registers nothing. What each way of adding the types gives
+you:
+
+| What the app adds                              | `tsc`                                                      | lit-analyzer 2.0.3 `--strict`                                    | this repo's template lint                   |
+| ---------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------- |
+| nothing                                        | `TS2339: Property 'fqn' does not exist on type 'Element'.` | `Unknown tag <ui-router>.`, `Unknown tag <ui-view>.`             | unknown tag, binding and attribute problems |
+| `import type {} from 'lit-ui-router/register'` | 0 errors                                                   | `Missing import for <ui-router>`, `Missing import for <ui-view>` | 2 × `missing-import`                        |
+| `import 'lit-ui-router/register'`              | 0 errors                                                   | 0                                                                | 0                                           |
+| the app's own tags file, imported at run time  | 0 errors                                                   | 0                                                                | 0                                           |
+
+The first row's `tsc` error is for `document.querySelector('ui-view')?.fqn`. The
+same gap also shows as
+`Property 'uiRouter' does not exist on type 'HTMLElement'.` on a created
+`<ui-router>`, and
+`Property 'ui-view' does not exist on type 'HTMLElementTagNameMap'.`
+
+The type-only line is enough for `tsc`. A linter that wants a run-time import
+for each tag needs one of the last two rows. Without `--strict`, lit-analyzer
+reports 0 problems in every row. With it, 0.16 already reports
+`Missing import for <ui-router>`.
+
+`import 'lit-ui-router/register'` must come after `lit-ui-router-ssr/register`,
+where it leaves both tags as they are. Before it, the served register throws
+"`<ui-view>` is already defined by another class".
+
+In a core app, a tags file of your own declares both tags:
+
+```ts
+// tags.ts
+import type { UIRouterLitElement, UiView } from 'lit-ui-router/pure';
+
+/** @attr name */
+export interface UiViewTag extends UiView {
+  name: string;
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'ui-router': UIRouterLitElement;
+    'ui-view': UiViewTag;
+  }
+}
+```
+
+Import it with `import './tags.js'` in each file whose templates use the tags,
+or in a module that file imports. The linters follow imports from the template's
+own file, so an import in the app's entry alone still reports `Missing import`;
+the same goes for `import 'lit-ui-router/register'`. The tags file can come
+before or after `lit-ui-router-ssr/register`.
+
+The `@attr` tag tells lit-analyzer about the `name` attribute. With plain
+`UiView` there, `--strict` reports `Unknown attribute 'name'` on
+`<ui-view name="main">`.
+
+A core app that imports the root `lit-ui-router` anywhere needs nothing: the
+root entry brings the types. So do `lit-ui-router-ssr`, the server entry, and
+`lit-ui-router-ssr/vite`.
+
+A runtime app imports `lit-ui-router/runtime/tag-map`; without it, the tags have
+no types. That import and `lit-ui-router-ssr/register` type-check in either
+order, with and without `skipLibCheck`, as long as the program does not also
+load the root `lit-ui-router`, the server entry or `lit-ui-router-ssr/vite`.
+Give `vite.config.ts` a tsconfig of its own.
 
 ## The hydration model
 
@@ -982,8 +1061,8 @@ export const card = (label: string) =>
 ```
 
 The mixin brands the class it returns, so a subclass stays opted in and the
-base class does not; an element that did not opt in is served empty and renders
-cold. The renderer builds the element as `LitElementRenderer` does, then writes
+base class does not; an element that did not opt in is served empty, warns once
+per tag in development, and renders cold. The renderer builds the element as `LitElementRenderer` does, then writes
 its `render()` where a shadow root would go, with custom elements inside it,
 `<ui-view>` included, drawn too. An explicit `elementRenderers` replaces the
 default, so keep it in that list, ahead of any `LitElementRenderer`.

@@ -2,6 +2,122 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-server/).
 
+## 0.16.0 (2026-12-24)
+
+<!-- notes-through: adeb4ab796410d49ef9b6cf6559e816f59288c5a -->
+
+### ⚠ BREAKING CHANGES
+
+* **ui-router-server:** `serverRouterPlugin`'s `prerender` script now loads
+  through the app's Vite plugins, `resolve.alias`, `define` and `base`. To
+  keep loading it as 0.15 did, upgrade `lit-ui-router-ssr` in the same step
+  and set `prerender: { entry, loader: 'isolated' }`; the value is deprecated,
+  and a later minor removes it. The script has a server environment of
+  its own: match it with `environment.config.consumer === 'server'` in
+  `applyToEnvironment` to include or leave out a plugin. Which lifecycle hooks
+  run for it, and on which copy of a plugin, can change in a minor release, so
+  set up plugin state on first use in `resolveId`, `load` or `transform`.
+  Check that aliases and `define` values make sense in a server environment,
+  and that a script using `import.meta.env.BASE_URL`, now the build's `base`,
+  doesn't add the base twice. Code that builds a `ViteBuildContext` by hand
+  must add `environment.getTopLevelConfig()`.
+* **ui-router-server:** `UrlPatternMatcher#parameters()` and `parameter()` on
+  `ui-router-server/url-pattern/client` return `UrlPatternParam`, a type this
+  package declares, in place of `@uirouter/core`'s `Param`. Code that assigns
+  the result to core's `Param`, calls `param.type.encode()` without a guard, or
+  reads a member `UrlPatternParam` leaves out no longer compiles; cast with
+  `as unknown as Param[]` where core's type is needed. Behaviour is unchanged.
+
+### Features
+
+* **ui-router-server:** load the prerender script through the app's Vite plugins ([#2822](https://github.com/simshanith/lit-ui-router/issues/2822)) ([cce9b04](https://github.com/simshanith/lit-ui-router/commit/cce9b0439136d5eadcdf88a78f14b9389de6f38e))
+* **ui-router-server:** run simulate mounts and the server location on a ui-router-runtime router ([#3044](https://github.com/simshanith/lit-ui-router/issues/3044)) ([16bdc19](https://github.com/simshanith/lit-ui-router/commit/16bdc19954cf41c845b8e6b68e49fe5411795cce)), closes [#2835](https://github.com/simshanith/lit-ui-router/issues/2835), references [#3009](https://github.com/simshanith/lit-ui-router/issues/3009) [#3054](https://github.com/simshanith/lit-ui-router/issues/3054)
+* **ui-router-server:** run urlPatternPlugin on a ui-router-runtime router ([#3008](https://github.com/simshanith/lit-ui-router/issues/3008)) ([87f720b](https://github.com/simshanith/lit-ui-router/commit/87f720b44b27aa431af4a2b5a052555ce986bed4)), closes [#2844](https://github.com/simshanith/lit-ui-router/issues/2844)
+
+### Bug Fixes
+
+* **ui-router-server:** print a rejected param default as core does ([#2974](https://github.com/simshanith/lit-ui-router/issues/2974)) ([7ca842c](https://github.com/simshanith/lit-ui-router/commit/7ca842c22f5b0d50cdaf9bffa994c0746d7ffd35)), references [#2926](https://github.com/simshanith/lit-ui-router/issues/2926)
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-server/0.16.0/) · [Diff from 0.15.3](https://lit-ui-router.dev/releases/ui-router-server/diff/0.15.3...0.16.0/)
+
+## 0.15.3 (2026-12-22)
+
+<!-- notes-through: 17e888f0d3556e1703becf3772cfd2db731bf8a6 -->
+
+### Code Refactoring
+
+* **ui-router-server:** add internal array fields to compiled params ([#2944](https://github.com/simshanith/lit-ui-router/issues/2944)) ([eb4c89e](https://github.com/simshanith/lit-ui-router/commit/eb4c89eb86f064ecadf0d483b763e46f89f196c7))
+
+### Performance Improvements
+
+* **ci:** scope ui-router-server test:vite7-compat to Vite-touching suites ([#2787](https://github.com/simshanith/lit-ui-router/issues/2787)) ([41bc763](https://github.com/simshanith/lit-ui-router/commit/41bc763311f9a0524403a143f9f7a1644ea1dcb4))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-server/0.15.3/) · [Diff from 0.15.2](https://lit-ui-router.dev/releases/ui-router-server/diff/0.15.2...0.15.3/)
+
+## 0.15.2 (2026-12-14)
+
+<!-- notes-through: 8f4218fbd9aed3b977a4d83c17f82148fed816df -->
+
+### Code Refactoring
+
+* return nothing from void functions on early exits ([#2780](https://github.com/simshanith/lit-ui-router/issues/2780)) ([cd42182](https://github.com/simshanith/lit-ui-router/commit/cd42182a98f86c9b537eba64c673c8d250ae4ab6))
+
+### Performance Improvements
+
+* **ci:** avoid duplicating test alongside test:coverage in ci:pull_request ([#2755](https://github.com/simshanith/lit-ui-router/issues/2755)) ([f1cad62](https://github.com/simshanith/lit-ui-router/commit/f1cad6265f644d4ec6f106ecf92c02824011294d))
+
+<details>
+<summary>Also touched this package (1)</summary>
+
+* **ui-router-runtime:** throw short error codes in production builds ([#2724](https://github.com/simshanith/lit-ui-router/pull/2724))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-server/0.15.2/) · [Diff from 0.15.1](https://lit-ui-router.dev/releases/ui-router-server/diff/0.15.1...0.15.2/)
+
+## 0.15.1 (2026-12-13)
+
+<!-- notes-through: 0a18ac0845e085f014c2cf000f2320a868cc972c -->
+
+### Bug Fixes
+
+* **ui-router-server:** accept hono 5 as a peer ([#2737](https://github.com/simshanith/lit-ui-router/issues/2737)) ([0a18ac0](https://github.com/simshanith/lit-ui-router/commit/0a18ac0845e085f014c2cf000f2320a868cc972c))
+* **ui-router-server:** typecheck the hono entry against hono 4.0.0 ([#2736](https://github.com/simshanith/lit-ui-router/issues/2736)) ([b140419](https://github.com/simshanith/lit-ui-router/commit/b1404197738958d6f4a8f95f63df3fae961c8924))
+
+### Peer Dependencies
+
+* **ui-router-server:** the hono peer widens from ^4.0.0 to ^4.0.0 || ^5.0.0.
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-server/0.15.1/) · [Diff from 0.15.0](https://lit-ui-router.dev/releases/ui-router-server/diff/0.15.0...0.15.1/)
+
+## 0.15.0 (2026-12-13)
+
+<!-- notes-through: d9728ea869e6fac2e111046aa8d7a7ea1cd16121 -->
+
+### Features
+
+* **ui-router-runtime:** extract the headless runtime into its own package ([#2690](https://github.com/simshanith/lit-ui-router/issues/2690)) ([4907862](https://github.com/simshanith/lit-ui-router/commit/4907862a6e045b2027f3032eb974a73dd4e1ac50)), references [#2636](https://github.com/simshanith/lit-ui-router/issues/2636) [#2697](https://github.com/simshanith/lit-ui-router/issues/2697)
+* **ui-router-server:** move url-matcher, url-parts and state-url to `@repo/router-url` ([#2689](https://github.com/simshanith/lit-ui-router/issues/2689)) ([4590f10](https://github.com/simshanith/lit-ui-router/commit/4590f10152e592946854e264130041ef23f8131a)), references [#2636](https://github.com/simshanith/lit-ui-router/issues/2636)
+  * `ui-router-server/url-matcher` now also exports the `UrlCompileConfig` and `RawParams` types, and `RouterUrlConfig` extends `UrlCompileConfig`.
+
+### Deep `dist/` paths
+
+These modules were reachable only through the undocumented `./dist/*` export.
+
+* The 17 `dist/runtime-*` modules are removed, with their `dist/development/` twins: `glob`, `globals`, `hook-registry`, `location`, `params`, `path`, `promise`, `rejection`, `router`, `state-tree`, `target-state`, `transition-hook`, `transition-service`, `transition`, `url-matcher`, `url-rules` and `url-service`. They were `@internal`; the headless runtime now ships as `ui-router-runtime`.
+* `dist/state-url.*` and `dist/url-parts.*`, with their `dist/development/` twins, moved to `dist/shared/`.
+* `dist/shared/` also gains `compiled-param` and `url-format`: the inlined url matcher carries the `@repo/router-url` refactors from [#2702](https://github.com/simshanith/lit-ui-router/pull/2702), [#2703](https://github.com/simshanith/lit-ui-router/pull/2703) and [#2705](https://github.com/simshanith/lit-ui-router/pull/2705). The `ui-router-server/url-matcher` exports are unchanged by them.
+
+<details>
+<summary>Also touched this package (2)</summary>
+
+* **ui-router-runtime:** split format-only url matcher from matching and sorting ([#2703](https://github.com/simshanith/lit-ui-router/pull/2703))
+* **ui-router-runtime:** compile state urls lazily when a url plugin installs ([#2702](https://github.com/simshanith/lit-ui-router/pull/2702))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-server/0.15.0/) · [Diff from 0.14.0](https://lit-ui-router.dev/releases/ui-router-server/diff/0.14.0...0.15.0/)
+
 ## 0.14.0 (2026-12-10)
 
 <!-- notes-through: 8ee558d07da6fcc03af6088e81617969f396c726 -->

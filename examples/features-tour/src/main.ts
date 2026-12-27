@@ -1,14 +1,19 @@
 import { html, render } from 'lit';
 import { UIRouterLit } from 'lit-ui-router';
 
-import { replaceAwareHashLocationPlugin } from './replace-aware-hash-location.ts';
+import {
+  replaceAwareHashLocationPlugin,
+  type ReplaceAwareHashLocationOptions,
+} from './replace-aware-hash-location.ts';
 import { cardState, IN_PLACE, INITIAL_CARD } from './tour.ts';
 
 // The tour as a page of its own: the whole fragment is the router's. embed.ts runs the same tour inside a host page.
 const router = new UIRouterLit();
 
 // location.replace, not history.replaceState: the browser fires hashchange, which a page framing this one listens for.
-router.plugin(replaceAwareHashLocationPlugin, { replace: 'location.replace' });
+router.plugin(replaceAwareHashLocationPlugin, {
+  replace: 'location.replace',
+} satisfies ReplaceAwareHashLocationOptions);
 
 router.stateRegistry.register(cardState);
 

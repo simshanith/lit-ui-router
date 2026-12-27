@@ -1,0 +1,10 @@
+{
+  // lit-ui-router/runtime/tag-map against the built dist, alone in its program
+  "extends": "../../../tsconfig.src.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "skipLibCheck": false
+  },
+  "include": ["*.ts"],
+  "exclude": []
+}

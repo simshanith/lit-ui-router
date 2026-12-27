@@ -2,12 +2,13 @@ import type { Plugin, Rollup, TransformResult } from 'vite';
 import type { DefaultTheme } from 'vitepress';
 import llmstxt from 'vitepress-plugin-llms';
 
-import { EXAMPLE_NAMES } from 'examples/embeds';
+import { EXAMPLE_NAMES, isDevtoolsExample } from 'examples/embeds';
 
 import {
   EXAMPLES,
   githubTreeSrc,
   stackblitzOpenSrc,
+  staticSrc,
 } from './theme/components/examples.ts';
 import { SIDEBAR } from '../catalog/navigation.ts';
 import { PACKAGES } from '../catalog/packages.ts';
@@ -26,6 +27,10 @@ const LINT_SLOT = /^<template #(\w+)>\n([\s\S]*?)\n<\/template>[ \t]*$/gm;
 
 const ATTRIBUTE = /([\w-]+)="([^"]*)"/g;
 
+const BARE_DEVTOOLS = /(?:^|\s)devtools(?=\s|$)/;
+
+const VALUED_DEVTOOLS = /(?:^|\s)(?::|v-bind:)?devtools=/;
+
 function parseLiveExample(tag: string, id: string) {
   const attributes = new Map(
     Array.from(tag.matchAll(ATTRIBUTE), ([, key, value]) => [key, value]),
@@ -40,21 +45,50 @@ function parseLiveExample(tag: string, id: string) {
     );
   }
 
-  return { name: example, file: attributes.get('file') };
+  const file = attributes.get('file');
+  const unquoted = tag.replaceAll(/"[^"]*"/g, '""');
+
+  if (VALUED_DEVTOOLS.test(unquoted)) {
+    throw new Error(
+      `${id}: <LiveExample name="${example}"> gives devtools a value; write the bare attribute, which is all this check reads`,
+    );
+  }
+
+  if (!BARE_DEVTOOLS.test(unquoted)) return { name: example, file };
+
+  if (!isDevtoolsExample(example)) {
+    throw new Error(
+      `${id}: <LiveExample name="${example}" devtools> asks for a panel examples/${example} does not mount; only an entry with \`devtools: true\` in examples/embeds.ts takes it`,
+    );
+  }
+
+  return {
+    name: example,
+    file,
+    devtoolsSrc: staticSrc(example, { devtools: true }),
+  };
 }
 
-/** Appends an `<llm-only>` line naming each `<LiveExample>`'s GitHub source and StackBlitz project. */
+/** Appends an `<llm-only>` line naming each `<LiveExample>`'s GitHub source and StackBlitz project, and the page a `devtools` one opens. */
 export function appendExampleSources(markdown: string, id: string): string {
   return markdown.replace(LIVE_EXAMPLE, (line, tag: string) => {
-    const { name, file } = parseLiveExample(tag, id);
+    const { name, file, devtoolsSrc } = parseLiveExample(tag, id);
     const { title } = EXAMPLES[name];
+
+    const links = [
+      ...(devtoolsSrc
+        ? [`[run it with the devtools panel](${devtoolsSrc})`]
+        : []),
+      `[source on GitHub](${githubTreeSrc(name)})`,
+      `[open in StackBlitz](${stackblitzOpenSrc(name, file)})`,
+    ];
 
     return [
       line,
       '',
       '<llm-only>',
       '',
-      `The ${title} example: [source on GitHub](${githubTreeSrc(name)}), [open in StackBlitz](${stackblitzOpenSrc(name, file)}).`,
+      `The ${title} example: ${links.join(', ')}.`,
       '',
       '</llm-only>',
     ].join('\n');

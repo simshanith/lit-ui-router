@@ -1,5 +1,6 @@
 import { trace, type Tracer } from '@opentelemetry/api';
 import { UIRouter } from '@uirouter/core';
+import { UIRouter as RuntimeRouter } from 'ui-router-runtime';
 import {
   DevtoolsSpanProcessor,
   OtelPlugin,
@@ -40,6 +41,17 @@ const defaultPlugin: OtelPlugin = router.plugin(OtelPlugin);
 const directPlugin: OtelPlugin = new OtelPlugin(router);
 
 const minimalPlugin: OtelPlugin = new OtelPlugin(router, defaultOptions);
+
+const runtimeRouter = new RuntimeRouter();
+
+export const runtimePlugin: OtelPlugin = runtimeRouter.plugin(
+  OtelPlugin,
+  options,
+);
+
+export const runtimeDefault: OtelPlugin = runtimeRouter.plugin(OtelPlugin);
+
+export const runtimeDirect: OtelPlugin = new OtelPlugin(runtimeRouter);
 
 export const dispose: () => void = () => {
   plugin.dispose();

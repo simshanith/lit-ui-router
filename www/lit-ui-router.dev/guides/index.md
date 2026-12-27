@@ -50,6 +50,9 @@ client deployed across every point on the server-support spectrum.
 - [View Fallback Content](./view-fallback-content) — what a `<ui-view>`
   renders when no routed component is active: the capture rules, the
   list/detail idiom, and what a prerendered shell emits
+- [UiViewController Outlet](./ui-view-controller) — render a routed view from a
+  host template via `outlet()` when moving to or from `@lit-labs/router`, or for elements-free
+  `lit-ui-router/pure` bundles, and where it differs from `<ui-view>`
 - [Component Lifecycle Hooks](./component-lifecycle) — `uiCanExit` for
   unsaved-changes prompts and `uiOnParamsChanged` for dynamic parameters
 - [Links and Navigation](./links-and-navigation) — declarative links with
@@ -105,6 +108,10 @@ choices to the pages below.
 - [Coming from UI-Router](./coming-from-ui-router) — side-by-side mapping from
   `@uirouter/angular` and `@uirouter/react` to `lit-ui-router`, what stays
   identical in `@uirouter/core`, and what changes in Lit
+- [Staying on UI-Router](./staying-on-ui-router) — the framework-agnostic
+  companion packages in an app that keeps `@uirouter/react`: typed state names,
+  Signals, and the Navigation API location plugin without Lit, then server-side
+  routing, devtools, OpenTelemetry spans, MobX, Effect, and Angular
 
 ## Companion Packages
 

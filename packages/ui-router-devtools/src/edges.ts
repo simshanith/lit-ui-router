@@ -56,7 +56,7 @@ export const observedEdges = (
   session: Pick<Session, 'events'>,
 ): ObservedEdge[] => edgesOf(fold(session.events));
 
-// The line weight for a count: 1px for 1, 2px for 2 to 3, 3px for 4 or more.
+/** The line weight for a count: 1px for 1, 2px for 2 to 3, 3px for 4 or more. */
 export const edgeWeight = (count: number): 1 | 2 | 3 => {
   if (count >= 4) return 3;
 

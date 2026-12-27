@@ -1,9 +1,8 @@
-import { readFile } from 'node:fs/promises';
-
 import { loadAndParseConfig } from '@cloudflare/config';
+import { readJsonc } from '@tools/shared/jsonc.ts';
 import * as v from 'valibot';
 
-import { CF_CONFIG, parseJsonc } from './workers-builds-triggers.core.ts';
+import { CF_CONFIG } from './workers-builds-triggers.core.ts';
 
 // Strict, so a key these configs start using fails here until the comparison knows it.
 const ObservabilitySchema = v.strictObject({
@@ -59,8 +58,7 @@ export const workerObservability = async (
   path: string,
 ): Promise<WorkerObservability | undefined> => {
   if (!path.endsWith(CF_CONFIG)) {
-    return v.parse(WranglerSchema, parseJsonc(await readFile(path, 'utf8')))
-      .observability;
+    return readJsonc(path, WranglerSchema).observability;
   }
 
   const { result } = await loadAndParseConfig(path, {

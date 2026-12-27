@@ -94,6 +94,10 @@ component_management:
       name: router-url
       paths:
         - packages/shared/router-url/src/**
+    - component_id: state-params
+      name: state-params
+      paths:
+        - packages/shared/state-params/src/**
     - component_id: transition-status
       name: transition-status
       paths:

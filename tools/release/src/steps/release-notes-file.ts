@@ -3,7 +3,7 @@ import { join } from 'node:path';
 import { fileURLToPath } from 'node:url';
 
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
-import { loadWorkspace } from '@tools/shared/workspace.ts';
+import { loadWorkspace } from '@tools/pnpm/workspace.ts';
 
 import { memberDir } from './release-package-info.core.ts';
 

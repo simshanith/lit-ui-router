@@ -4,6 +4,7 @@ import type { UIRouter } from '@uirouter/core';
 import {
   DevtoolsSpanProcessor,
   OtelPlugin,
+  type OtelPluginOptions,
   type SpanSink,
 } from 'ui-router-otel';
 
@@ -95,7 +96,7 @@ export async function installTelemetry(
     activateResolveSpans: true,
     // Error messages are free text, so spans that leave the page go without them.
     ...(otlp && { redaction: { messages: false } }),
-  });
+  } satisfies OtelPluginOptions);
 
   const override = globalThis.__OTLP_TRACES__;
 

@@ -1,0 +1,12 @@
+{
+  // Typechecks src against the published floors of the @uirouter/core and
+  // hono peer ranges (the <peer>-floor aliases). Never emits.
+  "extends": "./tsconfig.src.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "paths": {
+      "@uirouter/core": ["./node_modules/@uirouter/core-floor/lib/index.d.ts"],
+      "hono": ["./node_modules/hono-floor/dist/types/index.d.ts"]
+    }
+  }
+}

@@ -1,0 +1,5 @@
+{
+  // The lit-ui-router/pure app with the type-only import that brings the tag types.
+  "extends": "../../tsconfig.fixture.json",
+  "include": ["*.ts"]
+}

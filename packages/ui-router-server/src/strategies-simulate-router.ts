@@ -1,0 +1,114 @@
+/**
+ * The 'simulate' strategy on a router you build: each 'simulate' mount
+ * replays a path through pooled routers from your factory, such as
+ * `ui-router-runtime` ones, so the strategy brings no `@uirouter/core`.
+ * `ui-router-server/strategies/simulate` is the same strategy on core.
+ *
+ * Experimental: names and shape may change.
+ *
+ * @example
+ * ```ts
+ * import { UIRouter } from 'ui-router-runtime';
+ * import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
+ * import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+ * import { createServerRouter } from 'ui-router-server';
+ *
+ * const router = createServerRouter({
+ *   mounts: {
+ *     '/': { routes: [{ name: 'home', url: '' }], strategy: 'simulate' },
+ *   },
+ *   simulate: async () => {
+ *     const { createSimulateStrategy } = await import(
+ *       'ui-router-server/strategies/simulate-router'
+ *     );
+ *
+ *     return {
+ *       simulateStrategy: createSimulateStrategy(() => {
+ *         const router = new UIRouter();
+ *         router.plugin(memoryLocationPlugin, { html5Mode: true });
+ *         router.plugin(urlRulesPlugin);
+ *
+ *         return router;
+ *       }),
+ *     };
+ *   },
+ * });
+ * ```
+ *
+ * @module strategies/simulate-router
+ */
+
+import type { HeadlessRouter } from './headless-router.ts';
+import type { SimulateRouter } from './mount-hooks.ts';
+import { simulateStrategyBrand } from './server-router.ts';
+import type { SimulateStrategy } from './server-router.ts';
+import { createSimulateTier } from './simulate-tier.ts';
+
+export type { SimulateRouter } from './mount-hooks.ts';
+
+export type { SimulateStrategy } from './server-router.ts';
+
+// What every mount needs, whatever it declares; checked as the strategy loads.
+const checked = (router: SimulateRouter): HeadlessRouter => {
+  // SAFETY: read-only probe; the checks below decide.
+  const { urlService, locationService } = router as Partial<HeadlessRouter> & {
+    readonly locationService?: unknown;
+  };
+
+  if (!urlService?.rules)
+    throw new TypeError(
+      'createSimulateStrategy: the router has no url rules; on a ui-router-runtime router install urlRulesPlugin from ui-router-runtime/url-rules',
+    );
+
+  if (!locationService)
+    throw new TypeError(
+      'createSimulateStrategy: the router has no location; on a ui-router-runtime router install memoryLocationPlugin from ui-router-runtime/location/memory',
+    );
+
+  // SAFETY: a router has every other member from construction, and the two that plugins add are there.
+  return router as HeadlessRouter;
+};
+
+/**
+ * The strategy `createServerRouter`'s `simulate` loader resolves to, on
+ * routers `createRouter` builds. Experimental: names and shape may change.
+ *
+ * The factory returns a new router with a memory location and url rules, and
+ * no states; the strategy applies the mount's `config`, `urlPattern` plugin,
+ * routes, redirects and `setup` to it. On a `ui-router-runtime` router,
+ * install `memoryLocationPlugin` and `urlRulesPlugin`, and what the mounts use:
+ *
+ * - `viewsPlugin` for a `trailingSlash` policy or `urlPattern`;
+ * - `customUrlMatchersPlugin` for `urlPattern`;
+ * - `resolvesPlugin` and `lazyLoadPlugin` for routes that declare `resolve`
+ *   or `lazyLoad`.
+ *
+ * A mount whose router fails to build, such as one missing a plugin its
+ * routes use, rejects its requests with an error naming the mount; other
+ * mounts keep serving. On `ui-router-server/strategies/simulate` such a mount
+ * answers the shell.
+ *
+ * The first call checks the factory as the strategy loads. If it throws, or
+ * its router lacks a location or url rules, every 'simulate' mount rejects
+ * with that error until you build a new server router.
+ *
+ * @param createRouter - builds one router; called once as the strategy loads to check it, then once per pooled router
+ * @returns the strategy, to resolve as the loader's `simulateStrategy`
+ */
+export const createSimulateStrategy = (
+  createRouter: () => SimulateRouter,
+): SimulateStrategy => ({
+  [simulateStrategyBrand]: true,
+  createSimulateTier: () => {
+    checked(createRouter());
+
+    return createSimulateTier(
+      () => checked(createRouter()),
+      ({ base }, error) =>
+        new Error(
+          `createSimulateStrategy: mount '${base}' couldn't build its router: ${String(error)}`,
+          { cause: error },
+        ),
+    );
+  },
+});

@@ -1,0 +1,4 @@
+{
+  // For lint and IDE tooling: keeps this Register out of ../registered's program.
+  "extends": "./tsconfig.fixture.json"
+}

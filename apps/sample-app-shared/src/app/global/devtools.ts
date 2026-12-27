@@ -1,4 +1,5 @@
 import type { UIRouter } from '@uirouter/core';
+import type { DevtoolsPluginOptions } from 'ui-router-devtools/plugin';
 
 import { featureFlags } from '../util/featureDetection.js';
 
@@ -16,7 +17,7 @@ export async function installDevtools(
 
   const devtools = router.plugin(DevtoolsPlugin, {
     viewLocator: litViewLocator,
-  });
+  } satisfies DevtoolsPluginOptions);
 
   if (!featureFlags.get('enable-otel')) return;
 

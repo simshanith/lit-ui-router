@@ -162,6 +162,57 @@ describe('appendExampleSources', () => {
     assert.ok(out.includes('hellogalaxy?file=src%2Fstates.ts'));
   });
 
+  it('links the page a devtools embed opens, before its source', () => {
+    const out = appendExampleSources(
+      '<LiveExample name="hellogalaxy" devtools />\n',
+      ID,
+    );
+
+    assert.ok(
+      out.includes(
+        'The Hello Galaxy example: [run it with the devtools panel](/examples/hellogalaxy/?devtools), [source on GitHub](',
+      ),
+    );
+  });
+
+  it('reads devtools as an attribute, not as text inside another one', () => {
+    const out = appendExampleSources(
+      '<LiveExample name="helloworld" file="src/devtools panel.ts" />\n',
+      ID,
+    );
+
+    assert.ok(!out.includes('?devtools'));
+  });
+
+  it('fails on devtools for an example that does not mount the panel', () => {
+    assert.throws(
+      () =>
+        appendExampleSources(
+          '<LiveExample name="helloworld" devtools />\n',
+          ID,
+        ),
+      /tutorial\/helloworld\.md: <LiveExample name="helloworld" devtools> asks for a panel examples\/helloworld does not mount/,
+    );
+  });
+
+  it('fails on devtools written with a value, which would pass unread', () => {
+    for (const attribute of [
+      ':devtools="true"',
+      'devtools="devtools"',
+      'v-bind:devtools="on"',
+    ]) {
+      assert.throws(
+        () =>
+          appendExampleSources(
+            `<LiveExample name="helloworld" ${attribute} />\n`,
+            ID,
+          ),
+        /<LiveExample name="helloworld"> gives devtools a value/,
+        attribute,
+      );
+    }
+  });
+
   it('leaves a page without <LiveExample> untouched', () => {
     const markdown = '# Guide\n\nUse `<LiveExample name="x" />` in a page.\n';
 

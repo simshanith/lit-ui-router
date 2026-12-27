@@ -10,6 +10,10 @@
 /* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- param values are core's untyped (`any`) values; this port keeps them unknown */
 // Derived from @uirouter/core (MIT, Copyright (c) 2013-2015 The AngularUI Team, Karsten Sperling) — UrlMatcher/Param/ParamTypes, https://github.com/ui-router/core
 
+// Full messages, except in ui-router-runtime's production emit (oxc-emit --error-codes), which throws short codes its README lists.
+// shared-source-allow -- a build-time constant: oxc-emit folds it in each consumer's emit, and nothing writes it
+const MESSAGES = !import.meta.env?.ERROR_CODES;
+
 /**
  * The pieces of a ui-router ParamType that path matching and url formatting
  * exercise, with core's member signatures. Relaxation vs core: a plain
@@ -71,15 +75,23 @@ export interface CompiledParam {
   readonly defaultValue: unknown;
 }
 
-/** @internal Registry symbol for an 'auto' array wrapper's per-element normalize. */
+/** @internal A compiled param as the matcher reads it, off the public shape. */
+export interface SplitParam extends CompiledParam {
+  /** Splits an array path param's captured text into its items, before percent-decoding. */
+  readonly split?: (captured: string) => string[];
+}
+
+/** @internal Registry symbol for an array wrapper's per-element normalize. */
 // shared-source-allow -- global registry symbol; every inlined copy shares the same symbol
 // SAFETY: Symbol.for returns a stable registry symbol; typed unique symbol so ArrayParamType can key on it.
 export const ARRAY_NORMALIZE: unique symbol = Symbol.for(
   '@repo/router-url/array-normalize',
 ) as never;
 
-/** @internal An 'auto' array wrapper: a ParamType plus its per-element normalize, off the public shape. */
+/** @internal An array wrapper (core's ArrayType): a ParamType plus its per-element normalize, off the public shape. */
 export interface ArrayParamType extends ParamType {
+  /** The declared array mode, under core's name: 'auto' unwraps a single item. */
+  readonly $arrayMode: unknown;
   readonly inherit?: boolean;
   readonly dynamic?: boolean;
   readonly [ARRAY_NORMALIZE]: (val: unknown) => unknown;
@@ -131,7 +143,6 @@ export const typeEncode = (
 /** @internal Core's ParamType class default equals: loose equality when omitted. */
 export const typeEquals = (type: ParamType, a: unknown, b: unknown): boolean =>
   // core's default equals coerces (null/undefined/'' and string/number pairs compare loosely)
-  // oxlint-disable-next-line eqeqeq -- core's default equals coerces null, undefined and ''
   type.equals ? type.equals(a, b) : a == b;
 
 /** @internal Core's ParamType.$normalize: a value the type accepts as-is, else its decoding. */
@@ -139,9 +150,9 @@ export const scalarNormalize = (type: ParamType, val: unknown): unknown =>
   // SAFETY: as core's Param, a value the type rejects goes to decode as-is.
   type.is(val) ? val : type.decode(val as string);
 
-/** @internal Normalizes a scalar or 'auto' array param value. */
+/** @internal Normalizes a scalar or array param value. */
 export const normalize = (type: ParamType, val: unknown): unknown => {
-  // SAFETY: only autoArrayType's wrappers set the key; any other type reads undefined.
+  // SAFETY: only arrayType's wrappers set the key; any other type reads undefined.
   const arrayNormalize = (type as Partial<ArrayParamType>)[ARRAY_NORMALIZE];
 
   return arrayNormalize ? arrayNormalize(val) : scalarNormalize(type, val);
@@ -164,7 +175,9 @@ export const getSquashPolicy = (
   if (declared === true || isString(declared)) return declared;
 
   throw new Error(
-    `Invalid squash policy: '${JSON.stringify(declared)}'. Valid policies: false, true, or arbitrary string`,
+    MESSAGES
+      ? `Invalid squash policy: '${JSON.stringify(declared)}'. Valid policies: false, true, or arbitrary string`
+      : 'UIR30',
   );
 };
 
@@ -208,7 +221,10 @@ export const paramValue = (param: CompiledParam, input: unknown): unknown => {
 
     if (value != null && !param.type.is(value))
       throw new Error(
-        `Default value (${JSON.stringify(value)}) for parameter '${param.id}' is not an instance of ParamType (${param.type.name})`,
+        MESSAGES
+          ? // oxlint-disable-next-line typescript/no-base-to-string -- core's message interpolates the value as given
+            `Default value (${String(value)}) for parameter '${param.id}' is not an instance of ParamType (${param.type.name})`
+          : `UIR31 ${param.id}`,
       );
 
     return value;

@@ -521,8 +521,7 @@ onBeforeUnmount(() => {
               <summary>
                 {{ entry.entryPoints.length }} entry points (<code>{{
                   entry.entryPoints[0]
-                }}</code
-                >, …)
+                }}</code>, …)
               </summary>
               <div class="entrypoints-list">
                 <code v-for="ep in entry.entryPoints" :key="ep">{{ ep }}</code>

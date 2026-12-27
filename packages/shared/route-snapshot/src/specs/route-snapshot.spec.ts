@@ -1,8 +1,12 @@
 import { describe, it, expect } from 'vitest';
 import { memoryLocationPlugin, servicesPlugin, UIRouter } from '@uirouter/core';
+import { UIRouter as RuntimeRouter } from 'ui-router-runtime';
+import { memoryLocationPlugin as runtimeMemoryLocation } from 'ui-router-runtime/location/memory';
+import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 
 import { routerGo, testStates } from '@tools/lit-test-env/router.ts';
-import { snapshotRoute } from '../route-snapshot.ts';
+import type { RouterParam, RouterStateObject } from '@repo/router-types';
+import { snapshotRoute, type SnapshotRouter } from '../route-snapshot.ts';
 
 function createTestRouter(): UIRouter {
   const router = new UIRouter();
@@ -79,5 +83,125 @@ describe('RouteSnapshot.includes', () => {
     expect(route.includes('a')).toBe(true);
     expect(route.includes('b')).toBe(false);
     expect(router.stateService.includes('b')).toBe(true);
+  });
+
+  it('matches globs and params on ui-router-runtime (#2697)', async () => {
+    const router = new RuntimeRouter();
+    router.plugin(runtimeMemoryLocation);
+    router.plugin(urlRulesPlugin);
+    testStates.forEach((state) => router.stateRegistry.register({ ...state }));
+
+    await router.stateService.go('b.child', { id: '42' });
+    const route = snapshotRoute(router);
+
+    expect(route.current?.name).toBe('b.child');
+    expect(route.params.id).toBe('42');
+    expect(route.includes('b.child')).toBe(true);
+    expect(route.includes('b.*')).toBe(true);
+    expect(route.includes('b.**')).toBe(true);
+    expect(route.includes('a.**')).toBe(false);
+    expect(route.includes('b', { id: '42' })).toBe(true);
+    expect(route.includes('b', { id: '99' })).toBe(false);
+
+    router.dispose();
+  });
+
+  it('falls back to loose equality when a param omits both equals and type.equals', () => {
+    const id: RouterParam = {
+      id: 'id',
+      type: { name: 'loose' },
+      isOptional: false,
+      dynamic: false,
+      inherit: true,
+      // Typing upper-cases, so only the supplied side typed (core's order) matches.
+      value: (raw) => String(raw).toUpperCase(),
+      validates: () => true,
+    };
+
+    const item: RouterStateObject = {
+      name: 'item',
+      includes: { item: true },
+      get path() {
+        return [item];
+      },
+      params: { id },
+    };
+
+    const router: SnapshotRouter = {
+      globals: {
+        $current: item,
+        current: { name: 'item' },
+        params: { id: 'ABC' },
+        successfulTransitions: { peekTail: () => undefined },
+      },
+      stateRegistry: {
+        matcher: {
+          find: (name) => (name === 'item' ? item : undefined),
+        },
+      },
+    };
+
+    const route = snapshotRoute(router);
+    expect(route.includes('item', { id: 'abc' })).toBe(true);
+    expect(route.includes('item', { id: 'xyz' })).toBe(false);
+  });
+});
+
+// Each case asserts the core answer too, so a core change surfaces here.
+describe('RouteSnapshot.includes against @uirouter/core (#2738)', () => {
+  const typedStates = [
+    { name: 'list', url: '/list?{page:int}', params: { page: 1 } },
+    { name: 'filter', url: '/filter?{query:json}' },
+    { name: 'day', url: '/day/{on:date}' },
+    { name: 'item', url: '/item/:id' },
+  ];
+
+  const typedRouter = (): UIRouter => {
+    const router = new UIRouter();
+    router.plugin(servicesPlugin);
+    router.plugin(memoryLocationPlugin);
+    typedStates.forEach((state) => router.stateRegistry.register({ ...state }));
+
+    return router;
+  };
+
+  const cases = [
+    {
+      title: 'an omitted param with a default',
+      state: 'list',
+      go: {},
+      includes: { page: undefined },
+    },
+    {
+      title: 'a json param supplied as its JSON string',
+      state: 'filter',
+      go: { query: { tag: 'a' } },
+      includes: { query: '{"tag":"a"}' },
+    },
+    {
+      title: 'a date param supplied as an ISO string',
+      state: 'day',
+      go: { on: new Date(2026, 11, 12) },
+      includes: { on: '2026-12-12' },
+    },
+    {
+      title: 'a plain string id',
+      state: 'item',
+      go: { id: '7' },
+      includes: { id: '7' },
+    },
+  ];
+
+  it.each(cases)('matches core for $title', async ({ state, go, includes }) => {
+    const router = typedRouter();
+    await router.stateService.go(state, go);
+    const route = snapshotRoute(router);
+
+    const core = router.stateService.includes(state, includes);
+
+    expect(core).toBe(true);
+    expect(route.includes(state, includes)).toBe(core);
+
+    router.dispose();
   });
 });

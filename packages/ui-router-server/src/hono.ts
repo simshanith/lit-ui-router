@@ -43,18 +43,19 @@ import type {
   ServerRouterDeclarations,
 } from './server-router.ts';
 
-import type { Context, Env, ExecutionContext, MiddlewareHandler } from 'hono';
+// hono's entry exports no ExecutionContext before 4.1.1: read it off Context
+import type { Context, Env, MiddlewareHandler } from 'hono';
 
 export { delegateContext } from './fetch.ts';
 
 /** What `serverRouterHono` forwards to a delegate after the request: Hono's `env` and execution context. */
 export type HonoDelegateArgs<E extends Env = Env> = [
   env: E['Bindings'],
-  executionCtx: ExecutionContext | undefined,
+  executionCtx: Context['executionCtx'] | undefined,
 ];
 
 // Hono's getter throws outside a runtime with an execution context (node, tests).
-const executionCtxOf = (c: Context): ExecutionContext | undefined => {
+const executionCtxOf = (c: Context): Context['executionCtx'] | undefined => {
   try {
     return c.executionCtx;
   } catch {

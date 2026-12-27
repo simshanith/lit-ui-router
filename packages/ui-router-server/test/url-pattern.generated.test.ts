@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { servicesPlugin, UIRouter } from '@uirouter/core';
 import type { ParamType, RawParams, StateRule } from '@uirouter/core';
-import fc from 'fast-check';
+import * as fc from 'fast-check';
 import { URLPattern as PolyfillURLPattern } from 'urlpattern-polyfill/urlpattern';
 
 import { serverLocationPlugin } from '../src/location.ts';

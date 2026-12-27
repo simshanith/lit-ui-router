@@ -2,7 +2,7 @@ import { html, LitElement, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { render } from 'lit';
 import { computed, signal, SignalWatcher, watch } from '@lit-labs/signals';
-import { hashLocationPlugin, Transition } from '@uirouter/core';
+import { hashLocationPlugin, Rejection, Transition } from '@uirouter/core';
 import {
   UIRouterLit,
   uiSref,
@@ -17,6 +17,7 @@ import {
 // Carries the registry into ui-router-signals' route snapshot.
 import type {} from 'ui-router-registry/signals';
 import { RouterSignals } from 'ui-router-signals';
+import type { DevtoolsPluginOptions } from 'ui-router-devtools/plugin';
 
 // Data Service
 interface Star {
@@ -177,7 +178,7 @@ const sectionLabels = new Map([
 
 // One crumb per ancestor of the active state. The star's own crumb takes its
 // label from the value its state resolved, not from a second lookup.
-const routeCrumbs = (route: RouterSignals): Crumb[] => {
+const routeCrumbs = (route: RouterSignals<Transition, Rejection>): Crumb[] => {
   const name = route.current.get()?.name ?? '';
   const segments = name.split('.');
 
@@ -786,7 +787,7 @@ if (new URLSearchParams(location.search).has('devtools')) {
     router.plugin(DevtoolsPlugin, {
       timeResolves: true,
       viewLocator: litViewLocator,
-    }),
+    } satisfies DevtoolsPluginOptions),
   );
 }
 

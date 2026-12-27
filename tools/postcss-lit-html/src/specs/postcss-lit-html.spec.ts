@@ -326,6 +326,72 @@ describe('lint', () => {
       { ...at(code, 'colr'), rule: 'property-no-unknown' },
     ]);
   });
+
+  it('skips postcss-lit when a file has no css tag or <style> element', async () => {
+    const spy = vi.spyOn(postcssLit, 'parse');
+
+    try {
+      for (const code of [
+        src('export const x = 1;'),
+        src('export const s = `hello \\\\ world`;'),
+        src("import { html } from 'lit';", 'export const a = html`<p>hi</p>`;'),
+      ]) {
+        expect((await lint(code)).warnings).toEqual([]);
+        expect((await lint(code, FIXABLE, true)).code).toBe(code);
+      }
+
+      expect(spy).not.toHaveBeenCalled();
+
+      // Positive control: a css block reaches postcssLit.parse.
+      await lint(
+        src(
+          "import { css } from 'lit';",
+          'export const a = css`p { color: red; }`;',
+        ),
+      );
+      expect(spy).toHaveBeenCalledTimes(1);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('skips parsing the raw source with postcss-lit for <style>-only files', async () => {
+    const spy = vi.spyOn(postcssLit, 'parse');
+
+    const code = src(
+      "import { html } from 'lit';",
+      'export const a = html`<style>p { colr: red; }</style>`;',
+    );
+
+    try {
+      expect((await lint(code)).warnings).toEqual([
+        { ...at(code, 'colr'), rule: 'property-no-unknown' },
+      ]);
+      // Called once for the extracted CSS view, never on the raw JS source.
+      expect(spy).toHaveBeenCalledTimes(1);
+      expect(spy.mock.calls[0]?.[0]).not.toBe(code);
+    } finally {
+      spy.mockRestore();
+    }
+  });
+
+  it('handles a skipped css template alongside backslashes without crashing', async () => {
+    const code = src(
+      "import { css } from 'lit';",
+      'export const a = css`p { color: red;`;',
+      String.raw`export const re = /\\/;`,
+    );
+
+    const messages = await warned(async () => {
+      expect((await lint(code)).warnings).toEqual([]);
+      expect((await lint(code, FIXABLE, true)).code).toBe(code);
+    });
+
+    expect(messages).toEqual([
+      expect.stringContaining('[postcss-lit] Skipping template'),
+      expect.stringContaining('[postcss-lit] Skipping template'),
+    ]);
+  });
 });
 
 describe('fallbacks', () => {

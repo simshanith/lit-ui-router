@@ -1,5 +1,12 @@
 import type { Span } from '@opentelemetry/api';
-import type { StateObject, UIRouter } from '@uirouter/core';
+import type {
+  ObservableRouter,
+  ObservedTransition,
+} from '@repo/router-events/observable-router';
+import type {
+  RouterStateDeclaration,
+  RouterStateObject,
+} from '@repo/router-types';
 
 import { runActive, type SpanEnds } from './active-span.ts';
 
@@ -8,7 +15,23 @@ export interface LazyLoadSpans extends SpanEnds {
   startLazyLoad(id: number, state: string): Span | undefined;
 }
 
-type LazyLoad = StateObject['lazyLoad'];
+type LazyLoadFn = (
+  transition: ObservedTransition,
+  declaration: RouterStateDeclaration,
+  // oxlint-disable-next-line anti-slop/no-unknown-returns -- core's lazyLoad returns Promise<LazyLoadResult>
+) => unknown;
+
+/** Both cores' built state also holds its declaration, where the runtime leaves a declared `lazyLoad`. */
+type BuiltState = RouterStateObject & {
+  readonly self: Pick<RouterStateObject, 'lazyLoad'>;
+};
+
+/** The function the router will call: core's state inherits its declaration's, the runtime's has only a decorator's. */
+const lazyLoadOf = (state: RouterStateObject): LazyLoadFn | undefined =>
+  // SAFETY: both cores' lazyLoad takes (transition, stateDeclaration) and returns a promise.
+  ('lazyLoad' in state
+    ? state.lazyLoad
+    : (state as BuiltState).self.lazyLoad) as LazyLoadFn | undefined;
 
 // Before core's own lazy-load hook, which runs at priority 0.
 const FIRST = Number.MAX_SAFE_INTEGER;
@@ -19,24 +42,24 @@ const FIRST = Number.MAX_SAFE_INTEGER;
  * Returns the disposer.
  */
 export const activateLazyLoadSpans = (
-  router: UIRouter,
+  router: ObservableRouter,
   spans: LazyLoadSpans,
 ): (() => void) => {
   const wrapped = new Map<
-    StateObject,
-    [wrapper: LazyLoad, original: LazyLoad]
+    RouterStateObject,
+    [wrapper: LazyLoadFn, own: LazyLoadFn | undefined]
   >();
 
-  // Opt-in monkey-patch: core calls `state.$$state().lazyLoad`, so the state object's own property is shadowed.
+  // Opt-in monkey-patch: both cores call the state object's own `lazyLoad` first, so that property shadows the declared one.
   const off = router.transitionService.onBefore(
-    { entering: (state) => Boolean(state?.lazyLoad) },
+    { entering: (state) => Boolean(state && lazyLoadOf(state)) },
     (trans) => {
       for (const { state } of trans.treeChanges('entering')) {
-        const original = state.lazyLoad;
+        const original = lazyLoadOf(state);
 
         if (!original || wrapped.get(state)?.[0] === original) continue;
 
-        const wrapper: LazyLoad = (transition, declaration) => {
+        const wrapper: LazyLoadFn = (transition, declaration) => {
           const span = spans.startLazyLoad(transition.$id, state.name);
 
           return span
@@ -44,7 +67,10 @@ export const activateLazyLoadSpans = (
             : original(transition, declaration);
         };
 
-        wrapped.set(state, [wrapper, original]);
+        wrapped.set(state, [
+          wrapper,
+          Object.hasOwn(state, 'lazyLoad') ? original : undefined,
+        ]);
         state.lazyLoad = wrapper;
       }
     },
@@ -56,9 +82,13 @@ export const activateLazyLoadSpans = (
     (off as () => void)();
 
     // A load in flight keeps its wrapper, on which core caches the promise; it passes through once the reporter is disposed.
-    for (const [state, [wrapper, original]] of wrapped)
-      if (state.lazyLoad === wrapper && !('_promise' in wrapper))
-        state.lazyLoad = original;
+    for (const [state, [wrapper, own]] of wrapped) {
+      if (state.lazyLoad !== wrapper || '_promise' in wrapper) continue;
+
+      if (own) state.lazyLoad = own;
+      else delete state.lazyLoad;
+    }
+
     wrapped.clear();
   };
 };

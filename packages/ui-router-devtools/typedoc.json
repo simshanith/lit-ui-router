@@ -8,6 +8,8 @@
     "src/performance.ts",
     "src/console.ts",
     "src/lit-ui-router.ts",
+    "src/map.ts",
+    "src/tokens.ts",
     "src/testing.ts"
   ],
   "tsconfig": "tsconfig.src.json",

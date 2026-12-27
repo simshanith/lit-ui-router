@@ -2,7 +2,13 @@
 // here, types RouterStore's fields and `includes` and the controller's
 // selector through the published declarations. Nothing runs this file.
 import type { ReactiveControllerHost } from 'lit';
-import type { RawParams, StateDeclaration, UIRouter } from '@uirouter/core';
+import type {
+  RawParams,
+  Rejection,
+  StateDeclaration,
+  Transition,
+  UIRouter,
+} from '@uirouter/core';
 import { RouterStore } from 'ui-router-mobx';
 import type {
   TypedStoreName,
@@ -107,6 +113,17 @@ const contactId = new RouterReactionController(host, (routerStore) =>
 );
 
 accepts<string | undefined>(contactId.value);
+
+// The controller's store keeps core's Transition and Rejection.
+accepts<RouterStore<Transition, Rejection> | undefined>(contactId.store);
+
+new RouterReactionController(host, (routerStore) => {
+  accepts<Transition | undefined>(routerStore.transition);
+
+  accepts<Transition | undefined>(routerStore.pending);
+
+  return accepts<Rejection | undefined>(routerStore.error);
+});
 
 // The untyped shapes, for reference.
 declare const loose: { current?: StateDeclaration; params: RawParams };

@@ -1,8 +1,10 @@
 import type {
+  hashLocationPlugin,
   LocationConfig,
   LocationPlugin,
   LocationServices,
   PluginFactory,
+  pushStateLocationPlugin,
   UIRouterPlugin,
 } from '@uirouter/core';
 
@@ -55,4 +57,9 @@ export const seams: [
     (event: NavigateEvent) => NavigationInterceptOptions,
     NavigationLocationPluginOptions['interceptTraverse']
   >,
-] = [true, true, true, true, true, true, true, true];
+  // Core's own location plugins fit the fallback option.
+  AssignableTo<
+    typeof pushStateLocationPlugin | typeof hashLocationPlugin,
+    NavigationLocationPluginOptions['fallback']
+  >,
+] = [true, true, true, true, true, true, true, true, true];

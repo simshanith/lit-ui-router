@@ -12,6 +12,11 @@ database that stores it is
 - [`src/release-ledger.fixtures.ts`](./src/release-ledger.fixtures.ts)
   (`./fixtures`): consistent rows and the observations that repeat them, for
   tests.
+- [`src/version-document.ts`](./src/version-document.ts)
+  (`./version-document`): the `VersionDocument` that
+  `lit-ui-router.dev/releases/<pkg>/<version>/` answers as JSON, and the mapper
+  from a row to it. It imports only types, so the docs worker bundles it
+  without Effect.
 
 ## Regions
 

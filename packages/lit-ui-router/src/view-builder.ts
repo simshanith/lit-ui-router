@@ -1,11 +1,5 @@
 // The `views` state builder `UIRouterLit` registers, and the guard it uses.
-import {
-  forEach,
-  isFunction,
-  pick,
-  StateObject,
-  ViewService,
-} from '@uirouter/core';
+import type { StateObject, ViewContext } from '@uirouter/core';
 
 import type {
   DefaultResolvesType,
@@ -14,22 +8,33 @@ import type {
   LitViewDeclarationTemplate,
   NormalizedLitViewDeclaration,
 } from './interface.js';
+import { isFunction } from './predicates.js';
 import {
   isRoutedLitElement,
   routedLitElementRenderer,
 } from './routed-element.js';
 
 /**
- * `@uirouter/core` types `forEach` as `any` because it resolves to
- * `angular.forEach || _forEach` at load time. Narrowed to the object-iteration
- * form used here, where the callback receives `(value, key)`.
+ * Normalizes a raw view key (`''`, `'header'`, `'header@app'`, `'!abs'`, `'^.foo'`)
+ * into its target: each engine's `ViewService.normalizeUIViewTarget`.
+ *
  * @internal
  */
-// SAFETY: both `forEach` implementations call back with `(value, key)` for objects
-const forEachValue = forEach as <V>(
-  obj: Record<string, V>,
-  cb: (value: V, key: string) => void,
-) => void;
+export type NormalizeUIViewTarget = (
+  context: ViewContext,
+  rawViewName?: string,
+) => { uiViewName: string; uiViewContextAnchor: string };
+
+/**
+ * The `views` state builder over one engine's view-target normalizer.
+ *
+ * @internal
+ */
+export type LitViewsBuilder = <
+  T extends DefaultResolvesType = DefaultResolvesType,
+>(
+  state: StateObject,
+) => Record<string, NormalizedLitViewDeclaration<T>>;
 
 /**
  * Type guard to check if a view declaration is a template function.
@@ -60,38 +65,38 @@ export function isLitViewDeclarationTemplate<
  * If no `views: {}` property exists on the StateDeclaration, then it creates the `views` object and
  * applies the state-level configuration to a view named `$default`.
  *
- * @param state - The state object being built
- * @returns The normalized views object
+ * @param normalizeUIViewTarget - the engine's view-target normalizer
+ * @returns the builder
  * @internal
  */
-export function litViewsBuilder<
-  T extends DefaultResolvesType = DefaultResolvesType,
->(state: StateObject): Record<string, NormalizedLitViewDeclaration<T>> {
-  const views = new Map<string, NormalizedLitViewDeclaration<T>>(),
-    viewsObject = state.views || {
-      $default: pick(state, ['component']),
-    };
+export function litViewsBuilderFor(
+  normalizeUIViewTarget: NormalizeUIViewTarget,
+): LitViewsBuilder {
+  return function litViewsBuilder<
+    T extends DefaultResolvesType = DefaultResolvesType,
+  >(state: StateObject): Record<string, NormalizedLitViewDeclaration<T>> {
+    const views = new Map<string, NormalizedLitViewDeclaration<T>>();
 
-  forEachValue(
     // SAFETY: lit states declare `views` (or a `component`) as lit view declarations
-    viewsObject as Record<string, LitViewDeclaration<T>>,
-    function (config: LitViewDeclaration<T>, name: string) {
-      let normalizedConfig: NormalizedLitViewDeclaration<T>;
-      name = name || '$default'; // Account for views: { "": { template... } }
+    const viewsObject = (state.views || {
+      $default: 'component' in state ? { component: state.component } : {},
+    }) as Record<string, LitViewDeclaration<T>>;
 
-      if (isLitViewDeclarationTemplate<T>(config)) {
-        normalizedConfig = { component: config };
-      } else {
-        normalizedConfig = config;
-      }
+    for (const [rawName, config] of Object.entries(viewsObject)) {
+      const name = rawName || '$default'; // Account for views: { "": { template... } }
 
-      if (Object.keys(normalizedConfig || {}).length === 0) return;
+      const normalizedConfig: NormalizedLitViewDeclaration<T> =
+        isLitViewDeclarationTemplate<T>(config)
+          ? { component: config }
+          : config;
+
+      if (Object.keys(normalizedConfig || {}).length === 0) continue;
 
       normalizedConfig.$type = 'lit';
       normalizedConfig.$context = state;
       normalizedConfig.$name = name;
 
-      const normalizedTarget = ViewService.normalizeUIViewTarget(
+      const normalizedTarget = normalizeUIViewTarget(
         normalizedConfig.$context,
         normalizedConfig.$name,
       );
@@ -113,8 +118,8 @@ export function litViewsBuilder<
       }
 
       views.set(name, (viewsObject[name] = normalizedConfig));
-    },
-  );
+    }
 
-  return Object.fromEntries(views);
+    return Object.fromEntries(views);
+  };
 }

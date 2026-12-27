@@ -5,6 +5,7 @@ import { readFile } from 'node:fs/promises';
 import { join } from 'node:path';
 
 import {
+  auditCoverageSplit,
   type EdgeRule,
   formatMissing,
   missingEdges,
@@ -13,15 +14,17 @@ import {
   declaredLanes,
   nonPersistentWith,
   planFailure,
-  plannedLanes,
+  plannedTaskIds,
   resolvedTaskDeps,
+  splitTaskId,
 } from './turbo.ts';
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
 import {
   isPublishable,
+  isRootMember,
   loadWorkspace,
   type Member,
-} from '@tools/shared/workspace.ts';
+} from '@tools/pnpm/workspace.ts';
 
 const CHECK = 'check-graph-edges';
 
@@ -127,7 +130,8 @@ const main = async (): Promise<void> => {
 
   const declared = declaredLanes(configs.map(({ text }) => text));
 
-  const covered = await plannedLanes(CI_LANES);
+  const ciTaskIds = await plannedTaskIds(CI_LANES);
+  const covered = new Set([...ciTaskIds].map((id) => splitTaskId(id)[1]));
 
   const unrun = [...declared].filter((lane) => !covered.has(lane)).sort();
 
@@ -181,6 +185,37 @@ const main = async (): Promise<void> => {
 
     console.log(
       `${CHECK}: ${rule.consumer} orders on ${selected.length} ${rule.producerTask} producers`,
+    );
+  }
+
+  const coverageMembers = members
+    .filter(
+      (member) => !isRootMember(member) && hasScript('test:coverage')(member),
+    )
+    .map((member) => member.name);
+
+  const { missingCoverage, duplicateTest } = auditCoverageSplit(
+    coverageMembers,
+    ciTaskIds,
+  );
+
+  if (missingCoverage.length > 0) {
+    console.error(
+      `${CHECK}: ci does not plan test:coverage for ${missingCoverage.join(', ')}: override \`test:ci\` to depend on \`test:coverage\` in each package's turbo.json`,
+    );
+    failed = true;
+  }
+
+  if (duplicateTest.length > 0) {
+    console.error(
+      `${CHECK}: ci plans both test and test:coverage for ${duplicateTest.join(', ')}: override \`test:ci\` to depend on \`test:coverage\` only`,
+    );
+    failed = true;
+  }
+
+  if (missingCoverage.length === 0 && duplicateTest.length === 0) {
+    console.log(
+      `${CHECK}: ci runs test:coverage (without duplicating test) for ${coverageMembers.length} coverage packages`,
     );
   }
 

@@ -9,6 +9,7 @@ import eslintPluginPlugin from 'eslint-plugin-eslint-plugin';
 
 export default [
   { ignores: ['dist/**'] },
+  { linterOptions: { reportUnusedDisableDirectives: 'error' } },
   {
     ...eslintPluginPlugin.configs.recommended,
     files: ['src/**/*.ts'],

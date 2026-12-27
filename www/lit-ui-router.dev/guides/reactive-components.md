@@ -67,6 +67,10 @@ class UserMenu extends LitElement {
 }
 ```
 
+An app on `lit-ui-router/runtime` imports `UIRouterLit` from there, and loads
+[`lit-ui-router/runtime/tag-map`](/packages/lit-ui-router#the-experimental-runtime-entry),
+which fills in `RouterContextTypes` so the key carries that router.
+
 The [Hello Solar System (Signals)](/examples/#hello-solar-system-signals)
 example consumes it this way, beside a context of its own that hands routed
 views a signal.
@@ -91,6 +95,11 @@ dispatches, and core's controllers and directives fall back to it when no
 element itself, with the view name it fills and the router it renders for. A
 nested view gets the view above it rather than itself; an element that needs
 more than that surface narrows with `instanceof UiView`.
+[`UiViewController`](./ui-view-controller) does not answer
+`parentUiViewContext`, so a consumer inside an outlet's output receives the
+nearest `<ui-view>` above it, if there is one; consume `routerContext` (which
+`UiViewController` answers when passed `{ router }`) to reach the router
+instead.
 
 When there is no tree at all to bubble through — a server render, a test — the
 same entry publishes a router directly: `withRouterSync(router, run)` scopes it

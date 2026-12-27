@@ -1,0 +1,10 @@
+{
+  // both tag maps under skipLibCheck: true, the `.` entry's first; RuntimeTagMapCheck must fail here
+  "extends": "../../../tsconfig.src.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": ["*.ts"],
+  "exclude": []
+}

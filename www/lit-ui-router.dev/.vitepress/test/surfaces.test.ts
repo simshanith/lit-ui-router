@@ -1,9 +1,9 @@
 import assert from 'node:assert/strict';
-import { globSync, readFileSync } from 'node:fs';
+import { globSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
-import { type ParseError, parse } from 'jsonc-parser';
+import { readJsonc } from '@tools/shared/jsonc.ts';
 import { mounts } from 'sample-app-routes';
 import * as v from 'valibot';
 
@@ -38,17 +38,8 @@ const WranglerAssets = v.object({
 });
 
 function runWorkerFirst(): string[] {
-  const errors: ParseError[] = [];
-
-  const config: unknown = parse(
-    readFileSync(join(site, 'wrangler.jsonc'), 'utf8'),
-    errors,
-    { allowTrailingComma: true },
-  );
-
-  assert.deepEqual(errors, []);
-
-  return v.parse(WranglerAssets, config).assets.run_worker_first;
+  return readJsonc(join(site, 'wrangler.jsonc'), WranglerAssets).assets
+    .run_worker_first;
 }
 
 const workerPaths = SURFACES.flatMap(({ renderer, paths }) =>

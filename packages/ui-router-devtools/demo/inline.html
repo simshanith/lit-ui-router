@@ -1,0 +1,191 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Router devtools inline demo</title>
+    <style>
+      :root {
+        color-scheme: light dark;
+        --bg: light-dark(#fff, #1b1b1f);
+        --fg: light-dark(#3c3c43, #dfdfd6);
+        --line: light-dark(#c2c2c4, #3c3f44);
+      }
+      body {
+        margin: 0;
+        padding: 24px;
+        background: var(--bg);
+        color: var(--fg);
+        font:
+          15px/1.5 system-ui,
+          sans-serif;
+      }
+      h1 {
+        margin: 0 0 12px;
+        font-size: 20px;
+      }
+      h2 {
+        margin: 32px 0 12px;
+        font-size: 16px;
+      }
+      .figures {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 24px;
+        align-items: start;
+      }
+      figure {
+        margin: 0;
+      }
+      figcaption {
+        font-size: 13px;
+      }
+      .frame {
+        padding: 8px;
+        border: 1px dashed var(--line);
+      }
+      .frame > ui-router-devtools {
+        display: block;
+      }
+      #stage {
+        max-inline-size: 480px;
+        padding: 8px 12px;
+        border: 1px solid var(--line);
+      }
+    </style>
+  </head>
+  <body>
+    <h1>Inline devtools</h1>
+    <main>
+      <p>The tour's one state, re-entered by a param change:</p>
+      <div id="stage"></div>
+
+      <h2>No options: the box picks the tier</h2>
+      <div class="figures">
+        <figure id="tier-strip">
+          <div class="frame" style="inline-size: 480px">
+            <ui-router-devtools
+              inline
+              data-router="tour"
+              aria-label="Tour router, strip"
+            ></ui-router-devtools>
+          </div>
+          <figcaption>Strip: 480 wide, no height</figcaption>
+        </figure>
+        <figure id="tier-single">
+          <div class="frame">
+            <ui-router-devtools
+              inline
+              data-router="tour"
+              aria-label="Tour router, single view"
+              style="inline-size: 360px; block-size: 300px"
+            ></ui-router-devtools>
+          </div>
+          <figcaption>Single view: 360×300</figcaption>
+        </figure>
+        <figure id="tier-tabs">
+          <div class="frame">
+            <ui-router-devtools
+              inline
+              data-router="tour"
+              aria-label="Tour router, tabs"
+              style="inline-size: 360px; block-size: 520px"
+            ></ui-router-devtools>
+          </div>
+          <figcaption>Tabs: 360×520</figcaption>
+        </figure>
+        <figure id="tier-sheet">
+          <div class="frame">
+            <ui-router-devtools
+              inline
+              data-router="tour"
+              aria-label="Tour router, sheet"
+              style="inline-size: 560px; block-size: 600px"
+            ></ui-router-devtools>
+          </div>
+          <figcaption>Sheet: 560×600</figcaption>
+        </figure>
+        <figure id="tier-dock">
+          <div class="frame">
+            <ui-router-devtools
+              inline
+              data-router="tour"
+              aria-label="Tour router, dock"
+              style="inline-size: 720px; block-size: 420px"
+            ></ui-router-devtools>
+          </div>
+          <figcaption>Dock: 720×420</figcaption>
+        </figure>
+        <figure id="tier-full">
+          <div class="frame">
+            <ui-router-devtools
+              inline
+              data-router="galaxy"
+              aria-label="Galaxy router, full"
+              style="inline-size: 960px; block-size: 680px"
+            ></ui-router-devtools>
+          </div>
+          <figcaption>Full: 960×680, the galaxy router</figcaption>
+        </figure>
+      </div>
+
+      <h2>Options</h2>
+      <div class="figures">
+        <figure id="option-timeline">
+          <div class="frame">
+            <ui-router-devtools
+              inline
+              view="timeline"
+              data-router="tour"
+              data-select="last"
+              aria-label="Tour router, Timeline"
+              style="inline-size: 720px; block-size: 420px"
+            ></ui-router-devtools>
+          </div>
+          <figcaption>view="timeline", the last transition selected</figcaption>
+        </figure>
+        <figure id="option-views">
+          <div class="frame">
+            <ui-router-devtools
+              inline
+              views="views map"
+              hide="log"
+              data-router="tour"
+              aria-label="Tour router, Views"
+              style="inline-size: 720px; block-size: 420px"
+            ></ui-router-devtools>
+          </div>
+          <figcaption>views="views map" hide="log"</figcaption>
+        </figure>
+        <figure id="option-tree">
+          <div class="frame">
+            <ui-router-devtools
+              inline
+              layout="tree"
+              readonly
+              hide="controls"
+              data-router="galaxy"
+              aria-label="Galaxy router, tree"
+              style="inline-size: 560px; block-size: 600px"
+            ></ui-router-devtools>
+          </div>
+          <figcaption>layout="tree" readonly hide="controls"</figcaption>
+        </figure>
+        <figure id="option-replay">
+          <div class="frame">
+            <ui-router-devtools
+              inline
+              id="player"
+              views="map timeline"
+              hide="controls"
+              aria-label="Replay of the tour"
+              style="inline-size: 720px; block-size: 420px"
+            ></ui-router-devtools>
+          </div>
+          <figcaption>play(session, { loop: true }), no router</figcaption>
+        </figure>
+      </div>
+    </main>
+    <script type="module" src="./inline.ts"></script>
+  </body>
+</html>

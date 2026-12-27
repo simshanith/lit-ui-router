@@ -1,8 +1,6 @@
 import assert from 'node:assert/strict';
 import { describe, it, mock } from 'node:test';
 
-import { StateRegistry } from '@uirouter/core';
-
 import type { MountConfig, ServerRouter } from '../src/index.ts';
 import {
   config,
@@ -13,6 +11,7 @@ import {
   REDIRECTS,
   SIZES,
 } from './route-tables.ts';
+import { routerPrototypes } from './router-kind.ts';
 import { createServerRouter } from './server-router.ts';
 
 // The generated tables leave the bare mount base unserved.
@@ -150,7 +149,7 @@ describe('matcher strategy work per resolve', () => {
 
 // A headless router registers its states into its own registry, so distinct registries are builds.
 const buildsDuring = async <T>(work: () => Promise<T>) => {
-  const register = mock.method(StateRegistry.prototype, 'register');
+  const register = mock.method(routerPrototypes().stateRegistry, 'register');
 
   try {
     const result = await work();

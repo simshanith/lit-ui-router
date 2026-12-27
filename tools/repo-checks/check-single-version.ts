@@ -35,7 +35,7 @@ const ALLOWED: SplitAllowance[] = [
   },
   {
     name: 'fast-check',
-    why: 'the effect-3 alias pulls fast-check 3; ui-router-server tests take the catalog 4',
+    why: 'the effect-3 alias pulls fast-check 3; ui-router-server tests take the catalog 5',
   },
   {
     name: 'lit',
@@ -51,11 +51,11 @@ const ALLOWED: SplitAllowance[] = [
   },
   {
     name: 'parse5',
-    why: 'the catalog takes 8, as @tools/lit-template-lint and eslint-plugin-lit do; @lit-labs/ssr and eslint-plugin-lit-a11y pull 7, and eslint-plugin-lit-a11y 4 (dom5) and 6 (parse5-htmlparser2-tree-adapter); dedupe tracked in #1892',
+    why: 'the catalog takes 8, as eslint-plugin-lit and the eslint-plugin-lit-a11y override do; @lit-labs/ssr and its @parse5/tools stay on the 7 they declare, and eslint-plugin-lit-a11y pulls 4 (dom5) and 6 (parse5-htmlparser2-tree-adapter); dedupe tracked in #1892',
   },
   {
     name: 'typescript',
-    why: 'dts-backtest and the typescript6/7 catalogs alias one compiler per line, and @tools/dts-backtest, @tools/lit-template-lint, @tools/doc-example-check and @tools/md-content-mapper take the typescript-7.1 rc alias; attw and the cem analyzer pin their own',
+    why: 'dts-backtest and the typescript6/7 catalogs alias one compiler per line, and dts-backtest keeps a typescript-7.0 leg; attw and the cem analyzer pin their own',
   },
 ];
 

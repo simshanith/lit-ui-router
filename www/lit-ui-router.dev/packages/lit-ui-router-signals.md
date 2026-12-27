@@ -68,6 +68,14 @@ watches the `RouterSignals` of a router and exposes the selector's result as
 `hostConnected`, as the Effect and MobX router controllers find theirs.
 `setRouter()` hands it a router later.
 
+The selector receives `RouterSignals<Transition, Rejection>`, so its
+`transition`, `pending` and `error` signals carry `@uirouter/core`'s
+`Transition` and `Rejection`. A selector declared on its own takes that type
+too; on `signal-polyfill` 0.2.0 and 0.2.1 one annotated with a bare
+`RouterSignals` does not compile. `current` and the route snapshot are
+structural, with `data` typed `unknown`; cast to reach a member of core's
+`StateDeclaration`: `(route.current.get() as StateDeclaration | undefined)?.url`.
+
 ### SignalController
 
 [`SignalController`](/reference/lit-ui-router-signals/classes/SignalController) is

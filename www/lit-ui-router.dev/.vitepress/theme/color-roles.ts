@@ -63,7 +63,7 @@ export const ROLES = [
   {
     property: '--site-color-text',
     kind: 'text',
-    use: "body text, control labels, inline code, the home diagram's hovered chips",
+    use: "body text, control labels, inline code, the home diagram's hovered chips, the Sample App Map's state names and edges",
     on: [
       ...PAGE_GROUNDS,
       'code',
@@ -75,7 +75,7 @@ export const ROLES = [
   {
     property: '--site-color-text-muted',
     kind: 'text',
-    use: "secondary text: captions, blurbs, idle tabs, notes, the home diagram's idle chips",
+    use: "secondary text: captions, blurbs, idle tabs, notes, the home diagram's idle chips, the Sample App Map's requiresAuth frame, view labels and log",
     on: [...PAGE_GROUNDS, 'ground-shade', 'diagram-wash'],
   },
   {
@@ -88,7 +88,7 @@ export const ROLES = [
   {
     property: '--site-color-interaction',
     kind: 'text',
-    use: "links, focus rings, hover and active borders, the focus ring on the home diagram's chips",
+    use: "links, focus rings, hover and active borders, the focus ring on the home diagram's chips, the Sample App Map's entering states, rendered components and signed-in frame",
     on: [...PAGE_GROUNDS, 'diagram-wash'],
   },
   {
@@ -122,14 +122,44 @@ export const ROLES = [
   {
     property: '--site-color-identity-sweep-start',
     kind: 'large-text',
-    use: 'the start of the hero name gradient',
-    on: ['surface'],
+    use: "the start of the hero name gradient, the Sample App Map's top-level state frames",
+    on: ['surface', 'surface-soft'],
   },
   {
     property: '--site-color-identity-sweep-end',
     kind: 'large-text',
     use: 'the end of the hero name gradient',
     on: ['surface'],
+  },
+  {
+    property: '--site-color-map-depth-2',
+    kind: 'mark',
+    use: "the Sample App Map's second-level state frames",
+    on: ['surface', 'surface-soft'],
+  },
+  {
+    property: '--site-color-map-depth-3',
+    kind: 'mark',
+    use: "the Sample App Map's third-level state frames",
+    on: ['surface', 'surface-soft'],
+  },
+  {
+    property: '--site-color-map-exit',
+    kind: 'mark',
+    use: "the Sample App Map's exiting state frames and a refused entry at the requiresAuth frame",
+    on: ['surface', 'surface-soft'],
+  },
+  {
+    property: '--site-color-map-caution',
+    kind: 'text',
+    use: "redirect and sign-out lines in the Sample App Map's log",
+    on: ['surface'],
+  },
+  {
+    property: '--vp-c-danger-1',
+    kind: 'text',
+    use: "the uiCanExit refusal in the Sample App Map's log, and the refused state's frame",
+    on: ['surface', 'surface-soft'],
   },
   {
     property: '--site-color-footer-mark-start',

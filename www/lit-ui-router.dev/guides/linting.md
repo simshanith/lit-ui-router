@@ -161,8 +161,25 @@ export default [
 
 See [`examples/lint-eslint`](https://github.com/simshanith/lit-ui-router/tree/main/examples/lint-eslint)
 on GitHub for a complete TypeScript config, and the
-[rules table](/packages/eslint-plugin-lit-ui-router#the-rules) for all six
-recommended rules. Configure
+[rules table](/packages/eslint-plugin-lit-ui-router#the-rules) for all ten
+rules. Six are in `configs.recommended`; the other four are
+[opt-in](/packages/eslint-plugin-lit-ui-router#opt-in-rules):
+
+```js
+export default [
+  ...litUiRouter.configs.recommended,
+  {
+    rules: {
+      'lit-ui-router/no-internal-anchor-href': 'warn',
+      'lit-ui-router/no-sref-href-with-ui-sref': 'error',
+      'lit-ui-router/no-this-transition': 'error',
+      'lit-ui-router/no-ui-router-router-property': 'error',
+    },
+  },
+];
+```
+
+Configure
 [settings](https://github.com/simshanith/lit-ui-router/blob/main/packages/eslint-plugin-lit-ui-router/README.md#settings)
 when your app uses design-system link elements (`linkElements`), a typed
 `uiSref` wrapper module (`litUiRouterSources`), or prerendered templates
@@ -178,8 +195,9 @@ Each layer catches a different class of mistake:
 - **Typed routes** ([`ui-router-registry`](/packages/ui-router-registry)) catch
   misspelled state names and wrong parameter shapes during TypeScript checking.
 - **Lint** (`eslint-plugin-lit-ui-router`) catches misplaced directives, inert
-  `href`s, hrefless anchors, and missing or overwritten `aria-current` bindings
-  across every file, including code paths a development run may never visit (see
+  `href`s, hrefless anchors, missing or overwritten `aria-current` bindings, and
+  silent routing mistakes across every file, including code paths a development
+  run may never visit (see
   [Catching the same problems at author time](./development-builds#catching-the-same-problems-at-author-time)).
 - **Development warnings** ([The warnings](./development-builds#the-warnings))
   catch runtime wiring faults such as a missing `<ui-router>` ancestor or
@@ -219,8 +237,8 @@ short enough to read or copy if you need the same coverage:
   [`tools/lit-template-lint`](https://github.com/simshanith/lit-ui-router/tree/main/tools/lit-template-lint)
   parses `html` templates with `parse5`, lowers them to TypeScript using element
   and attribute data from `@webref/elements`, `@webref/idl`, and
-  `@vscode/web-custom-data`, and checks them through the TypeScript 7.1 release
-  candidate `typescript/sync` API (`typescript@7.1.1-rc`). Native ports of that same
+  `@vscode/web-custom-data`, and checks them through the TypeScript 7.1
+  `typescript/sync` API of the repo's own `typescript`. Native ports of that same
   API, such as [`tsrs`](https://github.com/oxc-project/tsrs) (a Rust port of
   TypeScript 7 exposing `./sync`, untested here), show where fast template
   checking is heading.

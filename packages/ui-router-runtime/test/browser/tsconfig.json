@@ -1,0 +1,12 @@
+{
+  // The browser specs: DOM and the Navigation API, against the sources.
+  "extends": "../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "erasableSyntaxOnly": true,
+    "lib": ["ES2022", "DOM", "DOM.Iterable"],
+    "types": ["dom-navigation"]
+  },
+  "include": ["*.ts", "../../src/**/*"]
+}

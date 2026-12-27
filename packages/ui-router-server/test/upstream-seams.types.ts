@@ -1,6 +1,7 @@
 import type { IncomingMessage, ServerResponse } from 'node:http';
 
 import type {
+  Alias,
   Connect,
   Plugin,
   PreviewServer,
@@ -16,8 +17,10 @@ import type {
 } from '../src/connect.ts';
 import type {
   ServerRouterPlugin,
+  ViteAlias,
   ViteMiddlewareServer,
   ViteResolvedConfig,
+  ViteResolvedPlugin,
   ViteUserConfig,
 } from '../src/vite.ts';
 
@@ -55,6 +58,8 @@ export const seams: [
   AssignableTo<PreviewServer, ViteMiddlewareServer>,
   // ...and the resolved config its configResolved hook reads.
   AssignableTo<ResolvedConfig, ViteResolvedConfig>,
+  AssignableTo<Plugin, ViteResolvedPlugin>,
+  AssignableTo<Alias, ViteAlias>,
   // ...and the user config its config hook reads.
   AssignableTo<UserConfig, ViteUserConfig>,
-] = [true, true, true, true, true, true, true, true];
+] = [true, true, true, true, true, true, true, true, true, true];

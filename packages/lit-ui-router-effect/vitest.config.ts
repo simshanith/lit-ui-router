@@ -1,5 +1,5 @@
 import { fileURLToPath } from 'node:url';
-import { defineConfig } from 'vitest/config';
+import { configDefaults, defineConfig } from 'vitest/config';
 import { GithubActionsReporter } from 'vitest/node';
 
 // No spec here needs a real browser: everything is Lit render + synthetic
@@ -54,6 +54,13 @@ export default defineConfig({
     environment: 'happy-dom',
     setupFiles: ['./vitest.setup.ts'],
     include: ['src/specs/**/*.spec.ts'],
+    exclude: [
+      ...configDefaults.exclude,
+      // Bundles dist/ with these peers external, so a compat alias changes nothing.
+      ...(lit2Compat || effect3Compat
+        ? ['src/specs/runtime-bundle.spec.ts']
+        : []),
+    ],
     // A custom-elements registry shared across spec files is a footgun;
     // keep per-file isolation.
     isolate: true,

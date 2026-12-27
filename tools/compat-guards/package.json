@@ -21,6 +21,7 @@
   },
   "devDependencies": {
     "@tools/bootstrap": "catalog:workspace",
+    "@tools/pnpm": "catalog:workspace",
     "@tools/shared": "catalog:workspace",
     "@types/node": "catalog:",
     "@types/semver": "catalog:",

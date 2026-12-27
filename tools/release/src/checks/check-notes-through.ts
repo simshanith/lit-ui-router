@@ -18,7 +18,7 @@ import {
   withoutJsonFlags,
   writeJsonOutput,
 } from '@tools/cli/json-output.ts';
-import { isPublishable, loadWorkspace } from '@tools/shared/workspace.ts';
+import { isPublishable, loadWorkspace } from '@tools/pnpm/workspace.ts';
 
 import {
   formatNotesThroughReport,

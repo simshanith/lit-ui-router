@@ -6,6 +6,7 @@ import { realpathSync } from 'node:fs';
 import { join, sep } from 'node:path';
 
 import { readManifest } from '@tools/bootstrap/manifest.ts';
+import { catalogOf } from '@tools/pnpm/catalog.ts';
 
 import { legWindow, parseFloorAlias, proveLegs } from './floor-legs.ts';
 import { type Guard, guard } from './guard.ts';
@@ -16,9 +17,6 @@ const g: Guard = guard('floor-guard');
 
 const manifest = readManifest(process.cwd());
 
-const catalogName = (spec: string | undefined) =>
-  spec?.match(/^catalog:(\w+)$/)?.[1];
-
 // a floor alias is a devDependency named <dep>-floor or <dep>-<line>-floor:
 // fed by a peerFloor* catalog for a peer, or by any catalog for a dependency
 const aliases = Object.entries(manifest?.devDependencies ?? {}).flatMap(
@@ -27,7 +25,7 @@ const aliases = Object.entries(manifest?.devDependencies ?? {}).flatMap(
 
     if (parsed === undefined) return [];
 
-    const catalog = catalogName(spec);
+    const catalog = catalogOf(spec);
 
     const fed =
       catalog?.startsWith('peerFloor') === true ||
@@ -60,11 +58,18 @@ for (const dep of deps) {
     manifest?.peerDependencies?.[dep] ?? manifest?.dependencies?.[dep];
 
   const catalog =
-    catalogName(spec) ??
+    catalogOf(spec) ??
     g.fail(
       `${dep} ${kind} "${spec ?? '<absent>'}" in ${process.cwd()} names no ` +
         'catalog; declare it as catalog:<name>.',
     );
+
+  if (catalog === 'default') {
+    g.fail(
+      `${dep} ${kind} "${spec}" in ${process.cwd()} names the default ` +
+        'catalog, which pins no published range; declare it as catalog:<name>.',
+    );
+  }
 
   const range = await g.range(catalog, dep);
   const own = aliases.filter((entry) => entry.dep === dep);

@@ -5,7 +5,7 @@
 // the typecheck:peer-floor script; everyone else skips. The IO (workspace
 // load, turbo) lives in ./release-peer-floor-gate.ts.
 
-import { isRootMember, type Member } from '@tools/shared/workspace.ts';
+import { isRootMember, type Member } from '@tools/pnpm/workspace.ts';
 
 import {
   definesPeerFloorScript,

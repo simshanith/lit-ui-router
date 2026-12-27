@@ -40,6 +40,10 @@ export type AdoptUiViewContext = Context<
  * The view requests it once on its waking update, after re-seeking its router,
  * and calls what it gets. Unanswered, the view drops the held nodes and warns.
  *
+ * An adopter that calls lit's `hydrate()` itself supports only a view with
+ * nothing after its `uiViewSlot()`; with content there the routed component is
+ * drawn twice. {@link hydrateRoot}'s own adopter has no such limit.
+ *
  * {@link hydrateRoot} provides it with core's `provideContext()`; an element
  * provides it with `@provide` from `@lit/context`, since the key is the one
  * `createContext()` would have produced.

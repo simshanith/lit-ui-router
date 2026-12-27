@@ -1,6 +1,6 @@
 {
   "name": "lit-ui-router-ssr",
-  "version": "0.14.0",
+  "version": "0.16.0",
   "description": "Static prerendering for lit-ui-router: mount verdicts in, an emitted site out",
   "homepage": "https://lit-ui-router.dev/packages/lit-ui-router-ssr",
   "bugs": {
@@ -109,6 +109,7 @@
     "@oxc-project/runtime-floor": "catalog:oxc-compat",
     "@release-it/conventional-changelog": "catalog:",
     "@repo/dev-gate": "catalog:workspace",
+    "@repo/state-params": "catalog:workspace",
     "@testing-library/dom": "catalog:",
     "@tools/bundle-probe": "catalog:workspace",
     "@tools/compat-guards": "catalog:workspace",
@@ -137,6 +138,7 @@
     "typedoc-vitepress-theme": "catalog:",
     "typescript": "catalog:typescript6-compat",
     "typescript-7": "catalog:",
+    "ui-router-runtime": "catalog:workspace",
     "ui-router-server": "catalog:workspace",
     "ui-router-server-floor": "catalog:peerFloorSsr",
     "vite": "catalog:",

@@ -4,6 +4,10 @@
   "compilerOptions": {
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
-  "include": ["releases.test.ts", "releases.workerd.test.ts"],
+  "include": [
+    "releases.test.ts",
+    "releases-json.test.ts",
+    "releases.workerd.test.ts"
+  ],
   "exclude": []
 }

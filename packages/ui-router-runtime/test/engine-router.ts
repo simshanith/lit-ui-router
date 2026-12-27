@@ -6,6 +6,7 @@ import {
 
 import { coreRouter } from '@tools/router-oracle/core-router';
 
+import { onInvalidPlugin } from '../src/invalid-target.ts';
 import { memoryLocationPlugin } from '../src/memory-location.ts';
 import { Rejection, RejectType } from '../src/rejection.ts';
 import { UIRouter } from '../src/router.ts';
@@ -71,6 +72,8 @@ export const runtime: RouterEngine = {
     const router = new UIRouter();
     router.plugin(memoryLocationPlugin, { html5Mode });
     router.plugin(urlRulesPlugin);
+    // Core's onInvalid() through the plugin; the compat suites reach it through ./compat.
+    router.plugin(onInvalidPlugin);
 
     // SAFETY: the two plugins set urlService and its rules.
     return router as RouterUnderTest;
@@ -80,7 +83,79 @@ export const runtime: RouterEngine = {
   TargetState,
 };
 
-export const ROUTER_ENGINES: readonly RouterEngine[] = [oracle, runtime];
+// The members a case reads; the state registry stays plain, so registering doesn't install.
+const LAZY_MEMBERS = [
+  'globals',
+  'transitionService',
+  'stateService',
+  'urlService',
+  'locationService',
+  'locationConfig',
+  'urlMatcherFactory',
+] as const;
+
+/**
+ * Installs `urlRulesPlugin` on the router's first read of a member past the
+ * state registry, so the states registered before it compile as a backfill.
+ */
+export const urlRulesOnFirstUse = (router: UIRouter): void => {
+  let installed = false;
+
+  for (const key of LAZY_MEMBERS) {
+    let value: unknown = router[key];
+
+    Object.defineProperty(router, key, {
+      get() {
+        if (!installed) {
+          installed = true;
+          router.plugin(urlRulesPlugin);
+        }
+
+        return value;
+      },
+      set(next: unknown) {
+        value = next;
+      },
+    });
+  }
+};
+
+/** The runtime with `urlRulesPlugin` installed before the location. */
+export const runtimeUrlRulesFirst: RouterEngine = {
+  ...runtime,
+  name: 'runtime (url rules first)',
+  create(html5Mode) {
+    const router = new UIRouter();
+    router.plugin(urlRulesPlugin);
+    router.plugin(memoryLocationPlugin, { html5Mode });
+    router.plugin(onInvalidPlugin);
+
+    // SAFETY: the two plugins set urlService and its rules.
+    return router as RouterUnderTest;
+  },
+};
+
+/** The runtime with `urlRulesPlugin` installed after the case registers its states. */
+export const runtimeUrlRulesLate: RouterEngine = {
+  ...runtime,
+  name: 'runtime (url rules after states)',
+  create(html5Mode) {
+    const router = new UIRouter();
+    router.plugin(memoryLocationPlugin, { html5Mode });
+    router.plugin(onInvalidPlugin);
+    urlRulesOnFirstUse(router);
+
+    // SAFETY: the first read past the state registry installs url rules.
+    return router as RouterUnderTest;
+  },
+};
+
+export const ROUTER_ENGINES: readonly RouterEngine[] = [
+  oracle,
+  runtime,
+  runtimeUrlRulesFirst,
+  runtimeUrlRulesLate,
+];
 
 export interface CaseTrace {
   readonly lines: string[];

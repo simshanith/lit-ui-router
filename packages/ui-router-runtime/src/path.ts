@@ -1,7 +1,7 @@
 /**
  * Core's `PathNode` and `PathUtils` for the modular runtime (#2636): a path
  * of states with their param values, and the tree changes between two
- * paths. Resolvables and views stay out until Milestone 2.
+ * paths. The resolves and views plugins add their own fields to a node.
  *
  * @internal
  * @module
@@ -13,22 +13,27 @@ import type { RawParams, TargetState } from './target-state.ts';
 
 /** A state in a path, with its own params' values: core's `PathNode`. */
 export class PathNode {
-  readonly state: StateObject;
-  readonly paramSchema: readonly Param[];
+  /** The state this path node represents. */
+  readonly state!: StateObject;
+  /** The parameter definitions owned by `state`. */
+  paramSchema!: readonly Param[];
+  /** Values for `state`'s own parameters. */
   paramValues: RawParams;
 
   constructor(state: StateObject | PathNode) {
     if (state instanceof PathNode) {
-      this.state = state.state;
-      this.paramSchema = state.paramSchema;
-      this.paramValues = { ...state.paramValues };
+      Object.assign(this, state);
     } else {
       this.state = state;
       this.paramSchema = parametersOf(state, { inherit: false });
-      this.paramValues = {};
     }
+
+    // SAFETY: a state has no paramValues, so its node starts empty.
+    this.paramValues = { ...(state as Partial<PathNode>).paramValues };
+    this.state._initNode?.(this);
   }
 
+  /** Returns a shallow clone of this path node, preserving `paramValues`. */
   clone(): PathNode {
     return new PathNode(this);
   }
@@ -40,6 +45,7 @@ export class PathNode {
     return this;
   }
 
+  /** Returns the own parameter named `name`, if any. */
   parameter(name: string): Param | undefined {
     return this.paramSchema.find((param) => param.id === name);
   }
@@ -61,18 +67,25 @@ export class PathNode {
   }
 }
 
+/** Selects which parameters of a `PathNode` to compare in `equals()` / `diff()`. */
 export type ParamsFn = (node: PathNode) => readonly Param[];
 
+/** An ordered sequence of `PathNode`s from the root state downward. */
 export type Path = readonly PathNode[];
 
 /** A transition's paths: core's `TreeChanges`. */
 export interface TreeChanges {
+  /** The path being exited from. */
   readonly from: Path;
+  /** The destination path (`retainedWithToParams` followed by `entering`). */
   readonly to: Path;
+  /** Nodes shared by `from` and `to` with their `from` parameter values. */
   readonly retained: Path;
   /** The retained nodes with the `to` path's param values. */
   readonly retainedWithToParams: Path;
+  /** Nodes present in `from` that are being exited. */
   readonly exiting: Path;
+  /** Nodes present in `to` that are being entered. */
   readonly entering: Path;
 }
 

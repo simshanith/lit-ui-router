@@ -60,3 +60,19 @@ describe('routeRef', () => {
     expect(get(ref).current?.name).toBe('a');
   });
 });
+
+describe('RouteSnapshot.includes() param typing (#2738)', () => {
+  it('types the supplied params, as stateService.includes does', async () => {
+    const router = createTestRouter([
+      { name: 'list', url: '/list?{page:int}', params: { page: 1 } },
+    ]);
+
+    const ref = routeRef(router);
+    await routerGo(router, 'list');
+
+    expect(router.stateService.includes('list', { page: undefined })).toBe(
+      true,
+    );
+    expect(get(ref).includes('list', { page: undefined })).toBe(true);
+  });
+});

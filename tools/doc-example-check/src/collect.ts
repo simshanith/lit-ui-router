@@ -1,5 +1,5 @@
-import type { API } from 'typescript-7.1/sync';
-import { isJSDoc, type Node } from 'typescript-7.1/ast';
+import type { API } from 'typescript/sync';
+import { isJSDoc, type Node } from 'typescript/ast';
 
 import { commentLines, extractFences, type ExampleBlock } from './blocks.ts';
 

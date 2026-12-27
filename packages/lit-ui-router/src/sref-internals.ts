@@ -1,22 +1,18 @@
 // Directive plumbing shared by the sref element parts, attribute parts and status controller.
-import {
-  anyTrueR,
-  equals,
-  isNumber,
+import type {
   Param,
   PathNode,
-  PathUtils,
   Predicate,
   RawParams,
   StateObject,
-  tail,
   TargetState,
   Transition,
   TransitionOptions,
   UIRouter,
-  unnestR,
 } from '@uirouter/core';
 
+import { isNumber } from './predicates.js';
+import { paramEquals, paramsEqual } from './router-hooks.js';
 import type {
   AriaCurrentValues,
   SrefStatus,
@@ -154,15 +150,6 @@ export function srefEventLink(event: Event): Element {
 }
 
 /**
- * `@uirouter/core` types `equals` as `any` because it resolves to
- * `angular.equals || _equals` at load time. The implementation is a deep
- * structural compare (arrays, Date by `getTime`, RegExp by source, NaN).
- * @internal
- */
-// SAFETY: both `equals` implementations compare two values and return a boolean
-const paramsEqual = equals as (a: RawParams, b: RawParams) => boolean;
-
-/**
  * Whether two target states resolve to the same definition with the same params.
  * @internal
  */
@@ -214,6 +201,20 @@ export function srefTransitionOptions(
   opts: TransitionOptions = {},
 ): TransitionOptions {
   return srefOptions(parentView?.viewContext?.name, opts);
+}
+
+/**
+ * Hands `onStart` the transition already running on `router`: it may have run
+ * its start hooks before this subscriber registered one.
+ * @internal
+ */
+export function followInFlight(
+  router: UIRouter | undefined,
+  onStart: (trans: Transition) => void,
+): void {
+  const inFlight = router?.globals.transition;
+
+  if (inFlight) onStart(inFlight);
 }
 
 /**
@@ -305,23 +306,26 @@ const pathMatches = (target: TargetState): Predicate<PathNode[]> => {
   if (!target.exists()) return () => false;
   const state: StateObject = target.$state();
   const targetParamVals = target.params();
-  const targetPath: PathNode[] = PathUtils.buildPath(target);
-
-  const paramSchema: Param[] = targetPath
-    .map((node) => node.paramSchema)
-    .reduce<Param[]>(unnestR, [])
-    .filter((param: Param) =>
-      Object.prototype.hasOwnProperty.call(targetParamVals, param.id),
-    );
 
   return (path: PathNode[] = []) => {
-    const tailNode = tail(path);
+    const tailNode = path[path.length - 1];
 
     if (!tailNode || tailNode.state !== state) return false;
-    // SAFETY: `paramValues` merges each node's params record
-    const paramValues = PathUtils.paramValues(path) as RawParams;
 
-    return Param.equals(paramSchema, paramValues, targetParamVals);
+    // The path ends at the target, so its nodes own the target's params.
+    const paramSchema: Param[] = path
+      .flatMap((node) => node.paramSchema)
+      .filter((param) => Object.hasOwn(targetParamVals, param.id));
+
+    const paramValues: RawParams = {};
+
+    for (const node of path) {
+      Object.assign(paramValues, node.paramValues);
+    }
+
+    return paramSchema.every((param) =>
+      paramEquals(param, paramValues[param.id], targetParamVals[param.id]),
+    );
   };
 };
 
@@ -336,10 +340,8 @@ function spreadToSubPaths(
   basePath: PathNode[],
   appendPath: PathNode[],
 ): PathNode[][] {
-  return appendPath.map((node) =>
-    basePath.concat(
-      PathUtils.subPath(appendPath, (n) => n!.state === node.state),
-    ),
+  return appendPath.map((_, index) =>
+    basePath.concat(appendPath.slice(0, index + 1)),
   );
 }
 
@@ -399,23 +401,17 @@ export function srefStatus(
 
   const isActive = () =>
     activePath
-      ? spreadToSubPaths([], activePath)
-          .map(pathMatchesTarget)
-          .reduce(anyTrueR, false)
+      ? spreadToSubPaths([], activePath).some(pathMatchesTarget)
       : (included() ?? false);
 
   const isExact = () =>
     activePath ? pathMatchesTarget(activePath) : (current() ?? false);
 
   const isEntering = () =>
-    spreadToSubPaths(tc!.retained, tc!.entering)
-      .map(pathMatchesTarget)
-      .reduce(anyTrueR, false);
+    spreadToSubPaths(tc!.retained, tc!.entering).some(pathMatchesTarget);
 
   const isExiting = () =>
-    spreadToSubPaths(tc!.retained, tc!.exiting)
-      .map(pathMatchesTarget)
-      .reduce(anyTrueR, false);
+    spreadToSubPaths(tc!.retained, tc!.exiting).some(pathMatchesTarget);
 
   return {
     active: isActive(),

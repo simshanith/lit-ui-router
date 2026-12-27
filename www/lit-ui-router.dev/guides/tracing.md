@@ -9,17 +9,17 @@ topic: builds
 
 Once an app ships, slow resolves, failing route guards, and redirect loops happen
 in users' browsers rather than your own tab.
-[`ui-router-otel`](/packages/ui-router-otel) reports every `@uirouter/core`
-transition as [OpenTelemetry](https://opentelemetry.io) spans — one span per
-transition, with child spans for phases and, when opted in, resolves and lazy
-loads — on the tracer provider your app already owns.
+[`ui-router-otel`](/packages/ui-router-otel) reports every transition of a
+`@uirouter/core` or [`ui-router-runtime`](/packages/ui-router-runtime) router as
+[OpenTelemetry](https://opentelemetry.io) spans — one span per transition, with
+child spans for phases and, when opted in, resolves and lazy loads — on the
+tracer provider your app already owns.
 
 ## Devtools vs. OpenTelemetry
 
 Both [`ui-router-devtools`](/packages/ui-router-devtools) and
-[`ui-router-otel`](/packages/ui-router-otel) observe a `@uirouter/core` router
-through the same internal event adapter, and neither package depends on the
-other. They serve different stages of the app's lifecycle:
+[`ui-router-otel`](/packages/ui-router-otel) observe a router through the
+same internal event adapter, and neither package depends on the other. They serve different stages of the app's lifecycle:
 
 - **`ui-router-devtools`** is development tooling for inspecting a single
   session while you build: an in-page panel (state map, transition log, views,
@@ -42,14 +42,15 @@ SDK and exporter packages your app uses):
 npm install ui-router-otel @opentelemetry/api
 ```
 
-`ui-router-otel` peers only on `@uirouter/core` and `@opentelemetry/api`. Your
-app owns the `TracerProvider`, its span processors, its context manager, and its
+`ui-router-otel` peers only on `@opentelemetry/api` and, optionally,
+`@uirouter/core`: an app on `ui-router-runtime` alone installs no core. Your app
+owns the `TracerProvider`, its span processors, its context manager, and its
 exporter; `OtelPlugin` takes a `Tracer` and starts every span on it:
 
 ```ts check
 import { trace } from '@opentelemetry/api';
 import type { UIRouter } from '@uirouter/core';
-import { OtelPlugin } from 'ui-router-otel';
+import { OtelPlugin, type OtelPluginOptions } from 'ui-router-otel';
 
 declare const router: UIRouter;
 
@@ -59,7 +60,7 @@ const otel = router.plugin(OtelPlugin, {
     params: ['folderId'],
     messages: false,
   },
-});
+} satisfies OtelPluginOptions);
 
 // Later, when tearing down the router or disabling tracing:
 otel.dispose();
@@ -81,7 +82,7 @@ before shipping traces outside the browser:
 ```ts check
 import { trace } from '@opentelemetry/api';
 import type { UIRouter } from '@uirouter/core';
-import { OtelPlugin } from 'ui-router-otel';
+import { OtelPlugin, type OtelPluginOptions } from 'ui-router-otel';
 
 declare const router: UIRouter;
 
@@ -93,7 +94,7 @@ router.plugin(OtelPlugin, {
     // Keep free-text error messages out of span status and exception events.
     messages: false,
   },
-});
+} satisfies OtelPluginOptions);
 ```
 
 - **Param allowlist (`redaction.params`).** Only the keys listed in `params`
@@ -159,7 +160,7 @@ context manager your app installs. `OtelPlugin` installs none:
 import { context, trace } from '@opentelemetry/api';
 import { StackContextManager, TracerProvider } from '@opentelemetry/sdk-trace';
 import type { UIRouter } from '@uirouter/core';
-import { OtelPlugin } from 'ui-router-otel';
+import { OtelPlugin, type OtelPluginOptions } from 'ui-router-otel';
 
 declare const router: UIRouter;
 
@@ -172,7 +173,7 @@ router.plugin(OtelPlugin, {
   activateResolveSpans: true,
   activateHookSpans: true,
   activateLazyLoadSpans: true,
-});
+} satisfies OtelPluginOptions);
 ```
 
 If your resolves or hooks perform work after an `await` and you want those
@@ -204,7 +205,7 @@ import {
   TracerProvider,
 } from '@opentelemetry/sdk-trace';
 import type { UIRouter } from '@uirouter/core';
-import { OtelPlugin } from 'ui-router-otel';
+import { OtelPlugin, type OtelPluginOptions } from 'ui-router-otel';
 
 declare const router: UIRouter;
 declare const ingestKey: string;
@@ -237,7 +238,7 @@ router.plugin(OtelPlugin, {
     params: ['folderId'],
     messages: false,
   },
-});
+} satisfies OtelPluginOptions);
 ```
 
 Two browser details matter when exporting directly from pages:
@@ -277,6 +278,7 @@ import type { UIRouter } from '@uirouter/core';
 import {
   DevtoolsSpanProcessor,
   OtelPlugin,
+  type OtelPluginOptions,
   type SpanSink,
 } from 'ui-router-otel';
 
@@ -306,7 +308,7 @@ router.plugin(OtelPlugin, {
   activateResolveSpans: true,
   // Scrub free-text error messages whenever spans also leave the browser.
   ...(exportUrl && { redaction: { messages: false } }),
-});
+} satisfies OtelPluginOptions);
 ```
 
 `DevtoolsSpanProcessor` calls its sink getter on each span, so the
@@ -348,10 +350,10 @@ table, see [`ui-router-otel` — Spans](/packages/ui-router-otel#spans) and the
 
 ## Current scope
 
-`ui-router-otel` traces transitions on any `@uirouter/core` router today,
-including headless ones, but server-side transitions, SSR rendering, and trace
-continuity from a server-rendered response into the first client transition are
-tracked in
+`ui-router-otel` traces transitions on any `@uirouter/core` or
+`ui-router-runtime` router today, including headless ones, but server-side
+transitions, SSR rendering, and trace continuity from a server-rendered response
+into the first client transition are tracked in
 [issue #2098](https://github.com/simshanith/lit-ui-router/issues/2098). See
 [Not covered](/packages/ui-router-otel#not-covered) for the remaining
 boundaries.

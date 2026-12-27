@@ -14,7 +14,7 @@ import { requireManifest } from '@tools/bootstrap/manifest.ts';
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
 import { defaultStream } from '@tools/shared/exec.ts';
 import { group, runMain } from '@tools/shared/gha.ts';
-import { loadWorkspace, selectCatalogs } from '@tools/shared/workspace.ts';
+import { loadWorkspace, selectCatalogs } from '@tools/pnpm/workspace.ts';
 
 import { requireEnv } from '../lib/env.core.ts';
 import {

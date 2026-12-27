@@ -19,6 +19,7 @@
  * @module strategies/simulate
  */
 
+import { createCoreRouter } from './core-router.ts';
 import { simulateStrategyBrand } from './server-router.ts';
 import type { SimulateStrategy } from './server-router.ts';
 import { createSimulateTier } from './simulate-tier.ts';
@@ -28,5 +29,5 @@ export type { SimulateStrategy } from './server-router.ts';
 /** The strategy `createServerRouter`'s `simulate` loader imports. */
 export const simulateStrategy: SimulateStrategy = {
   [simulateStrategyBrand]: true,
-  createSimulateTier,
+  createSimulateTier: () => createSimulateTier(createCoreRouter),
 };

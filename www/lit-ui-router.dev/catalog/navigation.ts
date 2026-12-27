@@ -67,6 +67,7 @@ const GUIDES: Record<GuideTopic, NavLink[]> = {
     { text: 'Routed Components', link: '/guides/routed-components' },
     { text: 'Named Views', link: '/guides/named-views' },
     { text: 'View Fallback Content', link: '/guides/view-fallback-content' },
+    { text: 'UiViewController Outlet', link: '/guides/ui-view-controller' },
     { text: 'Component Lifecycle Hooks', link: '/guides/component-lifecycle' },
     { text: 'Links and Navigation', link: '/guides/links-and-navigation' },
     { text: 'Design System Links', link: '/guides/design-system-links' },
@@ -92,6 +93,7 @@ const GUIDES: Record<GuideTopic, NavLink[]> = {
   ],
   migration: [
     { text: 'Coming from UI-Router', link: '/guides/coming-from-ui-router' },
+    { text: 'Staying on UI-Router', link: '/guides/staying-on-ui-router' },
   ],
 };
 

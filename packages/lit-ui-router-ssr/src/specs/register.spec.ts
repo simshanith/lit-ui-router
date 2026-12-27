@@ -26,6 +26,11 @@ const load = async (): Promise<void> => {
   await import('../register.js');
 };
 
+/** Evaluates core's own registration entry the same way. */
+const loadCore = async (): Promise<void> => {
+  await import('lit-ui-router/register');
+};
+
 beforeEach(() => {
   vi.resetModules();
 });
@@ -76,6 +81,78 @@ describe('lit-ui-router-ssr/register', () => {
     expect(defined.get('ui-view')).toBe(served);
     expect(warn).not.toHaveBeenCalled();
   });
+
+  it('defines <ui-router> before <ui-view>', async () => {
+    const defined = stubRegistry();
+
+    await load();
+
+    expect([...defined.keys()]).toEqual(['ui-router', 'ui-view']);
+  });
+
+  it("stays silent for core's own <ui-router> and keeps it", async () => {
+    const defined = stubRegistry();
+    const { UIRouterLitElement } = await import('lit-ui-router/pure');
+    defined.set('ui-router', UIRouterLitElement);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await load();
+
+    expect(defined.get('ui-router')).toBe(UIRouterLitElement);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it("stays silent for a subclass of core's <ui-router> and keeps it", async () => {
+    const defined = stubRegistry();
+    const { UIRouterLitElement } = await import('lit-ui-router/pure');
+
+    class RouterHost extends UIRouterLitElement {}
+
+    defined.set('ui-router', RouterHost);
+    const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+    await load();
+
+    expect(defined.get('ui-router')).toBe(RouterHost);
+    expect(warn).not.toHaveBeenCalled();
+  });
+
+  it.each([
+    ['a named class', class Foreign extends HTMLElement {}, 'Foreign'],
+    [
+      'an anonymous class',
+      ((): CustomElementConstructor => class extends HTMLElement {})(),
+      'an anonymous class',
+    ],
+  ])(
+    "warns as core's register does on a <ui-router> defined by %s, and keeps it",
+    async (_, foreign, owner) => {
+      const warn = vi.spyOn(console, 'warn').mockImplementation(() => {});
+
+      const warningsFrom = async (
+        register: () => Promise<void>,
+      ): Promise<unknown[][]> => {
+        vi.resetModules();
+        warn.mockClear();
+        const defined = stubRegistry();
+        defined.set('ui-router', foreign);
+        await register();
+        expect(defined.get('ui-router')).toBe(foreign);
+
+        return [...warn.mock.calls];
+      };
+
+      const served = await warningsFrom(load);
+
+      expect(served).toEqual([
+        [
+          `lit-ui-router: <ui-router> is already defined by ${owner}; lit-ui-router did not register its own. ` +
+            'Import names from lit-ui-router/pure if another package is meant to own the tag, otherwise two copies of lit-ui-router may be loaded.',
+        ],
+      ]);
+      expect(served).toEqual(await warningsFrom(loadCore));
+    },
+  );
 
   it('defines a class that answers the slot the enclosing render reaches with noChange', () => {
     const Served = withServedRender(UiView);

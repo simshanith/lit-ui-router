@@ -23,6 +23,7 @@ import { createFetchHandler } from '../src/fetch.ts';
 import { serverRouterHono } from '../src/hono.ts';
 import { isGuardedVerdict } from '../src/guard-marks.ts';
 import { prerender } from '../src/prerender.ts';
+import { routerKind, routerPrototypes } from './router-kind.ts';
 import { createServerRouter, simulate } from './server-router.ts';
 
 declare module '../src/index.ts' {
@@ -293,6 +294,36 @@ describe('setup hooks, redirect mode (the default)', () => {
     });
 
     assert.deepEqual(await legacy.resolve('/app/legacy', signedOut), shell);
+  });
+
+  it("answers a guard's redirect when its hook removes the requested state, so nothing matches the url", async () => {
+    const { router } = build({
+      routes: [
+        { name: 'retired', url: '/retired' },
+        { name: 'home', url: '/home' },
+      ],
+      redirects: [],
+      otherwise: undefined,
+      setup(built) {
+        // SAFETY: a mount's router is a whole router, whose registry the setup type leaves out.
+        const { stateRegistry } = built as UIRouter;
+
+        built.transitionService.onBefore({ to: 'retired' }, () => {
+          stateRegistry.deregister('retired');
+
+          return built.stateService.target('home');
+        });
+      },
+    });
+
+    const verdict = await router.resolve('/app/retired');
+    assert.deepEqual(verdict, {
+      kind: 'redirect',
+      mount: '/app',
+      location: '/app/home',
+      status: 302,
+    });
+    assert.equal(isGuardedVerdict(verdict), true);
   });
 
   it('degrades an aborting guard to the plain shell', async () => {
@@ -869,13 +900,36 @@ describe('locals', () => {
     assert.equal(calls, 0);
   });
 
-  it('degrades a throwing setup to the shell without calling locals', async () => {
+  it('answers a throwing setup without calling locals: the shell on core, a rejection on the runtime', async () => {
     const { router } = build({
       setup() {
         throw new Error('setup failed');
       },
     });
 
+    let calls = 0;
+
+    const verdict = router.resolve('/app/contacts', {
+      locals: () => {
+        calls += 1;
+
+        return { authenticated: false };
+      },
+    });
+
+    if (routerKind() === 'ui-router-runtime')
+      await assert.rejects(verdict, { cause: new Error('setup failed') });
+    else assert.deepEqual(await verdict, shell);
+
+    assert.equal(calls, 0);
+  });
+
+  it('degrades a throw while matching to the shell without calling locals', async (t) => {
+    t.mock.method(routerPrototypes().urlService, 'match', () => {
+      throw new Error('match failed');
+    });
+
+    const { router } = build();
     let calls = 0;
 
     const verdict = await router.resolve('/app/contacts', {
@@ -888,6 +942,8 @@ describe('locals', () => {
 
     assert.deepEqual(verdict, shell);
     assert.equal(calls, 0);
+    // Without locals the replay itself meets the throw.
+    assert.deepEqual(await router.resolve('/app/contacts'), shell);
   });
 
   it('rejects with the error a locals thunk throws', async () => {

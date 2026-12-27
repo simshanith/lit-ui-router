@@ -40,7 +40,10 @@ const mailState = {
 
 The name is read once, when the view connects and registers with the router.
 Setting `name` on a connected view does not retarget it; render a different
-`<ui-view>` instead.
+`<ui-view>` instead. A host that uses
+[`UiViewController`](./ui-view-controller) instead of `<ui-view>` can pass
+`{ name }` for a single named view, but holds only one outlet — use
+`<ui-view name="…">` whenever one host needs multiple named viewports.
 
 ## Filling several views from one state
 

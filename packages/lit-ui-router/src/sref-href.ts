@@ -1,11 +1,11 @@
-import { RawParams, TargetState, TransitionOptions } from '@uirouter/core';
+import type { RawParams, TargetState, TransitionOptions } from '@uirouter/core';
 import { noChange, nothing, AttributePart } from 'lit';
 import { directive, PartInfo, PartType } from 'lit/directive.js';
 import type { DirectiveResult } from 'lit/directive.js';
 import { AsyncDirective } from 'lit/async-directive.js';
 
 import { getScopedRouter } from './context.js';
-import { UIRouterLit } from './core.js';
+import type { UIRouterLit } from './core.js';
 import { warnMissingRouter } from './dev-warn.js';
 import { subscribeRouter } from './router-subscription.js';
 import { servedViewContext } from './scoped-view-context.js';
@@ -17,8 +17,8 @@ import {
   unresolvableRelative,
   uiSrefTargetRemovedEvent,
 } from './sref-internals.js';
+import { seekParentView } from './events.js';
 import type { ParentView } from './events.js';
-import { UiView } from './ui-view.js';
 import { ViewBase } from './view-state.js';
 
 /**
@@ -211,7 +211,7 @@ export class SrefHrefDirective extends AsyncDirective {
     this.uiRouter = router;
     this._unsubscribeRouter = unsubscribe;
     this._seekedRouter = true;
-    this.parentView = UiView.seekParentView(element, router);
+    this.parentView = seekParentView(element, router);
     this.base.view = this.parentView;
     // SAFETY: a 'click' event is a MouseEvent
     element.addEventListener('click', this.onClick as EventListener);

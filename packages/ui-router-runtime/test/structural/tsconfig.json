@@ -1,0 +1,12 @@
+{
+  // Consumers may enable exactOptionalPropertyTypes (@effect/ui requires it), so the built .d.ts must fit the structural types under it.
+  "extends": "../../../../tsconfig.base.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "allowImportingTsExtensions": true,
+    "exactOptionalPropertyTypes": true,
+    "lib": ["ES2022"],
+    "types": []
+  },
+  "include": ["*.ts"]
+}

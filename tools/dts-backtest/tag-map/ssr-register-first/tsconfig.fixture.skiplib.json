@@ -1,0 +1,5 @@
+{
+  // The same consumer with skipLibCheck on, which hides our .d.ts but not the app's own errors.
+  "extends": "./tsconfig.fixture.json",
+  "compilerOptions": { "skipLibCheck": true }
+}

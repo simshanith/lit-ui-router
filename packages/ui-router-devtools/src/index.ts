@@ -1,5 +1,10 @@
 export { observe, type ObserveOptions } from '@repo/router-events';
 
+export type {
+  ObservableRouter,
+  ObservableRouterPlugin,
+} from '@repo/router-events/observable-router';
+
 export { record, type Recorder, type RecordOptions } from './recorder.ts';
 
 export { observedEdges, type EdgeOutcome, type ObservedEdge } from './edges.ts';

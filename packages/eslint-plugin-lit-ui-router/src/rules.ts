@@ -1,5 +1,9 @@
 import { anchorIsValid } from './anchor-is-valid.ts';
 import { directivePosition } from './directive-position.ts';
+import { noInternalAnchorHref } from './no-internal-anchor-href.ts';
+import { noSrefHrefWithUiSref } from './no-sref-href-with-ui-sref.ts';
+import { noThisTransition } from './no-this-transition.ts';
+import { noUiRouterRouterProperty } from './no-ui-router-router-property.ts';
 import type { RegisteredRule, RuleFor } from './rule-shape.ts';
 import { ruleUrl } from './rule-url.ts';
 import { srefActiveAriaCurrent } from './sref-active-aria-current.ts';
@@ -17,6 +21,10 @@ import { srefStatusAriaCurrent } from './sref-status-aria-current.ts';
 export const RULE_NAMES = [
   'anchor-is-valid',
   'directive-position',
+  'no-internal-anchor-href',
+  'no-sref-href-with-ui-sref',
+  'no-this-transition',
+  'no-ui-router-router-property',
   'sref-active-aria-current',
   'sref-active-class-aria-current',
   'sref-assign-href',
@@ -25,6 +33,18 @@ export const RULE_NAMES = [
 
 /** A rule this plugin ships. */
 export type RuleName = (typeof RULE_NAMES)[number];
+
+// `as const` alone: isolated declarations can't infer a `satisfies`; index.spec.ts checks the names.
+/** Rules `recommended` leaves out: each can report on code that passed before it shipped. */
+export const OPT_IN_RULES = [
+  'no-internal-anchor-href',
+  'no-sref-href-with-ui-sref',
+  'no-this-transition',
+  'no-ui-router-router-property',
+] as const;
+
+/** A rule a host turns on itself. */
+export type OptInRule = (typeof OPT_IN_RULES)[number];
 
 /** The rules as their files write them: declaring a name, carrying none. */
 type Roster = { [Name in RuleName]: RuleFor<Name> };
@@ -64,6 +84,10 @@ const registerAll = <Rules extends Roster>(
 export const RULES: Registry = registerAll({
   'anchor-is-valid': anchorIsValid,
   'directive-position': directivePosition,
+  'no-internal-anchor-href': noInternalAnchorHref,
+  'no-sref-href-with-ui-sref': noSrefHrefWithUiSref,
+  'no-this-transition': noThisTransition,
+  'no-ui-router-router-property': noUiRouterRouterProperty,
   'sref-active-aria-current': srefActiveAriaCurrent,
   'sref-active-class-aria-current': srefActiveClassAriaCurrent,
   'sref-assign-href': srefAssignHref,

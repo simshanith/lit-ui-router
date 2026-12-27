@@ -31,13 +31,13 @@ import { join } from 'node:path';
 import { parseArgs } from 'node:util';
 
 import { loadAndParseConfig } from '@cloudflare/config';
-import { listScripts } from '@distilled.cloud/cloudflare/workers';
 import {
+  editTrigger,
+  editTriggerEnvironmentVariable,
+  listTriggerEnvironmentVariables,
   listTriggers,
-  listTriggersEnvironmentVariables,
-  updateTrigger,
-  upsertTriggersEnvironmentVariable,
-} from '@distilled.cloud/cloudflare/workers_builds';
+} from '@distilled.cloud/cloudflare/builds';
+import { listLegacyScripts } from '@distilled.cloud/cloudflare/workers';
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
 import {
   getWorkerBuildSettings,
@@ -45,6 +45,7 @@ import {
 } from '@tools/cloudflare-api/builds-settings.ts';
 import { type CloudflareApi, call } from '@tools/cloudflare-api/call.ts';
 import { messageOf } from '@tools/shared/errors.ts';
+import { parseJsonc } from '@tools/shared/jsonc.ts';
 
 import {
   CF_CONFIG,
@@ -55,7 +56,6 @@ import {
   type Trigger,
   desiredWorkersFromConfig,
   diffTriggers,
-  parseJsonc,
   previewsBaseTrigger,
   selectWorkers,
   workerNameFromConfig,
@@ -64,7 +64,7 @@ import {
 /** The worker a config file names; cf's own loader evaluates a cloudflare.config.ts as a production deploy does. */
 export const workerName = async (path: string): Promise<string> => {
   if (!path.endsWith(CF_CONFIG)) {
-    return workerNameFromConfig(parseJsonc(await readFile(path, 'utf8')));
+    return workerNameFromConfig(parseJsonc(await readFile(path, 'utf8'), path));
   }
 
   const { result } = await loadAndParseConfig(path, {
@@ -88,7 +88,7 @@ const DESIRED_CONFIG = join(
 async function loadDesired(): Promise<DesiredWorker[]> {
   try {
     return desiredWorkersFromConfig(
-      parseJsonc(await readFile(DESIRED_CONFIG, 'utf8')),
+      parseJsonc(await readFile(DESIRED_CONFIG, 'utf8'), DESIRED_CONFIG),
     );
   } catch (error) {
     throw new Error(
@@ -166,7 +166,7 @@ export async function workerTag(
   const { result } = await call(
     api,
     'GET /{account_id}/workers/scripts',
-    listScripts({ accountId: api.accountId }),
+    listLegacyScripts({ accountId: api.accountId }),
   );
 
   return result.find((candidate) => candidate.id === name)?.tag ?? undefined;
@@ -195,7 +195,7 @@ export async function getTriggers(
       const environment = await call(
         api,
         `GET /{account_id}/builds/triggers/${trigger.triggerUuid}/environment_variables`,
-        listTriggersEnvironmentVariables({
+        listTriggerEnvironmentVariables({
           accountId,
           triggerUuid: trigger.triggerUuid,
         }),
@@ -270,7 +270,7 @@ export async function applyDrift(
     await call(
       api,
       `PATCH /{account_id}/builds/triggers/${drift.trigger_uuid}`,
-      updateTrigger({
+      editTrigger({
         accountId,
         triggerUuid: drift.trigger_uuid,
         ...sdkBuildFields(drift.patch),
@@ -286,7 +286,7 @@ export async function applyDrift(
     await call(
       api,
       `PATCH /{account_id}/builds/triggers/${drift.trigger_uuid}/environment_variables`,
-      upsertTriggersEnvironmentVariable({
+      editTriggerEnvironmentVariable({
         accountId,
         triggerUuid: drift.trigger_uuid,
         body: sdkEnvironment(drift.environmentPatch),

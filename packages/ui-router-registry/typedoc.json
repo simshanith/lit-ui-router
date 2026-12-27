@@ -4,6 +4,7 @@
     "src/index.ts",
     "src/effect.ts",
     "src/mobx.ts",
+    "src/runtime.ts",
     "src/signals.ts"
   ],
   "tsconfig": "tsconfig.src.json",
@@ -36,9 +37,11 @@
     "ParentName",
     "RelativeTail",
     "RequiredKeys",
+    "RuntimeEngine",
     "Simplify",
     "SnapshotBase",
     "Snapshots",
+    "Target",
     "Up"
   ],
   "entryFileName": "index",

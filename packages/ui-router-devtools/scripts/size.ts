@@ -14,6 +14,8 @@ const entries = [
   'console',
   'testing',
   'lit-ui-router',
+  'map',
+  'tokens',
 ];
 
 const external = (id: string) =>

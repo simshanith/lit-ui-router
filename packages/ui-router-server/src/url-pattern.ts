@@ -18,8 +18,10 @@
  * characters) never matches, as it never matches a string url. Unlike a
  * string url, a path with a raw `\` never matches either; `%5C` spells a
  * backslash. A group takes a regexp or a declared param `type`,
- * not both, and never a default or array mode. Query params are declared by
- * name, as ui-router's `?q&page`, and keep core's semantics.
+ * not both, and never a default or array mode. A typed
+ * group's text must match all of its type's pattern; the built-in `bool`
+ * also takes `true` and `false`, which a string url refuses. Query params are
+ * declared by name, as ui-router's `?q&page`, and keep core's semantics.
  *
  * Runtimes: Node 24, deno, workerd and current browsers ship `URLPattern`.
  * Node 22 and older browsers need `urlpattern-polyfill` loaded first;
@@ -136,6 +138,68 @@ export function requireUrlPattern(): void {
       "URLPattern routes need a global URLPattern, which this runtime lacks (node < 23.8, older browsers); load 'urlpattern-polyfill' before compiling them",
     );
 }
+
+// What a urlPattern() url also accepts for the built-in `bool`, as the text its pattern and decode take.
+const BOOL_TEXT: ReadonlyMap<string, string> = new Map([
+  ['true', '1'],
+  ['false', '0'],
+]);
+
+type GroupTexts = Record<string, string | undefined>;
+
+/**
+ * Builds the reader of a match's groups: null unless the url text of each
+ * group without a regexp matches all of its type's pattern, by the pattern's
+ * source alone, as a string url matches it. Unlike a string url, a built-in
+ * `bool` group also takes `true` and `false`, handed on as `1` and `0` so
+ * that either router's own `bool` decodes them. Throws a `SyntaxError` for a
+ * source that needs its flags.
+ *
+ * @internal
+ */
+export const typedGroupReader = <Type extends { readonly pattern: RegExp }>(
+  tokens: readonly UrlPatternToken[],
+  typeOf: (group: string) => Type,
+  isBuiltInBool: (type: Type) => boolean,
+  ignoreCase: boolean,
+): ((groups: Readonly<GroupTexts>) => GroupTexts | null) => {
+  const typed: {
+    readonly group: string;
+    readonly pattern: RegExp;
+    readonly isBool: boolean;
+  }[] = [];
+
+  for (const token of tokens) {
+    if (token.kind === 'text' || token.regexp !== undefined) continue;
+    // A group that declares no type has the 'path' type, which an app may replace.
+    const type = typeOf(token.name);
+
+    typed.push({
+      group: token.name,
+      pattern: new RegExp(
+        `^(?:${type.pattern.source})$`,
+        ignoreCase ? 'i' : '',
+      ),
+      // An app may change the built-in in place, and its own pattern then says what matches.
+      isBool: isBuiltInBool(type) && type.pattern.source === '0|1',
+    });
+  }
+
+  return (groups) => {
+    const texts = { ...groups };
+
+    for (const { group, pattern, isBool } of typed) {
+      // Every group is required, so a match captures each one.
+      const captured = groups[group]!;
+      const text = (isBool && BOOL_TEXT.get(captured)) || captured;
+
+      if (!pattern.test(text)) return null;
+      texts[group] = text;
+    }
+
+    return texts;
+  };
+};
 
 const OTHER_COMPONENTS = [
   'protocol',

@@ -3,17 +3,20 @@ import { describe, it, mock } from 'node:test';
 
 import {
   equals as coreEquals,
+  Queue as CoreQueue,
   servicesPlugin,
   UIRouter as CoreRouter,
 } from '@uirouter/core';
 import type { Param as CoreParam } from '@uirouter/core';
 
+// Core's Param.toString() lives on compat.
+import '../src/compat.ts';
 import { Queue } from '../src/globals.ts';
-import { memoryLocationPlugin } from '../src/memory-location.ts';
 import { deepEquals, Param, parametersOf } from '../src/params.ts';
 import { PathNode } from '../src/path.ts';
 import { Rejection, RejectType } from '../src/rejection.ts';
 import { UIRouter } from '../src/router.ts';
+import { urlRulesPlugin } from '../src/rules.ts';
 import type { StateDeclaration } from '../src/state-tree.ts';
 import { TransitionHook } from '../src/transition-hook.ts';
 import type { Transition } from '../src/transition.ts';
@@ -101,6 +104,7 @@ type SharedParam = Pick<
   | 'validates'
   | 'isDefaultValue'
   | 'isSearch'
+  | 'squash'
   | 'toString'
 > & { readonly type: { readonly name: string } };
 
@@ -112,6 +116,7 @@ const describeParam = (param: SharedParam, location: number) => ({
   dynamic: param.dynamic,
   inherit: param.inherit,
   isSearch: param.isSearch(),
+  squash: param.squash,
   string: param.toString(),
   values: INPUTS.map((input) => {
     try {
@@ -129,7 +134,7 @@ describe('runtime params', () => {
     const core = new CoreRouter();
     core.plugin(servicesPlugin);
     const runtime = new UIRouter();
-    runtime.plugin(memoryLocationPlugin);
+    runtime.plugin(urlRulesPlugin);
 
     for (const state of STATES) {
       // SAFETY: the declarations are core's shapes; its params type is narrower.
@@ -205,7 +210,7 @@ describe('runtime params', () => {
 
   it('compare values through the static helpers', () => {
     const router = new UIRouter();
-    router.plugin(memoryLocationPlugin);
+    router.plugin(urlRulesPlugin);
     router.stateRegistry.register({ ...STATES[0] });
     const params = parametersOf(router.stateRegistry.matcher.find('p')!);
 
@@ -256,7 +261,7 @@ describe('runtime params', () => {
 
   it("encode and decode the types core adds beside url-matcher's", () => {
     const router = new UIRouter();
-    router.plugin(memoryLocationPlugin);
+    router.plugin(urlRulesPlugin);
     router.stateRegistry.register({ ...STATES[0] });
     router.stateRegistry.register({ ...STATES[1] });
 
@@ -312,27 +317,60 @@ describe('runtime params', () => {
     });
 });
 
-describe('runtime globals queue', () => {
-  it("evicts past its limit, as core's Queue", () => {
-    const evicted: number[] = [];
-    const queue = new Queue<number>([], 2);
-    queue.onEvict((item) => evicted.push(item));
+describe("differential: compat's globals queue vs @uirouter/core", () => {
+  // Core's Queue and the runtime's, driven by one script; compat adds the members the globals don't use.
+  // Core's onEvict returns the listener, the runtime's a deregister function.
+  type SharedQueue = {
+    readonly onEvict: (listener: (item: number) => void) => void;
+  } & Pick<
+    Queue<number>,
+    | 'enqueue'
+    | 'clear'
+    | 'size'
+    | 'remove'
+    | 'dequeue'
+    | 'peekHead'
+    | 'peekTail'
+  >;
 
-    assert.equal(queue.peekHead(), undefined);
+  const script = (queue: SharedQueue) => {
+    const evicted: number[] = [];
+    // Core's onEvict is bound to its queue; so is the runtime's.
+    const { onEvict } = queue;
+    onEvict((item) => evicted.push(item));
+
+    const head = queue.peekHead();
     queue.enqueue(1);
     queue.enqueue(2);
     queue.enqueue(3);
-    assert.deepEqual(evicted, [1]);
-    assert.equal(queue.size(), 2);
-    assert.equal(queue.peekHead(), 2);
-    assert.equal(queue.peekTail(), 3);
-    assert.equal(queue.remove(9), false);
-    assert.equal(queue.remove(2), 2);
-    assert.equal(queue.dequeue(), 3);
-    assert.equal(queue.dequeue(), undefined);
+
+    const reads = [queue.size(), queue.peekHead(), queue.peekTail()];
+    const removed = [queue.remove(9), queue.remove(2)];
+    const dequeued = [queue.dequeue(), queue.dequeue()];
     queue.enqueue(4);
-    assert.deepEqual(queue.clear(), [4]);
-    assert.equal(new Queue().size(), 0);
+
+    return { head, evicted, reads, removed, dequeued, cleared: queue.clear() };
+  };
+
+  it("evicts past its limit, as core's Queue", () => {
+    assert.deepEqual(
+      script(new Queue<number>([], 2)),
+      script(new CoreQueue<number>([], 2)),
+    );
+    assert.equal(new Queue().size(), new CoreQueue().size());
+  });
+
+  it('deregisters an evict listener, where core returns the listener', () => {
+    const queue = new Queue<number>([], 1);
+    const evicted: number[] = [];
+    const off = queue.onEvict((item) => evicted.push(item));
+
+    queue.enqueue(1);
+    queue.enqueue(2);
+    off();
+    queue.enqueue(3);
+
+    assert.deepEqual(evicted, [1]);
   });
 });
 
@@ -402,10 +440,6 @@ describe('runtime router', () => {
     assert.equal((await router.stateService.transitionTo('a')).name, 'a');
     assert.equal((await router.stateService.transitionTo('c')).name, 'b');
     assert.deepEqual(ran, ['a onFinish']);
-  });
-
-  it('chains hooks from a resolved promise when none is given', async () => {
-    assert.equal(await TransitionHook.chain([]), undefined);
   });
 
   it('waits on a promise a result handler is given, as core does', async () => {

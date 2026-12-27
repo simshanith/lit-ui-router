@@ -1,5 +1,9 @@
 import type { Span } from '@opentelemetry/api';
-import type { PathNode, Resolvable, UIRouter } from '@uirouter/core';
+import type {
+  ObservableRouter,
+  RouterPathNode,
+  RouterResolvable,
+} from '@repo/router-events/observable-router';
 
 import { runActive, type SpanEnds } from './active-span.ts';
 
@@ -12,13 +16,13 @@ export interface ResolveSpans extends SpanEnds {
 const FIRST = Number.MAX_SAFE_INTEGER;
 
 // The resolves each reporter has wrapped, so activating it twice wraps a resolve once; two reporters each wrap it.
-const wrappedBy = new WeakMap<ResolveSpans, WeakSet<Resolvable>>();
+const wrappedBy = new WeakMap<ResolveSpans, WeakSet<RouterResolvable>>();
 
 // Opt-in monkey-patch: core has no resolve notification, so each per-transition Resolvable clone's resolveFn is wrapped.
 const wrap = (
   id: number,
-  node: PathNode,
-  resolvable: Resolvable,
+  node: RouterPathNode,
+  resolvable: RouterResolvable,
   spans: ResolveSpans,
 ) => {
   const token: unknown = resolvable.token;
@@ -44,25 +48,24 @@ const wrap = (
  * child. What follows an `await` keeps it only under a context manager that follows async work. Returns the disposer.
  */
 export const activateResolveSpans = (
-  router: UIRouter,
+  router: ObservableRouter,
   spans: ResolveSpans,
 ): (() => void) => {
-  const wrapped = wrappedBy.get(spans) ?? new WeakSet<Resolvable>();
+  const wrapped = wrappedBy.get(spans) ?? new WeakSet<RouterResolvable>();
 
   wrappedBy.set(spans, wrapped);
 
   const off = router.transitionService.onStart(
     {},
     (trans) => {
-      for (const node of trans.treeChanges('to'))
-        for (const resolvable of node.resolvables) {
-          // SAFETY: core types `promise` as always set; it is undefined until the resolve starts
-          const started = resolvable.promise as unknown;
+      for (const node of trans.treeChanges('to')) {
+        if (!node.resolvables) continue;
 
+        for (const resolvable of node.resolvables) {
           if (
             wrapped.has(resolvable) ||
             resolvable.resolved ||
-            started ||
+            resolvable.promise ||
             !resolvable.resolveFn
           )
             continue;
@@ -70,6 +73,7 @@ export const activateResolveSpans = (
           wrapped.add(resolvable);
           wrap(trans.$id, node, resolvable, spans);
         }
+      }
     },
     { priority: FIRST },
   );

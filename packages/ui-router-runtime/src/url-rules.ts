@@ -7,4 +7,9 @@
 
 export { urlRulesPlugin } from './rules.ts';
 
-export type { UrlRuleFactory, UrlRules, UrlRulesPlugin } from './rules.ts';
+export type {
+  UrlRuleFactory,
+  UrlRules,
+  UrlRulesPlugin,
+  UrlServiceWithRules,
+} from './rules.ts';

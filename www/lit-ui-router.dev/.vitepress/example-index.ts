@@ -53,9 +53,11 @@ function renderOf(deps: DependencyMap): NonNullable<ExampleFacets['render']> {
   return 'ui-router-server' in deps ? 'server' : 'client';
 }
 
-/** Facets an app's dependencies decide: its Lit bindings, who renders, the registry and its own lint plugin. */
+/** Facets an app's dependencies decide: its reactivity bindings (either half of a pair), who renders, the registry and its own lint plugin. */
 export function dependencyFacets(deps: DependencyMap): ExampleFacets {
-  const bindings = BINDINGS.filter((name) => `lit-ui-router-${name}` in deps);
+  const bindings = BINDINGS.filter(
+    (name) => `lit-ui-router-${name}` in deps || `ui-router-${name}` in deps,
+  );
 
   if (bindings.length > 1)
     throw new Error(`more than one binding: ${bindings.join(', ')}`);
@@ -68,9 +70,11 @@ export function dependencyFacets(deps: DependencyMap): ExampleFacets {
   };
 }
 
-// replaceAwareHashLocationPlugin is the unmatched-urls guide's HashLocationService subclass: a hash location.
+// All write `#/path` urls: replaceAwareHash is the unmatched-urls guide's HashLocationService subclass, hashHistory and hashNavigation are ui-router-runtime's.
+const HASH_PLUGINS = ['replaceAwareHash', 'hashHistory', 'hashNavigation'];
+
 const LOCATION_PLUGIN =
-  /\.plugin\(\s*(navigation|pushState|hash|replaceAwareHash)LocationPlugin\b/g;
+  /\.plugin\(\s*(navigation|pushState|hash|replaceAwareHash|hashHistory|hashNavigation)LocationPlugin\b/g;
 
 /** The one location plugin an example's sources hand the router. */
 export function locationOf(
@@ -79,7 +83,7 @@ export function locationOf(
   const found = new Set(
     sources.flatMap((source) =>
       Array.from(source.matchAll(LOCATION_PLUGIN), ([, plugin]) =>
-        plugin === 'replaceAwareHash' ? 'hash' : plugin,
+        HASH_PLUGINS.includes(plugin) ? 'hash' : plugin,
       ),
     ),
   );
@@ -113,9 +117,9 @@ export function kindOf(packageName = ''): ExampleKind {
 }
 
 const sourcesOf = (dir: string): string[] =>
-  globSync(['src/**/*.{ts,js}', 'public/**/*.js', '*.js'], { cwd: dir }).map(
-    (file) => readFileSync(join(dir, file), 'utf8'),
-  );
+  globSync(['src/**/*.{ts,tsx,js}', 'public/**/*.js', '*.js'], {
+    cwd: dir,
+  }).map((file) => readFileSync(join(dir, file), 'utf8'));
 
 /** Every facet of one example, read from its own folder. */
 export function exampleFacets(name: ExampleName): ExampleFacets {

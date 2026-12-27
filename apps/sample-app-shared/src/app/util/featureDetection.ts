@@ -85,33 +85,42 @@ export function resolveLocationPluginFeature(): string | undefined {
   return value === LOCATION_PLUGIN_AUTO ? undefined : value;
 }
 
-/**
- * Resolves the location plugin actually handed to the router, and says why.
- *
- * A preference wins, except that `navigation` downgrades to `pushState` on a
- * browser without the API. With no preference — unset, `default`, or anything
- * unrecognized — the app chooses: Navigation API where it exists, `pushState`
- * everywhere else, and reports `auto`.
- */
-export function describeLocationPlugin(): ResolvedLocationPlugin {
+/** The plugin the app hands the router, and where the choice came from. */
+export type LocationPluginChoice = Omit<ResolvedLocationPlugin, 'downgraded'>;
+
+/** The preference, or `navigation` when it is unset, `default` or unrecognized. */
+export function chooseLocationPlugin(): LocationPluginChoice {
   const { value, source } = readLocationPluginPreference();
 
-  const preferred =
-    value === LOCATION_PLUGIN_AUTO || !isValidLocationPlugin(value)
-      ? undefined
-      : value;
+  return isValidLocationPlugin(value)
+    ? { plugin: value, source }
+    : { plugin: 'navigation', source: 'auto' };
+}
 
-  if (preferred === 'navigation' && !canUseNavigationAPI()) {
-    return { plugin: 'pushState', source, downgraded: true };
-  }
+/** `navigation` comes to `pushState` without the API; only a preference for it counts as downgraded. */
+function resolveChoice(
+  { plugin, source }: LocationPluginChoice,
+  hasNavigation: boolean,
+): ResolvedLocationPlugin {
+  return plugin === 'navigation' && !hasNavigation
+    ? { plugin: 'pushState', source, downgraded: source !== 'auto' }
+    : { plugin, source, downgraded: false };
+}
 
-  if (preferred) return { plugin: preferred, source, downgraded: false };
+/** What a boot in this browser resolves the current preference to, and why. */
+export function describeLocationPlugin(): ResolvedLocationPlugin {
+  return resolveChoice(chooseLocationPlugin(), canUseNavigationAPI());
+}
 
-  return {
-    plugin: canUseNavigationAPI() ? 'navigation' : 'pushState',
-    source: 'auto',
-    downgraded: false,
-  };
+/**
+ * What a choice came to, read off the plugin `router.plugin()` returned: the
+ * navigation plugin's `fallback` replaces it where the API is missing.
+ */
+export function describeInstalledLocationPlugin(
+  choice: LocationPluginChoice,
+  installed: { name: string },
+): ResolvedLocationPlugin {
+  return resolveChoice(choice, installed.name === 'vanilla.navigationLocation');
 }
 
 export function resolveLocationPlugin(): LocationPluginFeatureSymbol {

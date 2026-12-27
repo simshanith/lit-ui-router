@@ -1,4 +1,4 @@
-import { TargetState, Transition, UIRouter } from '@uirouter/core';
+import type { TargetState, Transition, UIRouter } from '@uirouter/core';
 import { nothing, ReactiveController, ReactiveControllerHost } from 'lit';
 
 import { getScopedRouter } from './context.js';
@@ -8,6 +8,7 @@ import { subscribeRouter } from './router-subscription.js';
 import type { SrefTargetParams } from './sref-active.js';
 import { resolveAriaCurrent, SrefTargets } from './sref-status.js';
 import {
+  followInFlight,
   TransEvt,
   UI_SREF_TARGET_EVENT,
   UI_SREF_TARGET_REMOVED_EVENT,
@@ -18,7 +19,7 @@ import {
   AriaCurrentValues,
   SrefStatus,
 } from './ui-sref-active.js';
-import { UiView } from './ui-view.js';
+import { seekParentView } from './events.js';
 
 /** @internal */
 type DeregisterFn = () => void;
@@ -330,7 +331,7 @@ export class SrefStatusController implements ReactiveController {
 
     // sought once per connection; its base is kept from its first read
     this.targets.connect(
-      UiView.seekParentView(
+      seekParentView(
         host,
         this.options.router ? undefined : this.targets.router,
       ),
@@ -379,6 +380,7 @@ export class SrefStatusController implements ReactiveController {
     }
 
     this.refresh();
+    followInFlight(router, this.onTransitionStart);
   }
 
   /** @internal */
@@ -423,6 +425,7 @@ export class SrefStatusController implements ReactiveController {
     this.targets.rebuild(true);
     this.watch(router);
     this.refresh();
+    followInFlight(router, this.onTransitionStart);
   };
 
   /** The enclosing view learned its state: build the name that waited for it, once. */

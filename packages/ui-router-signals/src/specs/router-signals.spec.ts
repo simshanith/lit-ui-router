@@ -477,3 +477,24 @@ describe('RouterSignals', () => {
     });
   });
 });
+
+describe('route.includes() param typing (#2738)', () => {
+  const list: StateDeclaration = {
+    name: 'list',
+    url: '/list?{page:int}',
+    params: { page: 1 },
+  };
+
+  it('types the supplied params, as stateService.includes does', async () => {
+    const router = createTestRouter([list]);
+    const signals = RouterSignals.for(router);
+    await routerGo(router, 'list');
+
+    expect(router.stateService.includes('list', { page: undefined })).toBe(
+      true,
+    );
+    expect(signals.route.get().includes('list', { page: undefined })).toBe(
+      true,
+    );
+  });
+});

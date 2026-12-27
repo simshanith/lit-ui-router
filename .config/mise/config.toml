@@ -54,9 +54,10 @@ _.file = [
 
 [vars]
 # What `setup --release` installs; release-it and the peer-floor scripts live in
-# packages/*, not @tools/release. Task-scoped as RELEASE_CLOSURE, not global [env]:
+# packages/*, not @tools/release, and release-signals reports its turbo runs
+# through @tools/turbo-summary. Task-scoped as RELEASE_CLOSURE, not global [env]:
 # setup here, and //tools/release:check_release_closure, which guards it.
-release_closure = "--filter @tools/release... --filter {packages/*}..."
+release_closure = "--filter @tools/release... --filter @tools/turbo-summary... --filter {packages/*}..."
 
 [shell_alias]
 # Activated shells only: a task runs in a child process and can't move the caller.

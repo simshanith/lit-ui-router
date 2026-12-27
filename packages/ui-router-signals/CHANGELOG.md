@@ -2,6 +2,69 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-signals/).
 
+## 0.5.0 (2026-12-20)
+
+<!-- notes-through: 3a14c8e95a35bb0bd7bd95f2c0d02adcecdfbc10 -->
+
+### Bug Fixes
+
+* **shared:** accept undefined on optional structural router members ([#2838](https://github.com/simshanith/lit-ui-router/issues/2838)) ([3a14c8e](https://github.com/simshanith/lit-ui-router/commit/3a14c8e95a35bb0bd7bd95f2c0d02adcecdfbc10)), closes [#2818](https://github.com/simshanith/lit-ui-router/issues/2818)
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-signals/0.5.0/) · [Diff from 0.4.0](https://lit-ui-router.dev/releases/ui-router-signals/diff/0.4.0...0.5.0/)
+
+## 0.4.0 (2026-12-14)
+
+<!-- notes-through: 8f4218fbd9aed3b977a4d83c17f82148fed816df -->
+
+### ⚠ BREAKING CHANGES
+
+* **ui-router-signals:** RouterSignals is generic over its transition and rejection. A bare
+  RouterSignals annotation, or a new RouterSignals(), types transition, pending and error
+  as the structural RouterTransition and RouterRejection, not `@uirouter/core`'s Transition
+  and Rejection. Annotate RouterSignals\<Transition, Rejection> (or write
+  new RouterSignals\<Transition, Rejection>()) to keep core's members on those three
+  signals, as the hellogalaxy-signals example must when it moves to this release. The
+  current signal and RouteSnapshot's current, params and transition are the structural
+  RouterStateDeclaration (with data typed unknown), RouterParams and RouterTransition for
+  every RouterSignals, and that annotation leaves them unchanged. To reach a member of core's
+  StateDeclaration or Transition, annotate it:
+  (signals.current.get() as StateDeclaration | undefined)?.url, or
+  route.transition as Transition | undefined. The transition signal already carries the
+  annotated Transition.
+* **ui-router-signals:** the signal-polyfill peer rises from ^0.2.0 to ^0.2.2.
+
+### Features
+
+* **ui-router-signals:** type RouterSignals against structural router shapes ([#2761](https://github.com/simshanith/lit-ui-router/issues/2761)) ([21e9770](https://github.com/simshanith/lit-ui-router/commit/21e97701ef2b2793acddb77fe9c9e2116dac6a0c)), closes [#2743](https://github.com/simshanith/lit-ui-router/issues/2743) [#2697](https://github.com/simshanith/lit-ui-router/issues/2697), references [#2697](https://github.com/simshanith/lit-ui-router/issues/2697)
+
+### Bug Fixes
+
+* **route-snapshot:** type the supplied params in includes(), as core does ([#2759](https://github.com/simshanith/lit-ui-router/issues/2759)) ([2a2e3ea](https://github.com/simshanith/lit-ui-router/commit/2a2e3ea2a076172f7ed8fafa7dd14765f6d950ad)), closes [#2738](https://github.com/simshanith/lit-ui-router/issues/2738)
+
+### Code Refactoring
+
+* mirror RejectType in the shared router sources and put core class checks behind one module ([#2684](https://github.com/simshanith/lit-ui-router/issues/2684)) ([386dc2d](https://github.com/simshanith/lit-ui-router/commit/386dc2d5bbd56eb9bae2e4eec60780c72c56a311)), references [#2667](https://github.com/simshanith/lit-ui-router/issues/2667)
+
+### Performance Improvements
+
+* **ci:** avoid duplicating test alongside test:coverage in ci:pull_request ([#2755](https://github.com/simshanith/lit-ui-router/issues/2755)) ([f1cad62](https://github.com/simshanith/lit-ui-router/commit/f1cad6265f644d4ec6f106ecf92c02824011294d))
+
+### Build System
+
+* drop stale overrides, knip ignores and lint disables from the exception lists ([#1909](https://github.com/simshanith/lit-ui-router/issues/1909)) ([52faefd](https://github.com/simshanith/lit-ui-router/commit/52faefd28347d7437db68607d629f5a6f02c8ad7)), references [#721](https://github.com/simshanith/lit-ui-router/issues/721) [#1448](https://github.com/simshanith/lit-ui-router/issues/1448) [#1474](https://github.com/simshanith/lit-ui-router/issues/1474) [#1534](https://github.com/simshanith/lit-ui-router/issues/1534) [#1907](https://github.com/simshanith/lit-ui-router/issues/1907) [#1901](https://github.com/simshanith/lit-ui-router/issues/1901)
+
+<details>
+<summary>Also touched this package (4)</summary>
+
+* **ui-router-mobx:** type RouterStore against structural router shapes ([#2760](https://github.com/simshanith/lit-ui-router/pull/2760))
+* **ui-router-runtime:** move StateObject.parameters() and parameter() to compat ([#2727](https://github.com/simshanith/lit-ui-router/pull/2727))
+* **ui-router-runtime:** extract the headless runtime into its own package ([#2690](https://github.com/simshanith/lit-ui-router/pull/2690))
+* **www:** move the API reference to /reference/\<npm-name>/ ([#2028](https://github.com/simshanith/lit-ui-router/pull/2028))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-signals/0.4.0/) · [Diff from 0.3.0](https://lit-ui-router.dev/releases/ui-router-signals/diff/0.3.0...0.4.0/)
+
 ## 0.3.0 (2026-11-01)
 
 ### Features

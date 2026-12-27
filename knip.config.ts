@@ -5,7 +5,7 @@ import type { KnipConfiguration, WorkspaceProjectConfig } from 'knip';
 
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
 import type { ExportsTarget, PackageManifest } from '@tools/bootstrap/types.ts';
-import { isRootMember, loadWorkspace } from '@tools/shared/workspace.ts';
+import { isRootMember, loadWorkspace } from '@tools/pnpm/workspace.ts';
 
 // oxc-emit compiles src/<stem>.ts to dist/<stem>.js, dist/<stem>.d.ts and,
 // with --development, dist/development/<stem>.js.
@@ -33,13 +33,18 @@ function targetPaths(target: ExportsTarget): string[] {
  */
 function distSourceEntries(manifest: PackageManifest): string[] {
   const entries = new Set<string>();
+  const targets = targetPaths(manifest.exports ?? null);
+  const assets = new Set(targets.filter((t) => !EMITTED_EXTENSION.test(t)));
 
-  for (const target of targetPaths(manifest.exports ?? null)) {
+  for (const target of targets) {
     // a wildcard passthrough names no file, as knip itself treats `./*`
     if (!DIST_TARGET.test(target) || target.includes('*')) continue;
 
     // a non-JS asset such as custom-elements.json compiles from no src/ file
-    if (!EMITTED_EXTENSION.test(target)) continue;
+    if (assets.has(target)) continue;
+
+    // nor does the declaration a script writes beside one, such as tokens.css.d.ts
+    if (assets.has(target.replace(/\.d\.ts$/, ''))) continue;
 
     const stem = target.replace(DIST_TARGET, '').replace(EMITTED_EXTENSION, '');
     entries.add(`src/${stem}.ts`);
@@ -89,6 +94,8 @@ const workspaces = {
   'apps/sample-app-lit-signals': { entry: ['src/**/*.test-d.ts'] },
   'apps/sample-app-lit-effect': { entry: ['src/**/*.test-d.ts'] },
   'apps/sample-app-lit-mobx': { entry: ['src/**/*.test-d.ts'] },
+  // vite.config.ts and tsconfig.json alias @uirouter/core to it
+  'apps/sample-app-lit-runtime': { entry: ['src/compat/*.ts'] },
   'apps/sample-app-lit-e2e': {
     // reached from root mise tasks
     entry: ['scripts/*.ts'],
@@ -118,6 +125,14 @@ const workspaces = {
   'packages/ui-router-registry': {
     entry: ['src/specs/*.test-d.ts', 'test-d/**/*.test-d.ts'],
   },
+  'packages/shared/router-events': { entry: ['src/specs/*.test-d.ts'] },
+  'packages/ui-router-devtools': {
+    // the vite plugin reads demo/index.html alone; inline.html loads this
+    entry: ['demo/inline.ts'],
+    // the inlined @repo/router-events/observable-router declarations import it
+    ignoreDependencies: ['@repo/router-types'],
+  },
+  'packages/shared/transition-status': { entry: ['src/specs/*.test-d.ts'] },
   'packages/eslint-plugin-lit-ui-router': {
     // oxlint fixture inputs, never imported
     ignore: ['test/oxlint/**/*.js'],
@@ -131,7 +146,17 @@ const workspaces = {
     entry: ['fixtures/*.ts'],
   },
   'tools/dts-backtest': {
-    entry: ['fixtures/*.ts', 'registered/*.ts', 'routed/**/*.ts'],
+    entry: [
+      'fixtures/*.ts',
+      'registered/*.ts',
+      'registry-runtime/*.ts',
+      'compat/*.ts',
+      'coreless/*.ts',
+      'routed/**/*.ts',
+      'tag-map/**/*.ts',
+      'emit/*.ts',
+      'view/**/*.ts',
+    ],
     // the TS version matrix is imported by computed specifier
     ignoreDependencies: ['typescript-5.0', 'typescript-6'],
   },
@@ -145,11 +170,11 @@ const workspaces = {
     // reached via createRequire(), which knip does not follow
     ignoreDependencies: ['@ampproject/remapping'],
   },
+  'tools/pnpm': { entry: ['src/**/*.test-d.ts'] },
   'tools/release': {
     // handed to pnpm by path as PNPM_CONFIG_PNPMFILE, never imported
     entry: ['src/steps/*.pnpmfile.mjs'],
   },
-  'tools/shared': { entry: ['src/**/*.test-d.ts'] },
   'tools/workers-builds': {
     // run by path from the member's mise.toml, which knip does not read
     entry: ['preview-deployment.ts'],
@@ -167,13 +192,9 @@ const workspaces = {
       '@iconify-json/lucide',
     ],
   },
-  // knip has no cf plugin
-  'www/release-diffs.lit-ui-router.dev': {
-    entry: ['cloudflare.config.ts'],
-  },
-  // cf reads both configs from its working directory
+  // cf reads the config from its working directory
   'www/v1.versions.lit-ui-router.dev': {
-    entry: ['cloudflare.config.ts', 'wrangler.config.ts'],
+    entry: ['wrangler.config.ts'],
   },
 } satisfies Record<string, WorkspaceProjectConfig>;
 

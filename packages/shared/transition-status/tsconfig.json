@@ -6,6 +6,8 @@
     "moduleResolution": "bundler",
     "noEmit": true,
     "allowImportingTsExtensions": true,
+    // Consumers may enable it (@effect/ui requires it), so both cores must still fit the copies under it.
+    "exactOptionalPropertyTypes": true,
     "types": ["node"]
   },
   "include": ["**/*.ts"]

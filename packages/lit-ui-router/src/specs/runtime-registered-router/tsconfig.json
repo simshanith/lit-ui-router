@@ -1,0 +1,10 @@
+{
+  // an app that narrows RouterContextTypes to its own plugins; the augmentation is program-wide, so is its program
+  "extends": "../../../tsconfig.src.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "skipLibCheck": false
+  },
+  "include": ["*.ts"],
+  "exclude": []
+}

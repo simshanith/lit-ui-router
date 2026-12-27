@@ -1,11 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import * as v from 'valibot';
+
 import {
   attwGatingProblems,
   formatExportsReport,
   type PackageExportsCheck,
   publintGatingMessages,
+  shakenStylesheets,
+  SideEffectsManifest,
 } from './check-exports.core.ts';
 
 describe('attwGatingProblems', () => {
@@ -117,6 +121,7 @@ describe('formatExportsReport', () => {
     dir,
     attw: [],
     publint: [],
+    shaken: [],
     suggestions: [],
   });
 
@@ -158,6 +163,7 @@ describe('formatExportsReport', () => {
           },
         ],
         publint: [],
+        shaken: [],
         suggestions: [],
       },
     ]);
@@ -176,6 +182,7 @@ describe('formatExportsReport', () => {
         dir: 'packages/lit-ui-router',
         attw: [],
         publint: ['pkg.exports["."] is invalid'],
+        shaken: [],
         suggestions: [],
       },
     ]);
@@ -184,9 +191,74 @@ describe('formatExportsReport', () => {
     assert.match(text, /publint: pkg\.exports\["\."\] is invalid/);
   });
 
+  it('fails and names an exported stylesheet sideEffects drops', () => {
+    const { ok, text } = formatExportsReport([
+      {
+        ...clean('ui-router-devtools', 'packages/ui-router-devtools'),
+        shaken: ['./dist/tokens.css'],
+      },
+    ]);
+
+    assert.equal(ok, false);
+    assert.match(
+      text,
+      /sideEffects: \.\/dist\/tokens\.css is exported but not listed/,
+    );
+  });
+
   it('fails when no publishable packages were found', () => {
     const { ok, text } = formatExportsReport([]);
     assert.equal(ok, false);
     assert.match(text, /no publishable workspace packages/);
+  });
+});
+
+describe('shakenStylesheets', () => {
+  const shaken = (manifest: v.InferInput<typeof SideEffectsManifest>) =>
+    shakenStylesheets(v.parse(SideEffectsManifest, manifest));
+
+  const exports = {
+    '.': { types: './dist/index.d.ts', default: './dist/index.js' },
+    './tokens.css': {
+      types: './dist/tokens.css.d.ts',
+      default: './dist/tokens.css',
+    },
+  };
+
+  it('names an exported stylesheet an allowlist leaves out', () => {
+    assert.deepEqual(shaken({ exports, sideEffects: ['./dist/define.js'] }), [
+      './dist/tokens.css',
+    ]);
+  });
+
+  it('names every exported stylesheet when nothing has side effects', () => {
+    assert.deepEqual(shaken({ exports, sideEffects: false }), [
+      './dist/tokens.css',
+    ]);
+  });
+
+  it('passes a stylesheet the allowlist names, by path or by glob', () => {
+    for (const sideEffects of [
+      ['./dist/define.js', './dist/tokens.css'],
+      ['./dist/*.css'],
+      ['*.css'],
+    ]) {
+      assert.deepEqual(shaken({ exports, sideEffects }), []);
+    }
+  });
+
+  it('passes when sideEffects is absent or true', () => {
+    assert.deepEqual(shaken({ exports }), []);
+    assert.deepEqual(shaken({ exports, sideEffects: true }), []);
+  });
+
+  it('passes a package that exports no stylesheet', () => {
+    assert.deepEqual(
+      shaken({
+        exports: { '.': './dist/index.js', './*': null },
+        sideEffects: false,
+      }),
+      [],
+    );
   });
 });

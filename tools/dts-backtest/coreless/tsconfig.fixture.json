@@ -1,0 +1,11 @@
+{
+  // A consumer without @uirouter/core. A path to a missing file would fall back to node_modules, so it maps to a file that is not a module.
+  "extends": "../tsconfig.fixture.json",
+  "compilerOptions": {
+    "paths": {
+      "@uirouter/core": ["./core-is-absent.d.ts"],
+      "@uirouter/core/*": ["./core-is-absent.d.ts"]
+    }
+  },
+  "include": ["*.ts"]
+}

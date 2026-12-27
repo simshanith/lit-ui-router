@@ -1,14 +1,59 @@
-import { Rejection, RejectType, Transition, UIRouter } from '@uirouter/core';
+import type {
+  RouterDeregisterFn,
+  RouterRejection,
+  RouterTransition,
+} from '@repo/router-types';
+import * as RejectType from './transition-reject-type.ts';
+
+/** The router surface `trackTransitionStatus` reads; both cores' `UIRouter` satisfies it. */
+export interface TransitionStatusRouter {
+  /** The router's in-flight transition. */
+  readonly globals: {
+    readonly transition?: RouterTransition | null | undefined;
+  };
+  /** The router's transition service, to hook each transition's start. */
+  readonly transitionService: {
+    onStart(
+      criteria: Record<string, never>,
+      callback: (transition: RouterTransition) => void,
+    ): RouterDeregisterFn;
+  };
+}
+
+/** Infers the concrete transition type a router's `globals.transition` holds. */
+export type TransitionOf<R extends TransitionStatusRouter> = R extends {
+  readonly globals: {
+    readonly transition?: infer T;
+  };
+}
+  ? [NonNullable<T>] extends [never]
+    ? RouterTransition
+    : NonNullable<T> extends RouterTransition
+      ? NonNullable<T>
+      : RouterTransition
+  : RouterTransition;
+
+/** Infers the concrete rejection type a transition's `error()` returns. */
+export type RejectionOf<T extends RouterTransition> = [
+  NonNullable<ReturnType<T['error']>>,
+] extends [never]
+  ? RouterRejection
+  : NonNullable<ReturnType<T['error']>> extends RouterRejection
+    ? NonNullable<ReturnType<T['error']>>
+    : RouterRejection;
 
 /** The router's newest transition: in flight, or how it last failed. */
-export interface TransitionStatus {
+export interface TransitionStatus<
+  TTransition extends RouterTransition = RouterTransition,
+  TRejection extends RouterRejection = RouterRejection,
+> {
   /** The newest transition still in flight; `undefined` when none is. */
-  readonly pending: Transition | undefined;
+  readonly pending: TTransition | undefined;
   /**
    * The newest transition's `RejectType.ERROR` rejection; `undefined` while
    * one is in flight, after a success, and after any other rejection.
    */
-  readonly error: Rejection | undefined;
+  readonly error: TRejection | undefined;
 }
 
 /**
@@ -31,24 +76,30 @@ export interface TransitionStatus {
  * @returns the `onStart` hook's deregistration function. A transition
  * already pending still settles when it does.
  */
-export function trackTransitionStatus(
-  router: UIRouter,
-  set: (status: TransitionStatus) => void,
+export function trackTransitionStatus<R extends TransitionStatusRouter>(
+  router: R,
+  set: (
+    status: TransitionStatus<TransitionOf<R>, RejectionOf<TransitionOf<R>>>,
+  ) => void,
 ): () => void {
-  let newest: Transition | undefined;
+  // SAFETY: the router's own onStart and globals deliver its transitions, and their error() its rejections.
+  const emit = set as (status: TransitionStatus) => void;
 
-  const start = (transition: Transition): void => {
+  let newest: RouterTransition | undefined;
+
+  const start = (transition: RouterTransition): void => {
     newest = transition;
-    set({ pending: transition, error: undefined });
+    emit({ pending: transition, error: undefined });
 
     const settle = (): void => {
       if (newest !== transition) return;
       newest = undefined;
-      // SAFETY: `error()` is undefined after a success; core types it as `Rejection`.
-      const error = transition.error() as Rejection | undefined;
-      set({
+      const error = transition.error();
+      const type: number | undefined = error?.type;
+
+      emit({
         pending: undefined,
-        error: error?.type === RejectType.ERROR ? error : undefined,
+        error: type === RejectType.ERROR ? error : undefined,
       });
     };
 
@@ -58,11 +109,10 @@ export function trackTransitionStatus(
 
   const running = router.globals.transition;
 
-  // SAFETY: `success` stays undefined until the transition settles; core types it as `boolean`.
-  if (running && (running.success as boolean | undefined) === undefined) {
+  if (running && running.success === undefined) {
     start(running);
   }
 
-  // SAFETY: `onStart` returns its deregistration function, typed only as `Function`.
+  // SAFETY: `onStart` returns its deregistration function, typed only as `Function` in core.
   return router.transitionService.onStart({}, start) as () => void;
 }

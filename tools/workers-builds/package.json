@@ -2,7 +2,7 @@
   "name": "@tools/workers-builds",
   "version": "0.0.1",
   "private": true,
-  "description": "Diffs the Cloudflare Workers Builds triggers against the repo-owned desired state, and applies it; checks the atlas Pages deploy against its branch head; posts Workers Builds preview URLs as GitHub Deployments",
+  "description": "Diffs the Cloudflare Workers Builds triggers against the repo-owned desired state, and applies it; checks the atlas Worker deploy against its branch head; posts Workers Builds preview URLs as GitHub Deployments",
   "type": "module",
   "scripts": {
     "check": "node workers-builds-triggers.ts",
@@ -20,7 +20,6 @@
     "@tools/cloudflare-api": "catalog:workspace",
     "@tools/shared": "catalog:workspace",
     "@types/node": "catalog:",
-    "jsonc-parser": "catalog:",
     "oxfmt": "catalog:",
     "oxlint": "catalog:",
     "typescript": "catalog:",

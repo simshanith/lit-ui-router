@@ -12,12 +12,12 @@ import {
   workspacePaths,
   type CompilerPaths,
 } from '@tools/shared/resolution.ts';
-import { createFileSystemLayer } from 'typescript-7.1/fs';
+import { createFileSystemLayer } from 'typescript/fs';
 import {
   API,
   DiagnosticCategory,
   type Diagnostic as TsDiagnostic,
-} from 'typescript-7.1/sync';
+} from 'typescript/sync';
 
 import type { ExampleBlock } from './blocks.ts';
 import { collectExamples } from './collect.ts';

@@ -11,7 +11,7 @@ import {
   isRootMember,
   loadWorkspace,
   selectCatalogs,
-} from '@tools/shared/workspace.ts';
+} from '@tools/pnpm/workspace.ts';
 import { ESLint } from 'eslint';
 
 import { trackedFiles } from './cli-query.ts';

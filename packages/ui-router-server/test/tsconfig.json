@@ -6,7 +6,10 @@
     "allowImportingTsExtensions": true,
     "erasableSyntaxOnly": true,
     "lib": ["ES2022"],
-    "types": ["node"]
+    "types": ["node"],
+    "paths": {
+      "@fixture-alias/*": ["./fixtures/vite-prerender/src/*"]
+    }
   },
   "include": ["*.ts", "fixtures/**/*.ts", "../src/**/*"],
   // tsconfig.dom.json checks the tests that need lib.dom

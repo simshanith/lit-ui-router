@@ -5,7 +5,7 @@ import { dirname, join, relative } from 'node:path';
 
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
 import { WORKSPACE_SRC_GLOB } from '@tools/shared/globs.ts';
-import { createFileSystemLayer } from 'typescript-7.1/fs';
+import { createFileSystemLayer } from 'typescript/fs';
 import {
   API,
   DiagnosticCategory,
@@ -14,7 +14,7 @@ import {
   type Program,
   type Project,
   SymbolFlags,
-} from 'typescript-7.1/sync';
+} from 'typescript/sync';
 
 import {
   type Directive,

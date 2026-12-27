@@ -1,0 +1,8 @@
+{
+  // Consumers may enable exactOptionalPropertyTypes, which tells `transition?: T` from `transition: T | undefined`.
+  "extends": "../../../tsconfig.json",
+  "compilerOptions": {
+    "exactOptionalPropertyTypes": true
+  },
+  "include": ["*.ts"]
+}

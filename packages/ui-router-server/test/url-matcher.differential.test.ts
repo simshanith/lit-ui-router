@@ -479,6 +479,33 @@ describe('differential: rejected by both implementations', () => {
   }
 });
 
+describe("differential: a rejected default's message", () => {
+  // Core interpolates the value; JSON would quote a string and throw on a bigint.
+  for (const [label, value] of [
+    ['a string', 'x'],
+    ['a number', 1.5],
+    ['an array', ['a', 'b']],
+    ['an object', { a: 1 }],
+    ['a bigint', 10n],
+  ] as const)
+    it(label, () => {
+      const params = { id: { value } };
+      let expected: unknown;
+
+      try {
+        coreCompile('/n/{id:int}', { params }).exec('/n/');
+      } catch (error) {
+        expected = error;
+      }
+
+      assert.ok(expected instanceof Error);
+      assert.match(expected.message, /^Default value \(/);
+      assert.throws(() => exec(compile('/n/{id:int}', { params }), '/n/'), {
+        message: expected.message,
+      });
+    });
+});
+
 // Core's array-mode precedence: an own `array` key decides, then a `[]`
 // suffix, then the location default ('auto' for search, false for path).
 // Every param core leaves scalar or 'auto' must compile here and agree on

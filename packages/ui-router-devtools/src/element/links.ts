@@ -1,4 +1,4 @@
-import { html, nothing, type TemplateResult } from 'lit';
+import { html, type TemplateResult } from 'lit';
 import { hierarchy, tree } from 'd3-hierarchy';
 import type { DevtoolsPanel } from './panel.ts';
 import type { StateInfo } from '../schema.ts';
@@ -123,8 +123,7 @@ export const renderMap = (host: DevtoolsPanel): TemplateResult => {
         data-name=${state.name}
         style="inset-inline-start:${x - 6}px;inset-block-start:${y - 12}px"
         aria-pressed=${selected}
-        aria-label="${state.name}, ${words(state, role, isPivot, marks)}"
-        aria-description=${tie ?? nothing}
+        aria-description=${[state.name, words(state, role, isPivot, marks), ...(tie ? [tie] : [])].join(', ')}
         @click=${(e: MouseEvent) => host._selectState(state.name, e.detail > 1)}
         @mousedown=${host._keepText}
         @dblclick=${() => host._goState(state.name)}

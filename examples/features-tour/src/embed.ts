@@ -31,7 +31,9 @@ export function mountTour(
   const router = new UIRouterLit();
 
   // The default replace strategy keeps the host page's history.state on the entry.
-  router.plugin(replaceAwareHashLocationPlugin, { prefix });
+  router.plugin(replaceAwareHashLocationPlugin, {
+    prefix,
+  } satisfies ReplaceAwareHashLocationOptions);
 
   router.stateRegistry.register({
     ...cardState,

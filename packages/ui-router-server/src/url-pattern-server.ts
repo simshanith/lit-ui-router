@@ -27,6 +27,7 @@ import type {
 } from './redirects.ts';
 import { mayMatchSlash } from './regexp-slash.ts';
 import type { InexpressibleRoute } from './route-trie.ts';
+import { builtinTypes } from '@repo/router-url/url-format';
 import {
   compileParam,
   decodeCaptures,
@@ -43,6 +44,7 @@ import {
   isRewrittenPath,
   parsedUrlPattern,
   requireUrlPattern,
+  typedGroupReader,
 } from './url-pattern.ts';
 import type { ParsedUrlPattern } from './url-pattern.ts';
 
@@ -142,14 +144,21 @@ function compileUrlPattern(
     );
 
   let engine: URLPattern;
+  let read: ReturnType<typeof typedGroupReader>;
 
   try {
     engine = new URLPattern(
       { pathname: config.strict ? pathname : `${pathname}{/}?` },
       { ignoreCase: config.caseInsensitive },
     );
+    read = typedGroupReader(
+      chain.flatMap(({ url }) => url.tokens),
+      (group) => pathParams.find((param) => param.id === group)!.type,
+      (type) => type === builtinTypes.bool,
+      config.caseInsensitive,
+    );
   } catch (error) {
-    // SAFETY: the URLPattern constructor throws only TypeErrors.
+    // SAFETY: the URLPattern and RegExp constructors throw only Errors.
     throw new Error(`${where}: ${(error as Error).message}`, { cause: error });
   }
 
@@ -160,7 +169,7 @@ function compileUrlPattern(
     decodeParams: config.decodeParams,
   };
 
-  // As core's url rule: the engine matches, then every value must validate.
+  // As core's url rule: the engine and the types' patterns match, then every value must validate.
   const exec = (path: string): RawParams | null => {
     // urlpattern-polyfill reads a raw '\' as '/'; native engines keep it.
     if (path.includes('\\')) return null;
@@ -168,7 +177,9 @@ function compileUrlPattern(
 
     // The engine rewrites a non-canonical path before matching; a string url never does, nor the trie.
     if (match === null || match.pathname.input !== path) return null;
-    const { groups } = match.pathname;
+    const groups = read(match.pathname.groups);
+
+    if (groups === null) return null;
 
     const values = decodeCaptures(
       parts,

@@ -1,14 +1,17 @@
 import { makeAutoObservable } from 'mobx';
-import {
-  RawParams,
-  Rejection,
-  StateOrName,
-  Transition,
-  UIRouter,
-} from '@uirouter/core';
+import type {
+  RouterDeregisterFn,
+  RouterParams,
+  RouterRejection,
+  RouterStateDeclaration,
+  RouterStateOrName,
+  RouterTransition,
+} from '@repo/router-types';
 import {
   trackTransitionStatus,
-  type TransitionStatus,
+  type RejectionOf,
+  type TransitionOf,
+  type TransitionStatusRouter,
 } from '@repo/transition-status';
 
 import type {
@@ -17,6 +20,45 @@ import type {
   TypedStoreState,
   TypedStoreTarget,
 } from './route-types.js';
+
+/** The router surface {@link RouterStore} reads; both cores' `UIRouter` satisfies it. */
+export interface RouterStoreRouter extends TransitionStatusRouter {
+  /** The router's current state, params and transitions. */
+  readonly globals: {
+    /** The current state declaration. */
+    readonly current: RouterStateDeclaration | undefined;
+    /** The current param values. */
+    readonly params: RouterParams;
+    /** The transition in flight, if any. */
+    readonly transition?: RouterTransition | null | undefined;
+    /** The router's recent successful transitions. */
+    readonly successfulTransitions: {
+      /** The newest successful transition. */
+      peekTail(): RouterTransition | undefined;
+    };
+  };
+  /** The router's transition service, to hook each transition. */
+  readonly transitionService: {
+    /** Registers a hook that runs as each transition starts. */
+    onStart(
+      criteria: Record<string, never>,
+      callback: (transition: RouterTransition) => void,
+    ): RouterDeregisterFn;
+    /** Registers a hook that runs after each transition succeeds. */
+    onSuccess(
+      criteria: Record<string, never>,
+      callback: (transition: RouterTransition) => void,
+    ): RouterDeregisterFn;
+  };
+  /** The router's state service, for `includes`. */
+  readonly stateService: {
+    /** Whether the state, with these params, is active. */
+    includes(
+      stateOrName: RouterStateOrName,
+      params?: RouterParams,
+    ): boolean | undefined;
+  };
+}
 
 /**
  * An observable mirror of a router's current state.
@@ -33,7 +75,10 @@ import type {
  * router: it memoizes one store (and its transition hooks) per router
  * instance.
  */
-export class RouterStore {
+export class RouterStore<
+  TTransition extends RouterTransition = RouterTransition,
+  TRejection extends RouterRejection = RouterRejection,
+> {
   /** The current state declaration (`globals.current`). */
   current?: TypedStoreState['current'] = undefined;
 
@@ -41,37 +86,42 @@ export class RouterStore {
   params: TypedStoreState['params'] = {};
 
   /** The most recent successful transition. */
-  transition?: Transition = undefined;
+  transition?: TTransition | undefined = undefined;
 
   /**
    * The newest transition still in flight; `undefined` when none is. A
    * superseded transition never clears its successor, and an error or abort
    * clears it like a success does.
    */
-  pending?: Transition = undefined;
+  pending?: TTransition | undefined = undefined;
 
   /**
-   * The newest transition's failure, as core's `Rejection`: set only for a
+   * The newest transition's failure, as a transition rejection: set only for a
    * `RejectType.ERROR` rejection, such as a throwing resolve, and cleared
    * when the next transition starts. Superseded, redirected, aborted and
    * ignored transitions leave it `undefined`, as does a success. One action
    * writes it with {@link RouterStore.pending | pending}, so a failure
    * changes both together.
    */
-  error?: Rejection = undefined;
+  error?: TRejection | undefined = undefined;
 
-  private router?: UIRouter = undefined;
+  private router?: RouterStoreRouter | undefined = undefined;
 
-  private deregister?: () => void = undefined;
+  private deregister?: (() => void) | undefined = undefined;
 
-  private static readonly stores = new WeakMap<UIRouter, RouterStore>();
+  private static readonly stores = new WeakMap<
+    RouterStoreRouter,
+    RouterStore
+  >();
 
   /**
    * The observable store for the given router — one per router instance.
    * The first call attaches the store's transition hooks; the hooks (and
    * the store) live as long as the router itself.
    */
-  static for(router: UIRouter): RouterStore {
+  static for<R extends RouterStoreRouter>(
+    router: R,
+  ): RouterStore<TransitionOf<R>, RejectionOf<TransitionOf<R>>> {
     let store = this.stores.get(router);
 
     if (!store) {
@@ -80,11 +130,15 @@ export class RouterStore {
       this.stores.set(router, store);
     }
 
-    return store;
+    // SAFETY: one store per router instance; hooks deliver that router's own transition and rejection objects.
+    return store as RouterStore<TransitionOf<R>, RejectionOf<TransitionOf<R>>>;
   }
 
   constructor() {
-    makeAutoObservable<RouterStore, 'router' | 'deregister'>(
+    makeAutoObservable<
+      RouterStore<TTransition, TRejection>,
+      'router' | 'deregister'
+    >(
       this,
       {
         router: false,
@@ -116,7 +170,7 @@ export class RouterStore {
    * router's own store.
    * @returns the hooks' deregistration function.
    */
-  attach(router: UIRouter): () => void {
+  attach(router: RouterStoreRouter): () => void {
     if (this.deregister) {
       if (this.router === router) return this.deregister;
       throw new Error(
@@ -127,7 +181,7 @@ export class RouterStore {
     this.router = router;
     this.update();
 
-    // SAFETY: `onSuccess` returns its deregistration function, typed only as `Function`.
+    // SAFETY: `onSuccess` returns its deregistration function, typed only as `Function` in core.
     const deregister = router.transitionService.onSuccess(
       {},
       this.update,
@@ -145,17 +199,26 @@ export class RouterStore {
     return this.deregister;
   }
 
-  private setStatus({ pending, error }: TransitionStatus) {
-    this.pending = pending;
-    this.error = error;
+  private setStatus({
+    pending,
+    error,
+  }: {
+    readonly pending: RouterTransition | undefined;
+    readonly error: RouterRejection | undefined;
+  }) {
+    // SAFETY: hooks attached to this store's router deliver its transition and rejection instances.
+    this.pending = pending as TTransition | undefined;
+    // SAFETY: as above.
+    this.error = error as TRejection | undefined;
   }
 
-  private update(transition?: Transition) {
+  private update(transition?: RouterTransition) {
     const globals = this.router?.globals;
     this.current = globals?.current;
-    // eslint-disable-next-line typescript/no-misused-spread -- snapshot StateParams' own props as a fresh plain object per transition
     this.params = { ...globals?.params };
-    this.transition = transition ?? globals?.successfulTransitions.peekTail();
+    // SAFETY: hooks attached to this store's router deliver its transition instances.
+    this.transition = (transition ??
+      globals?.successfulTransitions.peekTail()) as TTransition | undefined;
   }
 
   /**
@@ -165,10 +228,10 @@ export class RouterStore {
    */
   includes<N extends TypedStoreName>(
     state: N,
-    params?: RawParams,
+    params?: RouterParams,
   ): this is TypedStoreNarrowing<N>;
-  includes(stateOrName: TypedStoreTarget, params?: RawParams): boolean;
-  includes(stateOrName: StateOrName, params?: RawParams): boolean {
+  includes(stateOrName: TypedStoreTarget, params?: RouterParams): boolean;
+  includes(stateOrName: RouterStateOrName, params?: RouterParams): boolean {
     // oxlint-disable-next-line typescript/no-meaningless-void-operator -- MobX tracks this read in observer renders
     void this.current;
     // oxlint-disable-next-line typescript/no-meaningless-void-operator -- MobX tracks this read in observer renders

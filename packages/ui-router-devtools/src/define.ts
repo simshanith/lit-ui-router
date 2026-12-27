@@ -1,6 +1,18 @@
-import { UIRouterDevtools } from './ui-router-devtools.ts';
+import {
+  UIRouterDevtools,
+  type DevtoolsChrome,
+  type DevtoolsSelection,
+  type DevtoolsView,
+  type PlayOptions,
+} from './ui-router-devtools.ts';
 
-export { UIRouterDevtools };
+export {
+  UIRouterDevtools,
+  type DevtoolsChrome,
+  type DevtoolsSelection,
+  type DevtoolsView,
+  type PlayOptions,
+};
 
 if (!customElements.get('ui-router-devtools'))
   customElements.define('ui-router-devtools', UIRouterDevtools);

@@ -9,6 +9,9 @@
 
 import { isPromise } from './promise.ts';
 
+// Core's full message, except in dist/ (production), which throws a short code: see the README's error codes.
+const DEV = import.meta.env?.DEV !== false;
+
 /** Core's `RejectType` enum: names to numbers and numbers back to names. */
 export const RejectType = {
   /** Another transition started. */
@@ -57,6 +60,26 @@ export const stringify = (value: unknown): string => {
   }
 };
 
+/** Core's `Rejection.toString()`. */
+export const rejectionString = ({
+  $id,
+  type,
+  message,
+  detail,
+}: Rejection): string => {
+  // SAFETY: a truthy primitive or object; call its own toString when it defines one.
+  const own = detail as { toString?: () => string } | undefined;
+
+  const described =
+    own &&
+    isFunction(own.toString) &&
+    own.toString !== Object.prototype.toString
+      ? own.toString()
+      : stringify(detail);
+
+  return `Transition Rejection($id: ${$id} type: ${type}, message: ${String(message)}, detail: ${described})`;
+};
+
 let nextId = 0;
 
 /** Why a transition failed: core's `Rejection`. */
@@ -73,19 +96,13 @@ export class Rejection {
   declare redirected?: boolean;
 
   constructor(type: number, message?: string, detail?: unknown) {
+    // @repo/router-events' brand (#2667), set here because a class body or module statement keeps an unused class in esbuild.
+    Reflect.set(Rejection.prototype, Symbol.for('@uirouter/rejection'), true);
+
     // SAFETY: core takes any number and types the field as its enum.
     this.type = type as RejectType;
     this.message = message;
     this.detail = detail;
-  }
-
-  /** Whether a value is a promise {@link Rejection.toPromise} made. */
-  static isRejectionPromise(value: unknown): value is RejectionPromise {
-    return (
-      isPromise(value) &&
-      '_transitionRejection' in value &&
-      value._transitionRejection instanceof Rejection
-    );
   }
 
   /** A SUPERSEDED rejection: another transition started. */
@@ -95,7 +112,9 @@ export class Rejection {
   ): Rejection {
     const rejection = new Rejection(
       RejectType.SUPERSEDED,
-      'The transition has been superseded by a different transition',
+      DEV
+        ? 'The transition has been superseded by a different transition'
+        : 'SUPERSEDED',
       detail,
     );
 
@@ -113,7 +132,7 @@ export class Rejection {
   static invalid(detail?: unknown): Rejection {
     return new Rejection(
       RejectType.INVALID,
-      'This transition is invalid',
+      DEV ? 'This transition is invalid' : 'INVALID',
       detail,
     );
   }
@@ -122,7 +141,7 @@ export class Rejection {
   static ignored(detail?: unknown): Rejection {
     return new Rejection(
       RejectType.IGNORED,
-      'The transition was ignored',
+      DEV ? 'The transition was ignored' : 'IGNORED',
       detail,
     );
   }
@@ -131,14 +150,18 @@ export class Rejection {
   static aborted(detail?: unknown): Rejection {
     return new Rejection(
       RejectType.ABORTED,
-      'The transition has been aborted',
+      DEV ? 'The transition has been aborted' : 'ABORTED',
       detail,
     );
   }
 
   /** An ERROR rejection: a hook threw or rejected. */
   static errored(detail?: unknown): Rejection {
-    return new Rejection(RejectType.ERROR, 'The transition errored', detail);
+    return new Rejection(
+      RejectType.ERROR,
+      DEV ? 'The transition errored' : 'ERROR',
+      detail,
+    );
   }
 
   /** The value itself if it is a Rejection, else an ERROR rejection wrapping it. */
@@ -146,20 +169,13 @@ export class Rejection {
     return detail instanceof Rejection ? detail : Rejection.errored(detail);
   }
 
-  /** Compact debug string for the rejection. */
+  /** Core's debug string in development; the id, type and message in production, where `ui-router-runtime/compat` puts core's back. */
   toString(): string {
-    const { $id, type, message, detail } = this;
-    // SAFETY: a truthy primitive or object; call its own toString when it defines one.
-    const own = detail as { toString?: () => string } | undefined;
+    const { $id, type, message } = this;
 
-    const described =
-      own &&
-      isFunction(own.toString) &&
-      own.toString !== Object.prototype.toString
-        ? own.toString()
-        : stringify(detail);
-
-    return `Transition Rejection($id: ${$id} type: ${type}, message: ${String(message)}, detail: ${described})`;
+    return DEV
+      ? rejectionString(this)
+      : `Transition Rejection($id: ${$id} type: ${type}, message: ${String(message)})`;
   }
 
   /** A rejected promise of this rejection, already handled so it never reports unhandled. */
@@ -171,3 +187,12 @@ export class Rejection {
     return Object.assign(promise, { _transitionRejection: this });
   }
 }
+
+/**
+ * Whether a value is a promise {@link Rejection.toPromise} made. Core's
+ * static `Rejection.isRejectionPromise`, which `./compat` adds.
+ */
+export const isRejectionPromise = (value: unknown): value is RejectionPromise =>
+  isPromise(value) &&
+  '_transitionRejection' in value &&
+  value._transitionRejection instanceof Rejection;

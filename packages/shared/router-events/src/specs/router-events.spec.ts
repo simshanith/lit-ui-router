@@ -125,7 +125,10 @@ describe('state declarations', () => {
     | boolean
     | string
     | (() => boolean)
-    | { default?: string | { state: string }; fn?: () => boolean };
+    | {
+        default?: string | { state: string | StateDeclaration };
+        fn?: () => boolean;
+      };
 
   // The @uirouter/dsr and @uirouter/sticky-states properties, which core's StateDeclaration does not declare.
   interface PluginState extends StateDeclaration {
@@ -157,6 +160,41 @@ describe('state declarations', () => {
       { name: 'a.d', abstract: false, redirects: true },
     ]);
     router.dispose();
+  });
+
+  it('names no target for a redirectTo literal with a name in place of a state', () => {
+    expect(
+      describeStates([
+        // @ts-expect-error -- an untyped app may write `name` for `state`, which core ignores
+        { name: 'b', redirectTo: { name: 'a' } },
+      ]),
+    ).toEqual([{ name: 'b', abstract: false, redirects: true }]);
+  });
+
+  it('names no target for a target literal without a state name', () => {
+    expect(
+      describeStates([
+        { name: 'a', redirectTo: { params: {} } },
+        { name: 'b', dsr: { default: { state: {} } } },
+      ]),
+    ).toEqual([
+      { name: 'a', abstract: false, redirects: true },
+      { name: 'b', abstract: false, redirects: false, dsr: { default: null } },
+    ]);
+  });
+
+  it('names the state of a target literal that also carries a name', () => {
+    expect(
+      describeStates([
+        // @ts-expect-error -- an untyped app may add a label to a target literal
+        { name: 'a', redirectTo: { state: 'b', name: 'label' } },
+        // @ts-expect-error -- as above, on the dsr default
+        { name: 'b', dsr: { default: { state: 'a', name: 'label' } } },
+      ]),
+    ).toEqual([
+      { name: 'a', abstract: false, redirects: true, redirectTo: 'b' },
+      { name: 'b', abstract: false, redirects: false, dsr: { default: 'a' } },
+    ]);
   });
 
   it('reads the dsr and sticky declaration properties', () => {

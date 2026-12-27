@@ -3,6 +3,10 @@
 // plain fixtures (see check-exports.test.ts). The IO (packing each publishable
 // package and running attw + publint over the tarball) lives in check-exports.ts.
 
+import { posix } from 'node:path';
+
+import * as v from 'valibot';
+
 import type { Report } from './types.ts';
 
 // The @arethetypeswrong/cli `esm-only` profile: these packages are ESM-only
@@ -50,12 +54,65 @@ export function publintGatingMessages<T extends { type: string }>(
   return messages.filter((m) => m.type === 'error' || m.type === 'warning');
 }
 
+// An exports map, conditions and fallback lists included, as the paths it names.
+const TargetPaths: v.GenericSchema<unknown, string[]> = v.lazy(() =>
+  v.union([
+    v.pipe(
+      v.string(),
+      v.transform((path) => [path]),
+    ),
+    v.pipe(
+      v.null(),
+      v.transform((): string[] => []),
+    ),
+    v.pipe(
+      v.array(TargetPaths),
+      v.transform((list) => list.flat()),
+    ),
+    v.pipe(
+      v.record(v.string(), TargetPaths),
+      v.transform((map) => Object.values(map).flat()),
+    ),
+  ]),
+);
+
+/** The packed manifest's fields {@link shakenStylesheets} reads: every exports target and `sideEffects`. */
+export const SideEffectsManifest = v.object({
+  exports: v.optional(TargetPaths, null),
+  sideEffects: v.optional(v.union([v.boolean(), v.array(v.string())]), true),
+});
+
+// webpack matches a sideEffects entry with no slash against any directory, as `**/<entry>`.
+const sideEffectsGlob = (entry: string): string =>
+  entry.includes('/') ? entry.replace(/^\.\//, '') : `**/${entry}`;
+
+/**
+ * Exported stylesheets that `sideEffects` lets a bundler drop. A stylesheet is
+ * imported bare, for its effect alone, so `sideEffects` has to keep it.
+ */
+export function shakenStylesheets({
+  exports,
+  sideEffects,
+}: v.InferOutput<typeof SideEffectsManifest>): string[] {
+  if (sideEffects === true) return [];
+
+  const kept = sideEffects === false ? [] : sideEffects.map(sideEffectsGlob);
+  const stylesheets = new Set(exports.filter((path) => path.endsWith('.css')));
+
+  return [...stylesheets].filter(
+    (path) =>
+      !kept.some((glob) => posix.matchesGlob(path.replace(/^\.\//, ''), glob)),
+  );
+}
+
 /** One package's verdict, ready to render. publint messages arrive formatted. */
 export type PackageExportsCheck = {
   name: string;
   dir: string;
   attw: AttwProblem[];
   publint: string[];
+  /** Exported stylesheets missing from `sideEffects`. */
+  shaken: string[];
   suggestions: string[];
 };
 
@@ -94,26 +151,29 @@ export function formatExportsReport(results: PackageExportsCheck[]): Report {
   }
 
   const suggestions = suggestionLines(results);
-  const bad = results.filter((r) => r.attw.length > 0 || r.publint.length > 0);
+
+  const bad = results.filter(
+    (r) => r.attw.length > 0 || r.publint.length > 0 || r.shaken.length > 0,
+  );
 
   if (bad.length === 0) {
     return {
       ok: true,
       text: [
         `✓ exports check passed — ${results.length} publishable packages, ` +
-          `publint + attw clean (esm-only profile).`,
+          `publint + attw clean (esm-only profile), stylesheets kept by sideEffects.`,
         ...suggestions,
       ].join('\n'),
     };
   }
 
   const lines = [
-    '✗ exports check failed — packed exports/types do not resolve ' +
-      '(publishing would break consumers):',
+    '✗ exports check failed — packed exports/types do not resolve, or ' +
+      'sideEffects drops an export (publishing would break consumers):',
     '',
   ];
 
-  for (const { name, dir, attw, publint } of bad) {
+  for (const { name, dir, attw, publint, shaken } of bad) {
     lines.push(`  ${name} (${dir})`);
 
     for (const problem of attw) {
@@ -121,6 +181,13 @@ export function formatExportsReport(results: PackageExportsCheck[]): Report {
     }
 
     for (const message of publint) lines.push(`      • publint: ${message}`);
+
+    for (const target of shaken) {
+      lines.push(
+        `      • sideEffects: ${target} is exported but not listed, so a bundler drops its bare import`,
+      );
+    }
+
     lines.push('');
   }
 

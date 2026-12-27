@@ -2,6 +2,64 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-otel/).
 
+## 0.4.1 (2026-12-23)
+
+<!-- notes-through: 1b0962f88c5e580eddd40523e1b5ade3ecc78227 -->
+
+### Bug Fixes
+
+* **ui-router-otel:** mark `@uirouter/core` as an optional peer ([#2997](https://github.com/simshanith/lit-ui-router/issues/2997)) ([f522fb2](https://github.com/simshanith/lit-ui-router/commit/f522fb22c6cb65334c905df1cacf2c42183ec152))
+* **ui-router-otel:** start lazy-load spans on ui-router-runtime routers ([#2991](https://github.com/simshanith/lit-ui-router/issues/2991)) ([dc6faed](https://github.com/simshanith/lit-ui-router/commit/dc6faed8b03908dc49af3e3a37b25391f1146b5b))
+
+### Peer Dependencies
+
+* **ui-router-otel:** the `@uirouter/core` peer is now optional (^6.0.8).
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-otel/0.4.1/) · [Diff from 0.4.0](https://lit-ui-router.dev/releases/ui-router-otel/diff/0.4.0...0.4.1/)
+
+## 0.4.0 (2026-12-20)
+
+<!-- notes-through: 3a14c8e95a35bb0bd7bd95f2c0d02adcecdfbc10 -->
+
+### Bug Fixes
+
+* **shared:** accept undefined on optional structural router members ([#2838](https://github.com/simshanith/lit-ui-router/issues/2838)) ([3a14c8e](https://github.com/simshanith/lit-ui-router/commit/3a14c8e95a35bb0bd7bd95f2c0d02adcecdfbc10)), closes [#2818](https://github.com/simshanith/lit-ui-router/issues/2818)
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-otel/0.4.0/) · [Diff from 0.3.0](https://lit-ui-router.dev/releases/ui-router-otel/diff/0.3.0...0.4.0/)
+
+## 0.3.0 (2026-12-14)
+
+<!-- notes-through: 8f4218fbd9aed3b977a4d83c17f82148fed816df -->
+
+### Features
+
+* **ui-router-otel:** trace any router that fits the structural ObservableRouter ([#2764](https://github.com/simshanith/lit-ui-router/issues/2764)) ([11d3e91](https://github.com/simshanith/lit-ui-router/commit/11d3e91f07e5aadd4507e29eb721339d7223dc4b)), closes [#2746](https://github.com/simshanith/lit-ui-router/issues/2746)
+
+### Bug Fixes
+
+* **router-events:** guard optional viewService and urlService for headless routers ([#2708](https://github.com/simshanith/lit-ui-router/issues/2708)) ([a71c01c](https://github.com/simshanith/lit-ui-router/commit/a71c01c90cb794993a8360241ddac662e6579674)), references [#2700](https://github.com/simshanith/lit-ui-router/issues/2700) [#2636](https://github.com/simshanith/lit-ui-router/issues/2636)
+
+### Performance Improvements
+
+* **ci:** avoid duplicating test alongside test:coverage in ci:pull_request ([#2755](https://github.com/simshanith/lit-ui-router/issues/2755)) ([f1cad62](https://github.com/simshanith/lit-ui-router/commit/f1cad6265f644d4ec6f106ecf92c02824011294d))
+
+### Build System
+
+* **lint:** fail on unused disable directives ([#2778](https://github.com/simshanith/lit-ui-router/issues/2778)) ([3253bf2](https://github.com/simshanith/lit-ui-router/commit/3253bf2ad92b6a343d3f92c8125585e297c8a564))
+
+### Documentation
+
+* pin the GitHub release badge color to blue ([#2625](https://github.com/simshanith/lit-ui-router/issues/2625)) ([5c71c4e](https://github.com/simshanith/lit-ui-router/commit/5c71c4edfcc7ea75ad984db3be0aa1cfb2b2109e))
+
+<details>
+<summary>Also touched this package (1)</summary>
+
+* **ui-router-devtools:** observe any router that fits the structural ObservableRouter ([#2763](https://github.com/simshanith/lit-ui-router/pull/2763))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-otel/0.3.0/) · [Diff from 0.2.0](https://lit-ui-router.dev/releases/ui-router-otel/diff/0.2.0...0.3.0/)
+
 ## 0.2.0 (2026-12-04)
 
 <!-- notes-through: 75b952f8fadad04517d78250d63980233930cad6 -->

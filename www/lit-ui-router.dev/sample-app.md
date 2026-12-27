@@ -15,6 +15,50 @@ plugins.
 Authentication is mocked locally — pick any user and enter `password` to sign
 in.
 
+<llm-exclude>
+
+<SampleAppMap />
+
+</llm-exclude>
+
+<llm-only>
+
+A figure here draws the app's main states over a simulated router, in the style
+of the [`ui-router-devtools`](/packages/ui-router-devtools) Map. Its states,
+each with its URL and the `<ui-view>` it fills:
+
+- `home` (`/home`), in the app's unnamed view
+- `login` (`/login`), in the app's unnamed view
+- States marked `data.requiresAuth`:
+  - `mymessages` (`/mymessages`), in the app's `mymessages` view
+    - `mymessages.messagelist` (`/:folderId`), in `messagelist`
+      - `mymessages.messagelist.message` (`/:messageId`), in `messagecontent`,
+        beside `messagelist`
+    - `mymessages.compose` (`/compose`), in place of `mymessages`
+  - `contacts` (`/contacts`), in the app's `contacts` view
+    - `contacts.contact` (`/:contactId`), in the unnamed view inside `contacts`
+      - `contacts.contact.edit` (`/edit`), in place of `contacts.contact`
+  - `prefs` (`/prefs`), in the app's unnamed view
+
+</llm-only>
+
+The Map draws three rows of the table below:
+
+- **Route guards & login redirect.** The dashed `data.requiresAuth` frame holds
+  `mymessages`, `contacts`, and `prefs`. Enter one while signed out and the
+  `onBefore` hook redirects to `login` along a dashed edge, with the URL kept.
+  Signing in carries on to the state you asked for.
+- **Named views.** The panel under the Map nests what each active state renders
+  inside the `<ui-view>` it targets. `message` fills `messagecontent` beside
+  `messagelist`, `compose` takes over `mymessages`, and `edit` replaces
+  `contact`.
+- **Unsaved-changes guard (`uiCanExit`).** Leaving `compose` or `edit` is
+  refused once, as when you decline the app's confirmation, and its frame turns
+  red.
+
+The Map leaves out `welcome`, `contacts.new`, the message permalink, and the 404
+state, and it doesn't model lazy loading, sticky states, or deep state redirect.
+
 ## What it demonstrates
 
 | Feature                                                                 | Source file                                                                                                                                                                                                                                                                                                                                                                              | Guide                                                                                                                        |

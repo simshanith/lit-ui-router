@@ -1,28 +1,10 @@
-import { css, type CSSResult } from 'lit';
+import { css, unsafeCSS, type CSSResult } from 'lit';
+import { forcedTokenDeclarations, tokenDeclarations } from './tokens.ts';
 
 export const styles: CSSResult = css`
   :host {
     color-scheme: light dark;
-    --uird-surface: light-dark(oklch(99% 0 none), oklch(19% 0 none));
-    --uird-surface-raised: light-dark(oklch(96% 0 none), oklch(24% 0 none));
-    --uird-ink: light-dark(oklch(18% 0 none), oklch(95% 0 none));
-    --uird-muted: light-dark(oklch(47% 0 none), oklch(74% 0 none));
-    --uird-rule: light-dark(oklch(88% 0 none), oklch(33% 0 none));
-    --uird-rule-strong: light-dark(oklch(58% 0 none), oklch(60% 0 none));
-    --uird-red: light-dark(oklch(53% 0.2 28), oklch(72% 0.17 28));
-    --uird-on-red: var(--uird-surface);
-    --uird-active: light-dark(oklch(50% 0.15 255), oklch(76% 0.11 250));
-    --uird-exit: light-dark(oklch(62% 0.12 80), oklch(83% 0.13 85));
-    --uird-active-wash: color-mix(
-      in oklch,
-      var(--uird-active) 12%,
-      var(--uird-surface)
-    );
-    --uird-depth-1: light-dark(oklch(46% 0.19 275), oklch(70% 0.15 275));
-    --uird-depth-2: light-dark(oklch(57% 0.1 185), oklch(86% 0.12 185));
-    --uird-depth-3: light-dark(oklch(64% 0.125 85), oklch(82% 0.13 85));
-    --uird-depth-4: light-dark(oklch(46% 0.17 345), oklch(68% 0.13 345));
-    --uird-select: var(--uird-ink);
+    ${unsafeCSS(tokenDeclarations())}
     --uird-unit: 4px;
     --uird-font:
       'Helvetica Neue', Helvetica, Arial, 'Liberation Sans', 'Nimbus Sans',
@@ -206,18 +188,20 @@ export const styles: CSSResult = css`
     color: var(--uird-rule-strong);
   }
 
-  :is(.row, .map-node, .head, .insp-title) > .glyph {
+  :is(.row, .map-node, .head, .insp-title, .vp-chip) > .glyph {
     color: var(--uird-line, currentColor);
   }
 
   /* Two status hues, read only while a transition is in focus: active for what it enters or retains, exit for what it leaves. */
   .panel[data-mode='tx']
-    :is(.row, .map-node, .head)
+    :is(.row, .map-node, .head, .vp-chip)
     > .glyph:is(.role-entering, .role-retained, .pivot) {
     color: var(--uird-active);
   }
 
-  .panel[data-mode='tx'] :is(.row, .map-node, .head) > .glyph.role-exiting {
+  .panel[data-mode='tx']
+    :is(.row, .map-node, .head, .vp-chip)
+    > .glyph.role-exiting {
     color: var(--uird-exit);
   }
 
@@ -377,6 +361,8 @@ export const styles: CSSResult = css`
   /* Panel */
 
   .panel {
+    /* The size tiers below query the panel's own box, fixed or in page flow; embed.ts holds the same bounds. */
+    container: uird / size;
     position: fixed;
     inset: auto;
     margin: 0;
@@ -389,14 +375,40 @@ export const styles: CSSResult = css`
     overflow: clip;
   }
 
-  .panel:popover-open {
+  /* In page flow the panel fills the host, which the page sizes; with no size given it is one strip. Its colours follow the page's scheme. */
+  :host([inline]) {
+    display: block;
+    block-size: 100%;
+    color-scheme: inherit;
+  }
+
+  :host([inline]) .panel {
+    position: relative;
+    inset: auto;
+    inline-size: 100%;
+    block-size: 100%;
+    min-block-size: calc(var(--uird-row) + 4px);
+    box-shadow: none;
+  }
+
+  :host([inline]) .titlestrip {
+    padding-inline-end: var(--uird-margin);
+  }
+
+  :host([inline]) .titlestrip .close,
+  :host([inline]) .icon.max {
+    display: none;
+  }
+
+  .panel:popover-open,
+  :host([inline]) .panel {
     display: grid;
     grid-template-columns: minmax(0, 1fr);
     grid-template-rows: auto minmax(0, 1fr);
   }
 
   @media (width < 480px) {
-    .panel {
+    :host(:not([inline])) .panel {
       inset-inline: 0;
       inset-block-end: 0;
       inline-size: 100%;
@@ -407,7 +419,7 @@ export const styles: CSSResult = css`
   }
 
   @media (480px <= width <= 880px) {
-    .panel {
+    :host(:not([inline])) .panel {
       inset-block: var(--uird-margin);
       inset-inline-end: var(--uird-margin);
       inline-size: var(--uird-sheet-width);
@@ -416,11 +428,16 @@ export const styles: CSSResult = css`
   }
 
   @media (width > 880px) {
-    .panel {
+    :host(:not([inline])) .panel {
       inset-inline: var(--uird-margin);
       inset-block-end: var(--uird-margin);
       inline-size: auto;
       block-size: var(--uird-dock-height);
+    }
+
+    :host(:not([inline])) .panel[data-maximised] {
+      inset-block-start: var(--uird-margin);
+      block-size: auto;
     }
   }
 
@@ -811,7 +828,7 @@ export const styles: CSSResult = css`
   }
 
   /* Narrow: one pane at a time */
-  @media (width < 480px) {
+  @container uird (width < 480px) and (400px <= height < 560px) {
     .tabs {
       display: flex;
     }
@@ -850,7 +867,7 @@ export const styles: CSSResult = css`
   }
 
   /* Side sheet: outline above log */
-  @media (480px <= width <= 880px) {
+  @container uird ((width < 480px) and (height >= 560px)) or ((480px <= width < 640px) and (height >= 400px)) {
     .body {
       grid-template-rows: auto minmax(0, 1fr);
     }
@@ -860,13 +877,22 @@ export const styles: CSSResult = css`
     }
 
     .tree-pane {
-      max-block-size: 40svh;
+      max-block-size: 40cqb;
       border-block-end: 1px solid var(--uird-rule);
+    }
+
+    .body:not(:has(> .log-pane)) {
+      grid-template-rows: minmax(0, 1fr);
+    }
+
+    .body:not(:has(> .log-pane)) > .tree-pane {
+      max-block-size: none;
+      border-block-end: 0;
     }
 
     /* A previewed transition redraws the Timeline, and a sync the Views; a fixed height keeps the log from moving under the pointer. */
     .panel:is([data-view='timeline'], [data-view='views']) .tree-pane {
-      block-size: 40svh;
+      block-size: 40cqb;
     }
 
     .panel[data-inspect='router'] .body {
@@ -884,7 +910,7 @@ export const styles: CSSResult = css`
   }
 
   /* Dock: three columns, rules centred in 24px gutters */
-  @media (width > 880px) {
+  @container uird (width >= 640px) and (height >= 240px) {
     .strip-switch {
       display: flex;
     }
@@ -904,13 +930,19 @@ export const styles: CSSResult = css`
       border-inline: 1px solid var(--uird-rule);
     }
 
-    .panel[data-max] {
-      inset-block-start: var(--uird-margin);
-      block-size: auto;
-    }
-
     .body {
       grid-template-columns: 240px minmax(264px, 1fr) minmax(312px, 1fr);
+    }
+
+    /* A pane that hide took away leaves no empty column. */
+    .panel[data-view='outline'] .body:not(:has(> .log-pane)),
+    .panel[data-view='outline'] .body:not(:has(> .inspector-pane)) {
+      grid-template-columns: 240px minmax(0, 1fr);
+    }
+
+    .panel[data-view='outline']
+      .body:not(:has(> .log-pane, > .inspector-pane)) {
+      grid-template-columns: minmax(0, 1fr);
     }
 
     .inspector-pane {
@@ -981,7 +1013,7 @@ export const styles: CSSResult = css`
       display: none;
       inline-size: 296px;
       min-block-size: 136px;
-      max-block-size: calc(var(--uird-dock-height) - 76px);
+      max-block-size: calc(100cqb - 76px);
       border: 1px solid var(--uird-rule-strong);
       border-radius: 2px;
       background: var(--uird-surface);
@@ -1042,6 +1074,32 @@ export const styles: CSSResult = css`
       )[data-max]
       .log-pane {
       border-inline-start: 0;
+    }
+
+    .panel:is(
+        [data-view='map'],
+        [data-view='timeline'],
+        [data-view='views']
+      )[data-max]
+      .body:not(:has(> .log-pane, > .inspector-pane)) {
+      grid-template-rows: minmax(0, 1fr);
+    }
+
+    .panel:is(
+        [data-view='map'],
+        [data-view='timeline'],
+        [data-view='views']
+      )[data-max]
+      .body:not(:has(> .log-pane))
+      > .inspector-pane,
+    .panel:is(
+        [data-view='map'],
+        [data-view='timeline'],
+        [data-view='views']
+      )[data-max]
+      .body:not(:has(> .inspector-pane))
+      > .log-pane {
+      grid-column: 1 / -1;
     }
   }
 
@@ -1995,16 +2053,83 @@ export const styles: CSSResult = css`
     padding-inline-start: 24px;
   }
 
+  /* A narrow dock keeps three columns by letting them shrink. */
+  @container uird (640px <= width < 840px) and (height >= 240px) {
+    .panel[data-view='outline'] .body {
+      grid-template-columns: minmax(0, 200px) minmax(0, 1fr) minmax(0, 1fr);
+    }
+
+    /* A narrow dock drops Export and Import, keeping Live, and tightens the strip, so the switches keep one line. */
+    .titlestrip {
+      gap: 12px;
+    }
+
+    .titlestrip > .session:not(:has(.live)),
+    .titlestrip > .session > :not(.live) {
+      display: none;
+    }
+
+    .strip-switch {
+      gap: 16px;
+    }
+
+    .switch button {
+      white-space: nowrap;
+    }
+  }
+
+  .summary {
+    display: none;
+    align-items: center;
+    gap: var(--uird-gap);
+    min-inline-size: 0;
+  }
+
+  /* A strip says where the router is and how the latest transition went. */
+  @container uird (height < 72px) {
+    .body,
+    .titlestrip > :not(.summary, .imported, .spacer, .counts, .close) {
+      display: none;
+    }
+
+    .titlestrip {
+      border-block-end: 0;
+    }
+
+    .summary {
+      display: flex;
+    }
+  }
+
+  /* A small box shows the one view it opens on, under the strip. */
+  @container uird (height >= 72px) and ((height < 240px) or ((width < 640px) and (height < 400px))) {
+    .titlestrip > :not(.summary, .imported, .spacer, .counts, .close) {
+      display: none;
+    }
+
+    .summary {
+      display: flex;
+    }
+
+    .body {
+      grid-template-columns: minmax(0, 1fr);
+      grid-template-rows: minmax(0, 1fr);
+    }
+
+    .body > :not(.tree-pane),
+    .tree-pane > .section,
+    .tree-pane > .pane-switch {
+      display: none;
+    }
+
+    .tree-pane {
+      grid-template-rows: minmax(0, 1fr);
+    }
+  }
+
   @media (forced-colors: active) {
     :host {
-      --uird-active: CanvasText;
-      --uird-exit: CanvasText;
-      --uird-active-wash: Canvas;
-      --uird-depth-1: CanvasText;
-      --uird-depth-2: CanvasText;
-      --uird-depth-3: CanvasText;
-      --uird-depth-4: CanvasText;
-      --uird-select: Highlight;
+      ${unsafeCSS(forcedTokenDeclarations())}
     }
 
     .nedge :is(.line, .cap),

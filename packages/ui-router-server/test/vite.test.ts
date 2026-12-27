@@ -1,9 +1,17 @@
 import assert from 'node:assert/strict';
-import { mkdir, mkdtemp, readFile, rm, writeFile } from 'node:fs/promises';
+import {
+  mkdir,
+  mkdtemp,
+  readdir,
+  readFile,
+  rm,
+  writeFile,
+} from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { describe, it } from 'node:test';
 import type { TestContext } from 'node:test';
+import { fileURLToPath } from 'node:url';
 
 import type { ServerRouter, Verdict } from '../src/index.ts';
 import type {
@@ -13,6 +21,7 @@ import type {
 import { definePrerender, serverRouterPlugin } from '../src/vite.ts';
 import type {
   PrerenderEntry,
+  PrerenderLoader,
   ServerRouterPluginOptions,
   ViteBuildContext,
   ViteResolvedConfig,
@@ -256,7 +265,7 @@ const configOf = (
 };
 
 const clientOf = (config: ViteResolvedConfig): ViteBuildContext => ({
-  environment: { name: 'client', config },
+  environment: { name: 'client', config, getTopLevelConfig: () => config },
 });
 
 const runHook = async (
@@ -270,10 +279,32 @@ const runHook = async (
   });
 
   plugin.configResolved(config);
+  plugin.buildStart.call(context);
+  plugin.writeBundle.call(context);
   await plugin.closeBundle.handler.call(context, error);
 };
 
 const RESULT = 'tally: {}, pages: [], rules: [], warnings: [], delegated: []';
+
+describe('serverRouterPlugin prerender loader', () => {
+  const construct = (loader: string | null | undefined) => () =>
+    serverRouterPlugin(routerOf({ kind: 'notFound' }), {
+      // SAFETY: a JavaScript config can hold any value here, which the plugin has to reject.
+      prerender: { entry: './entry.mjs', loader: loader as PrerenderLoader },
+    });
+
+  for (const loader of ['legacy', 'Isolated', 'build', '', null])
+    it(`throws on ${JSON.stringify(loader)} when the plugin is constructed`, () => {
+      assert.throws(construct(loader), {
+        message: `serverRouterPlugin: prerender: unknown loader '${String(loader)}'; use 'runner' or 'isolated', or leave it unset`,
+      });
+    });
+
+  for (const loader of ['runner', 'isolated', undefined])
+    it(`takes ${String(loader)}`, () => {
+      assert.doesNotThrow(construct(loader));
+    });
+});
 
 describe('serverRouterPlugin prerender build step', () => {
   it('hands the entry the outDir, the built index.html and a node:fs writer', async (t) => {
@@ -418,10 +449,140 @@ describe('serverRouterPlugin prerender build step', () => {
     await runHook(configOf(root, { command: 'serve' }));
     await runHook(configOf(root, { build: { outDir: 'dist', ssr: true } }));
     await runHook(configOf(root), {
-      environment: { name: 'ssr', config: configOf(root) },
+      environment: {
+        name: 'ssr',
+        config: configOf(root),
+        getTopLevelConfig: () => configOf(root),
+      },
     });
     await runHook(configOf(root), undefined, new Error('build failed'));
     await assert.rejects(runHook(configOf(root)), /loaded/);
+  });
+
+  // A plugin whose prerender rejects with /loaded/, so a skipped one is told from one that ran.
+  const loadingPlugin = async (t: TestContext) => {
+    const root = await buildRoot(t, 'throw new Error("loaded");');
+    const config = configOf(root);
+
+    const plugin = serverRouterPlugin(routerOf({ kind: 'notFound' }), {
+      prerender: './entry.mjs',
+    });
+
+    plugin.configResolved(config);
+
+    return {
+      config,
+      start: (context: ViteBuildContext) => plugin.buildStart.call(context),
+      write: (context: ViteBuildContext) => plugin.writeBundle.call(context),
+      close: (context: ViteBuildContext) =>
+        plugin.closeBundle.handler.call(context),
+    };
+  };
+
+  const ssrOf = (config: ViteResolvedConfig): ViteBuildContext => ({
+    environment: { name: 'ssr', config, getTopLevelConfig: () => config },
+  });
+
+  it('skips a build that closes before any hook ran', async (t) => {
+    const { config, close } = await loadingPlugin(t);
+
+    await close(clientOf(config));
+    await close({});
+  });
+
+  it("skips a client build that wrote nothing, whichever environment's bundle was written", async (t) => {
+    const { config, start, write, close } = await loadingPlugin(t);
+    const client = clientOf(config);
+
+    start(client);
+    write(ssrOf(config));
+    await close(client);
+
+    write(client);
+    start(client);
+    await close(client);
+
+    write(client);
+    await assert.rejects(close(client), /loaded/);
+  });
+
+  it('prerenders a client build that wrote, whichever environment starts after it', async (t) => {
+    const { config, start, write, close } = await loadingPlugin(t);
+    const client = clientOf(config);
+    const ssr = ssrOf(config);
+
+    start(client);
+    write(client);
+    start(ssr);
+    write(ssr);
+    await close(ssr);
+    await assert.rejects(close(client), /loaded/);
+  });
+
+  it('prerenders each write once, however often the build closes', async (t) => {
+    const { config, start, write, close } = await loadingPlugin(t);
+
+    for (const context of [clientOf(config), {}]) {
+      start(context);
+      write(context);
+      write(context);
+      await assert.rejects(close(context), /loaded/);
+      await close(context);
+    }
+  });
+
+  it('keeps overlapping client builds apart', async (t) => {
+    const { config, start, write, close } = await loadingPlugin(t);
+    const first = clientOf(config);
+    const second = clientOf(config);
+    const failed = clientOf(config);
+
+    start(first);
+    write(first);
+    start(second);
+    start(failed);
+    write(second);
+    await assert.rejects(close(first), /loaded/);
+    await close(failed);
+    await assert.rejects(close(second), /loaded/);
+  });
+
+  it('names the missing index.html, as an ENOENT', async (t) => {
+    const root = await buildRoot(t, `export default () => ({ ${RESULT} });`);
+    const shell = path.join(root, 'dist/index.html');
+    await rm(shell);
+
+    await assert.rejects(
+      runHook(configOf(root)),
+      (error: NodeJS.ErrnoException) => {
+        assert.equal(
+          error.message,
+          `serverRouterPlugin: prerender: there was no index.html at ${shell} when the prerender ran; the prerender reads it as shellHtml`,
+        );
+        assert.equal(error.code, 'ENOENT');
+
+        // SAFETY: the assertions below fail on any other cause.
+        const cause = error.cause as NodeJS.ErrnoException;
+        assert.ok(cause instanceof Error);
+        assert.equal(cause.code, 'ENOENT');
+        assert.equal(cause.syscall, 'open');
+        assert.equal(cause.path, shell);
+
+        return true;
+      },
+    );
+  });
+
+  it('passes on any other error from reading index.html', async (t) => {
+    const root = await buildRoot(t, `export default () => ({ ${RESULT} });`);
+    const shell = path.join(root, 'dist/index.html');
+    await rm(shell);
+    await mkdir(shell);
+
+    await assert.rejects(runHook(configOf(root)), {
+      code: 'EISDIR',
+      syscall: 'read',
+    });
   });
 
   it("reads the client environment's config, not the last one resolved", async (t) => {
@@ -439,7 +600,9 @@ describe('serverRouterPlugin prerender build step', () => {
     plugin.configResolved(
       configOf('/nonexistent', { build: { outDir: 'ssr', ssr: true } }),
     );
-    await plugin.closeBundle.handler.call(clientOf(config));
+    const client = clientOf(config);
+    plugin.writeBundle.call(client);
+    await plugin.closeBundle.handler.call(client);
     assert.match(config.logged[0] ?? '', /prerendered 0 files and 0 rules/);
   });
 
@@ -457,8 +620,10 @@ describe('serverRouterPlugin prerender build step', () => {
   it('does nothing without the prerender option', async () => {
     const plugin = serverRouterPlugin(routerOf({ kind: 'notFound' }));
     const config = configOf('/nonexistent');
+    const client = clientOf(config);
     plugin.configResolved(config);
-    await plugin.closeBundle.handler.call(clientOf(config));
+    plugin.writeBundle.call(client);
+    await plugin.closeBundle.handler.call(client);
   });
 
   it('previews the mount shell for a path the build wrote no page for', async () => {
@@ -668,4 +833,128 @@ describe('serverRouterPlugin prerender build step', () => {
         links: [`<${base}>; rel="canonical"`],
       });
     });
+});
+
+describe('test:vite7-compat coverage', () => {
+  it('lists every test file that reaches vite or src/vite.ts', async () => {
+    const testDir = path.dirname(fileURLToPath(import.meta.url));
+    const pkgDir = path.dirname(testDir);
+
+    const viteEntries = new Set([
+      path.join(pkgDir, 'src', 'vite.ts'),
+      path.join(pkgDir, 'src', 'prerender-thread.ts'),
+      path.join(pkgDir, 'dist', 'vite.js'),
+      path.join(pkgDir, 'dist', 'development', 'vite.js'),
+    ]);
+
+    // SAFETY: ui-router-server/package.json declares scripts as a string map.
+    const manifest = JSON.parse(
+      await readFile(path.join(pkgDir, 'package.json'), 'utf8'),
+    ) as { scripts: Record<string, string> };
+
+    const script = manifest.scripts['test:vite7-compat'] ?? '';
+    const listed = script.match(/\btest\/[\w./-]+\.test\.ts\b/g) ?? [];
+
+    const stripComments = (source: string): string =>
+      source.replace(
+        /`(?:\\.|[^`\\])*`|'(?:\\.|[^'\\])*'|"(?:\\.|[^"\\])*"|\/\*[\s\S]*?\*\/|\/\/[^\n]*/g,
+        (match) =>
+          match.startsWith('//') || match.startsWith('/*') ? '' : match,
+      );
+
+    const specifiersOf = (source: string): string[] => {
+      const code = stripComments(source);
+
+      return [
+        ...[...code.matchAll(/\bfrom\s+['"]([^'"]+)['"]/g)].map((m) => m[1]),
+        ...[...code.matchAll(/^\s*import\s+['"]([^'"]+)['"]/gm)].map(
+          (m) => m[1],
+        ),
+        ...[...code.matchAll(/\bimport\(\s*['"]([^'"]+)['"]\s*\)/g)].map(
+          (m) => m[1],
+        ),
+        ...[...code.matchAll(/\brequire\(\s*['"]([^'"]+)['"]\s*\)/g)].map(
+          (m) => m[1],
+        ),
+        ...[
+          ...code.matchAll(
+            /\bcreateRequire\([^)]*\)\(\s*['"]([^'"]+)['"]\s*\)/g,
+          ),
+        ].map((m) => m[1]),
+      ];
+    };
+
+    const sourceCache = new Map<string, string>();
+
+    const readCached = async (file: string): Promise<string> => {
+      const hit = sourceCache.get(file);
+
+      if (hit !== undefined) return hit;
+
+      const text = await readFile(file, 'utf8');
+      sourceCache.set(file, text);
+
+      return text;
+    };
+
+    const isViteSpecifier = (spec: string): boolean =>
+      spec === 'vite' ||
+      spec.startsWith('vite/') ||
+      spec === 'ui-router-server/vite';
+
+    const reachesVite = async (
+      file: string,
+      seen: Set<string>,
+    ): Promise<boolean> => {
+      if (viteEntries.has(file)) return true;
+
+      if (seen.has(file)) return false;
+
+      seen.add(file);
+
+      let source: string;
+
+      try {
+        source = await readCached(file);
+      } catch (error) {
+        if (
+          error instanceof Error &&
+          'code' in error &&
+          error.code === 'ENOENT' &&
+          file.startsWith(`${path.join(pkgDir, 'dist')}${path.sep}`)
+        ) {
+          return false;
+        }
+
+        throw error;
+      }
+
+      for (const spec of specifiersOf(source)) {
+        if (isViteSpecifier(spec)) return true;
+
+        if (!spec.startsWith('.')) continue;
+
+        const resolved = path.resolve(path.dirname(file), spec);
+
+        if (await reachesVite(resolved, seen)) return true;
+      }
+
+      return false;
+    };
+
+    const testFiles = (await readdir(testDir, { recursive: true }))
+      .map((name) => (path.sep === '/' ? name : name.replaceAll(path.sep, '/')))
+      .filter((name) => name.endsWith('.test.ts'))
+      .sort();
+
+    const expected: string[] = [];
+
+    for (const name of testFiles) {
+      if (await reachesVite(path.join(testDir, name), new Set())) {
+        expected.push(`test/${name}`);
+      }
+    }
+
+    assert.deepEqual([...listed].sort(), expected);
+  });
 });

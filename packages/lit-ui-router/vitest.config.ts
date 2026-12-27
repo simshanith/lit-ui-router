@@ -25,13 +25,26 @@ const browserOnlySpecs = [
   'src/specs/scoped-registry.browser.spec.ts',
   // real engines' click listener bookkeeping when a template component is dropped
   'src/specs/ui-view-template-teardown.browser.spec.ts',
+  // elements in the page before the entry defines them, upgraded in place
+  'src/specs/late-router.browser.spec.ts',
+  'src/specs/late-router-register.browser.spec.ts',
+  'src/specs/late-router-view.browser.spec.ts',
+  'src/specs/late-router-view-runtime.browser.spec.ts',
+  'src/specs/register-default-router.browser.spec.ts',
+  // lit-ui-router/runtime against real engines
+  'src/specs/runtime.spec.ts',
+  'src/specs/runtime-placeholder.spec.ts',
+  'src/specs/runtime-lifecycle.browser.spec.ts',
 ];
 
 // Plain node under the @lit-labs/ssr DOM shim; happy-dom would mask the shim's gaps.
 const nodeOnlySpecs = [
   'src/specs/context-ssr.spec.ts',
+  'src/specs/context-ssr-view.spec.ts',
+  'src/specs/runtime-bundle.spec.ts',
   'src/specs/sref-ssr.spec.ts',
   'src/specs/ssr-emit.spec.ts',
+  'src/specs/view-development.spec.ts',
 ];
 
 // Key caches by the API port so the concurrently running `test` and

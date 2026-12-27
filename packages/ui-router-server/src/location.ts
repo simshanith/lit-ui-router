@@ -19,7 +19,7 @@ import type { LocationPlugin, UIRouter } from '@uirouter/core';
 
 import type { UrlPatternCompiler } from './redirects.ts';
 import { applyUrlConfig } from './url-config.ts';
-import type { RouterUrlConfig } from './url-config.ts';
+import type { RouterUrlConfig, UrlConfigRouter } from './url-config.ts';
 
 /**
  * `@uirouter/core`'s `MemoryLocationConfig` with the `isHtml5` its location
@@ -123,6 +123,25 @@ export interface ServerLocationOptions extends ServerLocationPluginOptions {
 }
 
 /**
+ * The router {@link installServerLocation} takes: the members it reads off a
+ * `@uirouter/core` `UIRouter` or a `ui-router-runtime` one. On the runtime,
+ * `urlRulesPlugin` supplies `urlService`.
+ *
+ * Experimental: names and shape may change.
+ */
+export interface ServerLocationRouter extends UrlConfigRouter {
+  /** The url service: its matching config and rules, and the url. */
+  readonly urlService?: NonNullable<UrlConfigRouter['urlService']> & {
+    /** Gets, or sets and then gets, the url. */
+    url(url?: string): string;
+  };
+  /** The location's url shape, which the location plugin sets. */
+  readonly locationConfig?: object;
+  /** Installs a plugin; each router types the plugin as its own. */
+  plugin(plugin: never, options?: never): void;
+}
+
+/**
  * Installs {@link serverLocationPlugin | `serverLocationPlugin`} on `router`,
  * points it at the requested url, and returns the same router.
  *
@@ -130,6 +149,11 @@ export interface ServerLocationOptions extends ServerLocationPluginOptions {
  * whatever `UIRouter` its client uses — `lit-ui-router`'s `UIRouterLit`
  * included — and constructing one here pins that choice. Build the router
  * yourself and hand it over; it comes back at the type it went in as.
+ *
+ * A `ui-router-runtime` router works too, once it has `urlRulesPlugin`. This
+ * module still imports `@uirouter/core`, whose memory location it installs;
+ * to keep core out, install the runtime's own `memoryLocationPlugin` and call
+ * {@link url-config!applyUrlConfig | `applyUrlConfig`}.
  *
  * The url is set before any transition runs, so the router's first sync
  * (`start()` on a `UIRouterLit`, `urlService.sync()` on a core router) heads
@@ -143,6 +167,7 @@ export interface ServerLocationOptions extends ServerLocationPluginOptions {
  * @param options - the request's url, the mount's shape, the url shape, the url config, and the urlPattern compiler
  * @returns `router`, for chaining
  * @throws if `urlConfig` is given and a state with a url, or a `when()` url rule, is already registered; the router is left unchanged
+ * @throws if `router` is a `ui-router-runtime` router without `urlRulesPlugin`; the router is left unchanged
  * @throws if `urlPattern` carries no plugin, as {@link url-pattern/server!urlPatternMatcherCompiler | `urlPatternMatcherCompiler`} doesn't; the router is left unchanged
  *
  * @example
@@ -192,10 +217,10 @@ export interface ServerLocationOptions extends ServerLocationPluginOptions {
  * router.stateService.href('release', { pkg: 'lit-ui-router' }); // '/releases/lit-ui-router/'
  * ```
  */
-export const installServerLocation: <T extends UIRouter>(
+export const installServerLocation: <T extends ServerLocationRouter>(
   router: T,
   options?: ServerLocationOptions,
-) => T = <T extends UIRouter>(
+) => T = <T extends ServerLocationRouter>(
   router: T,
   options: ServerLocationOptions = {},
 ): T => {
@@ -205,15 +230,30 @@ export const installServerLocation: <T extends UIRouter>(
       'installServerLocation: urlPattern needs urlPatternCompiler; urlPatternMatcherCompiler carries no client plugin',
     );
 
+  const { urlService } = router;
+
+  if (!urlService)
+    throw new Error(
+      'installServerLocation needs the url service; on a ui-router-runtime router install urlRulesPlugin from ui-router-runtime/url-rules first',
+    );
+
   // With no config, applyUrlConfig only runs its ordering guard: first, so a throw leaves the router unchanged.
   if (options.urlConfig) applyUrlConfig(router);
 
   // Before the url config, whose url decorator then wraps the plugin's matchers too.
-  if (options.urlPattern) router.plugin(options.urlPattern.plugin);
+  if (options.urlPattern) {
+    // SAFETY: urlPatternPlugin installs on either router; each types a plugin's router as its own.
+    router.plugin(options.urlPattern.plugin as never);
+  }
 
   if (options.urlConfig) applyUrlConfig(router, options.urlConfig);
 
-  router.plugin(serverLocationPlugin, { html5Mode: options.html5Mode });
+  const location: ServerLocationPluginOptions = {
+    html5Mode: options.html5Mode,
+  };
+
+  // SAFETY: serverLocationPlugin only sets the location members, which both routers read; each types a plugin's router and options as its own.
+  router.plugin(serverLocationPlugin as never, location as never);
 
   // `urlService.config.baseHref()` only reads; the memory config holds the value
   if (options.baseHref !== undefined)
@@ -221,7 +261,7 @@ export const installServerLocation: <T extends UIRouter>(
     (router.locationConfig as MemoryLocationConfig)._baseHref =
       options.baseHref;
 
-  if (options.url !== undefined) router.urlService.url(options.url);
+  if (options.url !== undefined) urlService.url(options.url);
 
   return router;
 };

@@ -1,5 +1,4 @@
-import {
-  isString,
+import type {
   StateOrName,
   TargetState,
   TransitionOptions,
@@ -8,6 +7,7 @@ import {
 import { nothing } from 'lit';
 
 import type { ParentView } from './events.js';
+import { isString } from './predicates.js';
 import { servedViewContext } from './scoped-view-context.js';
 import type { SrefTargetParams } from './sref-active.js';
 import {

@@ -32,6 +32,7 @@ import { RefController, RouterRefController } from 'lit-ui-router-effect';
 import type { TypedStateService } from 'ui-router-registry';
 // Carries the registry into ui-router-effect's route ref.
 import type {} from 'ui-router-registry/effect';
+import type { DevtoolsPluginOptions } from 'ui-router-devtools/plugin';
 
 // Data Service
 interface Star {
@@ -746,7 +747,7 @@ if (new URLSearchParams(location.search).has('devtools')) {
     router.plugin(DevtoolsPlugin, {
       timeResolves: true,
       viewLocator: litViewLocator,
-    }),
+    } satisfies DevtoolsPluginOptions),
   );
 }
 

@@ -588,7 +588,7 @@ and focus the box they name.
 - Harel, "Statecharts: A visual formalism for complex systems", 1987:
   <https://doi.org/10.1016/0167-6423(87)90035-9>
 - Wybrow, Marriott and Stuckey, "Orthogonal Connector Routing", 2009:
-  <https://users.monash.edu.au/~mwybrow/papers/wybrow-gd-2009.pdf>
+  <https://doi.org/10.1007/978-3-642-11805-0_22>
 - ELK `rectpacking`:
   <https://eclipse.dev/elk/reference/algorithms/org-eclipse-elk-rectpacking.html>
 - ELK top-down layout:

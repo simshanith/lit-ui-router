@@ -1,10 +1,9 @@
-import { isFunction } from '@uirouter/core';
-import { UIRouterLitElement } from 'lit-ui-router/pure';
+import { LitElement } from 'lit';
 
-// Copy of lit-ui-router's @internal helper; enableWarning exists only in lit's dev build.
+// enableWarning exists only in lit's dev build. Read it off lit: loading a lit-ui-router entry sets <ui-router>'s default router.
 /** @internal */
 export function inLitDevMode(): boolean {
-  return isFunction(UIRouterLitElement.enableWarning);
+  return LitElement.enableWarning !== undefined;
 }
 
 // Package-wide, not per controller: a host with several controllers has one missing provider.

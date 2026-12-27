@@ -3,17 +3,16 @@ import { describe, it } from 'node:test';
 
 import {
   memoryLocationPlugin,
-  servicesPlugin,
-  UIRouter,
   type Transition,
+  type UIRouter,
   type ViewConfig,
 } from '@uirouter/core';
 
 import { resetRouter } from '../src/ssr.ts';
+import { createRouter } from './router-kind.ts';
 
 const pageRouter = (): UIRouter => {
-  const router = new UIRouter();
-  router.plugin(servicesPlugin);
+  const router = createRouter();
   router.plugin(memoryLocationPlugin);
   router.stateRegistry.register({
     name: 'page',
@@ -49,8 +48,8 @@ describe('resetRouter', () => {
     resetRouter(router);
 
     const { globals } = router;
-    assert.equal(globals.successfulTransitions.size(), 0);
-    assert.equal(globals.transitionHistory.size(), 0);
+    assert.equal(globals.successfulTransitions.peekTail(), undefined);
+    assert.equal(globals.transitionHistory.peekTail(), undefined);
     assert.equal(globals.$current, router.stateRegistry.root());
     assert.equal(globals.current, router.stateRegistry.root().self);
     assert.deepEqual(Object.keys(globals.params), []);

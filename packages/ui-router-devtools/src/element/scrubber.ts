@@ -56,7 +56,7 @@ export const renderScrubber = (host: DevtoolsPanel): TemplateResult => {
 
   /* oxlint-disable lit-a11y/click-events-have-key-events -- the listbox's keydown handler selects for every option */
   return html`<div class="scrubber">
-    <h2 class="section" id="h-scrub">
+    <h2 class="section" id="h-scrub" aria-level=${host._ariaLevel(0)}>
       <span class="num">2</span><span class="title">Transitions</span>
     </h2>
     ${

@@ -1,6 +1,22 @@
-export { RouterSignals } from './router-signals.js';
+export { RouterSignals, type RouterSignalsRouter } from './router-signals.js';
 
-export { type RouteSnapshot } from '@repo/route-snapshot';
+export type {
+  RouterParam,
+  RouterParams,
+  RouterRejection,
+  RouterStateDeclaration,
+  RouterStateObject,
+  RouterStateOrName,
+  RouterTransition,
+} from '@repo/router-types';
+
+export { type RouteSnapshot, type SnapshotRouter } from '@repo/route-snapshot';
+
+export {
+  type RejectionOf,
+  type TransitionOf,
+  type TransitionStatusRouter,
+} from '@repo/transition-status';
 
 export { type RouteTypes, type TypedRouteSnapshot } from './route-types.js';
 

@@ -1,7 +1,7 @@
 {
   "$schema": "./node_modules/oxlint/configuration_schema.json",
   "extends": ["./tools/lint-elements/elements.oxlintrc.json"],
-  "plugins": ["typescript", "unicorn", "oxc"],
+  "plugins": ["typescript", "unicorn", "oxc", "import", "promise", "vitest"],
   "jsPlugins": [
     "eslint-plugin-turbo",
     "eslint-plugin-lit-ui-router",
@@ -12,7 +12,8 @@
     }
   ],
   "options": {
-    "typeAware": true
+    "typeAware": true,
+    "reportUnusedDisableDirectives": "error"
   },
   "categories": {
     "correctness": "off"
@@ -105,6 +106,22 @@
     "use-isnan": "error",
     "valid-typeof": "error",
     "no-array-constructor": "error",
+    "array-callback-return": "error",
+    "no-eval": "error",
+    "no-extra-bind": "error",
+    "no-new-wrappers": "error",
+    "no-self-compare": "error",
+    "no-unexpected-multiline": "error",
+    "no-useless-assignment": "error",
+    "no-useless-rename": "error",
+    "no-var": "error",
+    "no-warning-comments": ["error", { "terms": ["@nocommit"] }],
+    "object-shorthand": "error",
+    "import/no-self-import": "error",
+    "promise/no-multiple-resolved": "error",
+    "promise/no-return-in-finally": "error",
+    "vitest/no-focused-tests": "error",
+    "vitest/require-awaited-expect-poll": "error",
     "no-unused-expressions": "error",
     "turbo/no-undeclared-env-vars": "warn",
     "typescript/ban-ts-comment": "error",
@@ -188,13 +205,44 @@
     ],
     "typescript/unbound-method": "off",
     "typescript/use-unknown-in-catch-callback-variable": "error",
+    "typescript/no-confusing-non-null-assertion": "error",
+    "typescript/no-non-null-asserted-nullish-coalescing": "error",
+    "typescript/no-unnecessary-parameter-property-assignment": "error",
     "lit-ui-router/anchor-is-valid": "error",
     "lit-ui-router/directive-position": "error",
+    "lit-ui-router/no-internal-anchor-href": "error",
+    "lit-ui-router/no-sref-href-with-ui-sref": "error",
+    "lit-ui-router/no-this-transition": "error",
+    "lit-ui-router/no-ui-router-router-property": "error",
     "lit-ui-router/sref-active-aria-current": "error",
     "lit-ui-router/sref-active-class-aria-current": "error",
     "lit-ui-router/sref-assign-href": "error",
     "lit-ui-router/sref-status-aria-current": "error",
+    "oxc/approx-constant": "error",
+    "oxc/bad-bitwise-operator": "error",
+    "oxc/bad-char-at-comparison": "error",
+    "oxc/bad-comparison-sequence": "error",
+    "oxc/bad-min-max-func": "error",
+    "oxc/bad-object-literal-comparison": "error",
+    "oxc/bad-replace-all-arg": "error",
+    "oxc/const-comparisons": "error",
+    "oxc/double-comparisons": "error",
+    "oxc/misrefactored-assign-op": "error",
+    "oxc/missing-throw": "error",
     "oxc/no-accumulating-spread": "error",
+    "oxc/number-arg-out-of-range": "error",
+    "oxc/uninvoked-array-callback": "error",
+    "unicorn/consistent-empty-array-spread": "error",
+    "unicorn/no-abusive-eslint-disable": "error",
+    "unicorn/no-array-fill-with-reference-type": "error",
+    "unicorn/no-invalid-fetch-options": "error",
+    "unicorn/no-invalid-remove-event-listener": "error",
+    "unicorn/no-magic-array-flat-depth": "error",
+    "unicorn/no-typeof-undefined": "error",
+    "unicorn/no-unnecessary-slice-end": "error",
+    "unicorn/prefer-array-some": "error",
+    "unicorn/prefer-optional-catch-binding": "error",
+    "unicorn/prefer-set-size": "error",
     "anti-slop/no-array-filter-map": "error",
     "anti-slop/no-chained-type-assertions": "error",
     "anti-slop/no-reduce-accumulator-copy": "error",
@@ -248,7 +296,6 @@
         "no-this-before-super": "off",
         "no-unreachable": "off",
         "no-unsafe-negation": "off",
-        "no-var": "error",
         "no-with": "off",
         "prefer-const": "error",
         "prefer-rest-params": "error",
@@ -273,14 +320,16 @@
         "packages/lit-ui-router-mobx/src/**/*.ts",
         "packages/lit-ui-router-signals/src/**/*.ts",
         "packages/lit-ui-router-ssr/src/**/*.ts",
+        "packages/shared/router-url/src/**/*.ts",
         "packages/ui-router-devtools/src/**/*.ts",
+        "packages/ui-router-runtime/src/**/*.ts",
         "packages/ui-router-server/src/**/*.ts"
       ],
       "rules": {
         "turbo/no-undeclared-env-vars": [
           "warn",
           {
-            "allowList": ["^(DEV|PACKAGE_VERSION)$"]
+            "allowList": ["^(DEV|PACKAGE_VERSION|ERROR_CODES)$"]
           }
         ]
       }
@@ -338,7 +387,10 @@
     {
       "files": ["**/*.js", "**/*.mjs", "**/*.cjs"],
       "rules": {
+        "no-implied-eval": "error",
+        "no-throw-literal": "error",
         "no-undef": "error",
+        "prefer-promise-reject-errors": "error",
         "typescript/no-require-imports": "off",
         "typescript/await-thenable": "off",
         "typescript/consistent-return": "off",
@@ -419,10 +471,21 @@
       "rules": {
         "lit-ui-router/anchor-is-valid": "off",
         "lit-ui-router/directive-position": "off",
+        "lit-ui-router/no-internal-anchor-href": "off",
+        "lit-ui-router/no-sref-href-with-ui-sref": "off",
+        "lit-ui-router/no-this-transition": "off",
+        "lit-ui-router/no-ui-router-router-property": "off",
         "lit-ui-router/sref-active-aria-current": "off",
         "lit-ui-router/sref-active-class-aria-current": "off",
         "lit-ui-router/sref-assign-href": "off",
         "lit-ui-router/sref-status-aria-current": "off"
+      }
+    },
+    {
+      // Server-rendered static HTML documents in the docs Worker (not a lit-ui-router SPA).
+      "files": ["www/lit-ui-router.dev/worker/**"],
+      "rules": {
+        "lit-ui-router/no-internal-anchor-href": "off"
       }
     },
     {
@@ -465,6 +528,7 @@
         "tools/lit-template-lint/**/*.test.ts",
         "tools/md-content-mapper/**/*.test.ts",
         "tools/oxc-emit/**/*.test.ts",
+        "tools/pnpm/**/*.test.ts",
         "tools/release/**/*.test.ts",
         "tools/release-config/**/*.test.ts",
         "tools/release-ledger/**/*.test.ts",
@@ -817,6 +881,90 @@
       }
     },
     {
+      // Core-neutral sources and packages (#2667): they run on @uirouter/core or ui-router-runtime and ship core-free declarations.
+      "files": [
+        "packages/shared/route-snapshot/src/*.ts",
+        "packages/shared/router-events/src/*.ts",
+        "packages/shared/router-types/src/*.ts",
+        "packages/shared/state-params/src/*.ts",
+        "packages/shared/transition-status/src/*.ts",
+        "packages/ui-router-devtools/src/**/*.ts",
+        "packages/ui-router-otel/src/**/*.ts"
+      ],
+      "excludeFiles": ["**/specs/**"],
+      "rules": {
+        "typescript/consistent-type-imports": [
+          "error",
+          { "disallowTypeAnnotations": true }
+        ],
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "@uirouter/core",
+                "message": "core-neutral (#2667): this source runs on either core and ships core-free declarations; use structural router types instead of importing @uirouter/core."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@uirouter/core/**"],
+                "message": "core-neutral (#2667): this source runs on either core and ships core-free declarations; use structural router types instead of importing @uirouter/core."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
+      // Core-neutral mirrors (#2667): keep both the framework-agnostic lit ban and the core-free declaration ban on non-spec sources.
+      "files": [
+        "packages/ui-router-effect/src/*.ts",
+        "packages/ui-router-mobx/src/*.ts",
+        "packages/ui-router-signals/src/*.ts"
+      ],
+      "rules": {
+        "typescript/consistent-type-imports": [
+          "error",
+          { "disallowTypeAnnotations": true }
+        ],
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "lit",
+                "message": "this mirror is framework-agnostic; Lit bindings live in its lit-ui-router-* companion."
+              },
+              {
+                "name": "lit-ui-router",
+                "message": "this mirror is framework-agnostic; Lit bindings live in its lit-ui-router-* companion."
+              },
+              {
+                "name": "@uirouter/core",
+                "message": "core-neutral (#2667): this source runs on either core and ships core-free declarations; use structural router types instead of importing @uirouter/core."
+              }
+            ],
+            "patterns": [
+              {
+                "group": [
+                  "lit/**",
+                  "lit-ui-router/**",
+                  "@lit/**",
+                  "@lit-labs/**"
+                ],
+                "message": "this mirror is framework-agnostic; Lit bindings live in its lit-ui-router-* companion."
+              },
+              {
+                "group": ["@uirouter/core/**"],
+                "message": "core-neutral (#2667): this source runs on either core and ships core-free declarations; use structural router types instead of importing @uirouter/core."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       // Mirrors bundleProbe["./context"].free in packages/lit-ui-router/package.json.
       "files": ["packages/lit-ui-router/src/context.ts"],
       "rules": {
@@ -857,6 +1005,43 @@
       }
     },
     {
+      // An app that renders through UiViewController and the link directives bundles without <ui-view>.
+      "files": [
+        "packages/lit-ui-router/src/sref-active.ts",
+        "packages/lit-ui-router/src/sref-href.ts",
+        "packages/lit-ui-router/src/sref-status-controller.ts",
+        "packages/lit-ui-router/src/ui-sref-active.ts",
+        "packages/lit-ui-router/src/ui-sref.ts",
+        "packages/lit-ui-router/src/ui-view-controller.ts"
+      ],
+      "rules": {
+        "no-restricted-imports": [
+          "error",
+          {
+            "paths": [
+              {
+                "name": "./ui-view.js",
+                "allowTypeImports": true,
+                "message": "keeps the UiView class out of bundles that leave <ui-view> out; take the shared helper from events.ts or view-registration.ts, or use `import type`."
+              },
+              {
+                "name": "@lit-labs/ssr",
+                "allowTypeImports": true,
+                "message": "the root entry claims to bundle without @lit-labs/ssr (bundleProbe[\".\"].free); it is a devDependency for the specs only."
+              }
+            ],
+            "patterns": [
+              {
+                "group": ["@lit-labs/ssr/**"],
+                "allowTypeImports": true,
+                "message": "the root entry claims to bundle without @lit-labs/ssr (bundleProbe[\".\"].free); it is a devDependency for the specs only."
+              }
+            ]
+          }
+        ]
+      }
+    },
+    {
       "files": ["tools/release/**/*.ts"],
       "rules": {
         "turbo/no-undeclared-env-vars": [
@@ -886,7 +1071,7 @@
     {
       // Same-package siblings are excluded alongside bare specifiers: this rule
       // is per-file, so it cannot see what a sibling imports, and
-      // workers-builds-triggers.core.ts pulls valibot and jsonc-parser.
+      // workers-builds-triggers.core.ts pulls valibot.
       "files": ["tools/workers-builds/cloudflare-build.ts"],
       "rules": {
         "no-restricted-imports": [
@@ -896,7 +1081,7 @@
               {
                 "group": ["*", "!node:*", "!node:*/*", "!../bootstrap/src/*"],
                 "allowTypeImports": true,
-                "message": "runs under SKIP_DEPENDENCY_INSTALL=1, before `pnpm install`, so every specifier has to resolve with no node_modules: node builtins plus the relative paths listed here. A bare specifier has nothing to resolve against; type-only imports are exempt because they are erased before execution. Same-package siblings are excluded too — this rule is per-file and cannot see what a sibling imports (workers-builds-triggers.core.ts pulls valibot and jsonc-parser). @tools/bootstrap is exempt because its own zero-dependency guard makes it node builtins all the way down; see www/DEPLOY.md."
+                "message": "runs under SKIP_DEPENDENCY_INSTALL=1, before `pnpm install`, so every specifier has to resolve with no node_modules: node builtins plus the relative paths listed here. A bare specifier has nothing to resolve against; type-only imports are exempt because they are erased before execution. Same-package siblings are excluded too — this rule is per-file and cannot see what a sibling imports (workers-builds-triggers.core.ts pulls valibot). @tools/bootstrap is exempt because its own zero-dependency guard makes it node builtins all the way down; see www/DEPLOY.md."
               }
             ]
           }

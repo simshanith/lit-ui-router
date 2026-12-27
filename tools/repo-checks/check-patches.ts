@@ -11,7 +11,7 @@ import { workspaceRoot } from '@tools/bootstrap/root.ts';
 import {
   loadWorkspaceManifest,
   selectPatchedDependencies,
-} from '@tools/shared/workspace.ts';
+} from '@tools/pnpm/workspace.ts';
 
 const main = async (): Promise<void> => {
   const patchedDependencies = await selectPatchedDependencies(
