@@ -2,6 +2,21 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-otel/).
 
+## 0.4.2 (2026-12-27)
+
+<!-- notes-through: 7b820d01d9ea27d55bd186f48706145702aff17e -->
+
+No changes to this package's published code.
+
+<details>
+<summary>Also touched this package (1)</summary>
+
+* **examples:** use the navigation plugin's fallback option ([#3035](https://github.com/simshanith/lit-ui-router/pull/3035))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-otel/0.4.2/) · [Diff from 0.4.1](https://lit-ui-router.dev/releases/ui-router-otel/diff/0.4.1...0.4.2/)
+
 ## 0.4.1 (2026-12-23)
 
 <!-- notes-through: 1b0962f88c5e580eddd40523e1b5ade3ecc78227 -->
