@@ -17,7 +17,7 @@
  * onSuccess, because the address bar is final by then — and it runs after the
  * router's own onSuccess, which has already set document.title.
  */
-import type { UIRouterLit } from 'lit-ui-router';
+import type { UIRouterLit } from 'lit-ui-router/runtime';
 import { NAVIGATION_API, isParamOnlyChange } from '../router.ts';
 
 type Gtag = (command: 'event', name: 'page_view', params: Record<string, string>) => void;

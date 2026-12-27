@@ -12,8 +12,8 @@
  * so a screen reader announces the new plate and the next arrow press still
  * lands on the document rather than on a stale link.
  */
-import type { UIRouterLit } from 'lit-ui-router';
-import type { TypedStateService } from 'ui-router-registry';
+import type { UIRouterLit } from 'lit-ui-router/runtime';
+import type { TypedStateService } from 'ui-router-registry/runtime';
 import { sheetAt, sliceWalk, walkOf } from '../manifest.ts';
 import type { Manifest } from '../manifest.ts';
 import { sheetParams } from '../routes.ts';

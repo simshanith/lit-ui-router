@@ -1,5 +1,5 @@
 import { TracerProvider } from '@opentelemetry/sdk-trace';
-import type { UIRouter } from '@uirouter/core';
+import type { UIRouter } from 'ui-router-runtime';
 import { DevtoolsSpanProcessor, OtelPlugin } from 'ui-router-otel';
 import type { SpanSink } from 'ui-router-otel';
 import type { OtlpExport } from './telemetry-otlp.ts';

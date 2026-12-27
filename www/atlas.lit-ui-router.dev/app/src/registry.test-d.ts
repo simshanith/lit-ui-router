@@ -1,5 +1,6 @@
 // Type-level spec for the app's registry wiring: `npm run typecheck` is the assertion.
-import type { CollisionsOf, ParamsOf, ResolvedParamsOf, StateName, TypedStateService } from 'ui-router-registry';
+import type { CollisionsOf, ParamsOf, ResolvedParamsOf, StateName } from 'ui-router-registry';
+import type { TypedStateService } from 'ui-router-registry/runtime';
 import type { TypedRouteSnapshot } from 'ui-router-effect';
 import type { routes } from './routes.ts';
 
@@ -69,7 +70,7 @@ stateService.href('.', {}, { absolute: true });
 
 void stateService.target('atlas.notFound', undefined, { location: false });
 
-accepts<boolean>(stateService.includes('atlas.sheet'));
+accepts<boolean | undefined>(stateService.includes('atlas.sheet'));
 
 // -- the route ref's snapshot, typed by ui-router-registry/effect ----------------
 

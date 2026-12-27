@@ -1,4 +1,4 @@
-import type { UIRouter } from '@uirouter/core';
+import type { UIRouter } from 'ui-router-runtime';
 import type { SpanSink } from 'ui-router-otel';
 import { ARTIFACT } from './mode.ts';
 

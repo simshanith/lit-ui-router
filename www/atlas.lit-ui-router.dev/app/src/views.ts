@@ -3,20 +3,20 @@
  * `sheets/atlas.css` — the drawing set's own chrome, lifted verbatim out of
  * www/atlas.lit-ui-router.dev/generator/chrome.mjs — styles the plates.
  */
-import type { Rejection, Transition, UIRouter } from '@uirouter/core';
+import type { Rejection, Transition, UIRouter } from 'ui-router-runtime';
 import type { SubscriptionRef } from 'effect';
 import { LitElement, ReactiveElement, html, isServer, noChange, nothing, svg } from 'lit';
 import type { PropertyValues, TemplateResult } from 'lit';
 import { live } from 'lit/directives/live.js';
 import { ref } from 'lit/directives/ref.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
-import { srefActiveClass, srefAriaCurrent, srefHref } from 'lit-ui-router/pure';
-import type { RoutedLitTemplate, UIRouterLit } from 'lit-ui-router';
+import { srefActiveClass, srefAriaCurrent, srefHref } from 'lit-ui-router/runtime/pure';
+import type { RoutedLitTemplate, UIRouterLit } from 'lit-ui-router/runtime';
 import { LightDomHydrating, lightSlot, uiViewSlot } from 'lit-ui-router-ssr/client';
 import { RefController } from 'lit-ui-router-effect';
 import { errorRef, pendingRef, routeRef } from 'ui-router-effect';
 import type { TypedRouteSnapshot } from 'ui-router-effect';
-import type { TypedStateService } from 'ui-router-registry';
+import type { TypedStateService } from 'ui-router-registry/runtime';
 import type {
   AscentRow,
   Band,
@@ -1931,14 +1931,14 @@ export const AboutView: RoutedLitTemplate<ManifestResolves> = (props) => {
           and drives the build-time prerender: every <code>shell</code> verdict gets its own HTML file,
           and redirect verdicts become ${ext(HOME.redirects, html`<code>_redirects</code>`)} lines. The servers
           use its dependency-free <code>matcher</code> tier; the prerender replays paths on the
-          <code>simulate</code> tier using one pooled headless <code>@uirouter/core</code> router. See
+          <code>simulate</code> tier using one pooled headless <code>ui-router-runtime</code> router. See
           ${ext(`${BRANCH}www/atlas.lit-ui-router.dev/app/SSR-VERDICT.md`, html`<code>SSR-VERDICT.md</code>`)} for the render breakdown.
         </p>
         <h3>PACKAGES</h3>
         <p>
-          ${pkg('lit-ui-router')}, ${pkg('@uirouter/core')},
-          ${pkg('ui-router-server')},
-          ${pkg('ui-router-navigation-location-plugin')}, ${pkg('lit')},
+          ${pkg('lit-ui-router')} (its <code>runtime</code> entry), ${pkg('ui-router-runtime')}
+          (the router, with its Navigation API location),
+          ${pkg('ui-router-server')}, ${pkg('lit')},
           ${pkg('ui-router-effect')} (the route ref driving the settled route,
           index filter, and arrow-key walk),
           ${pkg('lit-ui-router-effect')} (the Lit controller binding the city pin),

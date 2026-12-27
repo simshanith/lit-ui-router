@@ -177,12 +177,13 @@ named.
 
 The app is deliberately two layers, and they do not mix.
 
-**Base — `src/*.ts`.** Exemplary, boring `lit-ui-router`: a route table (`routes.ts`) projected as
+**Base — `src/*.ts`.** Exemplary, boring `lit-ui-router` on its `runtime` entry, over a
+`ui-router-runtime` router: a route table (`routes.ts`) projected as
 data and shared with the server, states with `component` and `resolve` (`router.ts`), an abstract
 `atlas` shell whose view renders the nav rail and a nested `<ui-view>` (`views.ts`), the
 attribute-part link forms — `srefHref` in the `href`, `srefActiveClass` in the `class`,
 `srefAriaCurrent` in `aria-current` — on every link, `redirectTo` for `/office` → appendix A2, a url-less `atlas.notFound` as
-the `otherwise` target, the Navigation API location plugin with a `pushState` fallback, document
+the `otherwise` target, the runtime's Navigation API location plugin with a `pushState` fallback, document
 titles set on `onSuccess` from `titles.ts` (the same strings the prerender writes), and the cover's
 key index carried as typed query params on `atlas.gallery` — every chip a `uiSref`, every filtered
 index a link. Every card and every plate page's `.plate-data` strip then draws the same
@@ -223,7 +224,7 @@ the line:
   Pages serves `dist/sheet/measured-city/index.html` at `/sheet/measured-city/`, so the slash is every page's canonical
   spelling: the route table spells none, `href()` and each url a transition pushes come out with
   it, and `/sheet/measured-city` answers 308 onto it from a line the prerender writes. The server
-  mount's `config` and the prerender's `installServerLocation` take the same object, so the three
+  mount's `config` and the prerender's own `applyUrlConfig` take the same object, so the three
   compile urls alike.
 - The Navigation API plugin's `intercept` option (`router.ts`). The plugin intercepts the
   `navigation.navigate()` calls it makes, so every click is a same-document navigation; the app's
@@ -334,7 +335,7 @@ and is used twice:
   resolves every listed path to a verdict: `shell` writes `dist/<subpath>/index.html` with server-rendered markup, `redirect`
   becomes a line in `dist/_redirects` (both spellings of the path), each page gets a 308 line
   from its bare spelling, and the `otherwise` projection becomes `dist/404.html`. The mount here takes the `simulate` tier with `prewarm: 1`: one pooled
-  headless `@uirouter/core` router, built before the first path, replays the whole list. Dev and
+  headless `ui-router-runtime` router, built before the first path, replays the whole list. Dev and
   preview take the default `matcher` tier; both tiers read the mount's `config`, so a path
   verdicts the same on either. This file supplies the shell html and the titles, registers the same
   route table with the client's components and its own disk-backed resolves, and drives the router
