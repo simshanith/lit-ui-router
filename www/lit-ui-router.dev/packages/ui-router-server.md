@@ -1715,7 +1715,8 @@ const result = await prerender({
 });
 ```
 
-A `render` hook, or a `document` hook under `lit-ui-router-ssr`, may return a
+A `render` hook, or a `document` hook under
+[`lit-ui-router-ssr`](/packages/lit-ui-router-ssr), may return a
 `String` object, such as an awaited `html` result from `hono/html`. One with
 unresolved content, from hono's `Suspense` or `hono/css`, throws an error that
 names the page. Resolve it before you return it, with

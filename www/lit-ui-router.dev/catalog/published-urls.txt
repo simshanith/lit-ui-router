@@ -41,7 +41,7 @@
 /packages/lit-ui-router-effect lit-ui-router-effect
 /packages/lit-ui-router-mobx lit-ui-router-mobx
 /packages/lit-ui-router-signals lit-ui-router-signals
-/packages/lit-ui-router-ssr lit-ui-router-ssr
+/packages/lit-ui-router-ssr lit-ui-router-ssr,ui-router-server
 /packages/lit-ui-router-ssr#how-this-compares lit-ui-router-ssr
 /packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when lit-ui-router-ssr,ui-router-server
 /packages/lit-ui-router-ssr#response-states lit-ui-router-ssr
