@@ -95,7 +95,7 @@ instead. It runs the same elements, directives, and controllers on
 core with a core-compatible API.
 
 A runtime router starts headless: `UIRouterLit` from this entry installs only
-the views plugin. Your app adds a location plugin and `urlRulesPlugin`, plus
+the views plugin. A browser app adds a location plugin and `urlRulesPlugin`, plus
 `resolvesPlugin` and `lazyLoadPlugin` when its states use them, so the bundle
 holds only what it imports. Install `ui-router-runtime` beside the usual peers:
 
@@ -103,8 +103,8 @@ holds only what it imports. Install `ui-router-runtime` beside the usual peers:
 npm install lit-ui-router lit @uirouter/core ui-router-runtime
 ```
 
-`@uirouter/core` is still a required peer of `lit-ui-router`, so it stays in
-the install line. A runtime app imports none of it, and none of it is in the
+`@uirouter/core` is a required peer of `lit-ui-router`, for the root entry, so
+it's in the install line. A runtime app imports none of it, and none of it is in the
 bundle.
 
 The runtime starter is Hello World with its router built this way:
@@ -127,19 +127,20 @@ What you learn carries over. The runtime keeps core's object model, so the
 [UI-Router's own docs](https://ui-router.github.io/) teach the same states,
 transitions, and resolves on either path. The imports and the router setup are
 what differ: the runtime is finer grained, and your app installs the plugins it
-uses.
+uses. A few core members are also left out, and the runtime's package page
+lists each with its replacement.
 
 The runtime is directly inspired by core and tested against it. The
 `*.differential.test.ts` files in
 [its test suite](https://github.com/simshanith/lit-ui-router/tree/main/packages/ui-router-runtime/test)
 run the same scenarios on `@uirouter/core` and on the runtime and compare the
-results: scenarios ported from core's own specs, and seeded fuzzing of
-transitions and URLs. Where the runtime differs from core on purpose, its
+results: scenarios ported from core's own specs, which run on the runtime's
+compat entry, and seeded fuzzing of transitions and URLs. Where the runtime differs from core on purpose, its
 package page says so: [what throws today](./packages/ui-router-runtime),
 [how its locations differ](./packages/ui-router-runtime#location-services-and-core),
 and
 [the core members it leaves out](./packages/ui-router-runtime#core-members-on-compat),
-which the experimental `ui-router-runtime/compat` entry puts back. Expect
+with the ones the experimental `ui-router-runtime/compat` entry puts back. Expect
 core's API, not each of core's quirks.
 
 The entry is experimental, so a minor release of `lit-ui-router` can break it.
