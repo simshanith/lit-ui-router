@@ -581,4 +581,57 @@ test.describe('/full-stack-app (the auth-tier exhibit)', () => {
       page.getByRole('button', { name: 'myself@angular.dev' }),
     ).toBeVisible();
   });
+
+  test('keeps its sign-in apart from the other mounts', async ({ page }) => {
+    const user = page.getByRole('button', { name: 'myself@angular.dev' });
+
+    const welcome = page.getByRole('heading', { name: 'UI-Router Sample App' });
+
+    const signIn = async (mount: string) => {
+      await page.goto(`${mount}/login`);
+      await page.getByLabel('Username').selectOption('myself@angular.dev');
+      await page.getByRole('button', { name: 'Log in' }).click();
+      await expect(user).toBeVisible();
+    };
+
+    await signIn('/app');
+
+    // The exhibit boots signed out, and leaves /app's sign-in alone.
+    await page.goto('/full-stack-app/welcome');
+    await expect(welcome).toBeVisible();
+    await expect(user).toBeHidden();
+    await page.goto('/app/welcome');
+    await expect(user).toBeVisible();
+
+    // Signing out of /app leaves the exhibit signed in, on the server and in the client.
+    await signIn('/full-stack-app');
+    await page.goto('/app/welcome');
+    await user.click();
+    await page.getByRole('button', { name: 'Log Out' }).click();
+    await expect(user).toBeHidden();
+
+    const exhibit = await page.goto('/full-stack-app/contacts');
+
+    expect(exhibit?.status()).toBe(200);
+    await expect(
+      page.getByRole('heading', { name: 'Select a contact' }),
+    ).toBeVisible();
+  });
+
+  test('does not sign the other mounts in', async ({ page }) => {
+    await page.goto('/full-stack-app/login');
+    await page.getByLabel('Username').selectOption('myself@angular.dev');
+    await page.getByRole('button', { name: 'Log in' }).click();
+    await expect(
+      page.getByRole('button', { name: 'myself@angular.dev' }),
+    ).toBeVisible();
+
+    await page.goto('/app/welcome');
+    await expect(
+      page.getByRole('heading', { name: 'UI-Router Sample App' }),
+    ).toBeVisible();
+    await expect(
+      page.getByRole('button', { name: 'myself@angular.dev' }),
+    ).toBeHidden();
+  });
 });
