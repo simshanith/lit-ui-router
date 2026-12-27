@@ -2,6 +2,29 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-registry/).
 
+## 0.10.0 (2026-12-27)
+
+<!-- notes-through: 357b7499f18d034e2df88ce9e4fbd4f1dd74009d -->
+
+### ⚠ BREAKING CHANGES
+
+* **ui-router-registry:** the ui-router-effect peer narrows from ^0.5.0 to ^0.6.0.
+* **ui-router-registry:** the ui-router-runtime peer narrows from ^0.7.0 to ^0.8.0.
+
+### Build System
+
+* **lit-ui-router-effect:** narrow the ui-router-effect peer to ^0.6.0 ([#3132](https://github.com/simshanith/lit-ui-router/issues/3132)) ([eab38b3](https://github.com/simshanith/lit-ui-router/commit/eab38b3b4fc241a3ea1d209069cede5665039ca7))
+* **lit-ui-router:** narrow the ui-router-runtime peer to ^0.8.0 ([#3133](https://github.com/simshanith/lit-ui-router/issues/3133)) ([ff3ec52](https://github.com/simshanith/lit-ui-router/commit/ff3ec521730658fe9538dd55993a48dcd2139842))
+
+<details>
+<summary>Also touched this package (1)</summary>
+
+* **ui-router-effect:** add go, an interruptible navigation Effect with tagged errors ([#2503](https://github.com/simshanith/lit-ui-router/pull/2503))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-registry/0.10.0/) · [Diff from 0.9.0](https://lit-ui-router.dev/releases/ui-router-registry/diff/0.9.0...0.10.0/)
+
 ## 0.9.0 (2026-12-24)
 
 <!-- notes-through: adeb4ab796410d49ef9b6cf6559e816f59288c5a -->
