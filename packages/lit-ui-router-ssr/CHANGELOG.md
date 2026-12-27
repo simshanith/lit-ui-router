@@ -2,6 +2,76 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router-ssr/).
 
+## 0.17.0 (2026-12-27)
+
+<!-- notes-through: d6e02eff54de56620c295758a44d36aefe9a6099 -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router-ssr:** the lit-ui-router peer narrows from ^1.26.0 to ^1.28.0.
+* **lit-ui-router-ssr:** the ui-router-server peer narrows from ^0.16.0 to ^0.17.0.
+* **lit-ui-router-ssr:** `lit-ui-router-ssr/register` no longer declares the `ui-view` and `ui-router` tag
+  types. A core app that takes its element names only from `lit-ui-router/pure` loses them, e.g.
+  `TS2339: Property 'fqn' does not exist on type 'Element'.` on `querySelector('ui-view')`. Add
+  `import type {} from 'lit-ui-router/register'` to restore them. A runtime app that does not import
+  `lit-ui-router/runtime/tag-map` loses them too: import it. Template linters: see the README's Tag
+  types section. Types only; nothing changes at run time.
+* **lit-ui-router-ssr:** `lit-ui-router-ssr/register` no longer loads
+  `@uirouter/core`, so a `<ui-router>` already in the document when it runs
+  gets no placeholder router: its `uiRouter` is `undefined` until the app
+  assigns one or `bootstrap()` does. Code that reads
+  `document.querySelector('ui-router').uiRouter` before then gets `undefined`.
+  An element below it that asks for the router early with `subscribe: true`, as
+  `TransitionController`, `SrefStatusController` and `srefHref` do, is answered
+  once the router is assigned, which requires `lit-ui-router` 1.28.0. Its
+  callback is called once, with the app's router, where it was called twice, with
+  the placeholder first. A request without `subscribe` made before then gets no
+  router, where it got the placeholder: subscribe instead.
+* **lit-ui-router-ssr:** `lit-ui-router-ssr` and `lit-ui-router-ssr/vite` no
+  longer bring the root `lit-ui-router` tag types into a program. A core app
+  that otherwise imports only `lit-ui-router/pure` adds
+  `import type {} from 'lit-ui-router/register'`.
+* **lit-ui-router-ssr:** `lit-ui-router-ssr` no longer loads `lit-ui-router/pure`,
+  which gives a plain `@uirouter/core` `UIRouter` wired for lit views by hand its
+  resolves. If the app takes `LitViewConfig` from `lit-ui-router/view` or
+  `lit-ui-router/runtime/pure` and loads `lit-ui-router/pure` nowhere, its views
+  get no resolves: add `import 'lit-ui-router/pure'`. An app whose router is a
+  `UIRouterLit` changes nothing.
+* **lit-ui-router-ssr:** `renderToString`, `prerender`, its `template` and `payload`
+  callbacks, `bootstrap` and `registerTraceCategory` in `lit-ui-router-ssr` are
+  typed for the program's own router, `ContextRouter` from
+  `lit-ui-router/context`, where they were typed for core's. Two kinds of
+  program stop type-checking:
+
+  - One that loads `lit-ui-router/runtime/tag-map` and passes a
+    `@uirouter/core` router. If the app's router is core's, stop loading the tag
+    map in that program. If it is the runtime's, import `UIRouterLit` from
+    `lit-ui-router/runtime/pure` and `Transition` from `ui-router-runtime`.
+  - One that narrows `RouterContextTypes.router` to its own router type and
+    passes a plain `UIRouterLit` to `renderToString`, `prerender` or
+    `bootstrap`. Pass a router of the narrowed type.
+* **lit-ui-router-ssr:** `responder` is generic over its router. Code that derives
+  types from it names the router: `Parameters<typeof responder<UIRouter>>`. A
+  mock, injected function or wrapper typed `typeof responder` must take any
+  router: type one that takes a core router `typeof responder<UIRouter>`.
+* **lit-ui-router-ssr:** `ui-router-server` 0.17 changes what `lit-ui-router-ssr`
+  re-exports from it. Types derived from `settle` and `redirectedTo` are no longer
+  core's: use `typeof settle<UIRouter>`, and write `redirectedTo`'s core signature
+  out. A wrapper around the `lit-ui-router-ssr/vite` plugin must forward its
+  `buildStart` and `writeBundle` hooks, or the prerender is skipped without a
+  message. The `ui-router-server` 0.17.0 changelog has the details.
+
+### Features
+
+* **lit-ui-router-ssr:** accept a ui-router-runtime router ([#3114](https://github.com/simshanith/lit-ui-router/issues/3114)) ([d6e02ef](https://github.com/simshanith/lit-ui-router/commit/d6e02eff54de56620c295758a44d36aefe9a6099))
+
+### Bug Fixes
+
+* **lit-ui-router-ssr:** sign only url params on a runtime router, without core values ([#3099](https://github.com/simshanith/lit-ui-router/issues/3099)) ([c2f5481](https://github.com/simshanith/lit-ui-router/commit/c2f548135aed3b398d8ab0402fd2ac862cf8d22c))
+* **lit-ui-router-ssr:** stop declaring the ui-view and ui-router tag types in register ([#3109](https://github.com/simshanith/lit-ui-router/issues/3109)) ([102beff](https://github.com/simshanith/lit-ui-router/commit/102beffa5f95bffbc7c7682b1e89f3322abb6541)), closes [#3105](https://github.com/simshanith/lit-ui-router/issues/3105)
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-ssr/0.17.0/) · [Diff from 0.16.0](https://lit-ui-router.dev/releases/lit-ui-router-ssr/diff/0.16.0...0.17.0/)
+
 ## 0.16.0 (2026-12-24)
 
 <!-- notes-through: da112fcdcf0f94c71e9470c109d558a09b960022 -->
