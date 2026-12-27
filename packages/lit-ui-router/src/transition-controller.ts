@@ -84,7 +84,10 @@ export interface TransitionControllerOptions {
    * `withRouterSync` scoped, afresh on every read and without keeping it, so
    * the server writes the state the client computes on connect. No hook is
    * registered there and {@link TransitionControllerOptions.callback} does not
-   * run.
+   * run. A host the server does connect looks for its router as in the
+   * browser, so `withRouterSync` alone is not enough there: it also needs
+   * `provideRouter`, or an ancestor <code>&lt;ui-router&gt;</code> that the
+   * server connects too.
    */
   router?: UIRouter;
 
@@ -235,7 +238,9 @@ export class TransitionController implements ReactiveController {
    * (set by observed events and on host connect).
    *
    * In a server render, whose host does not connect, it is the router's most
-   * recent successful transition, the one the client reads on connect.
+   * recent successful transition, the one the client reads on connect. Its
+   * `from()` reflects that router's history: reset a router that draws several
+   * pages between them, or don't render `from()`.
    */
   get transition(): Transition | undefined {
     const scoped = scopedRouter(this);

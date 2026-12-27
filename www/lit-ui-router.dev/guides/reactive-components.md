@@ -123,6 +123,11 @@ The controller exposes the essentials directly:
 | `includes(state, p?)` | `StateService.includes` — supports glob patterns like `'admin.**'`                 |
 | `router` / `globals`  | The discovered `UIRouter` instance and its globals                                 |
 
+In a server render, `transition.from()` reflects the server router's history. If
+one router draws several pages, reset it between them with
+[`resetRouter(router)`](/reference/ui-router-server/ssr/functions/resetRouter), or
+don't render `from()`.
+
 ## Scoping with criteria and callbacks
 
 By default the controller observes every successful transition. Options

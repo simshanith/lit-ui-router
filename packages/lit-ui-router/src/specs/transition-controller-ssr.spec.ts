@@ -182,6 +182,25 @@ describe.each(engines)(
       }
     });
 
+    it('serves no transition of an explicit router outside a scope', async () => {
+      explicit = await goTo(createRouter(), 'user.detail', { id: '7' });
+
+      try {
+        expect(emit()).toEqual({ ...userDetail, transition: 'none' });
+      } finally {
+        explicit = undefined;
+      }
+    });
+
+    it('serves the last successful transition after a failed one', async () => {
+      const router = await goTo(createRouter(), 'user.detail', { id: '7' });
+      router.stateService.defaultErrorHandler(() => {});
+      router.transitionService.onStart({ to: 'home' }, () => false);
+
+      await expect(goTo(router, 'home')).rejects.toBeDefined();
+      expect(withRouterSync(router, emit)).toEqual(userDetail);
+    });
+
     it('reads the scope afresh each time and keeps no router', async () => {
       const first = await goTo(createRouter(), 'home');
       const second = await goTo(createRouter(), 'user.detail', { id: '7' });
