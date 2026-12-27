@@ -10,17 +10,15 @@ Server-side routing for ui-router state trees. Given per-mount routing config an
 
 The matcher composes each state's url along its parent as `@uirouter/core` does: a state's parent is its `parent:`, otherwise its name minus the last dotted segment.
 
-**Status: early `0.x`** — published to npm and dogfooded in production by
-[lit-ui-router.dev](https://lit-ui-router.dev), but young: the API is covered
-by tests and can still move in a minor release before `1.0`, so pin what you
-install.
+This is a `0.x` package, so minor releases can break its APIs; pin what you
+install. [lit-ui-router.dev](https://lit-ui-router.dev) runs it in production.
 
 ```bash
 npm install ui-router-server
 ```
 
-`@uirouter/core` (only for `/strategies/simulate` and the `/headless` and `/location` entries) and
-`hono` are optional peer
+`@uirouter/core` (only for `/strategies/simulate` and the `/headless` and `/location` entries),
+`hono`, and `vite` are optional peer
 dependencies. That is the runtime requirement: the other entries' type
 declarations still reference `@uirouter/core` types, so a TypeScript project
 without it either installs it as a dev dependency or keeps `skipLibCheck` on.
@@ -42,7 +40,7 @@ Either bundle it or keep it out of the entry chunk:
 - Leave `@uirouter/core` out of `external`. A single file then builds and loads, with core inside
   it.
 
-- Keep code splitting, mark `@uirouter/core` external and install it where the bundle runs. The
+- Keep code splitting, mark `@uirouter/core` external, and install it where the bundle runs. The
   loader's `import()` keeps the simulate tier in its own chunk, so ship the output directory rather
   than one file:
 
@@ -97,7 +95,7 @@ no route. A non-navigation request to a response state or a delegate is matched 
 
 ## Sharing states with the client
 
-Keep one data-only module of names, urls and redirects. The client spreads each entry into a state
+Keep one data-only module of names, urls, and redirects. The client spreads each entry into a state
 and adds its component and resolves; the server compiles its mount from the same module with
 `routesFromStates`:
 
@@ -282,7 +280,7 @@ export const handle = createFetchHandler(router, {
 ```
 
 `setup` runs once per pooled router, prewarm included, so it registers hooks
-and does no I/O. The `locals` option on the fetch, Hono and Connect adapters
+and does no I/O. The `locals` option on the fetch, Hono, and Connect adapters
 runs only for a mount with `setup`, and only for a navigation that needs a
 transition: a delegate or response url answers without calling it. No router
 is checked out while it runs. It may be async, so a session lookup belongs
@@ -331,19 +329,20 @@ aborted transition degrades to the plain shell. A hook may be `async` and
 return its target state directly. Only a target a hook returns is tracked as a
 guard's answer; a hook that calls `urlService.url()` or `stateService.go()`
 itself isn't, so return the target. On a mount with `setup`, a row's own
-`onEnter`, `onExit` or `onRetain` throws at construction: register state hooks
+`onEnter`, `onExit`, or `onRetain` throws at construction: register state hooks
 in `setup` instead.
 
 The answer now varies by request, so name the request headers your `locals`
 read in the adapter's `vary` option; the adapter can't tell which ones they
 are. It merges them into `Vary` on every answer from a mount with `setup`
-(shell, redirect, denied and not-found alike) and leaves other mounts'
+(shell, redirect, denied, and not-found alike) and leaves other mounts'
 answers alone. For a per-user answer, set `Cache-Control: private` in
 `serveShell` as well. It's HTTP semantics, not a security boundary: the
 shell is public, and your data APIs still check auth. `prerender` has no
 request, so it throws for a path a hook redirects or denies. Leave those paths
 out of its list.
-Resolves don't run on the server yet; a later field adds them.
+Route declarations omit `resolve`, so resolves do not run on simulate-mount
+verdicts.
 
 See [guards on simulate mounts](https://lit-ui-router.dev/packages/ui-router-server#guards-on-simulate-mounts).
 

@@ -24,12 +24,11 @@ for Connect/Express, Vite, WinterCG `fetch`, and Hono ship that last step for
 you.
 
 ::: warning Early days
-This package is published and dogfooded — the Worker behind this site runs it
-in production, serving
+This is a `0.x` package, so minor releases can break its APIs; pin what you
+install. The Worker behind this site runs it in production, serving
 [every level of the spectrum](/guides/server-route-matching#live-on-this-site)
 side by side, and the VitePress dev server runs the same mounts through the
-Vite plugin — but it is still `0.x`. The APIs below are live and covered by tests; they
-can still move in a minor release before `1.0`, so pin what you install.
+Vite plugin.
 :::
 
 ## When to use it
@@ -212,7 +211,7 @@ const router = createServerRouter({
 ```
 
 The package's bundle test bundles the root entry, alone and with each of the
-fetch, Connect and Hono adapters, with esbuild and rolldown, and asserts one
+fetch, Connect, and Hono adapters, with esbuild and rolldown, and asserts one
 chunk with no `@uirouter/core` in it. Lint keeps the simulate tier out of
 every module they import.
 
@@ -365,7 +364,7 @@ export const handle = createFetchHandler(router, {
 ```
 
 `setup` runs once per pooled router, prewarm included, so it registers hooks
-and does no I/O. The `locals` option on the fetch, Hono and Connect adapters
+and does no I/O. The `locals` option on the fetch, Hono, and Connect adapters
 runs only for a mount with `setup`, and only for a navigation that needs a
 transition: a delegate or response url answers without calling it. No router
 is checked out while it runs. It may be async, so a session lookup belongs
@@ -414,19 +413,20 @@ aborted transition degrades to the plain shell. A hook may be `async` and
 return its target state directly. Only a target a hook returns is tracked as a
 guard's answer; a hook that calls `urlService.url()` or `stateService.go()`
 itself isn't, so return the target. On a mount with `setup`, a row's own
-`onEnter`, `onExit` or `onRetain` throws at construction: register state hooks
+`onEnter`, `onExit`, or `onRetain` throws at construction: register state hooks
 in `setup` instead.
 
 The answer now varies by request, so name the request headers your `locals`
 read in the adapter's `vary` option; the adapter can't tell which ones they
 are. It merges them into `Vary` on every answer from a mount with `setup`
-(shell, redirect, denied and not-found alike) and leaves other mounts'
+(shell, redirect, denied, and not-found alike) and leaves other mounts'
 answers alone. For a per-user answer, set `Cache-Control: private` in
 `serveShell` as well. It's HTTP semantics, not a security boundary: the
 shell is public, and your data APIs still check auth. `prerender` has no
 request, so it throws for a path a hook redirects or denies. Leave those paths
 out of its list.
-Resolves don't run on the server yet; a later field adds them.
+Route declarations omit `resolve`, so resolves do not run on simulate-mount
+verdicts.
 
 ## Installation
 
@@ -435,9 +435,9 @@ npm install ui-router-server
 ```
 
 Nothing else is required: `@uirouter/core` (only for
-[`/strategies/simulate` and the `/headless` and `/location` entries](#the-tiers)) and
-`hono` are **optional** peer
-dependencies, and every other adapter targets a host you already have.
+[`/strategies/simulate` and the `/headless` and `/location` entries](#the-tiers)),
+`hono`, and `vite` are **optional** peer
+dependencies, and the remaining adapters target a host you already have.
 
 That is the runtime requirement: the other entries' type declarations still
 reference `@uirouter/core` types, so a TypeScript project without it either
@@ -445,10 +445,9 @@ installs it as a dev dependency or keeps `skipLibCheck` on.
 
 ### Single-file bundles
 
-A bundler that emits one file, the usual shape of a Lambda or other function
-zip, inlines every dynamic `import()`. The root entry has none of its own, so
-a router without a `simulate` loader bundles into one file without
-`@uirouter/core`. See [matcher-only routers](#matcher-only-routers).
+A router without a `simulate` loader has no dynamic `import()` of
+`@uirouter/core`, so a single-file bundler bundles it without the optional
+peer. See [matcher-only routers](#matcher-only-routers).
 
 A router with a `'simulate'` mount on `/strategies/simulate` needs
 `@uirouter/core` installed, since its loader imports it. Either bundle it or keep it out of the entry chunk:
@@ -456,7 +455,7 @@ A router with a `'simulate'` mount on `/strategies/simulate` needs
 - Leave `@uirouter/core` out of `external`. A single file then builds and
   loads, with core inside it.
 
-- Keep code splitting, mark `@uirouter/core` external and install it where the
+- Keep code splitting, mark `@uirouter/core` external, and install it where the
   bundle runs. The loader's `import()` keeps the simulate tier in its own
   chunk, so ship the output directory rather than one file:
 
@@ -528,7 +527,7 @@ the warning prints.
 
 ### Sharing states with the client
 
-Keep one data-only module of names, urls and redirects. The client spreads
+Keep one data-only module of names, urls, and redirects. The client spreads
 each entry into a state and adds its component and resolves; the server
 compiles its mount from the same module, so the two never drift:
 
@@ -587,8 +586,8 @@ router.urlService.rules.otherwise({ state: 'notFound' });
 
 Each route keeps only the fields a mount reads (`name`, `parent`, `url`,
 `abstract`, `params`, `redirectTo`, `redirectStatusCode`, `delegate`,
-`response`), and literal names still type the router and check the mount's
-targets: a literal `redirectTo` or `redirects` rule `to` must name a url-full,
+`response`, and `data`), and literal names still type the router and check the
+mount's targets: a literal `redirectTo` or `redirects` rule `to` must name a url-full,
 non-abstract state of the mount, and a literal `otherwise` state a url-less,
 non-abstract one, or the mount fails to compile. A target widened to `string`,
 as in a hoisted mount, and every target of untyped routes are left to the
@@ -630,7 +629,8 @@ type Verdict =
 
 - **`shell`** — serve the app shell. An absent `status` means default shell
   handling, conditional 304s included; a set `status` (404 from the
-  `otherwise` projection, 400 for a [malformed url](#malformed-urls)) wins outright, and the consumer must strip
+  `otherwise` projection, 400 for a [malformed url](#malformed-urls), or
+  403/404 from `denied`) wins outright, and the consumer must strip
   the request's validators so the asset fetch returns a body to relabel.
 - **`redirect`** — `location` is the mount-joined target path and may already
   carry a query string, so preserve the request's search with the exported
@@ -693,8 +693,8 @@ const router = createServerRouter({
 `{ kind: 'shell', status }` serves the shell at another status,
 `{ kind: 'notFound' }` reaches `serveNotFound`, and
 `{ kind: 'redirect', location, status }` sends the request to `location`,
-`status` 302 unless set. `location` is a site path without the `base`, like
-every verdict location, which the adapters add. Unlike a mount key, it leaves
+`status` 302 unless set. `location` is a site path without the `base`, which
+the adapters prepend as they do for every verdict location. Unlike a mount key, it leaves
 the base out: under base `/docs`, `/app/help` sends the request to
 `/docs/app/help`, and `/docs/app/help` would send it to `/docs/docs/app/help`.
 A full url keeps its origin and path as written. The adapters merge the
