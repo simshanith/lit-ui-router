@@ -114,9 +114,12 @@ A string from `template` or `renderShell()` is a page body, not a whole page.
 `prerender` hands it to `document()` as it does a rendered template, but neither
 renders nor escapes it, so escape any text you put in it. Under `definePrerender`'s
 [default `document`](#a-prerendered-app) it lands in the built `index.html` at the
-`<!--app-->` marker. It carries no
-[hydration signature](#the-hydration-model) and no resolve payload, so a
-client that boots on the page empties the container and renders it cold.
+`<!--app-->` marker. `prerender` adds no
+[hydration signature](#the-hydration-model) or resolve payload to it, so a
+client that boots on the page empties the container and renders it cold. A
+string that already holds a signature, such as the `html` from
+[`renderToString`](#rendering-one-page-per-request), keeps it, and the client
+adopts the page.
 
 ```ts
 await prerender({
@@ -130,7 +133,9 @@ await prerender({
 ```
 
 To write a string that is a whole page, pass a `document()` that returns its body
-unchanged for that path.
+unchanged for that path. Under `definePrerender`, a `document()` replaces the
+default one for every page, so it also has to put the other pages' bodies into
+`site.shellHtml`.
 
 ## Settling the router on each path
 
@@ -997,7 +1002,7 @@ over an emptied container when it finds nothing to adopt, so `bootstrap`, or the
 caller's own `render()`, draws the page once:
 
 - **No signature.** A cold client render, a dev server, a page from an earlier
-  `prerender()`, or a [page from a string](#a-page-from-a-string).
+  `prerender()`, or a [page from a string](#a-page-from-a-string) with none of its own.
 - **A signature from another release line.** Below 1.0 a minor breaks, so a
   document adopts only on the client's own minor; from 1.0, its own major.
   The development build warns, naming both versions.

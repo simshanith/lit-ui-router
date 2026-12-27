@@ -68,6 +68,12 @@ describe("definePrerender's default document", () => {
     expect(page).toBe(SHELL.replace('<!--app-->', '<p>home</p>'));
   });
 
+  it('empties the marker for an empty string', async () => {
+    const page = await build(SHELL, { renderShell: () => '' });
+
+    expect(page).toBe(SHELL.replace('<!--app-->', ''));
+  });
+
   it('fills the first marker only', async () => {
     const page = await build(
       SHELL.replace('</body>', '<template><!--app--></template></body>'),

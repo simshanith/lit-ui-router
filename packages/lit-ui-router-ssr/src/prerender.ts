@@ -225,7 +225,7 @@ export interface PrerenderOptions extends Omit<
    * this returns is rendered, as a {@link PrerenderOptions.renderShell | renderShell}
    * hook that settles and returns `template(router)` would. A string is the
    * page's body as html, not a whole page: it is neither rendered nor escaped,
-   * carries no hydration signature, and goes through
+   * gets no hydration signature, and goes through
    * {@link PrerenderOptions.document | document} as a rendered template does.
    * Pass this or `renderShell`, not both. The 404 document's probe path is
    * settled too, so a mount that projects an `otherwise` needs the router to
@@ -237,8 +237,8 @@ export interface PrerenderOptions extends Omit<
    * {@link PrerenderOptions.template | template}, for a page that needs the
    * verdict or more than a settle. Return a template and this package renders it,
    * behind the hydration signature; return a string and it is the page's
-   * body as html, neither rendered nor escaped, with no signature. Either goes
-   * through {@link PrerenderOptions.document | document}.
+   * body as html, neither rendered nor escaped, and given no signature. Either
+   * goes through {@link PrerenderOptions.document | document}.
    * Async, so a hook may drive {@link PrerenderOptions.router | router} to the
    * path before it returns. When the transition the router lands on during
    * the hook was redirected, by a `redirectTo` function for one, the path
@@ -357,7 +357,8 @@ export interface PrerenderedPage extends EmittedPage {
   /**
    * What the page's signature carries of its resolve payload. Absent on a page
    * that carries none: one drawn with no payload, one `template` or
-   * `renderShell` returned as a string, and a response state's body.
+   * `renderShell` returned as a string, whatever signature the string holds,
+   * and a response state's body.
    */
   payload?: PagePayload;
 }
@@ -402,8 +403,9 @@ export interface PrerenderResult extends Omit<SitePrerenderResult, 'pages'> {
  * the result's `pages` reports the bytes they add and, from `dehydrate`, the
  * resolves left to re-run on the client. A string `template` or `renderShell`
  * returns is a page body that goes through
- * {@link PrerenderOptions.document | `document`} with no signature, so the
- * client renders it cold.
+ * {@link PrerenderOptions.document | `document`} with no signature added, so
+ * the client renders it cold unless the string holds one already, as
+ * `renderToString`'s `html` does.
  *
  * Pages are rendered with `deferHydration`, so every custom element one holds
  * carries `defer-hydration` and renders nothing until `hydrateRoot()`'s walk

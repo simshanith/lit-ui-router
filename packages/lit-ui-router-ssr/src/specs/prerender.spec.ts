@@ -32,6 +32,7 @@ import packageJson from '../../package.json' with { type: 'json' };
 import { lightSlot, uiViewSlot } from '../client.js';
 import { LightDomHydrating } from '../light-dom.js';
 import { prerender } from '../prerender.js';
+import { renderToString } from '../render.js';
 import { registerTraceCategory } from '../trace-categories.js';
 import { signatureSelector } from '../signature.js';
 import { UiViewRenderer } from '../ui-view-renderer.js';
@@ -834,6 +835,33 @@ describe('the template option', () => {
     expect(
       getByRole(home.body, 'main').querySelector(signatureSelector),
     ).not.toBeNull();
+  });
+
+  it('writes an empty string as an empty body, through `document`', async () => {
+    const bare = await templated(['/'], () => '');
+
+    expect(bare.files.get('dist/index.html')).toBe('');
+
+    const { files } = await templated(['/'], () => '', {
+      document: (body) => `<main>${body}</main>`,
+    });
+
+    expect(files.get('dist/index.html')).toBe('<main></main>');
+  });
+
+  it('keeps the signature a string already holds, and reports no payload for it', async () => {
+    const { files, result } = await templated(
+      ['/sheet/7B'],
+      (router) => renderToString(sheetPage(router), { router }).html,
+    );
+
+    const page = files.get('dist/sheet/7B/index.html')!;
+
+    expect(signatureIn(page)).toMatchObject({
+      state: 'sheet',
+      params: { num: '7B' },
+    });
+    expect(result.pages[0]).not.toHaveProperty('payload');
   });
 
   it('writes the string pages a renderShell that settles first writes', async () => {
