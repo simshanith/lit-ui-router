@@ -154,16 +154,20 @@ const titles: Record<string, string> = {
 const escapeHtml = (text: string): string =>
   text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
 
-export default definePrerender(() => ({
+export default definePrerender((site) => ({
   mounts,
   router,
   paths: ['/', '/about', '/legacy'],
   template: page,
-  head: (_context, router) => {
-    const title =
-      titles[router.globals.current.name ?? ''] ?? 'Hello Solar System';
+  head: ({ path, file }, router) => {
+    const name = router.globals.current.name ?? '';
+    const title = `<title>${escapeHtml(titles[name] ?? 'Hello Solar System')}</title>`;
 
-    return `<title>${escapeHtml(title)}</title>`;
+    if (file === '404.html') return title;
+
+    const canonical = `https://example.com${site.base}${path.slice(1)}`;
+
+    return `${title}<link rel="canonical" href="${escapeHtml(canonical)}">`;
   },
 }));
 ```
@@ -171,12 +175,22 @@ export default definePrerender(() => ({
 - **Escape what you put in it.** The HTML is written as returned, so a `<` or a
   quote in a title or description would otherwise become markup.
 - **Read the page from the router.** It still stands on the page when the hook
-  runs. The first argument holds the page's `path`, `subpath`, and `file`, but for
-  `404.html` its `path` is a probe path no route claims.
+  runs. The first argument holds the page's `path`, `subpath`, and `file`.
+- **Put `site.base` in front of `path`.** `path` never carries the base: under
+  `--base=/solar/`, `/about` is served at `/solar/about`. It keeps the
+  trailing slash `paths` lists it with, so list `/about/` if your host serves the
+  page there.
+- **Leave the canonical link out of `404.html`.** The hook runs for that page too,
+  and its `path` is a probe path no route claims.
+- **Return a string.** Vite doesn't type-check the script, so any other value fails
+  the build with an error that names the page. Return `''` for a page that needs
+  no tags. An error the hook throws fails the build with its own message, which
+  doesn't name the page, and the pages already written stay in `dist/`.
 - **The shell needs the marker.** With `head` and no `<!--head-->`, the build
   fails at the first page. Without `head`, the marker stays as a comment.
 - **Use `head` or `document`, not both.** A `document` hook builds the whole page,
-  its head included, so passing both throws.
+  its head included, so passing both throws. That goes for a script that needs
+  `document` for one page only.
 
 Only the first `<!--app-->` and `<!--head-->` in the shell are filled. The same
 text in a page's own HTML is left alone. `vite dev` serves the shell unfilled, so

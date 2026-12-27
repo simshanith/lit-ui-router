@@ -237,6 +237,41 @@ describe("definePrerender's head hook", () => {
     );
   });
 
+  it.each<[string, unknown]>([
+    ['undefined', undefined],
+    ['an object', { title: 'home' }],
+    ['a promise of a number', Promise.resolve(7)],
+  ])('throws, naming the page, when the hook returns %s', async (_, value) => {
+    // SAFETY: Vite runs a script without type-checking it, so the hook can return any value.
+    const head = () => value as string;
+
+    await expect(build(HEADED, { head })).rejects.toThrow(
+      "definePrerender: `head` returned something other than a string for '/' (index.html); return the page's head html, or '' for none",
+    );
+  });
+
+  it('empties the marker for an empty string', async () => {
+    expect(await build(HEADED, { head: () => '' })).toContain('<head></head>');
+  });
+
+  it('passes on an error the hook throws, after the pages before it are written', async () => {
+    const files = new Map<string, string>();
+
+    await expect(
+      run(HEADED, {
+        ...pages,
+        router: pagesRouter(),
+        write: (file, text) => void files.set(file, text),
+        head: ({ path }) => {
+          if (path === '/about') throw new Error('no title');
+
+          return '';
+        },
+      }),
+    ).rejects.toThrow(/^no title$/);
+    expect([...files.keys()]).toEqual(['dist/index.html']);
+  });
+
   it('throws beside a document hook, before any page renders', async () => {
     const renderShell = vi.fn(() => '');
 

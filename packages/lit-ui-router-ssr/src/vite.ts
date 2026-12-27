@@ -26,6 +26,7 @@ import type {
   PrerenderResult,
   RenderContext,
 } from './prerender.js';
+import { isString } from './predicates.js';
 import { DOM_SHIM, litPreload } from './vite-preload.js';
 
 export type { PrerenderBuild, ServerRouterPlugin } from 'ui-router-server/vite';
@@ -61,12 +62,16 @@ export type PrerenderScriptOptions = Omit<
      * Returns the html for one page's `<head>`, such as its `<title>`,
      * description and canonical link, which the default `document` puts in
      * place of the shell's first `<!--head-->` marker. It runs after the
-     * page's body is rendered, while `router` still stands on the page, the
-     * 404 document included, whose `context.path` is a probe path no route
-     * claims.
+     * page's body is rendered, while `router` still stands on the page.
      *
-     * The html is written as returned, so escape any text you put in it.
-     * Nothing else in the shell changes: leave out of the shell's own
+     * `context.path` has no `base`: a canonical link is the site's origin,
+     * then the build's `base`, then the path. The 404 document runs the hook
+     * too, with a probe path no route claims, so leave the canonical link out
+     * when `context.file` is `404.html`.
+     *
+     * The html is written as returned, so escape any text you put in it, and
+     * return `''` for a page that needs none. Anything but a string fails the
+     * build. Nothing else in the shell changes: leave out of the shell's own
      * `<head>` any tag this returns, or the page carries both.
      *
      * Passing both this and `document` throws, since a `document` builds the
@@ -96,6 +101,8 @@ export type PrerenderEntry = (
 export type PrerenderScript = (
   build: PrerenderBuild,
 ) => PrerenderScriptOptions | Promise<PrerenderScriptOptions>;
+
+type PrerenderHead = NonNullable<PrerenderScriptOptions['head']>;
 
 // Loaded on call, inside the worker: the plugin's process never evaluates lit.
 const loadPrerender = async () => (await import('./prerender.js')).prerender;
@@ -134,12 +141,28 @@ const fillShell = (shellHtml: string, fills: readonly Fill[]): string =>
       shellHtml,
     );
 
+/** What `head` returns for a page, checked, since Vite strips a script's types without reading them. */
+const headHtml = async (
+  head: PrerenderHead,
+  context: RenderContext,
+  router: ContextRouter,
+): Promise<string> => {
+  const html = await head(context, router);
+
+  if (!isString(html))
+    throw new Error(
+      `definePrerender: \`head\` returned something other than a string for '${context.path}' (${context.file}); return the page's head html, or '' for none`,
+    );
+
+  return html;
+};
+
 /** The default `document`: `shellHtml` with its first {@link APP_MARKER} replaced by the body and, given `head`, its first {@link HEAD_MARKER} by what that returns. */
 const shellDocument =
   (
     shellHtml: string,
     router: ContextRouter,
-    head: PrerenderScriptOptions['head'],
+    head: PrerenderHead | undefined,
   ): NonNullable<PrerenderOptions['document']> =>
   async (body, context) => {
     const bodyFill: Fill = {
@@ -162,7 +185,7 @@ const shellDocument =
 
     return fillShell(shellHtml, [
       bodyFill,
-      { at, marker: HEAD_MARKER, html: await head(context, router) },
+      { at, marker: HEAD_MARKER, html: await headHtml(head, context, router) },
     ]);
   };
 
@@ -187,6 +210,7 @@ const shellDocument =
  * @returns the default export for the prerender script, whose result's
  * pages carry their `payload` report
  * @throws from the build step, at the first page, when no `document` is returned and `shellHtml` has no `<!--app-->` marker, or no `<!--head-->` marker for a `head` hook
+ * @throws from the build step, at that page, when `head` returns anything but a string
  * @throws from the build step, before any page, when both `document` and `head` are returned
  *
  * @example

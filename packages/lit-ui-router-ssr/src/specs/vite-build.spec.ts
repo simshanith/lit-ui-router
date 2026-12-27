@@ -31,12 +31,14 @@ afterAll(() =>
 const buildSite = async (
   prerender: string | PrerenderOptions,
   extraPlugins: Plugin[] = [],
+  base = '/',
 ): Promise<string> => {
   const outDir = await mkdtemp(path.join(tmpdir(), 'lit-ui-router-ssr-vite-'));
   outDirs.push(outDir);
 
   await build({
     root,
+    base,
     configFile: false,
     logLevel: 'silent',
     build: { outDir, emptyOutDir: true },
@@ -136,6 +138,24 @@ describe('lit-ui-router-ssr/vite serverRouterPlugin', () => {
     );
 
     expect(titles).toEqual(['home', 'about', 'notFound']);
+  });
+
+  it('hands head a path without the base, and site.base to put in front of it', async () => {
+    const outDir = await buildSite('./prerender-canonical.ts', [], '/solar/');
+
+    const canonicals = await Promise.all(
+      ['index.html', 'about/index.html', '404.html'].map(async (file) =>
+        parseHtml(await page(outDir, file))
+          .head.querySelector('link[rel="canonical"]')
+          ?.getAttribute('href'),
+      ),
+    );
+
+    expect(canonicals).toEqual([
+      'https://example.com/solar/',
+      'https://example.com/solar/about',
+      undefined,
+    ]);
   });
 
   it('renders an empty <ui-view> when the page leaves out uiViewSlot()', async () => {
