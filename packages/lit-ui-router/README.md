@@ -199,6 +199,40 @@ set different types, the first one TypeScript reads wins, and `skipLibCheck: tru
 hides the TS2717. An app read after such a library gets TS2717 on its own
 `router`, and can't override the library's.
 
+#### One router per TypeScript program
+
+The tag map types the router for the whole program, not only for the file that
+imports it. So pick one router per program, which means per tsconfig: core's or
+the runtime's. Nothing we publish loads the tag map for you; your own import
+does, or a third-party dependency's. Only the types are at stake: what runs is
+the same either way.
+
+In a program that loads the tag map, a `@uirouter/core` router no longer fits
+`<ui-view>` or `<ui-router>`, whichever entry their classes come from:
+
+```text
+error TS2739: Type 'import("lit-ui-router/dist/core").UIRouterLit' is missing the following properties from type 'import("lit-ui-router/dist/runtime-core").UIRouterLit': ...
+```
+
+A subclass that redeclares `uiRouter` as core's `UIRouterLit` gets TS2416 for
+the same reason. Fix it on the side the program belongs to:
+
+- In a core program, stop loading the tag map.
+- In a runtime program, build the router from `lit-ui-router/runtime`, and type
+  a `uiRouter` you declare as `ContextRouter` from `lit-ui-router/context`.
+
+Three setups tend to mix the two:
+
+- One tsconfig covers both `src` and a `vite.config.ts` that imports
+  `lit-ui-router-ssr/vite`. That import brings the root entry's tag map, the
+  clash described next. Give `vite.config.ts` a tsconfig of its own; see
+  [Tag types](https://lit-ui-router.dev/packages/lit-ui-router-ssr#tag-types) in `lit-ui-router-ssr`.
+- You're moving an app from core to the runtime piece by piece. Switch a whole
+  program at a time: its router, its imports, and the tag map together.
+- Tests in a runtime app build a core router from `lit-ui-router/pure`. Build
+  the runtime's router there instead, or give those tests a tsconfig of their
+  own that loads no tag map.
+
 Don't load the tag map in a program that also loads the root entry's tag map, from
 `lit-ui-router`, `lit-ui-router/register`, a `*.register` entry or
 `lit-ui-router-ssr`. Both declare the same tags with different types: with
@@ -220,8 +254,10 @@ tag map is read first, the check passes: only code typed against the root
 entry, such as a dependency, sees the wrong types there, and only
 `skipLibCheck: false` reports it, as TS2717.
 
-To keep your own imports off the root entry, ban it with `no-restricted-imports`;
-the [docs page](https://lit-ui-router.dev/packages/lit-ui-router#the-experimental-runtime-entry)
+To keep your own imports off the root entry, ban it with `no-restricted-imports`,
+along with `lit-ui-router/pure`, whose `UIRouterLit` is the core router;
+`lit-ui-router/runtime/pure` is its runtime counterpart. The
+[docs page](https://lit-ui-router.dev/packages/lit-ui-router#one-router-per-typescript-program)
 has the config.
 
 ### The view entry
@@ -261,10 +297,9 @@ customElements.define('app-view', AppView);
   let you construct the one or call the other.
 - `adoptServedElement`, `routedElementOf` and `isRoutedClassRenderer` are
   plumbing shared with `lit-ui-router-ssr`, not a supported import.
-- `uiRouter` on both elements has `lit-ui-router/context`'s `ContextRouter` type:
-  the root entry's `UIRouterLit`, or the runtime's in a program that loads
-  `lit-ui-router/runtime/tag-map`. That holds for the same classes from every
-  entry, so a program on a `@uirouter/core` router shouldn't load that tag map.
+- `uiRouter` on both elements has `lit-ui-router/context`'s `ContextRouter` type,
+  from every entry: see
+  [One router per TypeScript program](#one-router-per-typescript-program).
 - Its declarations name `@uirouter/core` types. In a program without
   `@uirouter/core` installed, they check only with `skipLibCheck: true`.
 

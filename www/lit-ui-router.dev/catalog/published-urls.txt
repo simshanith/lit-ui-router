@@ -35,6 +35,7 @@
 /packages/eslint-plugin eslint-plugin-lit-ui-router
 /packages/eslint-plugin-lit-ui-router eslint-plugin-lit-ui-router
 /packages/lit-ui-router#attribute-part-forms lit-ui-router
+/packages/lit-ui-router#one-router-per-typescript-program lit-ui-router
 /packages/lit-ui-router#the-experimental-runtime-entry lit-ui-router
 /packages/lit-ui-router-effect lit-ui-router-effect
 /packages/lit-ui-router-mobx lit-ui-router-mobx
@@ -43,6 +44,7 @@
 /packages/lit-ui-router-ssr#how-this-compares lit-ui-router-ssr
 /packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when lit-ui-router-ssr,ui-router-server
 /packages/lit-ui-router-ssr#response-states lit-ui-router-ssr
+/packages/lit-ui-router-ssr#tag-types lit-ui-router
 /packages/mobx lit-ui-router-mobx
 /packages/navigation-plugin ui-router-navigation-location-plugin
 /packages/navigation-plugin#reaching-past-the-router ui-router-navigation-location-plugin
