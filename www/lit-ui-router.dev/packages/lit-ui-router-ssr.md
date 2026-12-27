@@ -805,20 +805,29 @@ you:
 | `import 'lit-ui-router/register'`              | 0 errors                                                   | 0                                                                | 0                                           |
 | the app's own tags file, imported at run time  | 0 errors                                                   | 0                                                                | 0                                           |
 
+The type-only line is enough for `tsc`. A linter that wants a run-time import
+for each tag needs one of the last two rows. In a prerendered app, use the tags
+file below: it registers nothing, so its import order doesn't matter.
+
+`import 'lit-ui-router/register'` must come after `lit-ui-router-ssr/register`,
+where it leaves both tags as they are. Before it, the served register throws
+"`<ui-view>` is already defined by another class".
+
+In a multi-page Vite build, that source order is not enough. If another page
+imports `lit-ui-router/register` without `lit-ui-router-ssr/register`, the
+bundler can run core's registration first on the served page too. The build
+passes, and the served page throws the same error in the browser. On Vite 8,
+`build.rolldownOptions.output.strictExecutionOrder: true` keeps the source
+order.
+
 The first row's `tsc` error is for `document.querySelector('ui-view')?.fqn`. The
 same gap also shows as
 `Property 'uiRouter' does not exist on type 'HTMLElement'.` on a created
 `<ui-router>`, and
 `Property 'ui-view' does not exist on type 'HTMLElementTagNameMap'.`
 
-The type-only line is enough for `tsc`. A linter that wants a run-time import
-for each tag needs one of the last two rows. Without `--strict`, lit-analyzer
-reports 0 problems in every row. With it, 0.16 already reports
-`Missing import for <ui-router>`.
-
-`import 'lit-ui-router/register'` must come after `lit-ui-router-ssr/register`,
-where it leaves both tags as they are. Before it, the served register throws
-"`<ui-view>` is already defined by another class".
+Without `--strict`, lit-analyzer reports 0 problems in every row. With it, 0.16
+already reports `Missing import for <ui-router>`.
 
 In a core app, a tags file of your own declares both tags:
 
