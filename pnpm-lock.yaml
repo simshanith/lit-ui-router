@@ -485,8 +485,8 @@ catalogs:
       specifier: npm:signal-polyfill@0.2.2
       version: 0.2.2
     ui-router-runtime-floor:
-      specifier: npm:ui-router-runtime@0.7.0
-      version: 0.7.0
+      specifier: npm:ui-router-runtime@0.8.0
+      version: npm:ui-router-runtime@0.8.0
   peerFloorEffect:
     lit-ui-router-floor:
       specifier: npm:lit-ui-router@1.16.0
@@ -1509,7 +1509,7 @@ importers:
         version: link:../ui-router-runtime
       ui-router-runtime-floor:
         specifier: catalog:peerFloor
-        version: ui-router-runtime@0.7.0
+        version: link:../ui-router-runtime
       ui-router-server:
         specifier: catalog:workspace
         version: link:../ui-router-server
@@ -2696,7 +2696,7 @@ importers:
         version: link:../ui-router-runtime
       ui-router-runtime-floor:
         specifier: catalog:peerFloor
-        version: ui-router-runtime@0.7.0
+        version: link:../ui-router-runtime
       ui-router-server:
         specifier: catalog:workspace
         version: link:../ui-router-server
@@ -10780,9 +10780,6 @@ packages:
   uc.micro@2.1.0:
     resolution: {integrity: sha512-ARDJmphmdvUk6Glw7y9DQ2bFkKBHwQHLi2lsaH6PPmz/Ka9sFOBsBluozhDltWmnv9u/cF6Rt87znRTPV+yp/A==}
 
-  ui-router-runtime@0.7.0:
-    resolution: {integrity: sha512-elZ4LpZTUPAgE2uMSLoA4z94K0+J5tXQsKKnzHe4GQrijU0QI7qyD1j5sw920qLGE9KhvdvF/+vyYjPfiPBNkw==}
-
   ui-router-server@0.12.0:
     resolution: {integrity: sha512-5EiU7UKxE4C6feSYzn0ExzFD7P7OauO4Ofg+80OIdhubfJOfD6Vo2Pi+GZuqxJMXuym16ymvQ36cA4T8Ad7ssA==}
     engines: {node: '>=22.12'}
@@ -17768,8 +17765,6 @@ snapshots:
   typical@4.0.0: {}
 
   uc.micro@2.1.0: {}
-
-  ui-router-runtime@0.7.0: {}
 
   ui-router-server@0.12.0(@uirouter/core@6.1.2)(hono@4.0.0)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
     dependencies:
