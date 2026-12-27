@@ -13,6 +13,7 @@ import type {
 import type { LitStateDeclaration, UIViewInjectedProps } from 'lit-ui-router';
 import { appTable } from 'sample-app-routes/state-table/app';
 
+import type { TitleData } from '../app/global/routeFocus.hook.js';
 import type {
   OwnTokens,
   ResolveValues,
@@ -59,6 +60,11 @@ type ResolveBinding<N extends SampleAppStateName> = [OwnTokens<N>] extends [
 // The table owns these; a binding can't restate them.
 type TableKey = 'name' | 'parent' | 'url' | 'params' | 'redirectTo';
 
+// Client-only data; `requiresAuth` belongs in the table, where the server reads it too.
+interface BindingData extends TitleData {
+  keepScroll?: boolean;
+}
+
 // A data redirect stays in the table for the server; a binding adds only a client-decided function.
 type RedirectBinding<N extends SampleAppStateName> =
   Extract<TableRow, { name: N }> extends { redirectTo: unknown }
@@ -72,8 +78,9 @@ type RedirectBinding<N extends SampleAppStateName> =
 /** What binds to state `N`: everything that isn't table data. */
 export type Binding<N extends SampleAppStateName> = Omit<
   StateDeclaration,
-  TableKey | 'component' | 'views' | 'resolve' | 'lazyLoad'
+  TableKey | 'component' | 'data' | 'views' | 'resolve' | 'lazyLoad'
 > & {
+  data?: BindingData;
   component?: ViewFor<N>;
   views?: Record<string, ViewFor<N>>;
 } & ResolveBinding<N> &
@@ -119,10 +126,8 @@ export function bindStates<const T extends readonly TableRow[]>(
       ([token, resolver]) => ({ token, ...resolver }),
     );
 
-    // The table's data (requiresAuth, read on the server too) wins over the binding's.
     const data = {
-      // SAFETY: StateDeclaration.data is `any`; the bindings set it only as an object
-      ...(rest.data as object | undefined),
+      ...rest.data,
       ...('data' in row ? row.data : undefined),
     };
 
