@@ -347,6 +347,26 @@ describe('bootstrap', () => {
     expect(container.querySelectorAll('.detail')).toHaveLength(1);
   });
 
+  it('renders cold over a page written from a string', async () => {
+    const { container, stamp } = serve(
+      '<h1>drawn by hand</h1><p class="detail">leaf</p>',
+    );
+
+    const { outcome, signature } = await bootAt(
+      container,
+      rootTemplate,
+      '/shell/detail',
+    );
+
+    expect({ outcome, signature }).toEqual({
+      outcome: 'cold',
+      signature: 'absent',
+    });
+    expect(countRetained(stamp)).toMatchObject({ retained: 0 });
+    expect(texts(container, '.detail')).toEqual(['leaf']);
+    expect(container.querySelector('h1')?.textContent).toContain('shell hello');
+  });
+
   it('types the signature as exactly the three comparisons', () => {
     type Compared = 'matched' | 'elsewhere' | 'absent';
 

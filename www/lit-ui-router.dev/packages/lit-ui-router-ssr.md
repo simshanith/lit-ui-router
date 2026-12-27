@@ -76,7 +76,8 @@ re-exports `isMalformedUrlError`, which the server has exported since 0.14.
 
 Path enumeration, the html document, and `<title>` stay with the caller —
 `paths`, `document()`, and `template` or an async `renderShell()` are the
-seams for them. `template` takes the router and returns the page's template;
+seams for them. `template` takes the router and returns the page's template,
+or [its body as a string](#a-page-from-a-string);
 `prerender` [settles](#settling-the-router-on-each-path) the router on each path
 within its mount before calling it. That includes the 404 document's probe path, so a mount that
 projects an `otherwise` needs the router to declare an `otherwise` rule of its
@@ -103,8 +104,38 @@ console.log(result.tally); // { shell: 2, redirect: 1, notFound: 0, delegate: 0,
 ```
 
 `template` returns the page for the router `prerender` has settled; this
-package renders it. A `renderShell` hook returns a template the same way, or a
-string, which is written as-is. `dryRun: true` plans everything and writes nothing.
+package renders it. A `renderShell` hook returns a template the same way, and
+either may return [a string](#a-page-from-a-string) instead. `dryRun: true` plans
+everything and writes nothing.
+
+### A page from a string
+
+A string from `template` or `renderShell()` is a page body, not a whole page.
+`prerender` hands it to `document()` as it does a rendered template, but neither
+renders nor escapes it, so escape any text you put in it. Under `definePrerender`'s
+[default `document`](#a-prerendered-app) it lands in the built `index.html` at the
+`<!--app-->` marker. `prerender` adds no
+[hydration signature](#the-hydration-model) or resolve payload to it, so a
+client that boots on the page empties the container and renders it cold. A
+string that already holds a signature, such as the `html` from
+[`renderToString`](#rendering-one-page-per-request), keeps it, and the client
+adopts the page.
+
+```ts
+await prerender({
+  mounts,
+  router,
+  outDir: 'dist',
+  paths,
+  template: (router) =>
+    router.globals.current.name === 'plate' ? plateHtml(router) : page(router),
+});
+```
+
+To write a string that is a whole page, pass a `document()` that returns its body
+unchanged for that path. Under `definePrerender`, a `document()` replaces the
+default one for every page, so it also has to put the other pages' bodies into
+`site.shellHtml`.
 
 ## Settling the router on each path
 
@@ -971,7 +1002,7 @@ over an emptied container when it finds nothing to adopt, so `bootstrap`, or the
 caller's own `render()`, draws the page once:
 
 - **No signature.** A cold client render, a dev server, a page from an earlier
-  `prerender()`, or a page whose `renderShell` returned a string.
+  `prerender()`, or a [page from a string](#a-page-from-a-string) with none of its own.
 - **A signature from another release line.** Below 1.0 a minor breaks, so a
   document adopts only on the client's own minor; from 1.0, its own major.
   The development build warns, naming both versions.
