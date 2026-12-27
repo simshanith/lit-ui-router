@@ -106,6 +106,8 @@ compat entry, and seeded fuzzing of transitions and URLs. Where it differs from
 core, `ui-router-runtime`'s page says so, section by section, and lists what it
 doesn't support yet; [Entry Points](#entry-points) links the lists.
 
+Extracted from the server-side route matcher `ui-router-server` for apps that do not use every subsystem, `ui-router-runtime` proved out on this project's own apps first, as the repo's runtime integrations do. Recent releases have narrowed what it does not support yet; the remaining gaps are tracked, and [`ui-router-runtime`'s page](/packages/ui-router-runtime) lists them.
+
 `UIRouterLit` from this entry installs only the views plugin. The app adds a
 location plugin and `urlRulesPlugin`, plus `resolvesPlugin` and `lazyLoadPlugin`
 when its states use them, so the bundle holds only the machinery the app
