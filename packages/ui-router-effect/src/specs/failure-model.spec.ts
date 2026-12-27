@@ -2,7 +2,6 @@ import { afterEach, describe, expect, it } from 'vitest';
 import {
   Cause,
   Data,
-  Deferred,
   Effect,
   Exit,
   Fiber,
@@ -43,14 +42,13 @@ import {
   onEnter,
   onStart,
   onSuccess,
-  redirect,
-  abort,
   pendingRef,
   resolve,
   type ResolveLiteral,
   type ResolveRouter,
   type ResolveTransition,
 } from '../index.js';
+import { makeSignal, openScope } from './hook-routers.js';
 import { tick } from './test-utils.js';
 
 interface TestState {
@@ -158,25 +156,6 @@ const adapters: readonly Adapter[] = [
 class Denied extends Data.TaggedError('Denied')<{
   readonly message: string;
 }> {}
-
-function openScope() {
-  const scope = Effect.runSync(Scope.make());
-
-  return {
-    run: <A, E>(effect: Effect.Effect<A, E, Scope.Scope>) =>
-      Effect.runPromise(Effect.provideService(effect, Scope.Scope, scope)),
-    close: () => Effect.runPromise(Scope.close(scope, Exit.void)),
-  };
-}
-
-function makeSignal() {
-  const deferred = Effect.runSync(Deferred.make<void>());
-
-  return {
-    trigger: Deferred.succeed(deferred, undefined).pipe(Effect.asVoid),
-    wait: () => Effect.runPromise(Deferred.await(deferred)),
-  };
-}
 
 const failureOfGo = (
   router: TestRouter,
@@ -643,49 +622,6 @@ for (const adapter of adapters) {
       await reg.close();
     });
 
-    it('settles an older go to the same target as ignored when the newer one starts, entering the state once', async () => {
-      const router = adapter.createRouter();
-      const started = makeSignal();
-      const interrupted = makeSignal();
-      let runs = 0;
-      let enters = 0;
-      let successes = 0;
-      const reg = openScope();
-
-      await reg.run(
-        onBefore(router, { to: 'a' }, () =>
-          ++runs === 1
-            ? Effect.flatMap(started.trigger, () => Effect.never).pipe(
-                Effect.onInterrupt(() => interrupted.trigger),
-              )
-            : Effect.void,
-        ),
-      );
-      router.transitionService.onEnter({ entering: 'a' }, () => {
-        enters += 1;
-      });
-      router.transitionService.onSuccess({ to: 'a' }, () => {
-        successes += 1;
-      });
-
-      const older = failureOfGo(router, 'a');
-      await started.wait();
-      await tick();
-      const newer = failureOfGo(router, 'a');
-
-      // The older hook never finishes: its go settles because the newer navigation did.
-      expect(await Promise.all([older, newer])).toEqual([undefined, undefined]);
-      await interrupted.wait();
-      await tick();
-
-      expect(runs).toBe(2);
-      expect(enters).toBe(1);
-      expect(successes).toBe(1);
-      expect(router.globals.current?.name).toBe('a');
-
-      await reg.close();
-    });
-
     it('starts one NOWAIT resolve fiber for two gos to the same target, and interrupts it on exit', async () => {
       const router = adapter.createRouter();
       const started = makeSignal();
@@ -791,111 +727,6 @@ for (const adapter of adapters) {
       expect(router.globals.current?.name).toBe('a');
       expect(fibers).toBe(1);
       expect(interrupts).toBe(1);
-
-      await reg.close();
-    });
-
-    it('supersedes the older go to the same target once the newer one lands on the state it redirects to', async () => {
-      const router = adapter.createRouter();
-      const started = makeSignal();
-      let runs = 0;
-      const reg = openScope();
-
-      await reg.run(
-        onBefore(router, { to: 'a' }, () =>
-          ++runs === 1
-            ? Effect.flatMap(started.trigger, () => Effect.never)
-            : Effect.void,
-        ),
-      );
-      await reg.run(
-        onStart(router, { to: 'a' }, () => Effect.succeed(redirect('b'))),
-      );
-
-      const older = failureOfGo(router, 'a');
-      await started.wait();
-      await tick();
-      const newer = Effect.runPromise(go(router, 'a'));
-
-      expect((await newer).current?.name).toBe('b');
-      expect((await older)?._tag).toBe('TransitionSuperseded');
-      expect(router.globals.current?.name).toBe('b');
-
-      await reg.close();
-    });
-
-    it('lets the older go to the same target make its own attempt when the newer one fails', async () => {
-      const router = adapter.createRouter();
-      const started = makeSignal();
-      const gate = makeSignal();
-      const denied = new Denied({ message: 'not yours' });
-      let runs = 0;
-      let starts = 0;
-      let interrupted = false;
-      const reg = openScope();
-
-      await reg.run(
-        onBefore(router, { to: 'a' }, () =>
-          ++runs === 1
-            ? Effect.flatMap(started.trigger, () =>
-                Effect.promise(() => gate.wait()),
-              ).pipe(
-                Effect.onInterrupt(() =>
-                  Effect.sync(() => {
-                    interrupted = true;
-                  }),
-                ),
-              )
-            : Effect.void,
-        ),
-      );
-      await reg.run(
-        onStart(router, { to: 'a' }, () =>
-          ++starts === 1 ? Effect.fail(denied) : Effect.void,
-        ),
-      );
-
-      const older = failureOfGo(router, 'a');
-      await started.wait();
-      await tick();
-      const newerError = await failureOfGo(router, 'a');
-
-      expect(newerError?._tag).toBe('TransitionError');
-      expect(newerError?.rejection.detail).toBe(denied);
-      expect(interrupted).toBe(false);
-
-      await Effect.runPromise(gate.trigger);
-
-      expect(await older).toBeUndefined();
-      expect(starts).toBe(2);
-      expect(router.globals.current?.name).toBe('a');
-
-      await reg.close();
-    });
-
-    it('supersedes its own navigation when a hook runs go, which then succeeds', async () => {
-      const router = adapter.createRouter();
-      const nested: Exit.Exit<unknown, GoError>[] = [];
-      const reg = openScope();
-
-      await reg.run(
-        onBefore(router, { to: 'a' }, () =>
-          go(router, 'b').pipe(
-            Effect.onExit((exit) => Effect.sync(() => nested.push(exit))),
-            Effect.exit,
-            Effect.map(() => abort()),
-          ),
-        ),
-      );
-
-      const error = await failureOfGo(router, 'a');
-      await tick();
-
-      // `b` succeeding cancels the hook on `a`, which interrupts the nested go as it is about to return.
-      expect(error?._tag).toBe('TransitionSuperseded');
-      expect(nested).toHaveLength(1);
-      expect(nested.every((exit) => Exit.isFailure(exit))).toBe(true);
-      expect(router.globals.current?.name).toBe('b');
 
       await reg.close();
     });
@@ -1021,33 +852,6 @@ for (const adapter of adapters) {
       expect(await newer).toBeUndefined();
       expect(runs).toBe(2);
       expect(router.globals.current?.name).toBe('a');
-
-      await reg.close();
-    });
-
-    it('supersedes an older go to a different target paused in an Effect onBefore once the newer one succeeds', async () => {
-      const router = adapter.createRouter();
-      const started = makeSignal();
-      const interrupted = makeSignal();
-      const reg = openScope();
-
-      await reg.run(
-        onBefore(router, { to: 'a' }, () =>
-          Effect.flatMap(started.trigger, () => Effect.never).pipe(
-            Effect.onInterrupt(() => interrupted.trigger),
-          ),
-        ),
-      );
-
-      const older = failureOfGo(router, 'a');
-      await started.wait();
-      await tick();
-      const newer = failureOfGo(router, 'b');
-
-      expect(await newer).toBeUndefined();
-      expect((await older)?._tag).toBe('TransitionSuperseded');
-      await interrupted.wait();
-      expect(router.globals.current?.name).toBe('b');
 
       await reg.close();
     });

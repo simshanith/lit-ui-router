@@ -105,6 +105,7 @@ export function openScope() {
   const scope = Effect.runSync(Scope.make());
 
   return {
+    scope,
     run: <A, E>(effect: Effect.Effect<A, E, Scope.Scope>) =>
       Effect.runPromise(Effect.provideService(effect, Scope.Scope, scope)),
     close: () => Effect.runPromise(Scope.close(scope, Exit.void)),

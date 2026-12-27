@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import * as RejectType from '@repo/transition-status/transition-reject-type';
-import { Effect } from 'effect';
+import { Effect, Exit } from 'effect';
 
 import {
   abort,
@@ -417,18 +417,27 @@ for (const [name, createRouter] of hookRouters) {
       const router = createRouter();
       const reg = openScope();
       const seen: HookTransition[] = [];
+      const nested: boolean[] = [];
       await router.stateService.go('home');
 
       await reg.run(
         onBefore(router, { to: 'a' }, (transition) => {
           seen.push(transition);
 
-          return go(router, 'b').pipe(Effect.ignore);
+          return go(router, 'b').pipe(
+            Effect.onExit((exit) =>
+              Effect.sync(() => nested.push(Exit.isFailure(exit))),
+            ),
+            Effect.ignore,
+          );
         }),
       );
 
       expect(await outcomeOfGo(router, 'a')).toBe('TransitionSuperseded');
+      await tick();
       expect(seen).toHaveLength(1);
+      // `b` succeeding cancels the hook, which interrupts the nested go as it is about to return.
+      expect(nested).toEqual([true]);
       expect(router.globals.current?.name).toBe('b');
 
       await reg.close();

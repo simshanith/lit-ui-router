@@ -1,15 +1,5 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
-import {
-  Cause,
-  Context,
-  Data,
-  Deferred,
-  Effect,
-  Exit,
-  Option,
-  Scope,
-  Tracer,
-} from 'effect';
+import { Cause, Effect, Exit, Scope } from 'effect';
 import {
   Rejection as CoreRejection,
   RejectType,
@@ -29,8 +19,6 @@ import type {
 } from '@repo/router-types';
 import type { GoRouter } from '@tools/lit-test-env/router.ts';
 
-import { causeOf } from '../cause.js';
-
 import { abort, onEnter, redirect } from '../hooks.js';
 import type {
   HookTransitionOf,
@@ -41,7 +29,17 @@ import type {
   HookTransitionOptions,
 } from '../hook-types.js';
 import { resolve } from '../resolve.js';
-import { createTestRouter, routerGo, testStates, tick } from './test-utils.js';
+import { makeSignal, openScope } from './hook-routers.js';
+import {
+  createTestRouter,
+  routerGo,
+  testStates,
+  tick,
+  assertCause,
+  catchRejection,
+  makeTag,
+  makeTestTracer,
+} from './test-utils.js';
 
 interface ExtraResolveState {
   readonly name: string;
@@ -161,167 +159,8 @@ const runtimeAdapter: ResolveCoreAdapter<RuntimeRouter> = {
   },
 };
 
-function assertCause(rejection: RouterRejection): Cause.Cause<unknown> {
-  const cause = causeOf(rejection.detail);
-  expect(Cause.isCause(rejection.detail)).toBe(false);
-
-  if (!cause) {
-    throw new Error('Expected an Effect Cause beside the detail');
-  }
-
-  return cause;
-}
-
-function makeSignal() {
-  const deferred = Effect.runSync(Deferred.make<void>());
-
-  return {
-    trigger: Deferred.succeed(deferred, undefined).pipe(Effect.asVoid),
-    wait: () => Effect.runPromise(Deferred.await(deferred)),
-  };
-}
-
-function openScope() {
-  const scope = Effect.runSync(Scope.make());
-
-  return {
-    scope,
-    run: <A, E>(effect: Effect.Effect<A, E, Scope.Scope>) =>
-      Effect.runPromise(Effect.provideService(effect, Scope.Scope, scope)),
-    close: () => Effect.runPromise(Scope.close(scope, Exit.void)),
-  };
-}
-
-async function catchRejection(
-  promise: Promise<unknown>,
-  isRejection: (err: unknown) => err is RouterRejection,
-): Promise<RouterRejection> {
-  try {
-    await promise;
-  } catch (err) {
-    if (isRejection(err)) return err;
-
-    throw err;
-  }
-
-  throw new Error('Expected transition to reject');
-}
-
 interface DataApi {
   readonly load: (id: string) => Effect.Effect<string>;
-}
-
-type DualContext = typeof Context & {
-  GenericTag?: (id: string) => any;
-};
-
-function makeTag(id: string): any {
-  const compat: DualContext = Context;
-
-  if (compat.GenericTag) {
-    return compat.GenericTag(id);
-  }
-
-  return Context.Service(id);
-}
-
-interface RecordedSpan {
-  readonly name: string;
-  readonly parentName: string | undefined;
-  ended: boolean;
-  ok: boolean | undefined;
-}
-
-function readParentName(
-  parent:
-    | Option.Option<{ readonly name?: string }>
-    | { readonly name?: string }
-    | undefined,
-): string | undefined {
-  if (!parent) return undefined;
-
-  if (Option.isOption(parent)) {
-    return Option.isSome(parent) ? parent.value.name : undefined;
-  }
-
-  return parent.name;
-}
-
-type FakeSpanNodes =
-  | { readonly _tag: 'Started'; readonly startTime: bigint }
-  | {
-      readonly _tag: 'Span';
-      readonly name: string;
-      readonly spanId: string;
-      readonly traceId: string;
-      readonly sampled: boolean;
-      readonly parent: any;
-      readonly context: any;
-      readonly links: any;
-      readonly kind: any;
-      readonly attributes: Map<string, unknown>;
-      readonly status: any;
-      readonly end: (endTime: bigint, exit: Exit.Exit<any, any>) => void;
-      readonly attribute: () => void;
-      readonly event: () => void;
-      readonly addLinks: () => void;
-    };
-
-const FakeSpanNodes = Data.taggedEnum<FakeSpanNodes>();
-
-function makeTestTracer() {
-  const spans: RecordedSpan[] = [];
-  const isEffect3 = !('NativeSpan' in Tracer);
-
-  const spanImpl = (first: any, ...rest: any[]): any => {
-    const name: string = isEffect3 ? first : first.name;
-    const parent = isEffect3 ? rest[0] : first.parent;
-    const context = isEffect3 ? rest[1] : first.annotations;
-    const links = isEffect3 ? rest[2] : first.links;
-    const startTime: bigint = isEffect3 ? rest[3] : first.startTime;
-    const kind = isEffect3 ? rest[4] : first.kind;
-
-    const record: RecordedSpan = {
-      name,
-      parentName: readParentName(parent),
-      ended: false,
-      ok: undefined,
-    };
-
-    spans.push(record);
-
-    return FakeSpanNodes.Span({
-      name,
-      spanId: `span-${spans.length}`,
-      traceId: 'trace-resolve',
-      sampled: true,
-      parent,
-      context,
-      links,
-      kind,
-      attributes: new Map(),
-      status: FakeSpanNodes.Started({ startTime }),
-      end(_endTime: bigint, exit: Exit.Exit<any, any>) {
-        record.ended = true;
-        record.ok = Exit.isSuccess(exit);
-      },
-      attribute() {},
-      event() {},
-      addLinks() {},
-    });
-  };
-
-  // SAFETY: Effect 3 and Effect 4 declare different Tracer.make parameter shapes.
-  const tracer = Tracer.make(
-    (isEffect3
-      ? {
-          span: spanImpl,
-          context: (f: () => any) => f(),
-        }
-      : { span: spanImpl }) as any,
-  );
-
-  return { spans, tracer };
 }
 
 function defineResolveSuite<TRouter extends ResolveRouter & GoRouter>(
@@ -1623,44 +1462,6 @@ function defineResolveSuite<TRouter extends ResolveRouter & GoRouter>(
       });
       expect(dependentRan).toBe(false);
       await reg4.close();
-    });
-
-    it('supersedes an unstarted transition whose WAIT resolve is awaited in a plain onBefore once a newer transition succeeds', async () => {
-      const router = adapter.createRouter([
-        { name: 'd', url: '/d' },
-        { name: 'e', url: '/e' },
-      ]);
-
-      const started = makeSignal();
-      const interrupted = makeSignal();
-      const reg = openScope();
-
-      await reg.run(
-        resolve(router, 'd', 'user', () =>
-          Effect.gen(function* () {
-            yield* started.trigger;
-            yield* Effect.never;
-          }).pipe(Effect.onInterrupt(() => interrupted.trigger)),
-        ),
-      );
-
-      adapter.onBeforeRaw(router, { to: 'd' }, async (t) => {
-        await t.injector().getAsync('user');
-      });
-
-      const navD = adapter.go(router, 'd');
-      await started.wait();
-      await tick();
-
-      const navE = adapter.go(router, 'e');
-
-      await expect(navE).resolves.toMatchObject({ name: 'e' });
-      await expect(navD).rejects.toMatchObject({
-        type: RejectType.SUPERSEDED,
-      });
-      await interrupted.wait();
-      expect(adapter.currentName(router)).toBe('e');
-      await reg.close();
     });
 
     it('skips a plain dependent resolve of a cancelled WAIT Effect resolve and stays superseded', async () => {

@@ -1,18 +1,13 @@
 import { describe, expect, expectTypeOf, it } from 'vitest';
 import {
   Cause,
-  Context,
-  Data,
-  Deferred,
   Effect,
   Exit,
   Layer,
   Logger,
   LogLevel,
-  Option,
   Scope,
   SubscriptionRef,
-  Tracer,
 } from 'effect';
 import {
   Rejection as CoreRejection,
@@ -29,8 +24,6 @@ import { urlRulesPlugin as runtimeUrlRulesPlugin } from 'ui-router-runtime/url-r
 import type { RouterRejection } from '@repo/router-types';
 import type { TransitionStatusRouter } from '@repo/transition-status';
 import type { GoRouter } from '@tools/lit-test-env/router.ts';
-
-import { causeOf } from '../cause.js';
 
 import {
   abort,
@@ -54,7 +47,17 @@ import type {
   HookTransitionOptions,
 } from '../hook-types.js';
 import { errorRef } from '../transition-refs.js';
-import { createTestRouter, routerGo, testStates, tick } from './test-utils.js';
+import { makeSignal, openScope } from './hook-routers.js';
+import {
+  createTestRouter,
+  routerGo,
+  testStates,
+  tick,
+  assertCause,
+  catchRejection,
+  makeTag,
+  makeTestTracer,
+} from './test-utils.js';
 
 interface ExtraState {
   readonly name: string;
@@ -147,69 +150,8 @@ const runtimeAdapter: CoreAdapter<RuntimeRouter> = {
   },
 };
 
-function assertCause(rejection: RouterRejection): Cause.Cause<unknown> {
-  const cause = causeOf(rejection.detail);
-  expect(Cause.isCause(rejection.detail)).toBe(false);
-
-  if (!cause) {
-    throw new Error('Expected an Effect Cause beside the detail');
-  }
-
-  return cause;
-}
-
-function makeSignal() {
-  const deferred = Effect.runSync(Deferred.make<void>());
-
-  return {
-    trigger: Deferred.succeed(deferred, undefined).pipe(Effect.asVoid),
-    wait: () => Effect.runPromise(Deferred.await(deferred)),
-  };
-}
-
-function openScope() {
-  const scope = Effect.runSync(Scope.make());
-
-  return {
-    scope,
-    run: <A, E>(effect: Effect.Effect<A, E, Scope.Scope>) =>
-      Effect.runPromise(Effect.provideService(effect, Scope.Scope, scope)),
-    close: () => Effect.runPromise(Scope.close(scope, Exit.void)),
-  };
-}
-
-async function catchRejection(
-  promise: Promise<unknown>,
-  isRejection: (err: unknown) => err is RouterRejection,
-): Promise<RouterRejection> {
-  try {
-    await promise;
-  } catch (err) {
-    if (isRejection(err)) return err;
-
-    throw err;
-  }
-
-  throw new Error('Expected transition to reject');
-}
-
 interface TestService {
   readonly prefix: string;
-}
-
-type DualContext = typeof Context & {
-  GenericTag?: (id: string) => any;
-};
-
-// Effect 4 uses Context.Service; Effect 3 uses Context.GenericTag.
-function makeTag(id: string): any {
-  const compat: DualContext = Context;
-
-  if (compat.GenericTag) {
-    return compat.GenericTag(id);
-  }
-
-  return Context.Service(id);
 }
 
 interface LoggedEntry {
@@ -248,106 +190,6 @@ function makeTestLogger() {
     : Logger.layer([logger]);
 
   return { entries, layer };
-}
-
-interface RecordedSpan {
-  readonly name: string;
-  readonly parentName: string | undefined;
-  ended: boolean;
-  ok: boolean | undefined;
-}
-
-function readParentName(
-  parent:
-    | Option.Option<{ readonly name?: string }>
-    | { readonly name?: string }
-    | undefined,
-): string | undefined {
-  if (!parent) return undefined;
-
-  if (Option.isOption(parent)) {
-    return Option.isSome(parent) ? parent.value.name : undefined;
-  }
-
-  return parent.name;
-}
-
-type FakeSpanNodes =
-  | { readonly _tag: 'Started'; readonly startTime: bigint }
-  | {
-      readonly _tag: 'Span';
-      readonly name: string;
-      readonly spanId: string;
-      readonly traceId: string;
-      readonly sampled: boolean;
-      readonly parent: any;
-      readonly context: any;
-      readonly links: any;
-      readonly kind: any;
-      readonly attributes: Map<string, unknown>;
-      readonly status: any;
-      readonly end: (endTime: bigint, exit: Exit.Exit<any, any>) => void;
-      readonly attribute: () => void;
-      readonly event: () => void;
-      readonly addLinks: () => void;
-    };
-
-const FakeSpanNodes = Data.taggedEnum<FakeSpanNodes>();
-
-// Effect 4 passes a single options object to Tracer.span; Effect 3 passes positional args and requires Tracer.context.
-function makeTestTracer() {
-  const spans: RecordedSpan[] = [];
-  const isEffect3 = !('NativeSpan' in Tracer);
-
-  const spanImpl = (first: any, ...rest: any[]): any => {
-    const name: string = isEffect3 ? first : first.name;
-    const parent = isEffect3 ? rest[0] : first.parent;
-    const context = isEffect3 ? rest[1] : first.annotations;
-    const links = isEffect3 ? rest[2] : first.links;
-    const startTime: bigint = isEffect3 ? rest[3] : first.startTime;
-    const kind = isEffect3 ? rest[4] : first.kind;
-
-    const record: RecordedSpan = {
-      name,
-      parentName: readParentName(parent),
-      ended: false,
-      ok: undefined,
-    };
-
-    spans.push(record);
-
-    return FakeSpanNodes.Span({
-      name,
-      spanId: `span-${spans.length}`,
-      traceId: 'trace-test',
-      sampled: true,
-      parent,
-      context,
-      links,
-      kind,
-      attributes: new Map(),
-      status: FakeSpanNodes.Started({ startTime }),
-      end(_endTime: bigint, exit: Exit.Exit<any, any>) {
-        record.ended = true;
-        record.ok = Exit.isSuccess(exit);
-      },
-      attribute() {},
-      event() {},
-      addLinks() {},
-    });
-  };
-
-  // SAFETY: Effect 3 and Effect 4 declare different Tracer.make parameter shapes.
-  const tracer = Tracer.make(
-    (isEffect3
-      ? {
-          span: spanImpl,
-          context: (f: () => any) => f(),
-        }
-      : { span: spanImpl }) as any,
-  );
-
-  return { spans, tracer };
 }
 
 function defineHookSuite<
@@ -644,60 +486,6 @@ function defineHookSuite<
 
       expect(adapter.currentName(router)).toBe('b');
       expect(events).toEqual(['started:a', 'finalized:a']);
-
-      await reg.close();
-    });
-
-    it('interrupts an in-flight onBefore hook once a newer transition succeeds, and not before', async () => {
-      const router = adapter.createRouter();
-      const started = makeSignal();
-      const finalized = makeSignal();
-      const entering = makeSignal();
-      const enterGate = makeSignal();
-      let interrupted = false;
-      const reg = openScope();
-
-      await reg.run(
-        onBefore(router, { to: 'a' }, () =>
-          Effect.gen(function* () {
-            yield* started.trigger;
-            yield* Effect.never;
-          }).pipe(
-            Effect.ensuring(
-              Effect.suspend(() => {
-                interrupted = true;
-
-                return finalized.trigger;
-              }),
-            ),
-          ),
-        ),
-      );
-      await reg.run(
-        onEnter(router, { entering: 'b' }, () =>
-          Effect.flatMap(entering.trigger, () =>
-            Effect.promise(() => enterGate.wait()),
-          ),
-        ),
-      );
-
-      const first = adapter.go(router, 'a');
-      await started.wait();
-
-      const second = adapter.go(router, 'b', { id: '1' });
-      await entering.wait();
-      await tick();
-      expect(interrupted).toBe(false);
-
-      await Effect.runPromise(enterGate.trigger);
-      await finalized.wait();
-
-      // BEFORE hooks skip core's RUN-only supersede check, so the hook rejects with the router's own supersede.
-      await expect(first).rejects.toMatchObject({
-        type: RejectType.SUPERSEDED,
-      });
-      await second;
-      expect(adapter.currentName(router)).toBe('b');
 
       await reg.close();
     });
@@ -1229,94 +1017,58 @@ function defineHookSuite<
       }
     });
 
-    it('does not supersede a newer transition still in onBefore when an older transition starts', async () => {
-      const router = adapter.createRouter();
-      const enteredA = makeSignal();
-      const enteredB = makeSignal();
-      const gateA = makeSignal();
-      const gateB = makeSignal();
-      const reg = openScope();
+    it.each([
+      ['starts', 'a'],
+      ['redirects and starts', 'c'],
+    ] as const)(
+      'does not supersede a newer transition still in onBefore when an older navigation %s',
+      async (_, landsOn) => {
+        const router = adapter.createRouter([{ name: 'c', url: '/c' }]);
+        const enteredA = makeSignal();
+        const enteredB = makeSignal();
+        const gateA = makeSignal();
+        const gateB = makeSignal();
+        const reg = openScope();
 
-      await reg.run(
-        onBefore(router, {}, (t) => {
-          if (t.to().name === 'a') {
-            return Effect.gen(function* () {
-              yield* enteredA.trigger;
-              yield* Effect.promise(() => gateA.wait());
-            });
-          }
+        await reg.run(
+          onBefore(router, {}, (t) => {
+            if (t.to().name === 'a') {
+              return Effect.gen(function* () {
+                yield* enteredA.trigger;
+                yield* Effect.promise(() => gateA.wait());
 
-          return Effect.gen(function* () {
-            yield* enteredB.trigger;
-            yield* Effect.promise(() => gateB.wait());
-          });
-        }),
-      );
+                return landsOn === 'c' ? redirect('c') : undefined;
+              });
+            }
 
-      const first = adapter.go(router, 'a');
-      const second = adapter.go(router, 'b', { id: '1' });
+            if (t.to().name === 'b') {
+              return Effect.gen(function* () {
+                yield* enteredB.trigger;
+                yield* Effect.promise(() => gateB.wait());
+              });
+            }
 
-      await enteredA.wait();
-      await enteredB.wait();
+            return Effect.void;
+          }),
+        );
 
-      // Older transition finishes onBefore first; newer transition in onBefore must survive.
-      await Effect.runPromise(gateA.trigger);
-      await first;
-      expect(adapter.currentName(router)).toBe('a');
+        const first = adapter.go(router, 'a');
+        const second = adapter.go(router, 'b', { id: '1' });
 
-      await Effect.runPromise(gateB.trigger);
-      await second;
-      expect(adapter.currentName(router)).toBe('b');
+        await enteredA.wait();
+        await enteredB.wait();
 
-      await reg.close();
-    });
+        await Effect.runPromise(gateA.trigger);
+        await first;
+        expect(adapter.currentName(router)).toBe(landsOn);
 
-    it('does not supersede a newer transition still in onBefore when an older navigation redirects and starts', async () => {
-      const router = adapter.createRouter([{ name: 'c', url: '/c' }]);
-      const enteredA = makeSignal();
-      const enteredB = makeSignal();
-      const gateA = makeSignal();
-      const gateB = makeSignal();
-      const reg = openScope();
+        await Effect.runPromise(gateB.trigger);
+        await second;
+        expect(adapter.currentName(router)).toBe('b');
 
-      await reg.run(
-        onBefore(router, {}, (t) => {
-          if (t.to().name === 'a') {
-            return Effect.gen(function* () {
-              yield* enteredA.trigger;
-              yield* Effect.promise(() => gateA.wait());
-
-              return redirect('c');
-            });
-          }
-
-          if (t.to().name === 'b') {
-            return Effect.gen(function* () {
-              yield* enteredB.trigger;
-              yield* Effect.promise(() => gateB.wait());
-            });
-          }
-
-          return Effect.void;
-        }),
-      );
-
-      const first = adapter.go(router, 'a');
-      const second = adapter.go(router, 'b', { id: '1' });
-
-      await enteredA.wait();
-      await enteredB.wait();
-
-      await Effect.runPromise(gateA.trigger);
-      await first;
-      expect(adapter.currentName(router)).toBe('c');
-
-      await Effect.runPromise(gateB.trigger);
-      await second;
-      expect(adapter.currentName(router)).toBe('b');
-
-      await reg.close();
-    });
+        await reg.close();
+      },
+    );
 
     it('supersedes a newer transition already in RUN if an older transition starts after it', async () => {
       const router = adapter.createRouter();
@@ -1348,86 +1100,6 @@ function defineHookSuite<
       });
       await older;
       expect(adapter.currentName(router)).toBe('a');
-
-      await reg.close();
-    });
-
-    it('pins that an older navigation paused in an earlier plain onBefore before its Effect onBefore starts still wins', async () => {
-      const router = adapter.createRouter([{ name: 'd', url: '/d' }]);
-      const plainBeforeStarted = makeSignal();
-      const plainBeforeGate = makeSignal();
-      let effectBeforeRan = false;
-      const reg = openScope();
-
-      adapter.onBeforeRaw(
-        router,
-        { to: 'd' },
-        async () => {
-          await Effect.runPromise(plainBeforeStarted.trigger);
-          await plainBeforeGate.wait();
-        },
-        { priority: 10 },
-      );
-
-      await reg.run(
-        onBefore(router, { to: 'd' }, () =>
-          Effect.sync(() => {
-            effectBeforeRan = true;
-          }),
-        ),
-      );
-
-      const navD = adapter.go(router, 'd');
-      await plainBeforeStarted.wait();
-
-      const navB = adapter.go(router, 'b', { id: '1' });
-      await expect(navB).resolves.toMatchObject({ name: 'b' });
-      expect(adapter.currentName(router)).toBe('b');
-
-      await Effect.runPromise(plainBeforeGate.trigger);
-      await expect(navD).resolves.toMatchObject({ name: 'd' });
-      expect(effectBeforeRan).toBe(true);
-      expect(adapter.currentName(router)).toBe('d');
-
-      await reg.close();
-    });
-
-    it('pins that an older navigation paused in a later plain onBefore after its Effect onBefore finished still wins', async () => {
-      const router = adapter.createRouter([{ name: 'd', url: '/d' }]);
-      const plainBeforeStarted = makeSignal();
-      const plainBeforeGate = makeSignal();
-      let effectBeforeRan = false;
-      const reg = openScope();
-
-      adapter.onBeforeRaw(
-        router,
-        { to: 'd' },
-        async () => {
-          await Effect.runPromise(plainBeforeStarted.trigger);
-          await plainBeforeGate.wait();
-        },
-        { priority: -10 },
-      );
-
-      await reg.run(
-        onBefore(router, { to: 'd' }, () =>
-          Effect.sync(() => {
-            effectBeforeRan = true;
-          }),
-        ),
-      );
-
-      const navD = adapter.go(router, 'd');
-      await plainBeforeStarted.wait();
-
-      const navB = adapter.go(router, 'b', { id: '1' });
-      await expect(navB).resolves.toMatchObject({ name: 'b' });
-      expect(adapter.currentName(router)).toBe('b');
-
-      await Effect.runPromise(plainBeforeGate.trigger);
-      await expect(navD).resolves.toMatchObject({ name: 'd' });
-      expect(effectBeforeRan).toBe(true);
-      expect(adapter.currentName(router)).toBe('d');
 
       await reg.close();
     });
