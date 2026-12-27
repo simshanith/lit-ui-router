@@ -3,6 +3,7 @@ import { html, LitElement, nothing, render } from 'lit';
 import type { TemplateResult } from 'lit';
 import { customElement } from 'lit/decorators.js';
 
+import { parentUiViewContext, requestContext } from '../context.js';
 import type { UIRouterLit } from '../core.js';
 import type { LitStateDeclaration } from '../interface.js';
 import { srefActiveClass } from '../sref-active.js';
@@ -36,20 +37,23 @@ const statesUnder = (
   { name: 'p.c.leaf', url: '/leaf' },
 ];
 
+// `.leaf` exists under the card's own state alone, so a base from any other view shows
 const links: [string, () => TemplateResult][] = [
-  ['uiSref', () => html`<a ${uiSref('^')}>up</a>`],
-  ['srefHref', () => html`<a href=${srefHref('^')}>up</a>`],
+  ['uiSref', () => html`<a ${uiSref('.leaf')}>leaf</a>`],
+  ['srefHref', () => html`<a href=${srefHref('.leaf')}>leaf</a>`],
   [
     'srefActiveClass',
     () =>
-      html`<a class=${srefActiveClass({ state: '^', activeClasses: ['on'] })}
-        >up</a
+      html`<a class=${srefActiveClass({ state: '.leaf', exactClasses: ['on'] })}
+        >leaf</a
       >`,
   ],
   [
     'uiSrefActive',
     () =>
-      html`<a ${uiSrefActive({ state: '^', activeClasses: ['on'] })}>up</a>`,
+      html`<a ${uiSrefActive({ state: '.leaf', exactClasses: ['on'] })}
+        >leaf</a
+      >`,
   ],
 ];
 
@@ -128,6 +132,16 @@ const removeRightAfterRender = async (link: TemplateResult): Promise<void> => {
   await tick();
 };
 
+/** Whether the page's one link names `p.c.leaf`, by its href or, for a status directive, its class. */
+const namesLeaf = (): boolean => {
+  const anchor = find(page, 'a')!;
+
+  return (
+    anchor.getAttribute('href') === '#/p/c/leaf' ||
+    anchor.classList.contains('on')
+  );
+};
+
 const outlets: [string, LitStateDeclaration['component']][] = [
   ['<ui-view>', () => html`<ui-view></ui-view>`],
   ['UiViewController', OutletHost],
@@ -137,14 +151,18 @@ describe.each(outlets)(
   'a relative link whose page is removed before its lookup runs (%s)',
   (_outlet, parent) => {
     beforeEach(() =>
-      mount(statesUnder(parent), html`<ui-view></ui-view>`, 'p.c'),
+      mount(statesUnder(parent), html`<ui-view></ui-view>`, 'p.c.leaf'),
     );
 
-    it.each(links)('%s reports nothing', async (_name, link) => {
-      await removeRightAfterRender(link());
+    it.each(links)(
+      '%s reports nothing, and is resolved against its own view',
+      async (_name, link) => {
+        await removeRightAfterRender(link());
 
-      expect(errors).toEqual([]);
-    });
+        expect(errors).toEqual([]);
+        expect(namesLeaf()).toBe(true);
+      },
+    );
 
     it.each(links)(
       '%s is resolved once the page is back',
@@ -153,14 +171,8 @@ describe.each(outlets)(
         document.body.append(page);
         await tick();
 
-        const anchor = find(page, 'a')!;
-
-        const resolved =
-          anchor.getAttribute('href') === '#/p' ||
-          anchor.classList.contains('on');
-
         expect(errors).toEqual([]);
-        expect(resolved).toBe(true);
+        expect(namesLeaf()).toBe(true);
       },
     );
 
@@ -208,6 +220,28 @@ describe('a relative link removed before its view knows its state', () => {
   );
 });
 
+describe('the public parent-view context of a removed page', () => {
+  it('goes unanswered until the page is back', async () => {
+    await mount(
+      statesUnder(() => html`<ui-view></ui-view>`),
+      html`<ui-view></ui-view>`,
+      'p.c',
+    );
+    const held = find(page, '#card')!;
+    const view = held.closest('ui-view');
+
+    expect(requestContext(held, parentUiViewContext)).toBe(view);
+
+    page.remove();
+
+    expect(requestContext(held, parentUiViewContext)).toBeUndefined();
+
+    document.body.append(page);
+
+    expect(requestContext(held, parentUiViewContext)).toBe(view);
+  });
+});
+
 describe('a relative link in the document, outside any view', () => {
   it.each(links)("%s still reports core's error", async (_name, link) => {
     await mount(statesUnder(card), html`<div id="card"></div>`);
@@ -216,7 +250,7 @@ describe('a relative link in the document, outside any view', () => {
     await tick();
 
     expect(errors).toEqual([
-      expect.stringContaining("No reference point given for path '^'"),
+      expect.stringContaining("No reference point given for path '.leaf'"),
     ]);
   });
 });
