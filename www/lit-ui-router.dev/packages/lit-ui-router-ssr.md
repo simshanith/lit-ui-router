@@ -146,6 +146,10 @@ unchanged for that path. Under `definePrerender`, a `document()` replaces the
 default one for every page, so it also has to put the other pages' bodies into
 `site.shellHtml`.
 
+`document()` may return a `String` object too, such as a `hono/html` result, or a
+promise of one. One with unresolved content throws, with an error that names the
+page.
+
 ## Settling the router on each path
 
 A server render reads the router only once its transition has landed,

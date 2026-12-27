@@ -205,6 +205,27 @@ describe('lit-ui-router-ssr/vite serverRouterPlugin', () => {
     }
   });
 
+  it('writes the text of a String object, or of a promise of one, that `document` returns', async () => {
+    const outDir = await buildSite('./prerender-document-hono.ts');
+
+    for (const [file, state] of [
+      ['index.html', 'Home'],
+      ['about/index.html', 'About'],
+      ['404.html', 'Not found'],
+    ] as const) {
+      const markup = parseMarkup(await page(outDir, file));
+
+      expect(outline(element(markup, 'h1'))).toEqual([state]);
+      expect(outline(element(markup, 'footer'))).toEqual([`${file}: a & <b>`]);
+    }
+  });
+
+  it('fails the build, naming the page, when `document` returns a Suspense to resolve', async () => {
+    await expect(buildSite('./prerender-document-suspense.ts')).rejects.toThrow(
+      "prerender: `document` returned unresolved content for '/' (index.html): lit-ui-router-ssr: a `String` object has unresolved content in its `callbacks`",
+    );
+  });
+
   it('prerenders a Lit component that imports a virtual:* module from another Vite plugin', async () => {
     const virtualId = 'virtual:highlighted-code';
     const resolvedId = `\0${virtualId}`;
