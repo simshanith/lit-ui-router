@@ -32,11 +32,14 @@ consumers](./tag-map): `runtime` loads `lit-ui-router/runtime/tag-map`, and
 `conflict`, which also loads the root entry's tag map, must fail with the
 TS2717 redeclarations `EXPECTED_CODES` in `run.ts` names. `root-first` and
 `runtime-first` load both under `skipLibCheck: true`: `RuntimeTagMapCheck`
-must fail in the first and pass in the second. `ssr` loads `lit-ui-router-ssr`,
-and so the root entry's tag map, in a runtime app, whose `lit-ui-router/context`
-still carries the runtime's router; `registered` narrows that router to the
-app's own plugins. The other `ssr-*` consumers load
-`lit-ui-router-ssr/register`, which declares no tag types: a runtime app with
+must fail in the first and pass in the second. `registered` narrows the
+context's router to the app's own plugins. `ssr` hands a runtime router to every
+`lit-ui-router-ssr` entry but `vite` and `testing`, with no cast. `ssr-mixed`
+hands them a core router beside the runtime's tag map, and pins the error each
+such line reports. `ssr-narrowed` narrows the context's router to a core app's
+own type, and pins the errors a plain core router then reports. The other
+`ssr-*` consumers load `lit-ui-router-ssr`, its client and its `register`, none
+of which declares tag types: a runtime app with
 its tag map first (`ssr-tag-map-first`) or last (`ssr-register-first`), each
 also with `skipLibCheck` on, or not at all (`ssr-no-tag-map`), a core app that
 imports the root entry (`ssr-core-root`), and one on `lit-ui-router/pure` alone,

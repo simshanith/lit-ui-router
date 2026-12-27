@@ -1,6 +1,5 @@
 {
-  // A runtime app that also loads lit-ui-router-ssr, and with it the root entry's tag map.
+  // A runtime app that renders, prerenders and boots through lit-ui-router-ssr.
   "extends": "../../tsconfig.fixture.json",
-  "compilerOptions": { "skipLibCheck": true },
   "include": ["*.ts"]
 }

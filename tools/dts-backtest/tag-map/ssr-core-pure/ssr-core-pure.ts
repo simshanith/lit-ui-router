@@ -1,9 +1,10 @@
 // No tag types: these lines fail this program if lit-ui-router-ssr/register declares a tag again.
 import 'lit-ui-router-ssr/register';
+import { renderToString } from 'lit-ui-router-ssr';
 import { bootstrap } from 'lit-ui-router-ssr/client';
 import { UIRouterLit, UIRouterLitElement, UiView } from 'lit-ui-router/pure';
 
-export { bootstrap };
+export { bootstrap, renderToString };
 
 const router = new UIRouterLit();
 

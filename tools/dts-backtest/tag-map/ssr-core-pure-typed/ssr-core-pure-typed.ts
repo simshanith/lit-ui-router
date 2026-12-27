@@ -1,10 +1,11 @@
 // The type-only line brings the tag types the README names.
 import 'lit-ui-router-ssr/register';
 import type {} from 'lit-ui-router/register';
+import { renderToString } from 'lit-ui-router-ssr';
 import { bootstrap } from 'lit-ui-router-ssr/client';
 import { UIRouterLit, UIRouterLitElement, UiView } from 'lit-ui-router/pure';
 
-export { bootstrap };
+export { bootstrap, renderToString };
 
 const router = new UIRouterLit();
 

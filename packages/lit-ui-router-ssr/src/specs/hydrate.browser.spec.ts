@@ -11,7 +11,15 @@ import type { BeforeCard, GapsCard } from './hydrate-fixture.js';
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
-    renderSsr: (paths: readonly string[]) => Promise<Record<string, string>>;
+    /** Each path's document, from the app `src/specs/<app>-server.ts` serves. */
+    renderSsr: (
+      paths: readonly string[],
+      app:
+        | 'hydrate'
+        | 'register-upgrade'
+        | 'early-subscribers/bare'
+        | 'early-subscribers/drawn',
+    ) => Promise<Record<string, string>>;
   }
 }
 
@@ -31,7 +39,7 @@ type FallbackPath = (typeof fallbackPaths)[number];
 let documents: Record<string, string>;
 
 beforeAll(async () => {
-  documents = await commands.renderSsr([...paths, ...fallbackPaths]);
+  documents = await commands.renderSsr([...paths, ...fallbackPaths], 'hydrate');
 });
 
 let container: HTMLElement | undefined;

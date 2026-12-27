@@ -1,0 +1,5 @@
+{
+  // A program that loads the runtime tag map and also hands a core router to lit-ui-router-ssr.
+  "extends": "../../tsconfig.fixture.json",
+  "include": ["*.ts"]
+}

@@ -18,6 +18,7 @@
     "vitest.setup.ts",
     "vitest.setup.client.ts",
     "vitest.setup.browser.ts",
+    "vitest.setup.runtime.ts",
     "vitest.render-ssr.ts"
   ],
   "exclude": ["node_modules", "dist"]

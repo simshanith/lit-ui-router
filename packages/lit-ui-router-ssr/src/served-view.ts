@@ -3,7 +3,7 @@ import { noChange } from 'lit';
 import type { PropertyValues } from 'lit';
 import { property } from 'lit/decorators.js';
 import { requestContext } from 'lit-ui-router/context';
-import { adoptServedElement, UiView } from 'lit-ui-router/pure';
+import { adoptServedElement, UiView } from 'lit-ui-router/view';
 import { devGate } from '#dev-gate';
 
 import { adoptUiViewContext } from './adopt-context.js';
@@ -252,11 +252,12 @@ export const isServedViewClass = (
  * the view's fallback set, taken at the wake.
  * `renderLight()` answers the {@link uiViewSlot} part with `noChange`.
  *
- * `lit-ui-router-ssr/register` applies it to core's `UiView` and defines the
- * `ui-view` tag with the result. Apply it by hand to put a served view under a
- * tag of your own, alongside `lit-ui-router/pure`, which registers nothing.
+ * `lit-ui-router-ssr/register` applies it to `lit-ui-router`'s `UiView` and
+ * defines the `ui-view` tag with the result. Apply it by hand to put a served
+ * view under a tag of your own, alongside `lit-ui-router/pure` or
+ * `lit-ui-router/runtime/pure`, which register nothing.
  *
- * @param Base - core's `UiView`
+ * @param Base - `lit-ui-router`'s `UiView`
  * @returns the served class, branded
  *
  * @example

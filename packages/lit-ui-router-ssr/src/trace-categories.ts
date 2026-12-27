@@ -3,11 +3,32 @@
  * like a `trace.registerCategory` core could ship.
  */
 
-import type { Category, Trace, UIRouter } from '@uirouter/core';
+import type { withRouterSync } from 'lit-ui-router/context';
+import type { UiView } from 'lit-ui-router/view';
 import { isFunction, isString } from './predicates.js';
 
-/** A category name as core's `enable`, `disable` and `enabled` take it. */
-type CategoryName = Category | string | number;
+/** The router a trace is read off: core's `UIRouter`, or the runtime's under its tag map. */
+type TracedRouter = Parameters<typeof withRouterSync>[0];
+
+/** A category name as `enable`, `disable` and `enabled` take it. */
+type CategoryName = string | number;
+
+/**
+ * What a router's `trace` answers here. Structural: the runtime's `UIRouter`
+ * declares none, since `tracePlugin` adds it.
+ *
+ * @internal
+ */
+export interface Trace {
+  enable(...categories: CategoryName[]): void;
+  disable(...categories: CategoryName[]): void;
+  enabled(category: CategoryName): boolean;
+  traceUIViewEvent(
+    event: string,
+    view: NonNullable<UiView['uiViewData']>,
+    extra?: string,
+  ): void;
+}
 
 // The own keys of core's `Category` enum, whose reverse mapping adds the numbers.
 const CORE_CATEGORIES: ReadonlySet<string> = new Set([
@@ -134,9 +155,13 @@ const wrap = (original: Trace, registry: Registry): Trace => {
  * router.trace.enable('HYDRATION');
  * ```
  */
-export const registerTraceCategory = (router: UIRouter, name: string): void => {
+export const registerTraceCategory = (
+  router: TracedRouter,
+  name: string,
+): void => {
   // SAFETY: core always sets `trace`; a `ui-router-runtime` router has none without `tracePlugin`.
-  const current = router.trace as CoreTrace | undefined;
+  const traced = router as { trace?: CoreTrace };
+  const current = traced.trace;
 
   if (!current) return;
 
@@ -156,7 +181,7 @@ export const registerTraceCategory = (router: UIRouter, name: string): void => {
 
   registry.names.add(name);
 
-  if (!wrapped.has(current)) router.trace = wrap(original, registry);
+  if (!wrapped.has(current)) traced.trace = wrap(original, registry);
 };
 
 /**
