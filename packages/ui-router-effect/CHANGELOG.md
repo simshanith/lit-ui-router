@@ -2,6 +2,21 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-effect/).
 
+## 0.6.0 (2026-12-27)
+
+<!-- notes-through: 26da562fec8f263cf3483cc7f620a5e261a46958 -->
+
+### Features
+
+* **ui-router-effect:** add go, an interruptible navigation Effect with tagged errors ([#2503](https://github.com/simshanith/lit-ui-router/issues/2503)) ([a0c1418](https://github.com/simshanith/lit-ui-router/commit/a0c1418df80c68953ad7504a534f64447927acab))
+* **ui-router-effect:** bind an Effect Scope to a state's active lifetime ([#2504](https://github.com/simshanith/lit-ui-router/issues/2504)) ([adeb4ab](https://github.com/simshanith/lit-ui-router/commit/adeb4ab796410d49ef9b6cf6559e816f59288c5a)), references [#3016](https://github.com/simshanith/lit-ui-router/issues/3016)
+
+### Bug Fixes
+
+* **ui-router-effect:** fail go when the navigation it was ignored for fails or the router moves ([#3083](https://github.com/simshanith/lit-ui-router/issues/3083)) ([26da562](https://github.com/simshanith/lit-ui-router/commit/26da562fec8f263cf3483cc7f620a5e261a46958)), references [#3082](https://github.com/simshanith/lit-ui-router/issues/3082) [#3087](https://github.com/simshanith/lit-ui-router/issues/3087)
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-effect/0.6.0/) · [Diff from 0.5.1](https://lit-ui-router.dev/releases/ui-router-effect/diff/0.5.1...0.6.0/)
+
 ## 0.5.1 (2026-12-23)
 
 <!-- notes-through: 19f59dd7f158764cd12817f198bdb879a4ca9599 -->
