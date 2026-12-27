@@ -298,10 +298,11 @@ where the two routers format a url differently
   `'bad'` for `:id(\d+)`, answers the shell; on core it redirects to the
   mount's base.
 
-This is tested against `ui-router-runtime` 0.7, which `ui-router-server`
-doesn't declare as a peer. The entry's declarations still name `@uirouter/core`'s
-types, so a TypeScript project without core keeps `skipLibCheck` on; params
-such as `transition.params()` are then `any`.
+This is tested against the `ui-router-runtime` in the same repository, not a
+published version, and `ui-router-server` doesn't declare it as a peer. The
+entry's declarations still name `@uirouter/core`'s types, so a TypeScript
+project without core keeps `skipLibCheck` on; params such as
+`transition.params()` are then `any`.
 
 ### Guards on simulate mounts
 
@@ -1525,7 +1526,9 @@ state the router stands on keeps that state's resolves, so such a loop calls
 [`resetRouter(router)`](/reference/ui-router-server/ssr/functions/resetRouter)
 before each path: it restores the globals a new router starts with and
 deactivates every view, so the next transition runs every resolve as a fresh
-load does. The router must have no transition in flight.
+load does. It also starts that transition from the root: without the reset,
+`transition.from()` is the previous page's state, and a render that draws from
+it shows that page. The router must have no transition in flight.
 [`lit-ui-router-ssr`'s `prerender`](/packages/lit-ui-router-ssr) resets the
 router before each path itself.
 
