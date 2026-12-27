@@ -20,8 +20,19 @@ interface Case extends Omit<EarlyPage, 'app'> {
   server: 'bare' | 'drawn';
 }
 
+/** A booted app, with what its frame held and reported on the way there. */
+interface Loaded extends EarlyApp {
+  /** The link the server drew in `<app-nav>`, and its text before any script ran. */
+  served: { link: Element | null | undefined; text: string | undefined };
+  /** Every promise rejection the frame left unhandled, where a failed update lands. */
+  rejections: unknown[];
+}
+
+/** The first link in `<app-nav>`: the client's own render goes ahead of a served one it did not hydrate. */
+const navLink = (nav: Element | null) => nav?.shadowRoot?.querySelector('a');
+
 /** Serves the page into a frame, runs the entry there, and resolves with its booted app. */
-const load = async ({ entry, server, ...page }: Case): Promise<EarlyApp> => {
+const load = async ({ entry, server, ...page }: Case): Promise<Loaded> => {
   const documents = await commands.renderSsr(
     [path],
     `early-subscribers/${server}`,
@@ -33,6 +44,12 @@ const load = async ({ entry, server, ...page }: Case): Promise<EarlyApp> => {
   // SAFETY: an attached same-origin frame has a window, which carries its realm's globals.
   const view = frame.contentWindow as Window & typeof globalThis;
   view.document.body.setHTMLUnsafe(documents[path] ?? '');
+  const link = navLink(view.document.querySelector('app-nav'));
+  const served = { link, text: link?.textContent.trim() };
+  const rejections: unknown[] = [];
+  view.addEventListener('unhandledrejection', ({ reason }) => {
+    rejections.push(reason);
+  });
   view.earlyPage = page;
   // vitest routes every `import()` through this wrapper, which it installs in its own frame only.
   Object.assign(view, {
@@ -53,7 +70,9 @@ const load = async ({ entry, server, ...page }: Case): Promise<EarlyApp> => {
       reject(new Error(`the ${entry} entry did not load`));
     });
     script.addEventListener('load', () => {
-      view.earlyPage.app?.then(resolve, reject);
+      view.earlyPage.app?.then((app) => {
+        resolve({ ...app, served, rejections });
+      }, reject);
     });
     view.document.head.append(script);
   });
@@ -61,7 +80,7 @@ const load = async ({ entry, server, ...page }: Case): Promise<EarlyApp> => {
 
 /** What `<app-nav>` shows and which router each of its ways of asking gave it. */
 const readNav = ({ nav, router }: EarlyApp) => {
-  const link = nav.shadowRoot?.querySelector('a');
+  const link = navLink(nav);
 
   return {
     text: link?.textContent.trim(),
@@ -138,10 +157,20 @@ describe('an element that asks for the router before the app assigns one', () =>
 
     expect(app.before).toBeUndefined();
     expect(app.result.outcome).toBe('adopted');
-    // `text` is left out: with hydrate support the link reads `none|active` until the next navigation.
+    expect(app.served.text).toBe(
+      options.server === 'drawn' ? 'shell.detail|active' : undefined,
+    );
+    // Hydration keeps the served text as it stands, so this holds only while the server draws what the client would.
     await vi.waitFor(() => {
-      expect(readNav(app)).toMatchObject(onAppRouter);
+      expect(readNav(app)).toEqual({
+        ...onAppRouter,
+        text: 'shell.detail|active',
+      });
     });
+    await expect(app.nav.updateComplete).resolves.toBe(true);
+    expect(app.rejections).toEqual([]);
+    // Adopted, not drawn again: without hydrate support the client renders a link of its own.
+    expect(navLink(app.nav) === app.served.link).toBe(options.hydrateSupport);
 
     await app.router.stateService.go('shell');
     await vi.waitFor(() => {
