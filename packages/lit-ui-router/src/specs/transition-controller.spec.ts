@@ -8,6 +8,7 @@ import {
   TransitionController,
   TransitionControllerOptions,
 } from '../transition-controller.js';
+import { withRouterSync } from '../context.js';
 import '../ui-router.register.js';
 import { UIRouterLit } from '../core.js';
 import { LitStateDeclaration } from '../interface.js';
@@ -189,6 +190,136 @@ describe('TransitionController', () => {
       await tick();
 
       expect(router.globals.current.name).toBe('a');
+    });
+  });
+
+  describe('inside withRouterSync', () => {
+    const read = ({ controller }: TransitionControllerHost) => ({
+      router: controller!.router,
+      globals: controller!.globals,
+      current: controller!.current?.name,
+      id: controller!.params.id,
+      includes: controller!.includes('b'),
+      transition: controller!.transition,
+    });
+
+    // copies: core stamps a declaration with the state of the router it joins
+    const createScoped = () =>
+      createTestRouter(testStates.map((state) => ({ ...state })));
+
+    const nothingRead = {
+      router: undefined,
+      globals: undefined,
+      current: undefined,
+      id: undefined,
+      includes: false,
+      transition: undefined,
+    };
+
+    it('reads before connect what the first client render reads', async () => {
+      await routerGo(router, 'b', { id: '7' });
+      const host = document.createElement('test-transition-controller-host');
+      host.controller = new TransitionController(host);
+      const served = withRouterSync(router, () => read(host));
+      expect(read(host)).toEqual(nothingRead);
+
+      const uiRouterEl = document.createElement('ui-router');
+      uiRouterEl.uiRouter = router;
+      container.appendChild(uiRouterEl);
+      await waitForUpdate(uiRouterEl);
+      let first: ReturnType<typeof read> | undefined;
+      const render = host.render.bind(host);
+
+      host.render = () => {
+        first ??= read(host);
+
+        return render();
+      };
+
+      uiRouterEl.appendChild(host);
+      await waitForUpdate(host);
+
+      expect(served).toMatchObject({ current: 'b', id: '7', includes: true });
+      expect(first).toEqual(served);
+      expect(served.router).toBe(router);
+      expect(first!.transition).toBe(served.transition);
+      expect(served.transition?.to().name).toBe('b');
+    });
+
+    it('stays inert on a connected host with no <ui-router>', async () => {
+      await routerGo(router, 'b', { id: '7' });
+
+      const host = await mountHost(undefined, { withContext: false });
+
+      expect(withRouterSync(router, () => read(host))).toEqual(nothingRead);
+    });
+
+    it('keeps a connected host on the nearest <ui-router>', async () => {
+      const scoped = createScoped();
+      await routerGo(scoped, 'b', { id: '7' });
+      await routerGo(router, 'a');
+      const outer = document.createElement('ui-router');
+      outer.uiRouter = scoped;
+      container.appendChild(outer);
+      await waitForUpdate(outer);
+      container = outer;
+
+      const host = await mountHost();
+
+      expect(withRouterSync(scoped, () => read(host))).toEqual({
+        router,
+        globals: router.globals,
+        current: 'a',
+        id: undefined,
+        includes: false,
+        transition: router.globals.successfulTransitions.peekTail(),
+      });
+    });
+
+    it('leaves the transition of a connected explicit router alone', async () => {
+      const scoped = createScoped();
+      await routerGo(scoped, 'b', { id: '7' });
+
+      const host = await mountHost(
+        { router, events: ['onError'] },
+        { withContext: false },
+      );
+
+      await routerGo(router, 'a');
+
+      // connected before any success, and told only of errors
+      expect(host.controller!.transition).toBeUndefined();
+      expect(withRouterSync(scoped, () => read(host))).toMatchObject({
+        router,
+        current: 'a',
+        transition: undefined,
+      });
+    });
+
+    it('reads the scope again once a host that found no router disconnects', async () => {
+      await routerGo(router, 'b', { id: '7' });
+      const host = await mountHost(undefined, { withContext: false });
+      host.remove();
+
+      expect(withRouterSync(router, () => read(host))).toMatchObject({
+        router,
+        current: 'b',
+      });
+    });
+
+    it('keeps the router a disconnected host had', async () => {
+      const scoped = createScoped();
+      await routerGo(scoped, 'b', { id: '7' });
+      await routerGo(router, 'a');
+      const host = await mountHost();
+      const { transition } = host.controller!;
+      host.remove();
+
+      expect(withRouterSync(scoped, () => read(host))).toMatchObject({
+        router,
+        current: 'a',
+        transition,
+      });
     });
   });
 

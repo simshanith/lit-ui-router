@@ -965,9 +965,12 @@ variant is a separate export.
 `globalThis.litServerRoot`, the bottom of the renderer's event-target stack. Use
 it for elements that ask for their router by protocol — the same code path
 `<ui-router>` serves in a browser — and pair it with `withRouterSync` when the
-same render also contains attribute bindings. It returns its own uninstall
-function; call it in a `finally` once the render is done, or a throwing render
-leaves the listener behind for the next request.
+same render also contains attribute bindings, or elements that use
+[`TransitionController` or `SrefStatusController`](/guides/reactive-components):
+`@lit-labs/ssr` doesn't connect an element by default, so its controller never
+asks by protocol and reads the scoped router instead. `provideRouter` returns its
+own uninstall function; call it in a `finally` once the render is done, or a
+throwing render leaves the listener behind for the next request.
 
 `serverLocationPlugin` from the same `ui-router-server/location` entry is the
 plugin `installServerLocation` installs, for a render that wires the rest by

@@ -10,6 +10,7 @@ import type {
 } from '@uirouter/core';
 import { ReactiveController, ReactiveControllerHost } from 'lit';
 
+import { getScopedRouter } from './context.js';
 import { subscribeRouter } from './router-subscription.js';
 
 /** @internal */
@@ -77,6 +78,16 @@ export interface TransitionControllerOptions {
    * the host connects, and follows the placeholder router a
    * <code>&lt;ui-router&gt;</code> mints for itself to the one that replaces
    * it, synchronizing again with the `'hostConnected'` reason.
+   *
+   * Without it, a host that is not connected — as under `@lit-labs/ssr`,
+   * which never connects one by default — reads from the router the enclosing
+   * `withRouterSync` scoped, afresh on every read and without keeping it, so
+   * the server writes the state the client computes on connect. No hook is
+   * registered there and {@link TransitionControllerOptions.callback} does not
+   * run. A host the server does connect looks for its router as in the
+   * browser, so `withRouterSync` alone is not enough there: it also needs
+   * `provideRouter`, or an ancestor <code>&lt;ui-router&gt;</code> that the
+   * server connects too.
    */
   router?: UIRouter;
 
@@ -101,6 +112,13 @@ export interface TransitionControllerOptions {
    */
   callback?: TransitionCallback;
 }
+
+/** The controllers between hostConnected and hostDisconnected: a private field would show in the published `.d.ts`. */
+const connected = new WeakSet<ReactiveController>();
+
+/** `@lit-labs/ssr` never connects the host: a server render reaches it only through the scope. */
+const scopedRouter = (controller: ReactiveController): UIRouter | undefined =>
+  connected.has(controller) ? undefined : getScopedRouter();
 
 /**
  * A zero-dependency Lit
@@ -193,14 +211,16 @@ export class TransitionController implements ReactiveController {
    *
    * `undefined` until provided via {@link TransitionControllerOptions.router} or
    * discovered from an ancestor <code>&lt;ui-router&gt;</code> on connect.
+   * Until then, while the host is not connected, the router an enclosing
+   * `withRouterSync` scoped, if any.
    */
   get router(): UIRouter | undefined {
-    return this._router;
+    return this._router ?? scopedRouter(this);
   }
 
-  /** The router's {@link UIRouterGlobals}, if a router has been discovered. */
+  /** The router's {@link UIRouterGlobals}, if there is a {@link TransitionController.router | router}. */
   get globals(): UIRouterGlobals | undefined {
-    return this._router?.globals;
+    return (this._router ?? scopedRouter(this))?.globals;
   }
 
   /** The current parameter values (`globals.params`). */
@@ -216,23 +236,42 @@ export class TransitionController implements ReactiveController {
   /**
    * The most recent {@link Transition} observed by this controller
    * (set by observed events and on host connect).
+   *
+   * In a server render, whose host does not connect, it is the router's most
+   * recent successful transition, the one the client reads on connect. Its
+   * `from()` reflects that router's history: reset a router that draws several
+   * pages between them, or don't render `from()`.
    */
   get transition(): Transition | undefined {
-    return this._transition;
+    const scoped = scopedRouter(this);
+
+    // an explicit router stays the one read; the scope only marks a server render
+    return (
+      this._transition ??
+      (scoped &&
+        (this._router ?? scoped).globals.successfulTransitions.peekTail())
+    );
   }
 
   /**
    * Delegates to {@link "@uirouter/core"!StateService.includes | StateService.includes}: is the state (or glob pattern,
    * e.g. `'admin.**'`) included in the current active state?
    *
-   * Returns `false` when no router has been discovered.
+   * Returns `false` when there is no {@link TransitionController.router | router}.
    */
   includes(stateOrName: StateOrName, params?: RawParams): boolean {
-    return this._router?.stateService.includes(stateOrName, params) ?? false;
+    return (
+      (this._router ?? scopedRouter(this))?.stateService.includes(
+        stateOrName,
+        params,
+      ) ?? false
+    );
   }
 
   /** @internal */
   hostConnected(): void {
+    connected.add(this);
+
     if (!this.options.router) {
       const { router, unsubscribe } = subscribeRouter(
         this.host,
@@ -249,6 +288,7 @@ export class TransitionController implements ReactiveController {
 
   /** @internal */
   hostDisconnected(): void {
+    connected.delete(this);
     this.unsubscribe?.();
     this.unsubscribe = undefined;
     this.unwatch();
