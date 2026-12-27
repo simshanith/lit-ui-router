@@ -8,6 +8,7 @@ import { css, Style } from 'hono/css';
 import { html, raw } from 'hono/html';
 import { jsx } from 'hono/jsx';
 import { Suspense } from 'hono/jsx/streaming';
+import { HtmlEscapedCallbackPhase, resolveCallback } from 'hono/utils/html';
 import type { HtmlEscapedString } from 'hono/utils/html';
 
 import { prerender } from '../src/prerender.ts';
@@ -154,6 +155,31 @@ describe('a String object as a rendered page', () => {
       }),
       /for '\/__ui-router-server-probe__' \(404\.html\): ui-router-server:/,
     );
+  });
+
+  // The call the docs name; hono leaves the callbacks on a result with no `</head>`.
+  it('writes the String of a resolved result that still carries callbacks', async () => {
+    const Title = async () => {
+      await Promise.resolve();
+
+      return jsx('title', {}, unsafe);
+    };
+
+    const resolved = await resolveCallback(
+      await html`<main>${jsx(Title, {})}</main>`,
+      HtmlEscapedCallbackPhase.Stringify,
+      false,
+      {},
+    );
+
+    await assert.rejects(
+      run(() => resolved),
+      { cause: new Error(UNRESOLVED) },
+    );
+    // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- hono types a `String` object as a string
+    const { files } = await run(() => String(resolved));
+
+    getByText(pageBody(files), unsafe, { selector: 'main > title' });
   });
 
   it('writes the fallback of unresolved content hidden in raw', async () => {
