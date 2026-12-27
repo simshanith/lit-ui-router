@@ -196,19 +196,19 @@ runtime entry if you want tree-shaking with a modern bundler.
 
 The full list of entries:
 
-| Import                                             | Effect                                                                                                                                                                                                                                      |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `import { ... } from 'lit-ui-router'`              | The router, the elements, the directives and the controllers. Any value import registers the `<ui-router>`/`<ui-view>` custom elements as a side effect.                                                                                    |
-| `import { ... } from 'lit-ui-router/pure'`         | The same API — element classes included — with no registration and no `HTMLElementTagNameMap` globals.                                                                                                                                      |
-| `import { ... } from 'lit-ui-router/runtime'`      | Experimental entry backed by `ui-router-runtime` instead of `@uirouter/core`, registering `<ui-router>`/`<ui-view>`. See [below](#the-experimental-runtime-entry).                                                                          |
-| `import { ... } from 'lit-ui-router/runtime/pure'` | The `lit-ui-router/runtime` API with no registration.                                                                                                                                                                                       |
-| `import 'lit-ui-router/runtime/tag-map'`           | An empty module carrying `HTMLElementTagNameMap` entries for `<ui-router>`/`<ui-view>` typed for `lit-ui-router/runtime`. See [below](#the-experimental-runtime-entry).                                                                     |
-| `import 'lit-ui-router/register'`                  | Registration only: defines `<ui-router>`/`<ui-view>` and carries their `HTMLElementTagNameMap` entries.                                                                                                                                     |
-| `import 'lit-ui-router/ui-view.register'`          | Single-element registration: defines just that element with its tag-map entry (`ui-router.register` ditto).                                                                                                                                 |
-| `import { ... } from 'lit-ui-router/context'`      | The only home of the [`context-request`](https://github.com/webcomponents-cg/community-protocols/blob/main/proposals/context.md) key, event and request helper, and of the tree-less router hand-off — no elements, and nothing from `lit`. |
-| `import { ... } from 'lit-ui-router/view'`         | `<ui-view>`, `<ui-router>` and what renders a routed view, with no router and no registration, for `lit-ui-router-ssr` and other renderers. See [below](#the-view-entry).                                                                   |
-| `lit-ui-router/custom-elements.json`               | The [Custom Elements Manifest](https://custom-elements-manifest.open-wc.org/) for `<ui-router>` and `<ui-view>`, also named by the `customElements` field. Bundlers load it as a URL or JSON, e.g. `?url` in Vite.                          |
-| `import type { ... } from 'lit-ui-router'`         | Types are erased at compile time — always free, from any entry.                                                                                                                                                                             |
+| Import                                             | Effect                                                                                                                                                                                                                                       |
+| -------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `import { ... } from 'lit-ui-router'`              | The router, the elements, the directives, and the controllers. Any value import registers the `<ui-router>`/`<ui-view>` custom elements as a side effect.                                                                                    |
+| `import { ... } from 'lit-ui-router/pure'`         | The same API — element classes included — with no registration and no `HTMLElementTagNameMap` globals.                                                                                                                                       |
+| `import { ... } from 'lit-ui-router/runtime'`      | Experimental entry backed by `ui-router-runtime` instead of `@uirouter/core`, registering `<ui-router>`/`<ui-view>`. See [below](#the-experimental-runtime-entry).                                                                           |
+| `import { ... } from 'lit-ui-router/runtime/pure'` | The `lit-ui-router/runtime` API with no registration.                                                                                                                                                                                        |
+| `import 'lit-ui-router/runtime/tag-map'`           | An empty module carrying `HTMLElementTagNameMap` entries for `<ui-router>`/`<ui-view>` typed for `lit-ui-router/runtime`. See [below](#the-experimental-runtime-entry).                                                                      |
+| `import 'lit-ui-router/register'`                  | Registration only: defines `<ui-router>`/`<ui-view>` and carries their `HTMLElementTagNameMap` entries.                                                                                                                                      |
+| `import 'lit-ui-router/ui-view.register'`          | Single-element registration: defines just that element with its tag-map entry (`ui-router.register` ditto).                                                                                                                                  |
+| `import { ... } from 'lit-ui-router/context'`      | The only home of the [`context-request`](https://github.com/webcomponents-cg/community-protocols/blob/main/proposals/context.md) key, event, and request helper, and of the tree-less router hand-off — no elements, and nothing from `lit`. |
+| `import { ... } from 'lit-ui-router/view'`         | `<ui-view>`, `<ui-router>`, and what renders a routed view, with no router and no registration, for `lit-ui-router-ssr` and other renderers. See [below](#the-view-entry).                                                                   |
+| `lit-ui-router/custom-elements.json`               | The [Custom Elements Manifest](https://custom-elements-manifest.open-wc.org/) for `<ui-router>` and `<ui-view>`, also named by the `customElements` field. Bundlers load it as a URL or JSON, e.g. `?url` in Vite.                           |
+| `import type { ... } from 'lit-ui-router'`         | Types are erased at compile time — always free, from any entry.                                                                                                                                                                              |
 
 These entries are the supported import paths. Deep `lit-ui-router/dist/...` paths still resolve, but they are unsupported and 2.0 removes them.
 
@@ -264,7 +264,6 @@ router.start();
 - The entry declares no `HTMLElementTagNameMap` entries: they would clash with
   the root entry's in a program that loads both. Opt in with
   `lit-ui-router/runtime/tag-map`, below.
-- Its surface may change in a minor release while it is experimental.
 
 Import `lit-ui-router/runtime/tag-map` once for typed `<ui-router>` and
 `<ui-view>` elements: it adds both tags to `HTMLElementTagNameMap` with this
@@ -282,8 +281,9 @@ view.uiRouter = new UIRouterLit();
 The tag map also fills in `RouterContextTypes` from `lit-ui-router/context`, an empty
 interface that decides which router the context entry's types carry. Empty, they
 carry the root entry's `UIRouterLit`; filled in, `routerContext`,
-`requestRouter`, and `provideRouter` carry the runtime's, and `withRouterSync`
-takes the router a view is handed. The key is the same one at runtime either
+`requestRouter`, and `provideRouter` carry the runtime's, while
+`withRouterSync`, the context entry's tree-less router hand-off, takes the
+router a view is handed. The key is the same one at runtime either
 way. Importing `lit-ui-router/runtime` alone doesn't change these types; the tag
 map does. Only this tag map fills the interface in, so the runtime's router wins
 in a program that loads both entries, whichever comes first, even when a
@@ -329,8 +329,8 @@ hides the TS2717. An app read after such a library gets TS2717 on its own
 
 The tag map types the router for the whole program, not only for the file that
 imports it. So pick one router per program, which means per tsconfig: core's or
-the runtime's. Nothing we publish loads the tag map for you; your own import
-does, or a third-party dependency's. Only the types are at stake: what runs is
+the runtime's. None of this project's published packages loads the tag map; it enters a program
+only through your own import or a third-party dependency's. Only the types are at stake: what runs is
 the same either way.
 
 In a program that loads the tag map, a `@uirouter/core` router no longer fits
@@ -356,7 +356,7 @@ Two setups tend to mix the two:
   own that loads no tag map.
 
 Don't load the tag map in a program that also loads the root entry's tag map, from
-`lit-ui-router`, `lit-ui-router/register` or a `*.register` entry. Both declare
+`lit-ui-router`, `lit-ui-router/register`, or a `*.register` entry. Both declare
 the same tags with different types: with `skipLibCheck: false`, TypeScript
 reports TS2717; with `skipLibCheck: true`, it reports nothing and the first
 declaration it reads wins.
@@ -406,7 +406,7 @@ class AppView extends UiView {}
 customElements.define('app-view', AppView);
 ```
 
-- `UiView`, `UIRouterLitElement`, `LitViewConfig` and `isRoutedLitElement` are
+- `UiView`, `UIRouterLitElement`, `LitViewConfig`, and `isRoutedLitElement` are
   the same objects `lit-ui-router/pure` and `lit-ui-router/runtime/pure` export,
   so `instanceof` holds across the entries. `UIRouterLitElement` creates a
   placeholder router only once an entry that has a router is loaded.
@@ -414,7 +414,7 @@ customElements.define('app-view', AppView);
   for one, and answers when the app assigns it. A request that does not subscribe
   passes on to a provider further out.
 - `routedViewTemplateFor` and the types `ViewRouter`, `ViewComponent`,
-  `ViewClass` and `ViewTemplate` are experimental, for `lit-ui-router-ssr` and
+  `ViewClass`, and `ViewTemplate` are experimental, for `lit-ui-router-ssr` and
   other renderers. The signature is stable. The rendered output is internal: it
   follows the markup `<ui-view>` and `lit-ui-router-ssr` share, and can change in
   any release.
@@ -424,7 +424,7 @@ customElements.define('app-view', AppView);
   the class is the same object. See the example below.
 - `ViewClass` and `ViewTemplate` are opaque handles to pass on: the types don't
   let you construct the one or call the other.
-- `adoptServedElement`, `routedElementOf` and `isRoutedClassRenderer` are
+- `adoptServedElement`, `routedElementOf`, and `isRoutedClassRenderer` are
   plumbing shared with `lit-ui-router-ssr`, not a supported import.
 - `uiRouter` on both elements has `lit-ui-router/context`'s `ContextRouter` type,
   from every entry: see
@@ -520,7 +520,7 @@ class UserDetail extends LitElement {
 
 ## Navigation Links
 
-`uiSref` and `uiSrefActive` bind a link from the element; `srefHref`, `srefActiveClass` and `srefAriaCurrent` bind the same link from inside the attribute it writes, so the `href` is real markup a static analyser or server renderer can read — see [Attribute-part forms](https://lit-ui-router.dev/packages/lit-ui-router#attribute-part-forms).
+`uiSref` and `uiSrefActive` bind a link from the element; `srefHref`, `srefActiveClass`, and `srefAriaCurrent` bind the same link from inside the attribute it writes, so the `href` is real markup a static analyser or server renderer can read — see [Attribute-part forms](https://lit-ui-router.dev/packages/lit-ui-router#attribute-part-forms).
 
 ## Documentation
 
