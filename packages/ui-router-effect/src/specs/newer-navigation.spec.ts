@@ -815,6 +815,71 @@ for (const [name, createRouter] of resolveRouters) {
       });
     });
 
+    it('keeps the feed for the redirect of a navigation that was reading it', async () => {
+      const run = async (kind: Kind) => {
+        const router = createRouter();
+        const reg = openScope();
+        const held = makeGate();
+        let isFirst = true;
+
+        const app = await leftInboxApp(router, kind, async (read) => {
+          await read();
+        });
+
+        await reg.run(
+          onBefore(
+            router,
+            { to: 'inbox.message' },
+            () => {
+              if (!isFirst) return Effect.void;
+
+              isFirst = false;
+
+              return Effect.as(
+                Effect.promise(() => held.opened),
+                redirect('inbox.message'),
+              );
+            },
+            { priority: 10 },
+          ),
+        );
+
+        const message = follow(router, 'inbox.message', 'go');
+        await settle();
+        const second = await outcomeOfGo(router, 'b');
+        held.open();
+        await settle();
+        const before = message();
+        app.feed.open();
+        await settle();
+
+        const report = {
+          before,
+          second,
+          message: message(),
+          at: router.globals.current?.name,
+        };
+
+        await app.close();
+        await reg.close();
+
+        return report;
+      };
+
+      const [effect, plain] = [
+        await run('an Effect resolve'),
+        await run('a plain resolve'),
+      ];
+
+      expect(effect).toEqual(plain);
+      expect(effect).toEqual({
+        before: 'pending',
+        second: 'at b',
+        message: 'at inbox.message',
+        at: 'inbox.message',
+      });
+    });
+
     it('interrupts the feed once the navigation reading it has ended', async () => {
       const router = createRouter();
       const held = makeGate();

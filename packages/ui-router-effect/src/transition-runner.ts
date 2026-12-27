@@ -421,13 +421,15 @@ function acquireTracker(
       (createdTransition) => {
         unsettled.add(createdTransition);
 
-        const settle = (): void => {
+        const settle = async (): Promise<void> => {
+          // A microtask later, once the router has created a redirect of this one.
+          await Promise.resolve();
           unsettled.delete(createdTransition);
 
           if (landed) cancelExited(committedResolvables, landed, unsettled);
         };
 
-        createdTransition.promise.then(settle, settle);
+        void createdTransition.promise.then(settle, settle);
 
         const from = createdTransition.redirectedFrom();
         const entry = from ? transitions.get(from) : undefined;
