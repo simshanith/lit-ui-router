@@ -47,6 +47,12 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
   - `settle(router)` with a router typed `any` resolves with `any`: type the
     router.
 
+* **ui-router-server:** `serverRouterPlugin` prerenders only a client build that
+  reached `writeBundle`. A wrapper around the plugin must forward its
+  `buildStart` and `writeBundle` hooks, or the prerender is skipped without a
+  message; `ServerRouterPlugin` gains both as required members. With
+  `build.write: false` the prerender is skipped; it failed with `ENOENT`. ([#3119](https://github.com/simshanith/lit-ui-router/issues/3119))
+
 ### Features
 
 * **ui-router-server:** accept a ui-router-runtime router in the ssr entries ([#3100](https://github.com/simshanith/lit-ui-router/issues/3100)) ([492f0dc](https://github.com/simshanith/lit-ui-router/commit/492f0dc92e14247bda44503844583c24a66d0997)), references [#2916](https://github.com/simshanith/lit-ui-router/issues/2916) [#2636](https://github.com/simshanith/lit-ui-router/issues/2636)
