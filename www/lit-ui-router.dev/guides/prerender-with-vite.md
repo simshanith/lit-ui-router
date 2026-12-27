@@ -134,11 +134,11 @@ import type { PrerenderScriptOptions } from 'lit-ui-router-ssr/vite';
 export const documentWith =
   (shellHtml: string, footer: string): PrerenderScriptOptions['document'] =>
   (body) => {
-    const [head, middle, end] = shellHtml.split(/<!--(?:app|footer)-->/);
+    const [start, middle, end] = shellHtml.split(/<!--(?:app|footer)-->/);
 
     if (end === undefined) throw new Error('index.html lacks a marker');
 
-    return html`${raw(head)}${raw(body)}${raw(middle)}
+    return html`${raw(start)}${raw(body)}${raw(middle)}
       <footer>${footer}</footer>
       ${raw(end)}`;
   };
@@ -150,11 +150,10 @@ In a script that calls `definePrerender((site) => …)`, the option is
 already, as they are.
 
 A result with unresolved content, such as one that holds a `Suspense` or a
-`hono/css` style, fails the build with an error that names the page. Wrapped in
-`raw(…)` or a JSX element, it gets past that check: the page is written with the
-fallback, or an empty `<style>`, and no error.
-[A page from a string](/packages/lit-ui-router-ssr#a-page-from-a-string) shows how to
-resolve the content first.
+`hono/css` style, fails the build with an error that names the page, unless it is
+wrapped in `raw(…)` or, once awaited, in a JSX element. Either hides it, so the page
+gets the fallback, or an empty `<style>`, with no error.
+[Resolve it first](/packages/lit-ui-router-ssr#a-page-from-a-string).
 
 The shim must finish installing before anything defines an element, which
 is why the plugin preloads it rather than the script importing it:
