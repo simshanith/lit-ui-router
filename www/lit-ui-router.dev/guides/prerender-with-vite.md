@@ -230,6 +230,8 @@ The head of `dist/404.html` has a title and no canonical link:
   `--base=/solar/`, `/about` is served at `/solar/about`. It keeps the
   trailing slash `paths` lists it with, so list `/about/` if your host serves the
   page there.
+- **Pass `baseHref` too if you build under a base.** The script above builds at
+  `/` only; see [Serving under a base path](#serving-under-a-base-path).
 - **Leave the canonical link out of `404.html`.** The hook runs for that page too,
   and its `path` is a probe path no route claims. `404.html` is the default file
   name; a script that sets `notFound.file` compares against its own.
@@ -313,7 +315,7 @@ signature in front.
 A site can render its document with Lit instead of filling `index.html`. That is a
 `document` hook, so it writes the head itself:
 
-|                      | `index.html` and `head`  | A Lit document and `document`                  |
+| Approach             | `index.html` and `head`  | A Lit document and `document`                  |
 | -------------------- | ------------------------ | ---------------------------------------------- |
 | The title comes from | the `head` hook          | the document's template                        |
 | You write            | two markers and one hook | the whole document, Vite's asset tags included |
@@ -352,7 +354,8 @@ export const documentHtml = (
 
 The prerender script passes it as `document`, with Vite's tags taken from the built
 `index.html`, the only place their hashed names appear. The pattern fits Vite's
-default `assets/` directory:
+default `assets/` directory. If you change `build.assetsDir`, change it too; the
+error stops a build whose pages would have no client script:
 
 ```ts
 document: (body) => {
@@ -360,15 +363,18 @@ document: (body) => {
     /<(?:script|link)\b[^>]*\/assets\/[^>]*>(?:<\/script>)?/g,
   );
 
-  return documentHtml(titleOf(router), assets?.join('') ?? '', body);
+  if (!assets) throw new Error('No tag in index.html loads from /assets/');
+
+  return documentHtml(titleOf(router), assets.join(''), body);
 },
 ```
 
 Put the body in after Lit has rendered, as `documentHtml` does. Passed through
 `unsafeHTML`, its elements are rendered a second time, and `<ui-view>` gains a
-shadow root. Don't return a whole document from `template` or `renderShell`
-either: both return a page's body, and the hydration signature lands ahead of the
-`<!doctype html>`.
+shadow root. Don't return a whole Lit document from `template` or `renderShell`
+either: the hydration signature lands ahead of its `<!doctype html>`. `prerender`
+adds none to [a string](/packages/lit-ui-router-ssr#a-page-from-a-string), so a whole
+page can be one, with a `document` that returns it unchanged.
 
 ## What `vite build` writes as an SSG
 
