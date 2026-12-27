@@ -29,7 +29,7 @@ imports the pre-1.0 renderer or re-derives the incantation.
   `<script type="application/json" data-lit-ui-router-ssr>`, naming this package's version, the
   state the router stood on, that state's url parameter values, the fully qualified name of each
   `<ui-view>` it drew a routed component into, and the resolved values `dehydrate` or the
-  `payload` hook draws. A page `renderShell` returns as a string is written as-is, without one.
+  `payload` hook draws. A page from a string carries none.
 - **The lit render inside the emit loop.** The loop itself — verdict to file name, redirect to
   rules line, the `_redirects` file, delegating states skipped, tally, warnings for paths that
   matched nothing — is
@@ -46,10 +46,19 @@ imports the pre-1.0 renderer or re-derives the incantation.
 
 Path enumeration, the html document, and `<title>` stay with the caller — `paths`, `document()`,
 and `template` or an async `renderShell()` are the seams for them. `template` takes the router and
-returns the page's template; `prerender` settles the router on each path within its mount with
-`settle()` before calling it. That includes the 404 document's probe path, so a mount that projects an `otherwise`
+returns the page's template, or [its body as a string](#a-page-from-a-string); `prerender` settles
+the router on each path within its mount with `settle()` before calling it. That includes the 404 document's probe path, so a mount that projects an `otherwise`
 needs the router to declare an `otherwise` rule of its own. A `renderShell()` hook, for a page that needs the verdict or more than a settle, calls
 `settle()` itself. Pass one or the other; passing both throws.
+
+### A page from a string
+
+A string from `template` or `renderShell()` is a page body, not a whole page. `prerender` hands it
+to `document()` as it does a rendered template, but neither renders nor escapes it, so escape any
+text you put in it. Under `definePrerender`'s default `document` it lands in the built `index.html`
+at the `<!--app-->` marker. It carries no hydration signature and no resolve payload, so a client
+that boots on the page empties the container and renders it cold. To write a string that is a whole
+page, pass a `document()` that returns its body unchanged for that path.
 
 ## Installation
 
@@ -771,7 +780,7 @@ const { outcome } = await bootstrap(router, root, page(router));
   returns `false`.
 - **The signature decides first.** `hydrateRoot()` reads the container's hydration signature before
   it touches the document, and returns `false` over an emptied container when there is none — a
-  cold client render, a dev server, a page from an earlier `prerender()`, a string `renderShell` —
+  cold client render, a dev server, a page from an earlier `prerender()`, a string page —
   or when it names another release line: below 1.0 a document adopts only on the client's own minor,
   from 1.0 its own major. The development build warns on that skew, naming both versions, and on a
   block no `lit-part` marker follows, which is what a comment-stripping minifier leaves. The emptied

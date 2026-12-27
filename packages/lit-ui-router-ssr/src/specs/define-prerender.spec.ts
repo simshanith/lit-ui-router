@@ -59,6 +59,15 @@ describe("definePrerender's default document", () => {
     ).not.toBeNull();
   });
 
+  it('puts a string `template` returns at the marker, with no signature', async () => {
+    const page = await build(SHELL, {
+      renderShell: undefined,
+      template: (router) => `<p>${router.globals.current.name}</p>`,
+    });
+
+    expect(page).toBe(SHELL.replace('<!--app-->', '<p>home</p>'));
+  });
+
   it('fills the first marker only', async () => {
     const page = await build(
       SHELL.replace('</body>', '<template><!--app--></template></body>'),
