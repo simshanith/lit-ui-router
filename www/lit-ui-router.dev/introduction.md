@@ -135,8 +135,8 @@ The runtime is directly inspired by core and tested against it. The
 [its test suite](https://github.com/simshanith/lit-ui-router/tree/main/packages/ui-router-runtime/test)
 run the same scenarios on `@uirouter/core` and on the runtime and compare the
 results: scenarios ported from core's own specs, which run on the runtime's
-compat entry, and seeded fuzzing of transitions and URLs. Where the runtime differs from core on purpose, its
-package page says so: [what throws today](./packages/ui-router-runtime),
+compat entry, and seeded fuzzing of transitions and URLs. Where the runtime differs from core, its package
+page says so: [what throws today](./packages/ui-router-runtime),
 [how its locations differ](./packages/ui-router-runtime#location-services-and-core),
 and
 [the core members it leaves out](./packages/ui-router-runtime#core-members-on-compat),
