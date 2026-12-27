@@ -125,6 +125,7 @@
     "@vitest/browser-playwright": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "happy-dom": "catalog:",
+    "hono": "catalog:",
     "lit": "catalog:",
     "lit-ui-router": "catalog:workspace",
     "lit-ui-router-floor": "catalog:peerFloorSsr",

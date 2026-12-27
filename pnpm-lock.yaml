@@ -1889,6 +1889,9 @@ importers:
       happy-dom:
         specifier: 'catalog:'
         version: 21.0.4
+      hono:
+        specifier: 'catalog:'
+        version: 5.0.4
       lit:
         specifier: 'catalog:'
         version: 3.3.3

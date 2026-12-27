@@ -129,6 +129,23 @@ describe('lit-ui-router-ssr/vite serverRouterPlugin', () => {
     expect(outline(await routedView(outDir, 'index.html'))).toEqual([]);
   });
 
+  it('writes the text of a String object `template` returns at each shell marker', async () => {
+    const outDir = await buildSite('./prerender-hono.ts');
+
+    for (const [file, state] of [
+      ['index.html', 'home'],
+      ['about/index.html', 'about'],
+      ['404.html', 'notFound'],
+    ] as const) {
+      const shell = element(parseMarkup(await page(outDir, file)), 'div', {
+        id: 'app',
+      });
+
+      expect(outline(shell)).toEqual(['<p>']);
+      expect(outline(element(shell, 'p'))).toEqual([`${state}: a & <b>`]);
+    }
+  });
+
   it('prerenders a Lit component that imports a virtual:* module from another Vite plugin', async () => {
     const virtualId = 'virtual:highlighted-code';
     const resolvedId = `\0${virtualId}`;
