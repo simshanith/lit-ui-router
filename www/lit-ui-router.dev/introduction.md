@@ -94,6 +94,8 @@ instead. It runs the same elements, directives, and controllers on
 [`ui-router-runtime`](./packages/ui-router-runtime), a modular re-imagining of
 core with a core-compatible API.
 
+Extracted from our server-side route matcher `ui-router-server` for apps that don't use every subsystem, `ui-router-runtime` proved out first on our apps, including the Altitude Atlas, as our runtime integrations do. Recent releases have narrowed what it doesn't support yet, and we track the remaining gaps in [#2636](https://github.com/simshanith/lit-ui-router/issues/2636).
+
 A runtime router starts headless: `UIRouterLit` from this entry installs only
 the views plugin. A browser app adds a location plugin and `urlRulesPlugin`, plus
 `resolvesPlugin` and `lazyLoadPlugin` when its states use them, so the bundle
