@@ -22,6 +22,7 @@ It is a 0.x package, so a minor release can break. A differential suite checks e
 | `ui-router-runtime/url-rules`                     | `urlRulesPlugin`                                                                                                                                                                                                                                                           |
 | `ui-router-runtime/custom-url-matchers`           | `customUrlMatchersPlugin`, which lets a state's url be a matcher that is not the runtime's `UrlMatcher`                                                                                                                                                                    |
 | `ui-router-runtime/on-invalid`                    | `onInvalidPlugin`, which installs `stateService.onInvalid()`                                                                                                                                                                                                               |
+| `ui-router-runtime/go-after-abort`                | `goAfterAbortPlugin`, which lets a navigation start while an aborted one to the same target is still running a hook                                                                                                                                                        |
 | `ui-router-runtime/installed`                     | `RouterWith`, `withPlugins`, `requireUrlService` and `requireUrlRules`: types and helpers for a router whose plugins are known                                                                                                                                             |
 | `ui-router-runtime/lazy-load`                     | `lazyLoadPlugin`, which installs future states (`name.**`), states' `lazyLoad` and `stateService.lazyLoad()`                                                                                                                                                               |
 | `ui-router-runtime/resolves`                      | `resolvesPlugin`, `Resolvable`, `ResolveContext`, `services` and the resolve policy types                                                                                                                                                                                  |
@@ -49,6 +50,18 @@ await router.stateService.go('home');
 Install `urlRulesPlugin` with a location, in either order, whenever state urls matter. A location plugin alone holds a url but compiles no state urls: `href()` returns `null`, a transition leaves the url as it is, and the matcher settings on `urlService.config` throw `No url rules plugin is installed`. Params declared only in a state's url pattern, such as `id` and `q` in `/user/:id?q`, aren't state params then: `go()` drops their values and `is()` ignores them. The compat entry's location plugins install `urlRulesPlugin` too.
 
 `memoryLocationPlugin` keeps the url in memory, for a headless router, a test or a server render. It takes `html5Mode`, for path hrefs (`/home`) in place of core's fragments (`#/home`), and `baseHref`, the prefix the app is mounted under: with `{ html5Mode: true, baseHref: '/docs/' }`, `href('home')` is `/docs/home`. A fragment href carries the base only when it's absolute, as in core. The location's own url stays relative to the base, so set and read it as `/home`.
+
+`router.plugin()` checks options against the plugin's own options type. It can't read that type from a plugin passed straight from `.bind()` or a generic helper, so valid options fail there, with an error such as `Type 'true' is not assignable to type 'never'`. Assign the plugin to a `const` first:
+
+```ts check
+import { UIRouter } from 'ui-router-runtime';
+import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
+
+const router = new UIRouter();
+const locationPlugin = memoryLocationPlugin.bind(null);
+
+router.plugin(locationPlugin, { html5Mode: true });
+```
 
 ## Installed services
 
@@ -194,6 +207,31 @@ router.stateService.onInvalid(() => router.stateService.target('home'));
 ```
 
 `ui-router-runtime/compat` installs it on every router.
+
+## Going again after an abort
+
+`transition.abort()` takes effect at the next hook boundary, so an aborted transition stays in flight while the hook it is running settles. Until then a `go()` to the same state and params is ignored, as on core: it resolves with the current state, and its own transition rejects IGNORED. `goAfterAbortPlugin` lets it start a new transition at once instead:
+
+```ts check
+import { UIRouter } from 'ui-router-runtime';
+import { goAfterAbortPlugin } from 'ui-router-runtime/go-after-abort';
+
+const router = new UIRouter();
+router.plugin(goAfterAbortPlugin);
+router.stateRegistry.register({ name: 'report' });
+
+router.stateService.go('report').transition?.abort();
+await router.stateService.go('report');
+```
+
+Without the plugin, `go('report', {}, { reload: true })` starts at once too, but it exits and enters every state again, not only those the navigation changes. The plugin differs from core in that one check, and no entry installs it for you, `ui-router-runtime/compat` included. Either way the new transition's hooks overlap the aborted one's:
+
+- `onExit` hooks the aborted transition already ran run again, so they can run twice for one state, and so can `onRetain` hooks. Resolves are fetched again.
+- What an abandoned `onEnter` did stays done, and no `onExit` runs for it.
+- The aborted transition rejects ABORTED once its hook settles, whatever the hook returns. If the hook throws, the transition rejects with that error, which `defaultErrorHandler()` gets as usual.
+- If the new transition is still in an async `onBefore` when a navigation the url started settles ABORTED, the url goes back first and is written again when the new transition succeeds.
+
+A `go()` with `supercede: false` is still ignored while the aborted transition is in flight.
 
 ## Lazy loading
 

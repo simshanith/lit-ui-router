@@ -100,6 +100,11 @@ bindStates(only('welcome'), {
   welcome: { url: '/hello' },
 });
 
+bindStates(only('home'), {
+  // @ts-expect-error a requiresAuth flag belongs in the table, where the server reads it
+  home: { data: { title: 'Home', requiresAuth: true } },
+});
+
 // -- redirects: a function only, and never over the table's own ---------------
 
 bindStates(only('messagePermalink'), {

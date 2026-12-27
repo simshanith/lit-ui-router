@@ -2,6 +2,50 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router/).
 
+## 1.29.0 (2026-12-27)
+
+<!-- notes-through: 357b7499f18d034e2df88ce9e4fbd4f1dd74009d -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router:** the ui-router-runtime peer narrows from ^0.7.0 to ^0.8.0.
+
+### Bug Fixes
+
+* **lit-ui-router:** serve the state TransitionController hydrates with ([#3129](https://github.com/simshanith/lit-ui-router/issues/3129)) ([e6aacc9](https://github.com/simshanith/lit-ui-router/commit/e6aacc9c866a29892a41d3dc5e9137042a156dfe)), closes [#3123](https://github.com/simshanith/lit-ui-router/issues/3123), references [#2545](https://github.com/simshanith/lit-ui-router/issues/2545)
+
+### Build System
+
+* **lit-ui-router:** narrow the ui-router-runtime peer to ^0.8.0 ([#3133](https://github.com/simshanith/lit-ui-router/issues/3133)) ([ff3ec52](https://github.com/simshanith/lit-ui-router/commit/ff3ec521730658fe9538dd55993a48dcd2139842))
+
+### Documentation
+
+* **lit-ui-router:** correct where the tag types and a server router come from ([#3136](https://github.com/simshanith/lit-ui-router/issues/3136)) ([357b749](https://github.com/simshanith/lit-ui-router/commit/357b7499f18d034e2df88ce9e4fbd4f1dd74009d)), references [#3114](https://github.com/simshanith/lit-ui-router/issues/3114) [#3129](https://github.com/simshanith/lit-ui-router/issues/3129)
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.29.0/) · [Diff from 1.28.0](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.28.0...1.29.0/)
+
+## 1.28.0 (2026-12-27)
+
+<!-- notes-through: b980238f3147fdebecef6c7a8df75913b76954a1 -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router:** experimental runtime entry: a program that loads `lit-ui-router/runtime/tag-map` and holds a `@uirouter/core` router in `<ui-view>` or `<ui-router>` now gets type errors TS2739 and TS2416, on the root and `pure` entries too, because both elements type `uiRouter` as `ContextRouter` from `lit-ui-router/context`. Run-time behaviour is unchanged. Fix: stop loading the tag map in that program, or, if the router is the runtime's, type it as `ContextRouter`. ([#3110](https://github.com/simshanith/lit-ui-router/issues/3110))
+
+### Features
+
+* **lit-ui-router:** add lit-ui-router/view, \<ui-view> and its renderers without a router ([#3110](https://github.com/simshanith/lit-ui-router/issues/3110)) ([0af5806](https://github.com/simshanith/lit-ui-router/commit/0af580635f9f52f6765c7c163e8426f5c212a938)), references [#2907](https://github.com/simshanith/lit-ui-router/issues/2907) [#2636](https://github.com/simshanith/lit-ui-router/issues/2636) [#3107](https://github.com/simshanith/lit-ui-router/issues/3107)
+
+### Bug Fixes
+
+* **lit-ui-router:** answer context subscribers that asked before \<ui-router> had a router ([#3116](https://github.com/simshanith/lit-ui-router/issues/3116)) ([08ba981](https://github.com/simshanith/lit-ui-router/commit/08ba981b31589939d50a2472b8c75fbcc08911c8))
+
+### Documentation
+
+* **lit-ui-router:** say one router per TypeScript program ([#3115](https://github.com/simshanith/lit-ui-router/issues/3115)) ([b980238](https://github.com/simshanith/lit-ui-router/commit/b980238f3147fdebecef6c7a8df75913b76954a1))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.28.0/) · [Diff from 1.27.0](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.27.0...1.28.0/)
+
 ## 1.27.0 (2026-12-24)
 
 <!-- notes-through: da112fcdcf0f94c71e9470c109d558a09b960022 -->

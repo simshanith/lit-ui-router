@@ -1,10 +1,10 @@
 {
   "ref": "origin/main",
-  "sha": "a0c1418d",
-  "commitDate": "2026-12-24T15:44:30-08:00",
-  "generatedAtTime": "2026-12-25T01:00:32.428Z",
+  "sha": "5fe33ad0",
+  "commitDate": "2026-12-27T00:43:02-08:00",
+  "generatedAtTime": "2026-12-27T20:20:42.396Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/census-bundle.mjs",
-  "used": "git archive origin/main @ a0c1418d + pnpm install --frozen-lockfile --silent (mise-provisioned pnpm) + turbo run build + vite build (JS API)",
+  "used": "git archive origin/main @ 5fe33ad0 + pnpm install --frozen-lockfile --silent (mise-provisioned pnpm) + turbo run build + vite build (JS API)",
   "wasAssociatedWith": [
     "pnpm (mise-provisioned)",
     "turbo",
@@ -14,28 +14,28 @@
   "method": "generateBundle: module renderedLength scaled by its chunk gz/rendered ratio",
   "totals": {
     "chunks": 37,
-    "kept": 1244241,
-    "emitted": 714308,
-    "gz": 238877
+    "kept": 1248467,
+    "emitted": 716230,
+    "gz": 239626
   },
   "otherIds": [],
   "rows": [
-    {"group":"ui-router-devtools","rendered":326282,"estGz":72160,"modules":45},
+    {"group":"ui-router-devtools","rendered":326282,"estGz":72161,"modules":45},
     {"group":"@uirouter/core","rendered":178576,"estGz":26585,"modules":64},
-    {"group":"ui-router-otel","rendered":144665,"estGz":23513,"modules":99},
+    {"group":"ui-router-otel","rendered":144665,"estGz":23516,"modules":99},
     {"group":"@uirouter/visualizer","rendered":119600,"estGz":24662,"modules":1},
     {"group":"dompurify","rendered":70150,"estGz":13138,"modules":1},
-    {"group":"sample-app-shared","rendered":69685,"estGz":14603,"modules":47},
-    {"group":"lodash-es","rendered":64812,"estGz":7616,"modules":135},
-    {"group":"lit-ui-router","rendered":60186,"estGz":10944,"modules":26},
+    {"group":"sample-app-shared","rendered":69611,"estGz":14565,"modules":47},
+    {"group":"lodash-es","rendered":64812,"estGz":7619,"modules":135},
+    {"group":"lit-ui-router","rendered":62371,"estGz":11316,"modules":26},
     {"group":"marked","rendered":59529,"estGz":11149,"modules":1},
-    {"group":"ui-router-server","rendered":38467,"estGz":9062,"modules":6},
-    {"group":"lit","rendered":34529,"estGz":9674,"modules":20},
-    {"group":"router plugins","rendered":29985,"estGz":6072,"modules":8},
+    {"group":"ui-router-server","rendered":39760,"estGz":9358,"modules":6},
+    {"group":"lit","rendered":34529,"estGz":9664,"modules":20},
+    {"group":"router plugins","rendered":29985,"estGz":6064,"modules":8},
     {"group":"@api-viewer","rendered":25062,"estGz":4694,"modules":12},
-    {"group":"app own src","rendered":11465,"estGz":2482,"modules":8},
-    {"group":"runtime helpers","rendered":5992,"estGz":1358,"modules":4},
-    {"group":"lit-dialog","rendered":2816,"estGz":607,"modules":1},
-    {"group":"sample-app-routes","rendered":2440,"estGz":560,"modules":5}
+    {"group":"app own src","rendered":11906,"estGz":2536,"modules":9},
+    {"group":"runtime helpers","rendered":5992,"estGz":1353,"modules":4},
+    {"group":"sample-app-routes","rendered":2821,"estGz":639,"modules":6},
+    {"group":"lit-dialog","rendered":2816,"estGz":607,"modules":1}
   ]
 }

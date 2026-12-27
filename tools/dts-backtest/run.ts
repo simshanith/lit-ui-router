@@ -181,12 +181,57 @@ const TAG_MAP_PROGRAMS = [
   'conflict',
   'root-first',
   'runtime-first',
-  'ssr',
   'registered',
 ].flatMap((dir) => [
   `tag-map/${dir}/tsconfig.fixture.json`,
   `tag-map/${dir}/tsconfig.fixture.nodenext.json`,
 ]);
+
+// No lit-ui-router-ssr entry declares tag types, so each consumer that loads it gets them, or
+// not, from its own router. The runtime ones with a tag map also run with skipLibCheck on.
+const SSR_TAG_MAP_DIRS = ['lit-ui-router', 'lit-ui-router-ssr'].map(distDir);
+
+const SSR_RUNTIME_DIRS = [...SSR_TAG_MAP_DIRS, distDir('ui-router-runtime')];
+
+const SSR_CORE_PROGRAMS = [
+  'ssr-core-root',
+  'ssr-core-pure',
+  'ssr-core-pure-typed',
+  'ssr-narrowed',
+].flatMap((dir) => [
+  `tag-map/${dir}/tsconfig.fixture.json`,
+  `tag-map/${dir}/tsconfig.fixture.nodenext.json`,
+]);
+
+const SSR_RUNTIME_PROGRAMS = [
+  ...['ssr-tag-map-first', 'ssr-register-first'].flatMap((dir) => [
+    `tag-map/${dir}/tsconfig.fixture.json`,
+    `tag-map/${dir}/tsconfig.fixture.nodenext.json`,
+    `tag-map/${dir}/tsconfig.fixture.skiplib.json`,
+    `tag-map/${dir}/tsconfig.fixture.skiplib.nodenext.json`,
+  ]),
+  ...['ssr-no-tag-map', 'ssr', 'ssr-mixed'].flatMap((dir) => [
+    `tag-map/${dir}/tsconfig.fixture.json`,
+    `tag-map/${dir}/tsconfig.fixture.nodenext.json`,
+  ]),
+];
+
+// Loads no package: it proves every leg collects declaration-emit errors.
+const EMIT_PROGRAMS = [
+  'emit/tsconfig.fixture.json',
+  'emit/tsconfig.fixture.nodenext.json',
+];
+
+// lit-ui-router/view types UiView's router by what the program loads, so each
+// router's consumer is a program of its own, and so is one that mixes the two.
+const VIEW_PROGRAMS: [config: string, dirs: string[]][] = [
+  ['view/root/tsconfig.fixture.json', [distDir('lit-ui-router')]],
+  ['view/root/tsconfig.fixture.nodenext.json', [distDir('lit-ui-router')]],
+  ['view/runtime/tsconfig.fixture.json', TAG_MAP_DIRS],
+  ['view/runtime/tsconfig.fixture.nodenext.json', TAG_MAP_DIRS],
+  ['view/mixed/tsconfig.fixture.json', TAG_MAP_DIRS],
+  ['view/mixed/tsconfig.fixture.nodenext.json', TAG_MAP_DIRS],
+];
 
 // The routed consumers register states whose components read the registry.
 const ROUTED_DIRS = ['lit-ui-router', 'ui-router-registry'].map(distDir);
@@ -220,17 +265,30 @@ const CONFIGS = new Map([
     config,
     TAG_MAP_DIRS,
   ]),
+  ...SSR_CORE_PROGRAMS.map((config): [string, string[]] => [
+    config,
+    SSR_TAG_MAP_DIRS,
+  ]),
+  ...SSR_RUNTIME_PROGRAMS.map((config): [string, string[]] => [
+    config,
+    SSR_RUNTIME_DIRS,
+  ]),
+  ...EMIT_PROGRAMS.map((config): [string, string[]] => [config, []]),
+  ...VIEW_PROGRAMS,
 ]);
 
 // Programs that must fail, by the codes they must report and where: the legacy
 // routed consumer's own fixture proves LitStateDeclaration still infers render(),
 // loading both tag maps makes lit-ui-router's built .d.ts redeclare each tag, and
 // under skipLibCheck the root-first consumer's RuntimeTagMapCheck fails in its own file.
+// The emit program's type checks clean, so its code comes from declaration emit alone.
 const LEGACY_CODES = { codes: [2502, 7022, 7023] };
 
 const TAG_MAP_CONFLICT_CODES = { codes: [2717], in: distDir('lit-ui-router') };
 
 const TAG_MAP_ROOT_FIRST_CODES = { codes: [1360] };
+
+const EMIT_CODES = { codes: [4023] };
 
 const EXPECTED_CODES = new Map<string, { codes: number[]; in?: string }>([
   ['routed/legacy/tsconfig.fixture.json', LEGACY_CODES],
@@ -242,6 +300,7 @@ const EXPECTED_CODES = new Map<string, { codes: number[]; in?: string }>([
     'tag-map/root-first/tsconfig.fixture.nodenext.json',
     TAG_MAP_ROOT_FIRST_CODES,
   ],
+  ...EMIT_PROGRAMS.map((config) => [config, EMIT_CODES] as const),
 ]);
 
 // undefined for a program that must check clean
@@ -399,6 +458,8 @@ async function checkNative(
       ...program.getGlobalDiagnostics(),
       ...program.getSyntacticDiagnostics(),
       ...program.getSemanticDiagnostics(),
+      // reported only with `declaration` on, as getPreEmitDiagnostics does for the classic legs
+      ...program.getDeclarationDiagnostics(),
     ];
 
     for (const diagnostic of diagnostics) {

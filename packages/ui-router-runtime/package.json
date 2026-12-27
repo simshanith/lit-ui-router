@@ -1,6 +1,6 @@
 {
   "name": "ui-router-runtime",
-  "version": "0.7.0",
+  "version": "0.8.0",
   "description": "A modular, dependency-free UI-Router runtime with @uirouter/core's object model: a headless router, with location and url rules as opt-in plugins",
   "homepage": "https://lit-ui-router.dev/packages/ui-router-runtime",
   "bugs": {
@@ -50,6 +50,14 @@
       "deno": "./dist/custom-url-matchers.js",
       "node": "./dist/development/custom-url-matchers.js",
       "default": "./dist/custom-url-matchers.js"
+    },
+    "./go-after-abort": {
+      "types": "./dist/go-after-abort.d.ts",
+      "development": "./dist/development/go-after-abort.js",
+      "production": "./dist/go-after-abort.js",
+      "deno": "./dist/go-after-abort.js",
+      "node": "./dist/development/go-after-abort.js",
+      "default": "./dist/go-after-abort.js"
     },
     "./installed": {
       "types": "./dist/installed.d.ts",
@@ -241,6 +249,11 @@
       ]
     },
     "./custom-url-matchers": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./go-after-abort": {
       "free": [
         "@uirouter/core"
       ]

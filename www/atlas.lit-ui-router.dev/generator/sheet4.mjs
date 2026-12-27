@@ -176,7 +176,7 @@ const nameCls = (status) => (status === 'dormant' ? 'lbls' : status === 'this' ?
 
 // ---- column layout -------------------------------------------------------------
 // the adapters stand west of the bay: the flagship's halo ends AIR short of the tail of the bay's first arrow
-const COL_X0 = 296, BAY_X = 995, PEER_TAIL = 8, HALO = 8, AIR = 10, MIN_GAP = 72;
+const COL_X0 = 293, BAY_X = 995, PEER_TAIL = 8, HALO = 8, AIR = 10, MIN_GAP = 72;
 const COL_GAP = (BAY_X - PEER_TAIL - AIR - HALO - COL_X0 - ADAPTERS.reduce((a, m) => a + W(m[4]), 0)) / (ADAPTERS.length - 1);
 if (COL_GAP < MIN_GAP) throw new Error(`sheet 4: the adapters stand ${COL_GAP.toFixed(1)} px apart between x ${COL_X0} and the bay at ${BAY_X} — relay the spine`);
 let cursor = COL_X0;
@@ -271,7 +271,7 @@ ${txt(BAY_CX + 18, 288 + DY, `all ${word(COMPANIONS.length)}`, 'lblf')}`;
 // ---- the devtools lot (this repo's instrument, below the spine east of the upstream instruments) ----
 const LOT_X = 1060, LOT_R = BAY_R, LOT_T = 322, LOT_B = 486;
 // the free-part lot: [x, top, right, bottom]
-const FREE_LOT = [465, 470, 962, 622];
+const FREE_LOT = [465, 470, 962, 626];
 {
   const upstreamR = Math.max(...INSTRUMENTS.map((m, i) => CENTERS[i] + Math.max(W(m[4]), 7 * `${m[0]} ${m[1]}`.length) / 2));
   if (LOT_X < BAY_X || LOT_T <= Math.max(RAIL_B, BAY_B)) throw new Error(`sheet 4: the devtools lot at x ${LOT_X}, y ${LOT_T} reaches into the adapters' span west of x ${BAY_X} or the bay above y ${BAY_B}`);
@@ -389,7 +389,7 @@ ${txt(1515, 546, `upstream adapters and instruments — files and sloc: no plate
 </svg>`;
 
 export const sheet4 = {
-  num: 4, id: 'family', rev: 'P',
+  num: 4, id: 'family', rev: 'Q',
   title: 'THE FAMILY SPINE',
   sub: `ALTITUDE 4 — 1 core, 4 living adapters, 4 dormant instruments, ${COMPANIONS.length} companions, 1 instrument lot, and 1 free-part lot · massed by authored source, gated on @uirouter/core range · versions ${REGISTRY} · mass ${COUNTED}`,
   scale: 'UI-ROUTER ECOSYSTEM',

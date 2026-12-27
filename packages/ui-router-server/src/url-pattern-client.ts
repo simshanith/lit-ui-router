@@ -22,6 +22,7 @@ import {
   isRewrittenPath,
   parsedUrlPattern,
   requireUrlPattern,
+  typedGroupReader,
 } from './url-pattern.ts';
 import type { ParsedUrlPattern, UrlPatternToken } from './url-pattern.ts';
 
@@ -49,6 +50,8 @@ export interface UrlPatternParam {
     readonly name: string;
     /** Whether a url holds the type's values unencoded. */
     readonly raw?: boolean;
+    /** The pattern a group's url text, still percent-encoded, must match in full; its flags are not applied. */
+    readonly pattern: RegExp;
     /** The value as a url holds it. Optional as `ui-router-runtime` declares a type; a registered type always has it. */
     encode?(value: any): string | string[] | null | undefined;
     /** The value a url's text stands for. */
@@ -242,6 +245,7 @@ export class UrlPatternMatcher {
   /** The pathname and tokens from the root down, this state's included. */
   readonly chain: Chain;
   readonly #engine: URLPattern;
+  readonly #read: (groups: Groups) => Groups | null;
   readonly #own: readonly Param[];
   readonly #parent: UrlPatternMatcher | null;
   readonly #decodeParams: boolean;
@@ -254,6 +258,7 @@ export class UrlPatternMatcher {
       readonly strict: boolean;
       readonly caseInsensitive: boolean;
       readonly decodeParams: boolean;
+      readonly isBuiltInBool: (type: Param['type']) => boolean;
     },
   ) {
     this.chain = chain;
@@ -264,6 +269,13 @@ export class UrlPatternMatcher {
     this.#engine = new URLPattern(
       { pathname: config.strict ? chain.pathname : `${chain.pathname}{/}?` },
       { ignoreCase: config.caseInsensitive },
+    );
+
+    this.#read = typedGroupReader(
+      chain.tokens,
+      (name) => this.parameter(name)!.type,
+      config.isBuiltInBool,
+      config.caseInsensitive,
     );
 
     const query = this.parameters()
@@ -325,9 +337,11 @@ export class UrlPatternMatcher {
    * decoded: it matches in the engine's encoding and its groups decode back.
    */
   exec(path: string, search: RawParams = {}, hash?: string): RawParams | null {
-    const groups = this.#decodeParams
+    const captured = this.#decodeParams
       ? this.#encodedGroups(path)
       : this.#decodedGroups(path);
+
+    const groups = captured && this.#read(captured);
 
     if (groups === null) return null;
     const values: RawParams = {};
@@ -513,6 +527,36 @@ const ownParams = (
   return [...path, ...search];
 };
 
+// Tells a router's built-in `bool` from one the app registered or declares inline.
+const builtInBoolOf = (
+  config: NonNullable<UrlPatternRouter['urlService']>['config'],
+): ((type: Param['type']) => boolean) => {
+  // Core marks the registry internal: its prototype holds the built-in types, and the registry the app's own.
+  // SAFETY: only core's url config has paramTypes.
+  const { paramTypes } = config as typeof config & {
+    readonly paramTypes?: { readonly types: object };
+  };
+
+  if (paramTypes) {
+    // SAFETY: core creates the registry from a map of its built-in types.
+    const { bool } = Object.getPrototypeOf(paramTypes.types) as {
+      readonly bool?: Param['type'];
+    };
+
+    return (type) => type === bool;
+  }
+
+  // SAFETY: the runtime's url config looks a type up by name; UrlPatternRouter doesn't ask for it.
+  const bool = (
+    config as typeof config & {
+      type?(name: string): Param['type'] | undefined;
+    }
+  ).type?.('bool');
+
+  // The runtime's built-in types are frozen, and one registered on it is an unfrozen copy.
+  return (type) => type === bool && Object.isFrozen(type);
+};
+
 const buildMatcher = (
   router: UrlPatternRouter,
   state: PatternState,
@@ -555,9 +599,10 @@ const buildMatcher = (
       caseInsensitive: config.caseInsensitive(),
       // Core marks it internal; its own matcher factory reads the same field.
       decodeParams: config._decodeParams !== false,
+      isBuiltInBool: builtInBoolOf(config),
     });
   } catch (error) {
-    // SAFETY: requireUrlPattern and the URLPattern constructor throw only Errors.
+    // SAFETY: requireUrlPattern and the URLPattern and RegExp constructors throw only Errors.
     throw new Error(`State '${state.name}': ${(error as Error).message}`, {
       cause: error,
     });

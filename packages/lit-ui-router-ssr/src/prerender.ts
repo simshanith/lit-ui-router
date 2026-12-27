@@ -1,10 +1,8 @@
 // provideRouter() on a render root for the run, render.ts's lit render inside ui-router-server's prerender loop.
 import type { RenderInfo } from '@lit-labs/ssr';
 import type { TemplateResult } from 'lit';
-import type { Transition } from '@uirouter/core';
-import type { UIRouterLit } from 'lit-ui-router';
 import { provideRouter } from 'lit-ui-router/context';
-import { isString, trace } from '@uirouter/core';
+import type { ContextRouter } from 'lit-ui-router/context';
 import type { Verdict } from 'ui-router-server';
 import {
   prerender as prerenderSite,
@@ -29,6 +27,7 @@ import type {
   DehydrateOptions,
   DehydrateResult,
   ResolvePayload,
+  TransitionOf,
 } from 'ui-router-server/ssr';
 
 import {
@@ -38,7 +37,8 @@ import {
 } from './render.js';
 import type { PagePayload } from './render.js';
 import { responder } from './respond.js';
-import { traceCategoryEnabled } from './trace-categories.js';
+import { isString } from './predicates.js';
+import { tracerFor } from './trace-categories.js';
 import type { BoundResponses } from './respond.js';
 
 export type {
@@ -72,17 +72,30 @@ const trimmed = (path: string): string => path.replace(/\/+$/, '');
 
 const pathOf = (url: string): string => url.replace(/[?#].*$/, '');
 
+/** The router's url service, which plugins supply on `ui-router-runtime`. */
+const urlServiceOf = (router: {
+  readonly urlService?: ContextRouter['urlService'];
+}): ContextRouter['urlService'] => {
+  if (!router.urlService)
+    throw new Error(
+      'prerender: the router has no url service; on ui-router-runtime, install urlRulesPlugin and a location plugin',
+    );
+
+  return router.urlService;
+};
+
 // The router's hrefs are its baseHref plus its url, so after a settle they must spell the page's served path.
-const placement = (router: UIRouterLit, base: string, path: string) => {
-  const url = pathOf(router.urlService.url());
-  const linked = `${trimmed(router.urlService.config.baseHref())}${url}`;
+const placement = (router: ContextRouter, base: string, path: string) => {
+  const urlService = urlServiceOf(router);
+  const url = pathOf(urlService.url());
+  const linked = `${trimmed(urlService.config.baseHref())}${url}`;
   const served = `${trimmed(base)}${pathOf(path)}`;
 
   return { url, linked, served, at: trimmed(linked) === trimmed(served) };
 };
 
 const checkSettled = (
-  router: UIRouterLit,
+  router: ContextRouter,
   base: string,
   path: string,
 ): void => {
@@ -121,12 +134,12 @@ const servedTarget = (base: string, location: string): string => {
 
 // One line per path under core's `TRANSITION` trace or the registered `PRERENDER`, in core's `console.log` style.
 const tracePath = (
+  router: ContextRouter,
   base: string,
   { path, verdict, redirect }: PathReport,
   { state, tokens }: Landing,
 ): void => {
-  if (!trace.enabled('TRANSITION') && !traceCategoryEnabled('PRERENDER'))
-    return;
+  if (!tracerFor(router, 'TRANSITION', 'PRERENDER')) return;
   console.log(
     `prerender: '${path}' ${verdict.kind}` +
       (state === undefined ? '' : `, landed '${state}'`) +
@@ -158,7 +171,10 @@ const settledPath = ({ path, subpath }: SiteRenderContext): string =>
 
 /** A `renderShell` hook that settles `router` on the path within its mount and returns `template(router)`. */
 const settledTemplate =
-  (router: UIRouterLit, template: (router: UIRouterLit) => TemplateResult) =>
+  (
+    router: ContextRouter,
+    template: (router: ContextRouter) => TemplateResult,
+  ) =>
   async (
     verdict: ShellVerdict,
     context: SiteRenderContext,
@@ -201,7 +217,7 @@ export interface PrerenderOptions extends Omit<
    * for `context-request` and scoped with `withRouterSync` around every render,
    * so `<ui-router>` descendants and the sref attribute directives both find it.
    */
-  router: UIRouterLit;
+  router: ContextRouter;
   /**
    * The page's template, read from {@link PrerenderOptions.router | router}
    * once it stands on the path: for each shell verdict, `router` is settled
@@ -212,7 +228,7 @@ export interface PrerenderOptions extends Omit<
    * a mount that projects an `otherwise` needs the router to declare an
    * `otherwise` rule of its own, or the render rejects.
    */
-  template?: (router: UIRouterLit) => TemplateResult;
+  template?: (router: ContextRouter) => TemplateResult;
   /**
    * Renders one shell verdict, in place of
    * {@link PrerenderOptions.template | template}, for a page that needs the
@@ -326,7 +342,7 @@ export interface PrerenderOptions extends Omit<
    * ```
    */
   payload?: (
-    transition: Transition,
+    transition: TransitionOf<ContextRouter>,
     context: RenderContext,
   ) => ResolvePayload | undefined;
 }
@@ -395,6 +411,7 @@ export interface PrerenderResult extends Omit<SitePrerenderResult, 'pages'> {
  * @throws an `Error` when the 404 document needs a default probe and only a `resolver` is supplied
  * @throws an `Error` when both `dehydrate` and `payload` are supplied
  * @throws an `Error` when both `template` and `renderShell` are supplied, or neither
+ * @throws an `Error` when a render lands a router that has no url service
  * @throws an `Error` when a render settles the router where its links don't spell the page's served path: `baseHref()` plus its url, against `base` plus the path
  *
  * @example
@@ -458,7 +475,7 @@ export async function prerender(
   warnUnregistered();
 
   const draw = (
-    transition: Transition,
+    transition: TransitionOf<ContextRouter>,
     context: RenderContext,
   ): Partial<DehydrateResult> => {
     if (dehydrateOptions) return dehydrateLanded(transition, dehydrateOptions);
@@ -467,7 +484,7 @@ export async function prerender(
   };
 
   // `peekTail()` is typed `Transition` and returns `undefined` on an empty queue.
-  const lastLanded = (): Transition | undefined =>
+  const lastLanded = (): TransitionOf<ContextRouter> | undefined =>
     router.globals.successfulTransitions.peekTail();
 
   const drawLanded = (context: RenderContext): Partial<DehydrateResult> => {
@@ -479,7 +496,7 @@ export async function prerender(
 
   const redirectOf = (
     verdict: ShellVerdict,
-    landed: Transition,
+    landed: TransitionOf<ContextRouter>,
   ): RenderedRedirect | undefined => {
     const redirect = redirectedTo(router, landed);
 
@@ -558,7 +575,7 @@ export async function prerender(
     };
 
     const onPath = (report: PathReport): void => {
-      tracePath(base, report, landing);
+      tracePath(router, base, report, landing);
       landing = {};
       site.onPath?.(report);
     };

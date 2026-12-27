@@ -32,7 +32,7 @@ const CP = 14;
 // by file — height is gzip level 9, the honest wire measure, since the CDN
 // serves compressed.  Districts come from the probe's pattern table plus a
 // reachability walk, and a chunk shipped once but loaded by several apps counts
-// where it is FIRST claimed (vanilla → mobx → effect → hash → signals) — the CDN ships it once, so
+// where it is FIRST claimed (vanilla → mobx → effect → hash → signals → full-stack) — the CDN ships it once, so
 // does this.  Orphans are whatever the walk never reaches; this plate finds
 // none.  Placement, scale and prose stay editorial and live here.
 const PLATE = JSON.parse(readFileSync(new URL('../data/census-shipped.json', import.meta.url), 'utf8'));
@@ -75,12 +75,13 @@ const PLAN = {
   'vp framework': [398, FRONT_ROW],
   'diagrams': [448, FRONT_ROW],
   'site css': [512, FRONT_ROW],
-  // the five shells, a group of their own in front of the vendored packages, stepping back with the front row
+  // the shells, a group of their own in front of the vendored packages, stepping back with the front row
   'app: vanilla': [340, 570 + FRONT_ROW - 500],
   'app: hash': [352, 668 + FRONT_ROW - 500],
   'app: mobx': [430, 615 + FRONT_ROW - 500],
   'app: effect': [420, 565 + FRONT_ROW - 500],
   'app: signals': [392, 640 + FRONT_ROW - 500],
+  'app: full-stack': [452, 668 + FRONT_ROW - 500],
 };
 
 // The demo corpora are not shipped; their footprint is drawn as a vacant lot so
@@ -94,7 +95,7 @@ const OY = Math.ceil(24 + Math.max(...PLATE.rows.filter((r) => PLAN[r.district])
 const farOf = (names) => [0, 1].map((k) => Math.ceil(Math.max(...names.map((d) => PLAN[d][k] + SIDE(row(d).files)))) + 8);
 const DEMO_D = ['examples', 'vendored', 'images', 'static data'];
 const SITE_D = ['html pages', 'markdown pages', 'inter fonts', 'vp framework', 'page chunks', 'release diff', 'diagrams', 'site css'];
-const APPS_D = ['app: vanilla', 'app: hash', 'app: mobx', 'app: effect', 'app: signals'];
+const APPS_D = ['app: vanilla', 'app: hash', 'app: mobx', 'app: effect', 'app: signals', 'app: full-stack'];
 const SITE_BOX = [338, -6, ...farOf(SITE_D)];
 const DEMO_BOX = [12, -6, SITE_BOX[0], farOf(DEMO_D)[1]];
 const APPS_BOX = [336, 558 + FRONT_ROW - 500, ...farOf(APPS_D)];
@@ -267,7 +268,7 @@ ${txt(VB_W - 40, 26, `SCALE — 1 px of height = ${KB_PER_PX} KB gzipped`, 'lbls
 </svg>`;
 
 export const sheet9 = {
-  num: 9, id: 'shipped', rev: 'O',
+  num: 9, id: 'shipped', rev: 'P',
   title: 'THE SHIPPED CITY',
   sub: `ALTITUDE 2¾ — what the browser downloads · lit-ui-router.dev, one deploy · ${fmt(PLATE.totals.files)} files in ${all.length} districts, ${MB(PLATE.totals.gzBytes)} on the wire, footprint from file count and height from gzipped bytes — ${BASIS}`,
   scale: 'ONE DEPLOY',
@@ -276,7 +277,7 @@ export const sheet9 = {
   schedule: SCHEDULE,
   caption: `The production docs deploy ships ${fmt(PLATE.totals.files)} files (${MB(PLATE.totals.gzBytes)} gzipped on the wire) across ${all.length} districts, led by prerendered HTML prose while the ${APP_N} routed sample apps total ${KB(APPS)} (${APP_PCT}%). Every file is reachable from the build’s entry shells, leaving zero orphans.`,
   notes: `
-<p><strong>Method.</strong> Every count is imported at build time from <a href="${HOME.plate}"><code>www/atlas.lit-ui-router.dev/data/census-shipped.json</code></a> (${BASIS}). The probe builds <a href="${HOME.siteDir}"><code>www/lit-ui-router.dev</code></a><code>/dist</code> inside a materialized, installed archive of the ref and weighs each file at gzip level 9 (the wire measure served by the CDN), with footprint from file count as on sheets 7 and 8. A reachability walk from every HTML shell and hashed chunk sorts assets into districts; shared chunks count where first claimed (vanilla → mobx → effect → hash → signals) because the CDN ships each chunk once. In the survey quartet, sheet 7 measures source, sheet 8 measures npm installs, this sheet measures one deploy (${fmt(PLATE.totals.files)} files, ${MB(PLATE.totals.rawBytes)} raw, ${MB(PLATE.totals.gzBytes)} gzipped), and sheet 10 opens one bundle.</p>
+<p><strong>Method.</strong> Every count is imported at build time from <a href="${HOME.plate}"><code>www/atlas.lit-ui-router.dev/data/census-shipped.json</code></a> (${BASIS}). The probe builds <a href="${HOME.siteDir}"><code>www/lit-ui-router.dev</code></a><code>/dist</code> inside a materialized, installed archive of the ref and weighs each file at gzip level 9 (the wire measure served by the CDN), with footprint from file count as on sheets 7 and 8. A reachability walk from every HTML shell and hashed chunk sorts assets into districts; shared chunks count where first claimed (vanilla → mobx → effect → hash → signals → full-stack) because the CDN ships each chunk once. In the survey quartet, sheet 7 measures source, sheet 8 measures npm installs, this sheet measures one deploy (${fmt(PLATE.totals.files)} files, ${MB(PLATE.totals.rawBytes)} raw, ${MB(PLATE.totals.gzBytes)} gzipped), and sheet 10 opens one bundle.</p>
 <p><strong>Prose and typography lead.</strong> <a href="${HOME.site}">The site</a>'s ${PAGES.files} prerendered HTML pages top the skyline at ${KB(PAGES.gz)}, ahead of <code>${RANKED[1].name}</code> (${KB(RANKED[1].gz)}) by ${fmt(RUNNER_GAP)} bytes—a ${(PAGES.gz / RANKED[1].gz).toFixed(1)} to 1 lead. <a href="${HOME.inter}">Inter</a>'s ${INTER.files} <code>woff2</code> faces rank ${ORD[INTER_RANK - 1]} at ${KB(INTER.gz)}. On the wire, prose and typography weigh ${pctOf(PROSE_TYPE)}% of the deploy and the script districts and routed apps ${pctOf(SCRIPT_W)}%, ${HEAVY_SIDE} the heavier, with ${SCRIPT_ABOVE.length === 1 ? 'only one script district' : 'those script districts'} outranking the fonts (${listOf(SCRIPT_ABOVE.map((n) => (n === EXAMPLES.district ? 'the examples, led by a single galaxy' : n === VENDORED.district ? 'the vendored packages' : `the ${n}`)).reverse())}). Prose also ships as a Markdown mirror (${MIRROR.files} files, ${KB(MIRROR.gz)}, including <code>llms.txt</code> and <code>llms-full.txt</code>), and the ${DIAGRAMS.files} inline diagrams stand separately as public <code>.svg</code> files (${KB(DIAGRAMS.gz)}). A vacant lot at the plan's edge marks the unshipped demo corpora's footprint.</p>
 <p><strong>The routed sample apps are a small share of the deploy.</strong> The ${APP_N} routed <a href="${HOME.sampleApp}">sample apps</a> total ${KB(APPS)} gzipped (${APP_PCT}% of the deploy). First claim places <a href="${HOME.visualizer}"><code>visualizer.esm</code></a> and the <a href="${HOME.manifest}">custom-elements manifest</a> in <code>app: vanilla</code> (${VANILLA.files} files, ${KB(VANILLA.gz)}), leaving <code>app: hash</code> at ${HASH.files} files and ${KB(HASH.gz)}. Two build rules shape those figures: a <a href="${HOME.overrides}">scoped override</a> holds <a href="${HOME.apiViewer}"><code>@api-viewer</code></a> and <a href="${HOME.litDialog}"><code>lit-dialog</code></a> to one lit major so shared lit chunks hash identically across apps, and the feature-flagged api-viewer panel loads in a lazy <code>api-docs</code> chunk rather than the eager main bundle.</p>
 <p><strong>No unreachable files ship in the deploy.</strong> Because the reachability walk also follows backtick-quoted asset URLs constructed in app chunks, the api-viewer custom-elements manifest is reachable and the orphan list is empty. An orphan count is only as good as its walk, and scanning an accumulated local <code>dist/</code> mistakes stale build artifacts for shipped weight; building clean inside a materialized archive isolates what a browser can actually fetch.</p>

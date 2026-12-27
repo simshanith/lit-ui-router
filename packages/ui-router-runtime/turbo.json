@@ -43,6 +43,10 @@
       "dependsOn": ["^build:types", "build:types"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json"]
     },
+    // type-aware oxlint needs the d.ts that compat-dist and error-codes tests import from dist
+    "lint:oxlint": {
+      "dependsOn": ["^build:types", "build:types", "@tools/lint-elements#test"]
+    },
     "test:ci": {
       "dependsOn": ["test:coverage"]
     }

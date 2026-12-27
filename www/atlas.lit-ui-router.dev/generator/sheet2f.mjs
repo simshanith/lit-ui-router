@@ -20,7 +20,7 @@ if (PINS.basis.atlasApp.sha !== BUILDS.basis.atlasApp.sha) throw new Error('shee
 const ATLAS_APP = PINS.basis.atlasApp;
 const COUNTED = `counted at ${PINS.ref} @ ${PINS.sha} (${PINS.generatedAtTime.slice(0, 10)}), the atlas app at ${ATLAS_APP.ref} @ ${ATLAS_APP.sha}`;
 const fmt = (v) => v.toLocaleString('en-US');
-const WORD = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five', 'twenty-six', 'twenty-seven', 'twenty-eight'];
+const WORD = ['none', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five', 'twenty-six', 'twenty-seven', 'twenty-eight', 'twenty-nine', 'thirty'];
 const word = (n) => {
   if (!WORD[n]) throw new Error(`sheet 2F: no number word for ${n} — extend WORD`);
   return WORD[n];

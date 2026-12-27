@@ -3,11 +3,46 @@
  * like a `trace.registerCategory` core could ship.
  */
 
-import { Category, isFunction, isString, trace } from '@uirouter/core';
-import type { Trace, UIRouter } from '@uirouter/core';
+import type { withRouterSync } from 'lit-ui-router/context';
+import type { UiView } from 'lit-ui-router/view';
+import { isFunction, isString } from './predicates.js';
 
-/** A category name as core's `enable`, `disable` and `enabled` take it. */
-type CategoryName = Category | string | number;
+/** The router a trace is read off: core's `UIRouter`, or the runtime's under its tag map. */
+type TracedRouter = Parameters<typeof withRouterSync>[0];
+
+/** A category name as `enable`, `disable` and `enabled` take it. */
+type CategoryName = string | number;
+
+/**
+ * What a router's `trace` answers here. Structural: the runtime's `UIRouter`
+ * declares none, since `tracePlugin` adds it.
+ *
+ * @internal
+ */
+export interface Trace {
+  enable(...categories: CategoryName[]): void;
+  disable(...categories: CategoryName[]): void;
+  enabled(category: CategoryName): boolean;
+  traceUIViewEvent(
+    event: string,
+    view: NonNullable<UiView['uiViewData']>,
+    extra?: string,
+  ): void;
+}
+
+// The own keys of core's `Category` enum, whose reverse mapping adds the numbers.
+const CORE_CATEGORIES: ReadonlySet<string> = new Set([
+  'RESOLVE',
+  'TRANSITION',
+  'HOOK',
+  'UIVIEW',
+  'VIEWCONFIG',
+  '0',
+  '1',
+  '2',
+  '3',
+  '4',
+]);
 
 /** Core's `Trace`, with the `registerCategory` a later core may ship. */
 type CoreTrace = Trace & { registerCategory?: (name: string) => void };
@@ -120,8 +155,15 @@ const wrap = (original: Trace, registry: Registry): Trace => {
  * router.trace.enable('HYDRATION');
  * ```
  */
-export const registerTraceCategory = (router: UIRouter, name: string): void => {
-  const current: CoreTrace = router.trace;
+export const registerTraceCategory = (
+  router: TracedRouter,
+  name: string,
+): void => {
+  // SAFETY: core always sets `trace`; a `ui-router-runtime` router has none without `tracePlugin`.
+  const traced = router as { trace?: CoreTrace };
+  const current = traced.trace;
+
+  if (!current) return;
 
   if (isFunction(current.registerCategory)) {
     current.registerCategory(name);
@@ -129,7 +171,7 @@ export const registerTraceCategory = (router: UIRouter, name: string): void => {
     return;
   }
 
-  if (Object.hasOwn(Category, name))
+  if (CORE_CATEGORIES.has(name))
     throw new Error(
       `registerTraceCategory: '${name}' is one of core's trace categories; enable it by name without registering`,
     );
@@ -139,19 +181,41 @@ export const registerTraceCategory = (router: UIRouter, name: string): void => {
 
   registry.names.add(name);
 
-  if (!wrapped.has(current)) router.trace = wrap(original, registry);
+  if (!wrapped.has(current)) traced.trace = wrap(original, registry);
 };
 
 /**
- * Whether a registered category is on for core's `trace` singleton, read
- * without a router.
+ * Whether a registered category is on for a router's `trace`; off for a
+ * router that has none.
  *
  * @internal
  */
-export const traceCategoryEnabled = (name: string): boolean => {
-  const core: CoreTrace = trace;
+export const traceCategoryEnabled = (
+  name: string,
+  trace: Trace | undefined,
+): boolean => {
+  if (!trace) return false;
 
-  if (isFunction(core.registerCategory)) return core.enabled(name);
+  const original: CoreTrace = wrapped.get(trace) ?? trace;
 
-  return registries.get(trace)?.enabled.has(name) ?? false;
+  if (isFunction(original.registerCategory)) return original.enabled(name);
+
+  return registries.get(original)?.enabled.has(name) ?? false;
+};
+
+/**
+ * A router's `trace`, when it has one and `category` or the registered `name` is on for it.
+ *
+ * @internal
+ */
+export const tracerFor = (
+  router: { readonly trace?: Trace } | undefined,
+  category: CategoryName,
+  name: string,
+): Trace | undefined => {
+  const trace = router?.trace;
+
+  return trace?.enabled(category) || traceCategoryEnabled(name, trace)
+    ? trace
+    : undefined;
 };

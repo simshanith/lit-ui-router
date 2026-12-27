@@ -13,6 +13,7 @@ import {
   type Transition,
   type UIRouterPlugin,
 } from 'ui-router-runtime';
+import { goAfterAbortPlugin } from 'ui-router-runtime/go-after-abort';
 import {
   requireUrlRules,
   requireUrlService,
@@ -124,6 +125,12 @@ const location: UIRouterPlugin = router.plugin(memoryLocationPlugin, {
   html5Mode: true,
 });
 
+// @ts-expect-error -- not one of the plugin's options, beside a valid one
+router.plugin(memoryLocationPlugin, { html5Mode: true, misspelled: true });
+
+// @ts-expect-error -- urlRulesPlugin declares no options; the case above errored on 5.0 before `plugin()` was stricter, this one didn't
+router.plugin(urlRulesPlugin, { misspelled: true });
+
 const rules: UrlRules = router.plugin(urlRulesPlugin).rules;
 
 export const stopListening: () => void = requireUrlService(router).listen();
@@ -150,6 +157,8 @@ router.plugin(onInvalidPlugin);
 const toHome: OnInvalidCallback = () => router.stateService.target('home');
 
 export const offInvalid: () => void = router.stateService.onInvalid(toHome);
+
+export const goAfterAbort: UIRouterPlugin = router.plugin(goAfterAbortPlugin);
 
 const home: StateDeclaration = { name: 'home', url: '/home' };
 

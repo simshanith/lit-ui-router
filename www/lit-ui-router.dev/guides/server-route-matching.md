@@ -136,7 +136,9 @@ This site's flagships keep the static page.
 executing server-side. The simulate tier replays every URL through a real
 headless `@uirouter/core` router — redirect rules and `otherwise()` actually
 run as rules, not reimplementations — and it is where routing that data
-cannot express (hooks, resolves, auth-aware verdicts) will live.
+cannot express lives: the client's own transition hooks run there, so an
+auth guard can answer a protected deep link with an honest 403. Resolves
+don't run there yet.
 
 ### Live on this site
 
@@ -150,6 +152,7 @@ Every level from 1 up runs behind lit-ui-router.dev — same worker, same
 | 3+4   | `/app`, `/app-mobx`, `/app-effect`, `/app-signals` | Route-aware verdicts: shell, 302, or a **real 404** with a per-mount static 404 page (the flagship)                                       |
 | 4     | `/not-found-spa`                                   | Route-aware, shell-at-404: real routes serve **200**; a miss serves the shell at **404** and the client renders its in-app 404 view       |
 | 5     | `/simulated-routing`                               | Every verdict computed by a **real headless router** replaying the URL                                                                    |
+| 5     | `/full-stack-app`                                  | The same replay running the client's `requiresAuth` hook: a protected url answers **403** signed out, **200** signed in                   |
 
 Try them on a URL that matches nothing:
 <a href="/not-found-naive/no-such-page" target="_self">`/not-found-naive/no-such-page`</a>
@@ -162,26 +165,31 @@ is a 404 whose body is the app itself rendering its 404 state, and
 is a 404 decided by a real `otherwise()` rule settling inside a headless
 router — while
 <a href="/simulated-routing/" target="_self">`/simulated-routing/`</a> 302s to
-`/simulated-routing/welcome` because a real `when()` rule ran. And
+`/simulated-routing/welcome` because a real `when()` rule ran.
+<a href="/full-stack-app/contacts" target="_self">`/full-stack-app/contacts`</a>
+answers 403 until you sign in there, then 200: the client's own auth hook ran
+in that headless router. And
 <a href="/app-hash/" target="_self">`/app-hash/`</a> does the opposite of a
 flagship root — it serves the shell at **200**, un-redirected, because a hash
 client carries its route in the fragment the server never sees.
 
 Two honesty notes about the exhibits. Every **exhibit** response
-(`/not-found-naive`, `/not-found-spa`, `/simulated-routing`) carries
+(`/not-found-naive`, `/not-found-spa`, `/simulated-routing`, `/full-stack-app`) carries
 `X-Robots-Tag: noindex`: the level-2 exhibit deliberately manufactures
 soft-404s, and the site must not be penalized by its own teaching material.
-And every exhibit mount serves the vanilla sample app's **one** shell, which
-derives its base from `location.pathname` at boot against the prefix list in
+And every exhibit shell, like the flagship's, derives its base from
+`location.pathname` at boot against the prefix list in
 [`shellMounts.ts`](https://github.com/simshanith/lit-ui-router/blob/main/apps/sample-app-routes/src/shellMounts.ts)
 — so the client router strips that prefix and renders real routes under the
-mount, exactly like the flagship. What makes them exhibits is
+mount. All but `/full-stack-app` serve the vanilla sample app's **one**
+build. What makes them exhibits is
 the **server** verdict each demonstrates (the soft-404 lie, shell-at-404, the
-headless replay), not any client limitation; `noindex` simply keeps the
+headless replay, the auth guard), not any client limitation; `noindex` simply keeps the
 teaching material out of the search index. `/app-hash` keeps a build of its
 own for hash mode: its `--mode hash` build bakes `<base href="/app-hash/">`
 and the hash location plugin, so it is a fully working, indexable hash client
-rather than an exhibit.
+rather than an exhibit. `/full-stack-app` has a build of its own too, for the
+[auth cookie](#auth-at-the-edge) it writes.
 
 ## Path-location clients
 
@@ -649,8 +657,8 @@ tables plus the `otherwise` projection, with `strategy: 'simulate'`.
 The `mounts` table in
 [`routes.ts`](https://github.com/simshanith/lit-ui-router/blob/main/apps/sample-app-routes/src/routes.ts)
 puts every level side by side: the flagship config mounted once per sample
-app, plus the demo mounts — `/not-found-spa`, `/simulated-routing`, and
-`/app-hash`. The hash demo is a single url-less root route (`url: ''`) with
+app, plus the demo mounts — `/not-found-spa`, `/simulated-routing`,
+`/full-stack-app`, and `/app-hash`. The hash demo is a single url-less root route (`url: ''`) with
 `strict: false`: a hash client keeps its whole route in the fragment, so the
 server only ever sees the bare mount (with or without a trailing slash) and
 must serve the shell there at 200 with no redirect. Deep paths never occur
@@ -671,7 +679,100 @@ reaches them after `settle`
 ([which decides when](/packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when)).
 Until then the flagships stay on the matcher tier. The switch is the mount's
 `strategy` plus the `simulate` loader on `createServerRouter`, which the docs
-worker already passes for its simulate mount.
+worker already passes for its simulate mounts.
+
+## Auth at the edge
+
+The `/full-stack-app` mount is the `/simulated-routing` config plus two
+fields, `setup` and `denied`. `setup` registers the client's `requiresAuth`
+hook on each headless router the mount builds. The flag it reads,
+`data: { requiresAuth: true }`, sits on the `contacts`, `mymessages`,
+`prefs` and `messagePermalink` rows of the shared state table, so the client
+and the server guard the same states, children included. On the server the
+hook asks the request instead of `sessionStorage`:
+
+```ts
+const fullStackAppDemo: MountConfig = {
+  ...simulatedRoutingDemo,
+  denied: { state: 'login' },
+  setup(router) {
+    router.transitionService.onBefore(
+      requiresAuth,
+      (transition) =>
+        locals(transition)?.authenticated
+          ? undefined
+          : transition.router.stateService.target('login', undefined, {
+              location: false,
+            }),
+      { priority: 10 },
+    );
+  },
+};
+```
+
+A signed-out request for `/full-stack-app/contacts` lands on `login` with the
+url unmoved. `denied` turns that into the shell at **403**, at the requested
+url. The client boots there, its own copy of the hook redirects to the login
+view in place, and after sign-in it returns to contacts. The client needs no
+status detection; the 403 is HTTP semantics.
+
+| Request                                 | Signed out                       | Signed in                        |
+| --------------------------------------- | -------------------------------- | -------------------------------- |
+| `/full-stack-app/contacts`, `/prefs`, … | shell **403**                    | shell 200                        |
+| `/full-stack-app/welcome`, `/login`     | shell 200                        | shell 200                        |
+| `/full-stack-app/no-such-page`          | shell **404**                    | shell **404**                    |
+| `/full-stack-app`                       | 302 to `/full-stack-app/welcome` | 302 to `/full-stack-app/welcome` |
+
+The apps keep sign-in in `sessionStorage`, which a GET never carries. The
+`/full-stack-app` build (`vite build --mode full-stack-app`) keeps its own
+sign-in, under a separate key, and mirrors it into a `sample-app-auth=1`
+cookie, scoped to `Path=/full-stack-app`, `SameSite=Lax`, and `Secure` on
+https. Signing in or out at `/full-stack-app` sets or clears the cookie;
+signing in or out at another mount changes neither. At boot the app agrees
+with what the server saw: a stored sign-in without the cookie is signed out.
+The reverse can still happen, because the cookie outlives `sessionStorage`: in
+a new tab, or after "Reset All Data" in Preferences, a protected url answers
+200 and the client shows the login view until you sign in. The worker reads
+the cookie into the request's `locals`:
+
+```ts
+createFetchHandler(router, {
+  // …
+  serveShell: async (mount, shellRequest) => {
+    const shell = await env.ASSETS.fetch(shellRequest);
+
+    // The mounts with `setup`; the others keep the asset's own headers.
+    if (!GUARDED_MOUNTS.has(mount)) return shell;
+
+    const headers = new Headers(shell.headers);
+    headers.set('Cache-Control', 'private, max-age=0, must-revalidate');
+
+    return new Response(shell.body, { status: shell.status, headers });
+  },
+  locals: (req) => ({
+    authenticated: hasAuthCookie(req.headers.get('Cookie')),
+  }),
+  vary: ['Cookie'],
+});
+```
+
+`locals` runs only for this mount, the one with `setup`, and `vary` puts
+`Vary: Cookie` on each of its answers. The adapter sets no `Cache-Control`:
+the site's own `serveShell` marks the shell `private`, and yours has to as well.
+
+The guard fails open: if `setup` throws, or the hook throws, rejects, returns
+`false` or outlasts the settle timeout, a signed-out request gets the shell at
+200, so a real session lookup belongs in `locals`, with its own timeout and
+error handling that decides what a failed lookup answers
+([Guards on simulate mounts](/packages/ui-router-server#guards-on-simulate-mounts)).
+
+The guard is honest HTTP status, not a security boundary. The cookie is a
+flag, not a credential: page script writes it, so it can't be `HttpOnly`, and
+anyone can set it by hand and get the 200. What that unlocks is the same
+public shell. An app with real data has to check auth in its data APIs, with
+a credential the server issued. A session tier, where the worker
+issues an `HttpOnly` cookie from a login endpoint, is the next step.
+The package page also covers the 302-to-login alternative to `denied`.
 
 ## Real 404s, per mount
 
@@ -864,9 +965,12 @@ variant is a separate export.
 `globalThis.litServerRoot`, the bottom of the renderer's event-target stack. Use
 it for elements that ask for their router by protocol — the same code path
 `<ui-router>` serves in a browser — and pair it with `withRouterSync` when the
-same render also contains attribute bindings. It returns its own uninstall
-function; call it in a `finally` once the render is done, or a throwing render
-leaves the listener behind for the next request.
+same render also contains attribute bindings, or elements that use
+[`TransitionController` or `SrefStatusController`](/guides/reactive-components):
+`@lit-labs/ssr` doesn't connect an element by default, so its controller never
+asks by protocol and reads the scoped router instead. `provideRouter` returns its
+own uninstall function; call it in a `finally` once the render is done, or a
+throwing render leaves the listener behind for the next request.
 
 `serverLocationPlugin` from the same `ui-router-server/location` entry is the
 plugin `installServerLocation` installs, for a render that wires the rest by
@@ -895,8 +999,10 @@ path-location app the fragment carries no routing state, so nothing is lost.
 
 **Client state.** Auth flags in `sessionStorage`, remembered navigation
 targets, feature flags: none of it exists at the edge. Every routing decision
-that depends on it stays out of the projection, and the shell verdict is the
-degrade path — the client router re-runs the URL with its full configuration.
+that depends on it stays out of the projection unless the host passes it in
+as request `locals`, as [`/full-stack-app`](#auth-at-the-edge) does with a
+cookie mirror, and the shell verdict is the degrade path — the client router
+re-runs the URL with its full configuration.
 The simulate tier applies the same principle to itself: failed, timed-out, or
 throwing simulations degrade to the shell, never to a wrong redirect or a
 spurious 404.

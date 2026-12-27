@@ -2,6 +2,50 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-runtime/).
 
+## 0.8.0 (2026-12-27)
+
+<!-- notes-through: 7b820d01d9ea27d55bd186f48706145702aff17e -->
+
+### ⚠ BREAKING CHANGES
+
+* **ui-router-runtime:** `router.plugin()` checks options against the plugin's declared
+  options alone, so some calls that compiled now error. `UIRouterLit` from
+  `lit-ui-router/runtime` inherits the check. Types only; nothing changes at runtime.
+
+  - An unknown option beside a valid one errors: remove it or fix its spelling.
+  - A plugin that declares no options takes none.
+  - A plugin typed `any` or `never` takes no options: cast it to a runtime plugin
+    type, such as `(router: UIRouter, options?: MyOptions) => UIRouterPlugin`.
+  - A plugin written inline as a `function` expression, or passed straight from a
+    generic helper or `.bind()`, can reject valid options: declare it as a `const`
+    first, with its parameters annotated.
+  - An overloaded plugin is checked against its last overload: put the one with
+    the options last, or pass the type arguments.
+  - An object literal with more members than a generic plugin's constraint needs
+    the type argument: `router.plugin(itemsPlugin<Item>, { items: [...] })`.
+  - With `strictFunctionTypes` off, options that may lack a required member error.
+
+### Features
+
+* **ui-router-runtime:** add an opt-in to start a same-target go after abort ([#3077](https://github.com/simshanith/lit-ui-router/issues/3077)) ([a8d086e](https://github.com/simshanith/lit-ui-router/commit/a8d086e8d6cc03d92fa3735579076b2f53b1f53b)), closes [#3066](https://github.com/simshanith/lit-ui-router/issues/3066)
+
+### Bug Fixes
+
+* **ui-router-runtime:** check plugin() options against the plugin alone ([#3033](https://github.com/simshanith/lit-ui-router/issues/3033)) ([40c1621](https://github.com/simshanith/lit-ui-router/commit/40c162199af1de1ded3fbffea5af7486c336ff08))
+
+### Build System
+
+* **ui-router-runtime:** build types before lint:oxlint ([#3084](https://github.com/simshanith/lit-ui-router/issues/3084)) ([5f0c2fb](https://github.com/simshanith/lit-ui-router/commit/5f0c2fb84dab6a17d682e287eac403374dad161d))
+
+<details>
+<summary>Also touched this package (1)</summary>
+
+* **examples:** use the navigation plugin's fallback option ([#3035](https://github.com/simshanith/lit-ui-router/pull/3035))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-runtime/0.8.0/) · [Diff from 0.7.0](https://lit-ui-router.dev/releases/ui-router-runtime/diff/0.7.0...0.8.0/)
+
 ## 0.7.0 (2026-12-23)
 
 <!-- notes-through: b18e8242756d4f4dc6e045b086c418e01ebc5ce5 -->

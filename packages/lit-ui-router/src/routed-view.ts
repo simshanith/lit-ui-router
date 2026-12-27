@@ -8,7 +8,6 @@ import type {
 
 import type {
   RoutedLitComponent,
-  RoutedLitTemplate,
   UIViewInjectedProps,
   UIViewResolves,
 } from './interface.js';
@@ -18,6 +17,7 @@ import {
   renderRoutedView,
   routedLitElementRenderer,
 } from './routed-element.js';
+import { resolveContextOf } from './router-hooks.js';
 
 /**
  * The props `<ui-view>` hands a routed component: the router, the transition,
@@ -88,20 +88,19 @@ const runtimeViewProps = (
   };
 };
 
-/**
- * The template a routed view renders when running on `ui-router-runtime`
- * (no `ResolveContext` available). `<ui-view>` binds a class to its renderer
- * before calling, so `component` is never a bare class.
- *
- * @internal
- */
-export const runtimeRoutedViewTemplate = (
-  component: RoutedLitTemplate,
-  router: UIRouter,
-  path: readonly RuntimePathNode[],
+/** Renders `component` with `props`, binding a bare class to a renderer of its own. */
+const renderRouted = (
+  component: RoutedLitComponent,
+  props: UIViewInjectedProps,
   adopted?: Element,
 ): TemplateResult =>
-  renderRoutedView(component, runtimeViewProps(router, path), adopted);
+  renderRoutedView(
+    isRoutedLitElement(component)
+      ? routedLitElementRenderer(component)
+      : component,
+    props,
+    adopted,
+  );
 
 /**
  * The template a routed view renders for its single entry, from the props
@@ -137,10 +136,42 @@ export const routedViewTemplate = (
   context: ResolveContext,
   adopted?: Element,
 ): TemplateResult =>
-  renderRoutedView(
-    isRoutedLitElement(component)
-      ? routedLitElementRenderer(component)
-      : component,
-    routedViewProps(router, context),
+  renderRouted(component, routedViewProps(router, context), adopted);
+
+/**
+ * What a routed view renders from its path and `context`, the resolve context
+ * over it: `resolves` read from the context, or `$transition$` alone where
+ * there is none.
+ *
+ * @internal
+ */
+export const routedViewTemplateWith = (
+  component: RoutedLitComponent,
+  router: UIRouter,
+  path: readonly RuntimePathNode[],
+  context: ResolveContext | undefined,
+  adopted?: Element,
+): TemplateResult =>
+  context
+    ? routedViewTemplate(component, router, context, adopted)
+    : renderRouted(component, runtimeViewProps(router, path), adopted);
+
+/**
+ * The template a routed view renders from its view config's `path`, on either
+ * router: the resolve context is the router's own, as `<ui-view>` finds it.
+ *
+ * @internal
+ */
+export const routedViewTemplateFor = (
+  component: RoutedLitComponent,
+  router: UIRouter,
+  path: RuntimePathNode[],
+  adopted?: Element,
+): TemplateResult =>
+  routedViewTemplateWith(
+    component,
+    router,
+    path,
+    resolveContextOf(path, router),
     adopted,
   );

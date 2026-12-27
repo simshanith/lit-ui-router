@@ -92,6 +92,7 @@ state that reads the query needs the function form — see
 | `import 'lit-ui-router/register'`                  | Registration only: defines `<ui-router>`/`<ui-view>` and carries their `HTMLElementTagNameMap` entries.                                                                                                            |
 | `import 'lit-ui-router/ui-view.register'`          | Single-element registration: defines just that element with its tag-map entry (`ui-router.register` ditto).                                                                                                        |
 | `import { ... } from 'lit-ui-router/context'`      | The only home of the `context-request` key, event and request helper, and of the tree-less router hand-off — nothing from `lit` — see [Reactive Components](/guides/reactive-components#router-discovery).         |
+| `import { ... } from 'lit-ui-router/view'`         | `<ui-view>`, `<ui-router>` and what renders a routed view, with no router and no registration, for `lit-ui-router-ssr` and other renderers. See [below](#the-view-entry).                                          |
 | `lit-ui-router/custom-elements.json`               | The [Custom Elements Manifest](https://custom-elements-manifest.open-wc.org/) for `<ui-router>` and `<ui-view>`, also named by the `customElements` field. Bundlers load it as a URL or JSON, e.g. `?url` in Vite. |
 | `import type { ... } from 'lit-ui-router'`         | Types are erased at compile time — always free, from any entry.                                                                                                                                                    |
 
@@ -209,11 +210,48 @@ set different types, the first one TypeScript reads wins, and `skipLibCheck: tru
 hides the TS2717. An app read after such a library gets TS2717 on its own
 `router`, and can't override the library's.
 
+#### One router per TypeScript program
+
+The tag map types the router for the whole program, not only for the file that
+imports it. So pick one router per program, which means per tsconfig: core's or
+the runtime's. Nothing we publish loads the tag map for you; your own import
+does, or a third-party dependency's. Only the types are at stake: what runs is
+the same either way.
+
+In a program that loads the tag map, a `@uirouter/core` router no longer fits
+`<ui-view>` or `<ui-router>`, whichever entry their classes come from:
+
+```text
+error TS2739: Type 'import("lit-ui-router/dist/core").UIRouterLit' is missing the following properties from type 'import("lit-ui-router/dist/runtime-core").UIRouterLit': ...
+```
+
+A subclass that redeclares `uiRouter` as core's `UIRouterLit` gets TS2416 for
+the same reason. Fix it on the side the program belongs to:
+
+- In a core program, stop loading the tag map.
+- In a runtime program, build the router from `lit-ui-router/runtime`, and type
+  a `uiRouter` you declare as `ContextRouter` from `lit-ui-router/context`.
+
+Two setups tend to mix the two:
+
+- You're moving an app from core to the runtime piece by piece. Switch a whole
+  program at a time: its router, its imports, and the tag map together.
+- Tests in a runtime app build a core router from `lit-ui-router/pure`. Build
+  the runtime's router there instead, or give those tests a tsconfig of their
+  own that loads no tag map.
+
 Don't load the tag map in a program that also loads the root entry's tag map, from
-`lit-ui-router`, `lit-ui-router/register`, a `*.register` entry or
-`lit-ui-router-ssr`. Both declare the same tags with different types: with
-`skipLibCheck: false`, TypeScript reports TS2717; with `skipLibCheck: true`, it
-reports nothing and the first declaration it reads wins.
+`lit-ui-router`, `lit-ui-router/register` or a `*.register` entry. Both declare
+the same tags with different types: with `skipLibCheck: false`, TypeScript
+reports TS2717; with `skipLibCheck: true`, it reports nothing and the first
+declaration it reads wins.
+
+No `lit-ui-router-ssr` entry loads either tag map, `lit-ui-router-ssr/vite`
+included, so the tag types come from your app's own imports. A runtime app
+imports `lit-ui-router/runtime/tag-map`. A core app that imports
+`lit-ui-router` has them already, and one that imports only
+`lit-ui-router/pure` adds `import type {} from 'lit-ui-router/register'`. See
+[Tag types](/packages/lit-ui-router-ssr#tag-types) in `lit-ui-router-ssr`.
 
 To check that you're not loading both, assert `RuntimeTagMapCheck` once in
 your app:
@@ -246,12 +284,12 @@ export default [
         {
           paths: [
             { name: 'lit-ui-router', message },
+            { name: 'lit-ui-router/pure', message },
             { name: 'lit-ui-router/register', message },
-            { name: 'lit-ui-router-ssr', message },
           ],
           patterns: [
             {
-              group: ['lit-ui-router/*.register', 'lit-ui-router-ssr/*'],
+              group: ['lit-ui-router/*.register'],
               message,
             },
           ],
@@ -262,8 +300,73 @@ export default [
 ];
 ```
 
+`lit-ui-router/pure` is on the list though it loads no tag map: its
+`UIRouterLit` is the core router, which the elements no longer take. Import
+from `lit-ui-router/runtime/pure` instead, which has the same elements,
+directives, and controllers typed for the runtime. Where a folder really is a
+core program, with a tsconfig of its own, turn the rule off for it in a later
+config object with `files`.
+
 oxlint takes the same `no-restricted-imports` options under `rules` in
 `.oxlintrc.json`.
+
+### The view entry
+
+`lit-ui-router/view` holds `<ui-view>`, `<ui-router>`, and what renders a routed
+view, without a router. Importing it defines no element and creates no router,
+and its JS imports neither `@uirouter/core` nor `ui-router-runtime`, so one
+renderer serves apps on either. It is meant for `lit-ui-router-ssr` and other
+renderers; an app takes the elements from the entry its router comes from.
+
+```ts check
+import { UiView } from 'lit-ui-router/view';
+
+// A <ui-view> under a tag of your own.
+class AppView extends UiView {}
+
+customElements.define('app-view', AppView);
+```
+
+- `UiView`, `UIRouterLitElement`, `LitViewConfig` and `isRoutedLitElement` are
+  the same objects `lit-ui-router/pure` and `lit-ui-router/runtime/pure` export,
+  so `instanceof` holds across the entries. `UIRouterLitElement` creates a
+  placeholder router only once an entry that has a router is loaded.
+  Until it has a router, a connected `<ui-router>` holds each `subscribe` request
+  for one, and answers when the app assigns it. A request that does not subscribe
+  passes on to a provider further out.
+- `routedViewTemplateFor` and the types `ViewRouter`, `ViewComponent`,
+  `ViewClass` and `ViewTemplate` are experimental, for `lit-ui-router-ssr` and
+  other renderers. The signature is stable. The rendered output is internal: it
+  follows the markup `<ui-view>` and `lit-ui-router-ssr` share, and can change in
+  any release.
+- Reach the `LitViewConfig` type through `instanceof`, and hold on to what that
+  narrows to. Neither router's plain `ViewConfig` nor the `LitViewConfig` type of
+  `lit-ui-router/pure` or `lit-ui-router/runtime/pure` is assignable to it, though
+  the class is the same object. See the example below.
+- `ViewClass` and `ViewTemplate` are opaque handles to pass on: the types don't
+  let you construct the one or call the other.
+- `adoptServedElement`, `routedElementOf` and `isRoutedClassRenderer` are
+  plumbing shared with `lit-ui-router-ssr`, not a supported import.
+- `uiRouter` on both elements has `lit-ui-router/context`'s `ContextRouter` type,
+  from every entry: see
+  [One router per TypeScript program](#one-router-per-typescript-program).
+- Its declarations name `@uirouter/core` types. In a program without
+  `@uirouter/core` installed, they check only with `skipLibCheck: true`.
+
+The narrowed config has the router's own `path` and the view's `component`:
+
+```ts check
+import type { ViewConfig } from '@uirouter/core';
+import { LitViewConfig } from 'lit-ui-router/view';
+
+class DrawnView {
+  config?: ViewConfig & LitViewConfig;
+
+  take(config: ViewConfig): void {
+    if (config instanceof LitViewConfig) this.config = config;
+  }
+}
+```
 
 ## Development and Production Builds
 
@@ -271,12 +374,14 @@ Every entry point above publishes twice: `dist/development/*.js` alongside
 `dist/*.js`, picked by the `development` export condition, which bundlers
 resolve automatically. Nothing to configure.
 
-The development build carries five console warnings — `uiSref` writing an
+The development build carries seven console warnings — `uiSref` writing an
 inert `href`, `uiSrefActive` taking over an `aria-current` it did not set,
 any binding finding no `<ui-router>` ancestor, swapping `uiRouter` on a
-`<ui-router>` after its first update, and a view component class extending a
-different copy of `LitElement`. Each is gated on lit's own
-development build as well, and none of them, message text included, is
+`<ui-router>` after its first update, a view component class extending a
+different copy of `LitElement`, a `uiSref` whose module graph holds no router
+entry, and a router whose views get no resolves, because it is hand-wired with
+no builder or lost its `resolvesPlugin`. Each but the last two is gated on lit's
+own development build as well, and none of them, message text included, is
 present in a production bundle. See
 [Development and Production Builds](/guides/development-builds) for what each
 warning means and how the split is verified.

@@ -1,7 +1,7 @@
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { afterEach, describe, expect, it, vi } from 'vitest';
+import { afterEach, describe, expect, inject, it, vi } from 'vitest';
 import { LitElementRenderer } from '@lit-labs/ssr';
 import { getAllByRole, getByRole, getByText } from '@testing-library/dom';
 import { parseHtml } from '@tools/lit-test-env/parse-html.ts';
@@ -1172,7 +1172,14 @@ describe('the hydration signature', () => {
     expect(signatureIn(page)).toMatchObject({ params: { num: awkward } });
   });
 
-  it('keeps the url params only, so a config param that cannot serialise stays out', async () => {
+  it('keeps the url params only, so a config param that cannot serialise stays out', async ({
+    skip,
+  }) => {
+    skip(
+      inject('router') === 'runtime',
+      'ui-router-runtime rejects a function param default: #2920',
+    );
+
     interface Cyclic {
       self?: Cyclic;
     }

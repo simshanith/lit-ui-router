@@ -19,7 +19,9 @@ program can follow route state without Lit. Its router types are structural,
 so `@uirouter/core`'s `UIRouter`, `UIRouterLit` and the headless `UIRouter`
 from `ui-router-runtime` all fit without casts.
 [`lit-ui-router-effect`](/packages/lit-ui-router-effect) builds its Lit
-controllers on it and re-exports `routeRef`.
+controllers on it and re-exports `routeRef`. See
+[Staying on UI-Router](/guides/staying-on-ui-router) for using the
+framework-agnostic packages on another UI-Router adapter without Lit.
 
 ## Installation
 
@@ -254,8 +256,18 @@ the settled route snapshot (typed by `RouteTypes`).
 - **Redirects** settle with the redirected transition's snapshot.
 - **Ignored transitions**:
   - When the router is already at the target state and parameters
-    (`'SameAsCurrent'`), `go` succeeds immediately with the current settled
-    snapshot.
+    (`'SameAsCurrent'`), `go` succeeds with the current settled snapshot. If
+    another navigation moves the router to another state or other parameters while
+    an asynchronous hook holds the `go`, it fails with `TransitionSuperseded`. The
+    same goes for a `go` that a hook redirects back to the current state. This
+    deliberately differs from `stateService.go`, which resolves with the state the
+    router moved to. Another navigation that fails, or that brings the router back
+    to the target, doesn't fail the `go`, and one still in flight is aborted, as
+    with `stateService.go`.
+  - Dynamic parameters and the hash (`#`) count as parameters there, so a click on
+    an in-page anchor fails a held `go` to the current state. To continue with the
+    route as it is then, see
+    [Ignoring moves during a `go` to the current state](#ignoring-moves-during-a-go-to-the-current-state).
   - When the target matches an already in-flight transition
     (`'SameAsPending'`), `go` follows that pending transition and any
     transition-hook redirects it triggers, settling with the final snapshot or
@@ -264,6 +276,13 @@ the settled route snapshot (typed by `RouteTypes`).
     superseded before the router reports the ignore. `stateService.go` instead
     resolves at once with the state the router is still in, so `go` can fail
     where it succeeds.
+  - When an `onInvalid` handler redirects a `go` to a target already in flight,
+    `go` can't follow that transition: it succeeds at once with the state the
+    router is still in, even if that transition then fails. When the handler
+    redirects to the current state and another navigation moves the router
+    while an asynchronous `onBefore` hook holds that redirect, `go` succeeds with
+    the state the router moved to. If the router moves while the handler itself
+    runs, `go` fails with `TransitionSuperseded`, and `stateService.go` rejects.
   - Interrupting the `go` that started a navigation doesn't fail the ones
     following it: once the aborted transition settles they navigate again. They
     share one new run of the hooks, except that with an asynchronous `onBefore`
@@ -371,6 +390,31 @@ const navigate = go(router, 'inbox.message', { id: '42' }).pipe(
 
 Effect.runFork(navigate);
 ```
+
+### Ignoring moves during a `go` to the current state
+
+A `go` to the current state fails with `TransitionSuperseded` even when only the
+hash or a dynamic parameter changed while a hook held it. A caller that doesn't
+care can catch that error and read the current route instead:
+
+```ts check
+import { Effect } from 'effect';
+import { go, type GoRouter, snapshotRoute } from 'ui-router-effect';
+
+declare const router: GoRouter;
+
+export const stay = go(router, 'inbox').pipe(
+  Effect.catchTag('TransitionSuperseded', () =>
+    Effect.sync(() => snapshotRoute(router)),
+  ),
+);
+```
+
+At `inbox`, a click on an in-page anchor while a guard holds the `go` makes `stay`
+succeed with the `inbox` route, the new hash in `params['#']`. The caller also no
+longer learns that the router moved to a different state: `stay` then succeeds
+with that state's route, unless the caller compares its `current` and `params`
+with the target.
 
 ## RouteSnapshot
 

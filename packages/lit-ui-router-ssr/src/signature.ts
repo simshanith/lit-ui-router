@@ -1,6 +1,8 @@
 // The hydration signature both halves of the seam read, in a module neither entry reaches through the other.
-import { DefType } from '@uirouter/core';
-import type { RawParams, StateObject, UIRouterGlobals } from '@uirouter/core';
+import { urlParametersOf } from '@repo/state-params';
+import type { SsrRouter } from 'ui-router-server/ssr/client';
+
+type Globals = SsrRouter['globals'];
 
 /**
  * What a document's signature block carries, as
@@ -62,17 +64,17 @@ export const packageVersion: string = import.meta.env.PACKAGE_VERSION;
  * @internal
  */
 export const urlParamsOf = (
-  state: StateObject,
-  params: RawParams,
+  state: Globals['$current'],
+  params: Globals['params'],
 ): Readonly<Record<string, string | string[]>> =>
   Object.fromEntries(
-    state
-      .parameters()
-      .flatMap((param): [string, string | string[]][] =>
-        param.location === DefType.CONFIG
-          ? []
-          : [[param.id, param.type.encode(params[param.id])]],
-      ),
+    urlParametersOf(state).map(({ id, type }): [string, string | string[]] => [
+      id,
+      // SAFETY: a url type encodes to the url's spelling; a `ui-router-runtime` type without `encode` holds that spelling already, as core's identity default returns it.
+      (type.encode ? type.encode(params[id] as never) : params[id]) as
+        | string
+        | string[],
+    ]),
   );
 
 /**
@@ -84,7 +86,7 @@ export const urlParamsOf = (
 export const routeOf = ({
   $current,
   params,
-}: UIRouterGlobals): [
+}: Globals): [
   state: string,
   params: Readonly<Record<string, string | string[]>>,
 ] => [$current.name, urlParamsOf($current, params)];

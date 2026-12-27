@@ -63,14 +63,15 @@ the client half, so a bundle takes one or the other, never both. `@lit-labs/ssr-
 install it when you import `lit-ui-router-ssr/client`. `lit-ui-router-ssr/vite` wraps
 `ui-router-server/vite`, so it takes `vite` through that package's optional peer.
 
-The `lit-ui-router` peer is `^1.26.0`: the server renders a view through the helper `<ui-view>`
-renders through, and the client hands the view it wakes its served class element and the fallback
-around its served slot, which core takes from 1.26.
+The `lit-ui-router` peer is `^1.28.0`: the server and the client take the elements and the view
+render from `lit-ui-router/view`, which core has from 1.28. From the same version `<ui-router>`
+holds a `subscribe: true` request made before it has a router, and answers it once it does.
 
-The `ui-router-server` peer is `^0.16.0`, the current server minor: while both packages are 0.x,
-this peer tracks the server's latest minor alone. `prerender` asks its `redirectedTo` whether a
-page's `redirectTo` fired, and reads the status from the redirecting state's `redirectStatusCode`.
-This package re-exports `isMalformedUrlError`, which the server has exported since 0.14.
+The `ui-router-server` peer is `^0.17.0`, the current server minor: while both packages are 0.x,
+this peer tracks the server's latest minor alone. From 0.17 the server's `ssr` entries take a router
+of either kind and load neither. `prerender` asks its `redirectedTo` whether a page's `redirectTo`
+fired, and reads the status from the redirecting state's `redirectStatusCode`. This package
+re-exports `isMalformedUrlError`, which the server has exported since 0.14.
 
 ## Quick Start
 
@@ -515,11 +516,21 @@ document on the server, so it never needs this package on the client.
 ### A prerendered app
 
 It imports `lit-ui-router-ssr/register` in place of `lit-ui-router`, ahead of anything else that
-registers `<ui-view>`. That entry defines `<ui-router>` from core and `<ui-view>` with
-`withServedRender(UiView)`. Every value the app takes from the router — `UIRouterLit`, `srefHref`,
-`srefActiveClass`, `srefAriaCurrent` — comes from `lit-ui-router/pure`, which registers nothing;
-the root entry registers the plain `<ui-view>` as a side effect, and imported after this one it
-warns that the tag is already defined. Then one call boots the router and adopts the page:
+registers `<ui-view>`. That entry defines `<ui-router>` and `<ui-view>` (as
+`withServedRender(UiView)`) from `lit-ui-router/view`, which loads neither router. A `<ui-router>`
+that is already in the document when this import runs therefore has no router yet: its `uiRouter` is
+`undefined` until your app assigns one or `bootstrap()` does. If an entry that brings a router, such
+as `lit-ui-router/pure`, ran first, it holds a placeholder that is never started instead. The served
+views stay asleep and keep the served markup in the meantime. An element that asks for the router
+early with `subscribe: true`, as `TransitionController`, `SrefStatusController` and `srefHref` do,
+gets it once it is assigned. A request without `subscribe` is answered only when it is made: before
+then it finds no router, or that placeholder.
+
+Every value the app takes from the router — `UIRouterLit`, `srefHref`, `srefActiveClass`,
+`srefAriaCurrent` — comes from `lit-ui-router/pure`, which registers nothing; the root entry
+registers the plain `<ui-view>` as a side effect, which makes this entry throw if it runs first and
+changes nothing if it runs after. For the types of the two tags, see [Tag types](#tag-types). Then
+one call boots the router and adopts the page:
 
 ```typescript
 import 'lit-ui-router-ssr/register';
@@ -591,6 +602,121 @@ The result still extends core's `UiView`, so an enclosing view adopts it as a pa
 `lit-ui-router-effect` from 0.1.1 and `lit-ui-router-mobx` from 1.0.2 import
 `lit-ui-router/pure`, so they register nothing and compose with any of the three.
 
+### Tag types
+
+No `lit-ui-router-ssr` entry declares types for `<ui-router>` and `<ui-view>`, because those depend
+on your router. A core app that takes its names from `lit-ui-router/pure` alone adds them with one
+type-only line, whether it loads `lit-ui-router-ssr/register` or the server entry:
+
+```typescript
+import type {} from 'lit-ui-router/register';
+```
+
+It adds no code and registers nothing. What each way of adding the types gives you:
+
+| What the app adds                              | `tsc`                                                      | lit-analyzer 2.0.3 `--strict`                                    | this repo's template lint                   |
+| ---------------------------------------------- | ---------------------------------------------------------- | ---------------------------------------------------------------- | ------------------------------------------- |
+| nothing                                        | `TS2339: Property 'fqn' does not exist on type 'Element'.` | `Unknown tag <ui-router>.`, `Unknown tag <ui-view>.`             | unknown tag, binding and attribute problems |
+| `import type {} from 'lit-ui-router/register'` | 0 errors                                                   | `Missing import for <ui-router>`, `Missing import for <ui-view>` | 2 × `missing-import`                        |
+| `import 'lit-ui-router/register'`              | 0 errors                                                   | 0                                                                | 0                                           |
+| the app's own tags file, imported at run time  | 0 errors                                                   | 0                                                                | 0                                           |
+
+The type-only line is enough for `tsc`. A linter that wants a run-time import for each tag needs one
+of the last two rows. In a prerendered app, use the tags file below: it registers nothing, so its
+import order doesn't matter.
+
+`import 'lit-ui-router/register'` must come after `lit-ui-router-ssr/register`, where it leaves both
+tags as they are. Before it, the served register throws "`<ui-view>` is already defined by another
+class".
+
+In a multi-page Vite build, that source order is not enough. If another page imports
+`lit-ui-router/register` without `lit-ui-router-ssr/register`, the bundler can run core's
+registration first on the served page too. The build passes, and the served page throws the same
+error in the browser. On Vite 8, `build.rolldownOptions.output.strictExecutionOrder: true` keeps the
+source order.
+
+The first row's `tsc` error is for `document.querySelector('ui-view')?.fqn`. The same gap also shows
+as `Property 'uiRouter' does not exist on type 'HTMLElement'.` on a created `<ui-router>`, and
+`Property 'ui-view' does not exist on type 'HTMLElementTagNameMap'.`
+
+Without `--strict`, lit-analyzer reports 0 problems in every row. With it, 0.16 already reports
+`Missing import for <ui-router>`.
+
+In a core app, a tags file of your own declares both tags:
+
+```typescript
+// tags.ts
+import type { UIRouterLitElement, UiView } from 'lit-ui-router/pure';
+
+/** @attr name */
+export interface UiViewTag extends UiView {
+  name: string;
+}
+
+declare global {
+  interface HTMLElementTagNameMap {
+    'ui-router': UIRouterLitElement;
+    'ui-view': UiViewTag;
+  }
+}
+```
+
+Import it with `import './tags.js'` in each file whose templates use the tags, or in a module that
+file imports. The linters follow imports from the template's own file, so an import in the app's
+entry alone still reports `Missing import`; the same goes for `import 'lit-ui-router/register'`. The
+tags file can come before or after `lit-ui-router-ssr/register`.
+
+The `@attr` tag tells lit-analyzer about the `name` attribute. With plain `UiView` there, `--strict`
+reports `Unknown attribute 'name'` on `<ui-view name="main">`.
+
+A core app that imports the root `lit-ui-router` anywhere needs nothing: the root entry brings the
+types.
+
+A runtime app imports `lit-ui-router/runtime/tag-map`; without it, the tags have no types. That import
+and every `lit-ui-router-ssr` entry type-check in either order, with and without `skipLibCheck`, as
+long as the program does not also load the root `lit-ui-router`.
+
+## On ui-router-runtime
+
+Every entry takes a [`ui-router-runtime`](https://lit-ui-router.dev/packages/ui-router-runtime)
+router as well as a `@uirouter/core` one, and imports neither. Build the router from
+`lit-ui-router/runtime/pure`, which registers nothing, and import the tag map once:
+
+```typescript
+import 'lit-ui-router-ssr/register';
+import 'lit-ui-router/runtime/tag-map';
+import { bootstrap } from 'lit-ui-router-ssr/client';
+import { UIRouterLit } from 'lit-ui-router/runtime/pure';
+import { pushStateLocationPlugin } from 'ui-router-runtime/location/push-state';
+import { resolvesPlugin } from 'ui-router-runtime/resolves';
+import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+
+const router = new UIRouterLit();
+router.plugin(urlRulesPlugin);
+router.plugin(pushStateLocationPlugin);
+router.plugin(resolvesPlugin);
+
+await bootstrap(router, root, page(router));
+```
+
+- **The tag map types the router.** With it, `bootstrap`, `prerender` and `renderToString` take the
+  runtime's `UIRouterLit`, and `template` and `payload` are handed the runtime's router and
+  transition. Without it they are typed for core, and a runtime router does not type-check. It
+  applies to the whole program, so a core router does not type-check beside it. `responder` and
+  `settle` take either router in any program.
+- **`urlRulesPlugin` and a location are required** wherever a url picks the state: `settle()`,
+  `prerender()` and `bootstrap()`. On the server, take `memoryLocationPlugin` from
+  `ui-router-runtime/location/memory`; `installServerLocation()` from `ui-router-server/location`
+  loads core.
+- **`resolvesPlugin` supplies resolves.** Without it, a state that declares `resolve` throws when it
+  registers, a view's `resolves` holds only `$transition$`, and a response handler's `resolves` is
+  empty.
+- **`tracePlugin` supplies `router.trace`.** Without it, `registerTraceCategory` does nothing and
+  [the hydration trace](#tracing-hydration) stays silent.
+
+`@uirouter/core` stays a required peer, as it is of `lit-ui-router`; a runtime app's bundle leaves it
+out.
+
 ## The client half
 
 `lit-ui-router-ssr/client` is the adopt side — no import side effects. One call boots the router
@@ -605,8 +731,8 @@ const { outcome } = await bootstrap(router, root, page(router));
 - **`bootstrap(router, container, value, options?)` owns the boot.** It reads the container's
   signature, starts the router, waits for the boot transition to land — following redirects to the
   one that succeeds — then runs `hydrateRoot()`. The walk commits `.uiRouter` onto `<ui-router>` and
-  each `<ui-view>` re-seeks the router before its own first render, so every view finds the settled
-  router rather than the placeholder it registered against. It resolves with `outcome` — `adopted`
+  each `<ui-view>` seeks the router before its own first render, so every view renders with the
+  router `bootstrap` was given. It resolves with `outcome` — `adopted`
   or `cold`, what the root hydrate came to — `signature` (`BootstrapSignature`): `matched` when the
   boot landed on the state and url parameters the signature names, `elsewhere` when the document
   carried a signature and the boot landed somewhere else or landed no transition, and `absent` when

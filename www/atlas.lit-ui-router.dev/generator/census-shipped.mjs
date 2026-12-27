@@ -9,7 +9,7 @@
 // compressed, so gz is the honest wire measure). Files are sorted into the
 // sheet's districts by an explicit editorial pattern table plus a reachability
 // walk; a shared chunk loaded by several apps counts where it is FIRST claimed
-// (vanilla -> mobx -> effect -> hash -> signals), because the CDN ships it once.
+// (vanilla -> mobx -> effect -> hash -> signals -> full-stack), because the CDN ships it once.
 // Writes www/atlas.lit-ui-router.dev/data/census-shipped.json.
 import { existsSync, readFileSync, readdirSync } from 'node:fs';
 import { join, posix } from 'node:path';
@@ -76,7 +76,7 @@ const refsOf = (f) => {
   return [...out];
 };
 
-const isShell = (f) => /^app(-mobx|-effect|-hash|-signals)?\.html$/.test(f);
+const isShell = (f) => /^(app(-mobx|-effect|-hash|-signals)?|full-stack-app)\.html$/.test(f);
 // VitePress ships each page's full chunk under a name only hashmap.json knows
 // (the shells preload the `.lean.js` twin), so the map is a seed, not a leaf.
 // Its keys are lowercased; the emitted filenames are not.
@@ -117,12 +117,13 @@ const mobx = bfs(['app-mobx.html']);
 const effect = bfs(['app-effect.html']);
 const hash = bfs(['app-hash.html']);
 const signals = bfs(['app-signals.html']);
+const fullStack = bfs(['full-stack-app.html']);
 const site = bfs([
   ...files.filter((f) => f.endsWith('.html') && !isShell(f)),
   ...hashmapSeeds(),
   ...files.filter(SEEDED),
 ]);
-const reached = new Set([...vanilla, ...mobx, ...effect, ...hash, ...signals, ...site]);
+const reached = new Set([...vanilla, ...mobx, ...effect, ...hash, ...signals, ...fullStack, ...site]);
 const orphans = files.filter((f) => !reached.has(f));
 
 // --- districts -------------------------------------------------------------
@@ -148,7 +149,7 @@ const PATTERNS = [
 ];
 const ORDER = [
   'demo corpora', 'inter fonts', 'html pages', 'markdown pages', 'examples', 'vendored', 'page chunks', 'vp framework', 'release diff',
-  'images', 'diagrams', 'app: vanilla', 'app: mobx', 'app: effect', 'app: hash', 'app: signals', 'static data', 'site css',
+  'images', 'diagrams', 'app: vanilla', 'app: mobx', 'app: effect', 'app: hash', 'app: signals', 'app: full-stack', 'static data', 'site css',
   'orphans', 'unclassified',
 ];
 
@@ -161,6 +162,7 @@ const district = (f) => {
   if (effect.has(f)) return 'app: effect';
   if (hash.has(f)) return 'app: hash';
   if (signals.has(f)) return 'app: signals';
+  if (fullStack.has(f)) return 'app: full-stack';
   return 'unclassified';
 };
 
@@ -196,7 +198,7 @@ writeData('census-shipped.json', {
   wasGeneratedBy: 'www/atlas.lit-ui-router.dev/generator/census-shipped.mjs',
   used: `git archive ${PINNED ? CABINET.ref : basis.ref} @ ${basis.sha} + pnpm install --frozen-lockfile --silent (mise-provisioned pnpm) + turbo run build -> ${SITE}/dist`,
   wasAssociatedWith: ['pnpm (mise-provisioned)', 'turbo', 'node:zlib gzip level 9'],
-  measure: 'per-file raw bytes + gzip level 9; districts by pattern table, shared app chunks first-claimed vanilla -> mobx -> effect -> hash -> signals',
+  measure: 'per-file raw bytes + gzip level 9; districts by pattern table, shared app chunks first-claimed vanilla -> mobx -> effect -> hash -> signals -> full-stack',
   seededTrees: ['images/', 'static/', 'diagrams/', '*.md', 'llms.txt', 'llms-full.txt', ...PLATFORM, 'examples/*/_redirects'],
   totals,
   rows,

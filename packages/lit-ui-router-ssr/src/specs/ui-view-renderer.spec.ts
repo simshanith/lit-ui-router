@@ -1,4 +1,5 @@
 import '../register.js';
+import './tags.js';
 import { render } from '@lit-labs/ssr';
 import { collectResultSync } from '@lit-labs/ssr/lib/render-result.js';
 import {

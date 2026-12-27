@@ -11,7 +11,15 @@ import type { BeforeCard, GapsCard } from './hydrate-fixture.js';
 
 declare module 'vitest/browser' {
   interface BrowserCommands {
-    renderSsr: (paths: readonly string[]) => Promise<Record<string, string>>;
+    /** Each path's document, from the app `src/specs/<app>-server.ts` serves. */
+    renderSsr: (
+      paths: readonly string[],
+      app:
+        | 'hydrate'
+        | 'register-upgrade'
+        | 'early-subscribers/bare'
+        | 'early-subscribers/drawn',
+    ) => Promise<Record<string, string>>;
   }
 }
 
@@ -31,20 +39,12 @@ type FallbackPath = (typeof fallbackPaths)[number];
 let documents: Record<string, string>;
 
 beforeAll(async () => {
-  documents = await commands.renderSsr([...paths, ...fallbackPaths]);
+  documents = await commands.renderSsr([...paths, ...fallbackPaths], 'hydrate');
 });
 
 let container: HTMLElement | undefined;
 
 let router: UIRouterLit | undefined;
-
-afterEach(() => {
-  container?.remove();
-  router?.dispose();
-  container = undefined;
-  router = undefined;
-  vi.restoreAllMocks();
-});
 
 /** The server's document, parsed as a page load parses it: declarative shadow roots attach, and every element waits under `defer-hydration`. */
 const serve = (path: Path | FallbackPath): HTMLElement => {
@@ -82,6 +82,29 @@ const findHosts = <Tag extends keyof HTMLElementTagNameMap>(
   ),
 ];
 
+/** Removes the page once every link has its `href`: a relative `uiSref` still waiting on its queued lookup throws from a removed page. */
+const unmount = async (): Promise<void> => {
+  try {
+    await vi.waitFor(() => {
+      const pending = container
+        ? findHosts(container, 'a').filter((a) => !a.hasAttribute('href'))
+        : [];
+
+      expect(pending).toEqual([]);
+    });
+  } finally {
+    container?.remove();
+    router?.dispose();
+    container = undefined;
+    router = undefined;
+  }
+};
+
+afterEach(async () => {
+  await unmount();
+  vi.restoreAllMocks();
+});
+
 const cardRoot = (root: ParentNode, tag: string): HTMLElement => {
   const card = findCard(root, tag);
 
@@ -95,6 +118,14 @@ const link = (
   name: string,
   options: ByRoleOptions = {},
 ): HTMLAnchorElement => getByRole(root, 'link', { name, ...options });
+
+/** The link `name` in the card `tag`, once its first render gave it an `href`. */
+const liveLink = (
+  root: ParentNode,
+  tag: string,
+  name: string,
+): Promise<HTMLAnchorElement> =>
+  vi.waitFor(() => link(cardRoot(root, tag), name));
 
 const status = (root: HTMLElement, name: string): HTMLOutputElement =>
   getByRole(root, 'status', { name });
@@ -356,7 +387,7 @@ describe('a server-rendered page hydrated in a real browser', () => {
 
     // Navigate back to parent and verify the same hydrated fallback link still works.
     await browserPage
-      .elementLocator(link(cardRoot(root, 'e2e-handoff-card'), 'back to gaps'))
+      .elementLocator(await liveLink(root, 'e2e-handoff-card', 'back to gaps'))
       .click();
     await vi.waitFor(() => {
       expect(router!.globals.current.name).toBe('gaps');
@@ -398,7 +429,7 @@ describe('a server-rendered page hydrated in a real browser', () => {
     expect(error).not.toHaveBeenCalled();
 
     await browserPage
-      .elementLocator(link(cardRoot(root, 'e2e-handoff-card'), 'back to gaps'))
+      .elementLocator(await liveLink(root, 'e2e-handoff-card', 'back to gaps'))
       .click();
     await vi.waitFor(() => {
       expect(router!.globals.current.name).toBe('gaps');
@@ -459,7 +490,7 @@ describe('a server-rendered page hydrated in a real browser', () => {
 
     await browserPage
       .elementLocator(
-        link(cardRoot(root, 'before-detail-card'), 'back to before'),
+        await liveLink(root, 'before-detail-card', 'back to before'),
       )
       .click();
     await vi.waitFor(() => {
@@ -490,7 +521,7 @@ describe('a server-rendered page hydrated in a real browser', () => {
 
     await browserPage
       .elementLocator(
-        link(cardRoot(root, 'before-detail-card'), 'back to before'),
+        await liveLink(root, 'before-detail-card', 'back to before'),
       )
       .click();
     await vi.waitFor(() => {

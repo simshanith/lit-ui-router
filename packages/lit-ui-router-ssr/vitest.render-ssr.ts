@@ -12,7 +12,11 @@ export interface RenderSsrData {
   paths: readonly string[];
 }
 
-type ServerModule = typeof import('./src/specs/hydrate-server.ts');
+type ServerModule =
+  | typeof import('./src/specs/early-subscribers/bare-server.ts')
+  | typeof import('./src/specs/early-subscribers/drawn-server.ts')
+  | typeof import('./src/specs/hydrate-server.ts')
+  | typeof import('./src/specs/register-upgrade-server.ts');
 
 // SAFETY: vitest.config.ts's renderSsr command is the one caller.
 const { entry, alias, version, paths } = workerData as RenderSsrData;

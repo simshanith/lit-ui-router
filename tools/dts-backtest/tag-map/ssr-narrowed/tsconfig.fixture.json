@@ -1,0 +1,5 @@
+{
+  // A core app that narrows the context router to its own type, then hands lit-ui-router-ssr a plain one.
+  "extends": "../../tsconfig.fixture.json",
+  "include": ["*.ts"]
+}

@@ -103,25 +103,26 @@ if (!Array.isArray(PLATE.packages)) throw new Error('census-yard.json: no per-pa
 const LOT = [-287, -180, 228, 110];
 // each tower's north corner by member, placed by hand and sized by the census: the tall ones west, the low ones toward the conveyor
 const LOT_AT = {
-  'packages/ui-router-server': [-279, -172],
+  'packages/ui-router-server': [-276.5, -172],
   'packages/ui-router-runtime': [-279, -37.7],
   'packages/ui-router-devtools': [-134.7, -172],
   'packages/lit-ui-router-ssr': [-134.7, 10.8],
   'packages/eslint-plugin-lit-ui-router': [-46, 10.8],
   'packages/lit-ui-router': [47.5, -172],
-  'packages/lit-ui-router-effect': [166, -172],
+  'packages/lit-ui-router-effect': [169.5, -172],
   'packages/ui-router-mobx': [166, -138],
   'packages/lit-ui-router-signals': [196, -138],
   'packages/ui-router-signals': [198, 21.6],
-  'packages/lit-ui-router-mobx': [199, -172],
+  'packages/lit-ui-router-mobx': [200.9, -172],
   'packages/ui-router-effect': [170, -108],
   // the private row, widest first
   'packages/shared/router-events': [47.5, -46],
   'packages/shared/router-url': [107, -46],
   'packages/shared/route-snapshot': [158, -46],
   'packages/shared/transition-status': [177.9, -46],
-  'packages/shared/router-types': [197.8, -46],
-  'packages/shared/dev-gate': [215.1, -46],
+  'packages/shared/router-types': [196.3, -46],
+  'packages/shared/state-params': [210.1, -46],
+  'packages/shared/dev-gate': [217.2, -46],
   'packages/ui-router-registry': [41, 21.6],
   'packages/ui-router-otel': [96, 21.6],
   'packages/navigation-location-plugin': [146.5, 21.6],
@@ -175,7 +176,7 @@ const M = [
   // --- instrument yard, row A: the checks that stop a pull request --------------
   [7,  'tests — vitest harness',    'pr',     HARNESS_X, 215,    ...C('tests — vitest harness'), null, null, 'lit-test-env + happy-dom + router-oracle · 3 real browsers'],
   [8,  'compat-guards',             'pr',     GUARDS_X, 215,    ...C('compat-guards'), null, null, 'the lit 2 / mobx 6 / effect 3 / vite 7 lanes'],
-  [9,  'dts-backtest',              'pr',     230,   215,    ...C('dts-backtest'), null, null, `${C('dts-backtest')[0]} file${C('dts-backtest')[0] === 1 ? '' : 's'} · ${fmt(C('dts-backtest')[1])} lines hold the TS 5.0 floor`],
+  [9,  'dts-backtest',              'pr',     218,   215,    ...C('dts-backtest'), null, null, `${C('dts-backtest')[0]} file${C('dts-backtest')[0] === 1 ? '' : 's'} · ${fmt(C('dts-backtest')[1])} lines hold the TS 5.0 floor`],
   [10, 'check:exports',             'pr',     285,   215,    ...C('check:exports'), null, null, 'publint + attw over the raw pack'],
   [11, 'published-diff',            'halt',   313.9, 215,    ...C('published-diff'), null, null, 'diffs the live npm tarball · halts publishing'],
   // --- instrument yard, row B: the gates that fire later, and the reporters -----
@@ -187,7 +188,7 @@ const M = [
   [16, 'typedoc plugin',            'report', 378,   320,    ...C('typedoc plugin'), null, null, 'builds the API pages, gates nothing'],
   // --- proving ground & shopfront (apps/ + www/) --------------------------------
   [17, 'e2e — playwright',          'pr',     377.8, 420,    ...C('e2e — playwright'), null, null, 'drives the sample apps · stops the PR line'],
-  [18, 'sample apps',               'line',   560,   390,    ...C('sample apps'), null, null, APP_NOTE],
+  [18, 'sample apps',               'line',   563,   390,    ...C('sample apps'), null, null, APP_NOTE],
   [19, 'docs deploy watch',         'late',   680,   400,    ...C('docs deploy watch'), null, null, 'workers-builds triggers · gates the deploy'],
   [20, 'anti-slop rules',           'report',  172,   309,    ...C('anti-slop — vendored oxlint rules'), null, null, 'vendored upstream · loaded by every oxlint lane'],
 ];
@@ -505,7 +506,7 @@ ${txt(700, 830 + DY, 'apps/ + www/ — proving ground & shopfront', 'lblf')}
 </svg>`;
 
 export const sheet3 = {
-  num: 3, id: 'monorepo', rev: 'P',
+  num: 3, id: 'monorepo', rev: 'Q',
   title: 'THE INSTRUMENT YARD',
   sub: `ALTITUDE 3 — ${PUBLISHED} publishable packages · ${TOOLS} tools · ${HANDOFF.turbo.distinctNames} turbo task names · ${TOT_F} authored files, ${fmt(TOT_L)} sloc across ${massed.length} massed structures, structure 1 a lot of ${TOWERS.length} package towers · ${COUNTED} (census-yard.json, scc Code lines) · task-manager inset from sheet 3A's plates`,
   scale: 'THE MONOREPO',

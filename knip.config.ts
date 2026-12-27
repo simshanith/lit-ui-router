@@ -156,6 +156,8 @@ const workspaces = {
       'coreless/*.ts',
       'routed/**/*.ts',
       'tag-map/**/*.ts',
+      'emit/*.ts',
+      'view/**/*.ts',
     ],
     // the TS version matrix is imported by computed specifier
     ignoreDependencies: ['typescript-5.0', 'typescript-6'],

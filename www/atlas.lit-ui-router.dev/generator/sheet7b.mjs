@@ -375,20 +375,20 @@ ${txt(VB_W - 20, SITE_NE[1] + 45, `examples: ${PUFFS(g(11).steam)} puffs (${g(11
 ${txt(VB_W - 20, SITE_NE[1] + 58, `rust ${RUST_T[g(11).rust]} — ${PUFFS(g(11).steam) === 3 ? 'at full steam' : 'steaming'}, ${g(11).lamps ? 'barely lit' : 'unlit'}`, 'lblf', 'end')}
 ${lead(SITE_NE[0] + 78, SITE_NE[1] + 12, DISTRICT_BOUNDS.site[2], DISTRICT_BOUNDS.site[1])}
 
-${txt(60 + DX, 576 + DY, 'tools/ — THE INSTRUMENT YARD', 'lblb')}
-${txt(60 + DX, 589 + DY, `${dsteam('tool')} commits/90d across ${TOOLN} machines,`, 'lblf')}
-${txt(60 + DX, 601 + DY, 'every pipe connects', 'lblf')}
-${txt(60 + DX, 613 + DY, `rust: ${TOOLRUST} of the ${TOOLN} carry any at all, the rest stand at ${RUST_T[0]}`, 'lblf')}
-${leader(300 + DX, 568 + DY, 330 + DX, 538 + DY)}
+${txt(46 + DX, 576 + DY, 'tools/ — THE INSTRUMENT YARD', 'lblb')}
+${txt(46 + DX, 589 + DY, `${dsteam('tool')} commits/90d across ${TOOLN} machines,`, 'lblf')}
+${txt(46 + DX, 601 + DY, 'every pipe connects', 'lblf')}
+${txt(46 + DX, 613 + DY, `rust: ${TOOLRUST} of the ${TOOLN} carry any at all, the rest stand at ${RUST_T[0]}`, 'lblf')}
+${leader(288 + DX, 575 + DY, 318 + DX, 545 + DY)}
 
 <!-- callouts -->
 ${FLAG_LINES.map(([y, s, cls]) => txt(FLAG_X, y, s, cls)).join('\n')}
 ${leader(388, FLAG_Y + 9, 526 + DX, 132 + DY)}
 
 <!-- under the yard's south edge, below the plugin's plant -->
-${txt(495 + DX, 722 + DY, `@tools/typedoc-plugin — rust ${RUST_T[g(13).rust]}, ${PUFFS(g(13).steam)} puff${PUFFS(g(13).steam) === 1 ? "" : "s"}:`, 'lblr', 'end')}
-${txt(495 + DX, 734 + DY, TDP_SPLIT ? `${TDP.files} files: index.ts live, ${TDP.idlestFile.split('/').pop()} idle ${TDP.idlestDays}d` : `${TDP.files} files, each touched within ${TDP.idlestDays}d`, 'lblf', 'end')}
-${leader(490 + DX, 710 + DY, ...pt(g(13).x + g(13).s / 2, g(13).y + g(13).s + 3))}
+${txt(483 + DX, 732 + DY, `@tools/typedoc-plugin — rust ${RUST_T[g(13).rust]}, ${PUFFS(g(13).steam)} puff${PUFFS(g(13).steam) === 1 ? "" : "s"}:`, 'lblr', 'end')}
+${txt(483 + DX, 744 + DY, TDP_SPLIT ? `${TDP.files} files: index.ts live, ${TDP.idlestFile.split('/').pop()} idle ${TDP.idlestDays}d` : `${TDP.files} files, each touched within ${TDP.idlestDays}d`, 'lblf', 'end')}
+${leader(478 + DX, 720 + DY, ...pt(g(13).x + g(13).s / 2, g(13).y + g(13).s + 3))}
 
 ${txt(20 + DX, 638 + DY, '@tools/happy-dom — a spec annex lit by its own canary:', 'lbls')}
 ${txt(20 + DX, 651 + DY, `it lights the workaround it guards, ${g(26).eff}% of its ${g(26).sl} lines`, 'lblf')}
@@ -397,7 +397,7 @@ ${leader(20 + DX, 624 + DY, 146 + DX, 418 + DY)}
 </svg>`;
 
 export const sheet7b = {
-  num: '7B', id: 'working', rev: 'R',
+  num: '7B', id: 'working', rev: 'S',
   title: 'THE WORKING CITY',
   sub: `ALTITUDE 3½ — SYNTHESIS PLATE TO SHEET 7: the census city as a working plant · weathering (13) × test light (7A) × gates (7) × live build, one sprite per member · steam window ${WINDOW} · ${BASIS}`,
   scale: 'WHOLE WORKSPACE',

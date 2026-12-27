@@ -8,31 +8,27 @@
 import { hydrate } from '@lit-labs/ssr-client';
 import { renderLight } from '@lit-labs/ssr-client/directives/render-light.js';
 import type { RenderLightHost } from '@lit-labs/ssr-client/directives/render-light.js';
-import {
-  isFunction,
-  isString,
-  RejectType,
-  stringify,
-  trace,
-} from '@uirouter/core';
-import type { StateObject, Trace, Transition } from '@uirouter/core';
 import { noChange, nothing, render } from 'lit';
 import type { ChildPart, RenderOptions } from 'lit';
 import { directive } from 'lit/directive.js';
 import type { PartInfo } from 'lit/directive.js';
 import { getDirectiveClass } from 'lit/directive-helpers.js';
 import { provideContext, requestContext } from 'lit-ui-router/context';
-import { UiView } from 'lit-ui-router/pure';
-import type { UIRouterLit } from 'lit-ui-router/pure';
+import type { ContextRouter } from 'lit-ui-router/context';
+import { UiView } from 'lit-ui-router/view';
 import { seed } from 'ui-router-server/ssr/client';
 import type {
   ResolvePayload,
   SeedOptions,
   SeedReport,
+  TransitionOf,
 } from 'ui-router-server/ssr/client';
 import { devGate } from '#dev-gate';
 import { adoptUiViewContext } from './adopt-context.js';
-import { traceCategoryEnabled } from './trace-categories.js';
+import { isFunction, isString } from './predicates.js';
+import { stringify } from './stringify.js';
+import { tracerFor } from './trace-categories.js';
+import type { Trace } from './trace-categories.js';
 
 export { registerTraceCategory } from './trace-categories.js';
 
@@ -338,10 +334,10 @@ const adoptTraceEvent = {
 } as const;
 
 // Core's `traceUIViewEvent` checks `UIVIEW` itself, so `HYDRATION` alone hands it a receiver that reads every category on.
-const uiViewTracer = (): Trace | undefined => {
-  if (trace.enabled('UIVIEW')) return trace;
+const uiViewTracer = ({ uiRouter }: UiView): Trace | undefined => {
+  const trace = tracerFor(uiRouter, 'UIVIEW', 'HYDRATION');
 
-  if (!traceCategoryEnabled('HYDRATION')) return undefined;
+  if (!trace || trace.enabled('UIVIEW')) return trace;
 
   // SAFETY: an Object.create of core's Trace inherits every member; `enabled` keeps its signature.
   return Object.create(trace, { enabled: { value: () => true } }) as Trace;
@@ -353,7 +349,7 @@ const traceAdopt = (
   cause: unknown,
 ): void => {
   if (!(view instanceof UiView)) return;
-  const tracer = uiViewTracer();
+  const tracer = uiViewTracer(view);
   const { uiViewData, viewContext } = view;
 
   if (!tracer || !uiViewData) return;
@@ -1150,7 +1146,9 @@ export interface BootstrapResult {
  * {@link bootstrap}'s options: {@link HydrateRootOptions}, plus the boot
  * transition's seed, and the `transport` and `onSeed` handed to `seed` with it.
  */
-export interface BootstrapOptions extends HydrateRootOptions, SeedOptions {
+export interface BootstrapOptions
+  // oxlint-disable-next-line typescript/no-unnecessary-type-arguments -- the default is core's transition, and this one is the runtime's under its tag map
+  extends HydrateRootOptions, SeedOptions<TransitionOf<ContextRouter>> {
   /**
    * Resolved values the document was drawn with, handed to `seed` from
    * `ui-router-server/ssr/client` before the router starts, so the boot
@@ -1160,14 +1158,17 @@ export interface BootstrapOptions extends HydrateRootOptions, SeedOptions {
   readonly payload?: ResolvePayload;
 }
 
+/** Core's `RejectType.SUPERSEDED`, the same number on `ui-router-runtime`. */
+const SUPERSEDED = 2;
+
 /** How the boot transition ended: the transition that succeeded, the rejection that failed it, or neither when the url started none. */
 type BootLanding =
-  | { readonly transition: Transition }
+  | { readonly transition: TransitionOf<ContextRouter> }
   | { readonly error: unknown }
   | Record<string, never>;
 
 /** Starts `router` and settles on its boot transition, following redirects and supersessions to the one that lands. */
-const startBoot = (router: UIRouterLit): Promise<BootLanding> =>
+const startBoot = (router: ContextRouter): Promise<BootLanding> =>
   new Promise<BootLanding>((resolve) => {
     const { transitionService } = router;
     let created = false;
@@ -1196,9 +1197,10 @@ const startBoot = (router: UIRouterLit): Promise<BootLanding> =>
     // SAFETY: hook registration returns its deregistration function, typed only as `Function`.
     const offError = transitionService.onError({}, (transition) => {
       const error = transition.error();
+      const type: number = error.type;
 
       // A redirect or a newer transition took over; the boot lands with whichever succeeds.
-      if (error.type !== RejectType.SUPERSEDED) land({ error });
+      if (type !== SUPERSEDED) land({ error });
     }) as () => void;
 
     try {
@@ -1220,11 +1222,11 @@ const notDrawn = 'the view was drawn for another state or other url parameters';
  * with no routed state is left to its hydrate.
  */
 const drawnView =
-  (signature: HydrationSignature, router: UIRouterLit) =>
+  (signature: HydrationSignature, router: ContextRouter) =>
   (view: AdoptableView): boolean => {
     if (!(view instanceof UiView) || !view.viewContext) return true;
-    // SAFETY: a lit view's `$context` is the StateObject that declared it.
-    const state = view.viewContext as StateObject;
+    // SAFETY: a lit view's `$context` is the state object that declared it.
+    const state = view.viewContext as ContextRouter['globals']['$current'];
     const drawnState = router.stateRegistry.get(String(signature.state));
 
     if (!drawnState?.$$state?.().path.includes(state)) return false;
@@ -1243,14 +1245,14 @@ const drawnView =
 /** Whether the router stands where the signature says the document was drawn. */
 const signatureMatches = (
   signature: HydrationSignature,
-  router: UIRouterLit,
+  router: ContextRouter,
 ): boolean =>
   JSON.stringify([signature.state, signature.params]) ===
   JSON.stringify(routeOf(router.globals));
 
 const warnBootElsewhere = (
   signature: HydrationSignature,
-  router: UIRouterLit,
+  router: ContextRouter,
   fellBack: number,
 ): void => {
   // DEV folds away in dist/*.js; #dev-gate also closes it under node when NODE_ENV is production.
@@ -1486,7 +1488,7 @@ const renderCold = (
  * @throws the `TypeError` `seed` throws on a payload with no `resolves`, before the router starts
  */
 export async function bootstrap(
-  router: UIRouterLit,
+  router: ContextRouter,
   container: HTMLElement,
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- any value lit renders, as lit's render() and hydrate() take it
   value: unknown,
@@ -1538,10 +1540,11 @@ export async function bootstrap(
 
 /** Logs what the seed adopted under core's `RESOLVE` trace, beside core's own resolve lines. */
 const traceSeed = (
-  transition: Transition,
+  transition: TransitionOf<ContextRouter>,
   { matched, adopted, rerun }: SeedReport,
 ): void => {
-  if (!trace.enabled('RESOLVE') && !traceCategoryEnabled('HYDRATION')) return;
+  if (!tracerFor(transition.router, 'RESOLVE', 'HYDRATION')) return;
+
   console.log(
     `Transition #${transition.$id}-${transition.router.$id}:         Seeded from payload: ` +
       (matched
@@ -1552,12 +1555,12 @@ const traceSeed = (
 
 /** Logs the boot's comparison with the document's signature when core's `TRANSITION` trace is on. */
 const traceBoot = (
-  router: UIRouterLit,
+  router: ContextRouter,
   served: HydrationSignature | null,
   result: BootstrapResult,
 ): BootstrapResult => {
-  if (!trace.enabled('TRANSITION') && !traceCategoryEnabled('HYDRATION'))
-    return result;
+  if (!tracerFor(router, 'TRANSITION', 'HYDRATION')) return result;
+
   const { outcome, signature, views, error } = result;
   const drawn = served ? `drawn for '${String(served.state)}', ` : '';
   const viewList = [...views].map(([fqn, view]) => `${fqn}=${view.outcome}`);
@@ -1573,7 +1576,7 @@ const traceBoot = (
 
 /** {@link bootstrap} over a document it adopts: the boot transition, then the walk, then the views it woke. */
 const bootServed = async (
-  router: UIRouterLit,
+  router: ContextRouter,
   container: HTMLElement,
   // oxlint-disable-next-line anti-slop/no-unknown-parameters -- any value lit renders, as lit's render() and hydrate() take it
   value: unknown,
@@ -1653,7 +1656,7 @@ const bootServed = async (
 const compareSignature = (
   signature: HydrationSignature | null,
   landing: BootLanding,
-  router: UIRouterLit,
+  router: ContextRouter,
 ): BootstrapSignature => {
   if (!signature) return 'absent';
 

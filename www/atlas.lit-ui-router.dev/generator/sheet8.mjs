@@ -118,7 +118,7 @@ let n = 0;
 const all = [];
 for (const [district, x0, y0, maxW] of [
   ['registry', 170, 10, 590],
-  ['workspace', 10, 500, 560],
+  ['workspace', 22, 500, 560],
   ['consumer', 625, 540, 200],
 ]) {
   const items = DATA[district].slice().sort((a, b) => SIDE(b.f) - SIDE(a.f));
@@ -217,7 +217,7 @@ export const sheet8 = {
   num: 8, id: 'delivered',
   title: 'THE DELIVERED CITY',
   sub: `ALTITUDE 1½ — what npm actually installs for one consumer · sample-app-lit-vanilla · ${DELIVERED} delivered packages, ${fmt(TOT_L)} lines of code and ${fmt(TOT_DL)} d.ts lines on disk, footprint from files and height from lines — ${BASIS}`,
-  rev: 'K',
+  rev: 'L',
   scale: 'ONE CONSUMER',
   form: 'DELIVERED CITY',
   svg,

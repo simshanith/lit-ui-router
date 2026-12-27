@@ -3,14 +3,14 @@ import { LitElementRenderer, render } from '@lit-labs/ssr';
 import type { RenderInfo } from '@lit-labs/ssr';
 import { collectResultSync } from '@lit-labs/ssr/lib/render-result.js';
 import type { TemplateResult } from 'lit';
-import type { Transition } from '@uirouter/core';
-import type { UIRouterLit } from 'lit-ui-router';
 import { provideRouter, withRouterSync } from 'lit-ui-router/context';
+import type { ContextRouter } from 'lit-ui-router/context';
 import { dehydrate as dehydrateLanded } from 'ui-router-server/ssr';
 import type {
   DehydrateOptions,
   DehydrateResult,
   ResolvePayload,
+  TransitionOf,
 } from 'ui-router-server/ssr';
 import { devGate } from '#dev-gate';
 
@@ -98,7 +98,7 @@ export interface RenderToStringOptions {
    * the sref attribute directives both find it, and the hydration signature
    * names the state and parameter values it stands on.
    */
-  router: UIRouterLit;
+  router: ContextRouter;
   /**
    * The render's root event target. A bare `new EventTarget()` is created when
    * none is passed. The router is provided on it for the render alone and the
@@ -169,7 +169,7 @@ type DrawnResolves = Pick<ResolvePayload, 'resolves' | 'transported'>;
 
 /** The signature of the page `router` currently stands on, encoded as the client compares it, carrying the views drawn and the payload's `resolves` and `transported` when given. */
 export const signatureOf = (
-  router: UIRouterLit,
+  router: ContextRouter,
   drawn?: DrawnResolves,
   views?: readonly string[],
 ): WrittenSignature => {
@@ -205,7 +205,7 @@ const utf8Length = (text: string): number =>
   new TextEncoder().encode(text).length;
 
 /** The bytes `drawn` adds to the signature of the page `router` stands on. */
-const payloadBytes = (router: UIRouterLit, drawn: DrawnResolves): number =>
+const payloadBytes = (router: ContextRouter, drawn: DrawnResolves): number =>
   utf8Length(signatureBlock(signatureOf(router, drawn))) -
   utf8Length(signatureBlock(signatureOf(router)));
 
@@ -218,7 +218,7 @@ const payloadBytes = (router: UIRouterLit, drawn: DrawnResolves): number =>
  */
 export const renderPage = (
   body: TemplateResult,
-  router: UIRouterLit,
+  router: ContextRouter,
   root: EventTarget,
   elementRenderers: RenderInfo['elementRenderers'],
   drawn?: DrawnResolves,
@@ -247,7 +247,7 @@ export const renderPage = (
  */
 export const renderDrawn = (
   body: TemplateResult,
-  router: UIRouterLit,
+  router: ContextRouter,
   root: EventTarget,
   elementRenderers: RenderInfo['elementRenderers'],
   { payload: drawn, unserializable }: Partial<DehydrateResult>,
@@ -284,7 +284,7 @@ export const warnUnregistered = (): void => {
 let registryChecked = false;
 
 const drawnBy = (
-  router: UIRouterLit,
+  router: ContextRouter,
   options: Pick<RenderToStringOptions, 'dehydrate' | 'payload'>,
 ): Partial<DehydrateResult> => {
   const { dehydrate, payload } = options;
@@ -298,7 +298,7 @@ const drawnBy = (
 
   // SAFETY: `peekTail()` is typed `Transition` and returns `undefined` on an empty queue.
   const landed = router.globals.successfulTransitions.peekTail() as
-    | Transition
+    | TransitionOf<ContextRouter>
     | undefined;
 
   return landed ? dehydrateLanded(landed, dehydrate) : {};

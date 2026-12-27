@@ -32,21 +32,38 @@ consumers](./tag-map): `runtime` loads `lit-ui-router/runtime/tag-map`, and
 `conflict`, which also loads the root entry's tag map, must fail with the
 TS2717 redeclarations `EXPECTED_CODES` in `run.ts` names. `root-first` and
 `runtime-first` load both under `skipLibCheck: true`: `RuntimeTagMapCheck`
-must fail in the first and pass in the second. `ssr` loads `lit-ui-router-ssr`,
-and so the root entry's tag map, in a runtime app, whose `lit-ui-router/context`
-still carries the runtime's router; `registered` narrows that router to the
-app's own plugins. The [coreless
+must fail in the first and pass in the second. `registered` narrows the
+context's router to the app's own plugins. `ssr` hands a runtime router to every
+`lit-ui-router-ssr` entry but `vite` and `testing`, with no cast. `ssr-mixed`
+hands them a core router beside the runtime's tag map, and pins the error each
+such line reports. `ssr-narrowed` narrows the context's router to a core app's
+own type, and pins the errors a plain core router then reports. The other
+`ssr-*` consumers load `lit-ui-router-ssr`, its client and its `register`, none
+of which declares tag types: a runtime app with
+its tag map first (`ssr-tag-map-first`) or last (`ssr-register-first`), each
+also with `skipLibCheck` on, or not at all (`ssr-no-tag-map`), a core app that
+imports the root entry (`ssr-core-root`), and one on `lit-ui-router/pure` alone,
+without the tag types (`ssr-core-pure`, one `@ts-expect-error` per line) and
+with them (`ssr-core-pure-typed`). The [view consumers](./view) render through
+`lit-ui-router/view`, `root` on the root entry's router and `runtime` on the
+runtime's, whose tag map types `UiView`'s router. Both emit declarations, so what
+the entry's guards narrow to must be nameable. `mixed` loads that tag map and
+holds a core router, and pins the errors each such line reports. The [coreless
 consumers](./coreless) load `ui-router-devtools`, `ui-router-effect` and
 `ui-router-otel`, whose `@uirouter/core` peer is optional, on a
 `ui-router-runtime` router, with core unresolvable for every file in the
-program. The [routed consumers](./routed), whose
-`lit-ui-router` components read the registry they're registered in, are three
-more, one per table:
+program. The [routed consumers](./routed), whose `lit-ui-router` components
+read the registry they're registered in, are three more, one per table:
 
 - `classes` and `templates` check `TypedLitStateDeclaration`. `MIN_VERSION`
   in `run.ts` skips `templates` on legs older than TypeScript 5.5.
 - `legacy` must fail: `EXPECTED_CODES` in `run.ts` names the circularity
   errors `LitStateDeclaration` reports there.
+
+The [emit program](./emit) loads no package. It sets `declaration`, and it must
+fail with TS4023, an error only declaration emit reports. That proves every leg
+collects those errors, so any fixture that sets `declaration` also checks that
+the types it infers from our packages can be named.
 
 The fixture compiles with `skipLibCheck: false`, so the packages' built
 `dist/*.d.ts` are themselves fully parsed **and** typechecked under each

@@ -48,6 +48,8 @@
       "/not-found-spa/*",
       "/simulated-routing",
       "/simulated-routing/*",
+      "/full-stack-app",
+      "/full-stack-app/*",
       // The release pages and the /gh redirects, answered from the release ledger.
       "/releases",
       "/releases/*",

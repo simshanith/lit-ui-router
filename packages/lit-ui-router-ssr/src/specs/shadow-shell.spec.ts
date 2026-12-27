@@ -10,6 +10,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest';
 
 // ORDER IS THE POINT: `vitest.setup.coexist.ts` installs lit's own hydrate support before `lit`, which a shadow-DOM shell needs to hydrate its declarative shadow root.
 import '../register.js';
+import './tags.js';
 
 import { adoptUiViewContext } from '../adopt-context.js';
 import { readHydrationSignature, uiViewSlot } from '../client.js';

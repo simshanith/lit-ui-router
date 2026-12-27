@@ -129,8 +129,8 @@ package's own esbuild probe:
 | `ui-router-server/url-pattern/client`         | no; it plugs into the router you pass | ~2.4 KiB gzip                             | match those urls in a client router with the platform `URLPattern`                     |
 | `ui-router-server/url-pattern/server`         | no                                    | ~5.1 KiB gzip                             | match those urls in a mount, on either strategy                                        |
 | `ui-router-server/prerender`                  | only for a `simulate` mount           | ~10.3 KiB gzip                            | which files and host rules does this mount table make, around your render              |
-| `ui-router-server/ssr`                        | yes (optional peer)                   | ~2.1 KiB gzip                             | land a server router, reset it between paths, hand its resolves to the client          |
-| `ui-router-server/ssr/client`                 | yes (optional peer)                   | ~1.1 KiB gzip                             | let the client's boot transition adopt the resolves a server render drew               |
+| `ui-router-server/ssr`                        | no; it drives the router you pass     | ~2.7 KiB gzip                             | land a server router, reset it between paths, hand its resolves to the client          |
+| `ui-router-server/ssr/client`                 | no; it seeds the router you pass      | ~1.1 KiB gzip                             | let the client's boot transition adopt the resolves a server render drew               |
 
 The dependency-free tiers are a standalone port of core's matching subset,
 type-pinned to core's signatures and differential-tested against its output.
@@ -298,10 +298,11 @@ where the two routers format a url differently
   `'bad'` for `:id(\d+)`, answers the shell; on core it redirects to the
   mount's base.
 
-This is tested against `ui-router-runtime` 0.7, which `ui-router-server`
-doesn't declare as a peer. The entry's declarations still name `@uirouter/core`'s
-types, so a TypeScript project without core keeps `skipLibCheck` on; params
-such as `transition.params()` are then `any`.
+This is tested against the `ui-router-runtime` in the same repository, not a
+published version, and `ui-router-server` doesn't declare it as a peer. The
+entry's declarations still name `@uirouter/core`'s types, so a TypeScript
+project without core keeps `skipLibCheck` on; params such as
+`transition.params()` are then `any`.
 
 ### Guards on simulate mounts
 
@@ -434,7 +435,7 @@ npm install ui-router-server
 ```
 
 Nothing else is required: `@uirouter/core` (only for
-[`/strategies/simulate` and the `/headless`, `/location`, `/ssr` and `/ssr/client` entries](#the-tiers)) and
+[`/strategies/simulate` and the `/headless` and `/location` entries](#the-tiers)) and
 `hono` are **optional** peer
 dependencies, and every other adapter targets a host you already have.
 
@@ -1344,7 +1345,8 @@ states can apply it.
   doesn't match a string url, so the scan, the trie and the client agree on `/users/../about`. A
   path with a raw `\` doesn't match either.
 - **Params:** a group's string goes through the state's declared param, so
-  `params: { id: { type: 'int' } }` matches `/users/42` as `42` and doesn't match `/users/abc`. A
+  `params: { id: { type: 'int' } }` matches `/users/42` as `42` and doesn't match `/users/abc` or
+  `/users/4.2` ([typed groups](#typed-groups)). A
   group takes a regexp or a declared `type`, not both, and no default or array mode. Query params
   are declared by name and keep core's types, defaults and squash. Each param takes its config from
   the `params` of the state whose url declares it, as a string url's does.
@@ -1376,7 +1378,8 @@ global `URLPattern`, registering or compiling a URLPattern state throws an error
 
 A param value is written the same way in both syntaxes, in a plain group (`:v`, or `{v}` in a
 string url) and in a regexp group (`:v(.*)`, or `{v:.*}`). `href()` and `formatRoute()` write it
-percent-encoded, and the client and the server match it back to the same value:
+percent-encoded, and the client and the server match it back to the same value, provided the
+param's type accepts the encoded text (see [typed groups](#typed-groups)):
 
 | Value   | Written as |
 | ------- | ---------- |
@@ -1407,6 +1410,93 @@ A string url's `{pkg}` matches an empty segment, and `href()` with an empty `pkg
 `/releases//latest`. `:pkg` in a `urlPattern()` url doesn't match an empty segment, and `href()`
 with an empty value returns `null`.
 
+#### Typed groups
+
+A group with a declared param type matches only text that the type's whole pattern matches, as in a
+string url. With `position` declared as `int`, `/planets/:position` matches `/planets/3` and
+doesn't match `/planets/3.5`. The client plugin and the server compiler share the check. A group
+that declares no type has the `path` type, so a `path` type the app replaces applies its pattern
+too.
+
+**`bool` differs from a string url on purpose.** A group of the built-in `bool` type takes `true`
+and `false` as well as `1` and `0`, and reads each as the value it spells. A string url takes `1`
+and `0` alone. `urlPattern()` urls ending in `true` or `false` answered 200 through 0.16, and those
+are the words people type. Only the exact words match: `TRUE` doesn't, even when the url config
+ignores case. A `bool` type the app replaces, or whose pattern it changes, keeps its own pattern and
+decode. The server's `types` option counts any `bool` it is given as a replacement, a router's own
+built-in object included, so `true` and `false` are refused there. A `bool` query param is read as
+in a string url, where `?flag=false` is `true`.
+
+Links never use the words. `href()` on the runtime and the server's `formatRoute()` write `1` and
+`0`. On core, `href()` is `null` for a url with a `bool` group
+([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)), and a first load of
+`/flags/true` enters no state, as with `/flags/1`. From another state, core enters it.
+
+The text is tested as it stands in the url, still percent-encoded, as in a string url. `href()`
+doesn't make this check, so it can build a url that then doesn't match (see
+[Upgrading typed groups](#upgrading-typed-groups)). Under `@uirouter/angularjs` the client tests decoded
+text, as it does for a string url.
+
+The check reads the pattern's source and not its flags: a type's own `i` is ignored, and case is
+ignored only when the url config ignores it. A type whose source is invalid without its flags, such
+as `/[\p{L}--[a-z]]+/v`, throws when its state registers or its route compiles.
+
+Two kinds of pattern work in a group and not in a string url. A pattern whose every alternative
+starts with `^`, such as `/^[a-z]+$/`, never matches in a string url. A pattern with a capture group, such as
+`/(\d+)px/`, throws `Unbalanced capture group` there when a url matches it.
+
+The pattern is tested on the text `URLPattern` captured, and not compiled into the group, because
+the engines refuse or misread patterns that are ordinary in a param type. As a group's regexp:
+
+| Type pattern                            | Node 24, Chromium, Firefox, WebKit | `urlpattern-polyfill` 10.1     |
+| --------------------------------------- | ---------------------------------- | ------------------------------ |
+| `[^/]*`                                 | throws                             | matches                        |
+| `[a-z-]+`, `[-a-z]+`, `[\w.-]+`         | throws                             | matches                        |
+| `(\d+)px`                               | throws                             | throws                         |
+| `(?<y>\d{4})`                           | the next param reads this text     | the next param reads this text |
+| `-?\d+`, `.*`, `new\|edit`, `(?:a\|b)c` | matches                            | matches                        |
+
+Compiled in, one route table would throw on a native engine and work on the polyfill, and a named
+group would put the wrong value in another param without an error.
+
+What a group captures is left to `URLPattern`. A bare `:v` is one non-empty piece of a segment, so
+`type: 'string'` doesn't match across a `/` as it does in a string url, and `:date-:slug` splits
+`2026-12-23-hello` at the first hyphen, which leaves `2026` for the date and no match. To have the
+engine do the matching, write the regexp in the group and declare no type. The param is then a
+string:
+
+```ts check
+import { urlPattern } from 'ui-router-server/url-pattern';
+
+export const urls = [
+  urlPattern('/planets/:position(-?\\d+)'), // '/planets/3': position is '3'
+  urlPattern('/files/:path(.*)'), // '/files/a/b': path is 'a/b'
+  urlPattern('/posts/:date(\\d{4}-\\d{2}-\\d{2})-:slug'),
+];
+```
+
+A regexp in a group has to be one the engines accept; see [Polyfill limits](#polyfill-limits).
+
+#### Upgrading typed groups
+
+Up to 0.16, a typed group decoded its text without testing it, so `/planets/3.5` entered an `int` state
+with `3`. The urls below no longer match, and answer 404 or go to a later state whose url matches.
+
+- **Text the pattern refuses:** `/planets/3abc` on an `int`, and `/flags/2` on a `bool`.
+- **Percent-encoded text:** a custom type's pattern is tested on the text as it stands in the url,
+  still percent-encoded. A `/[a-z ]+/` type no longer matches `/x/a%20b`, the url its own `href()`
+  builds for `a b`. Write the pattern for the encoded text: `/(?:[a-z]|%20)+/`. UI-Router's string
+  urls test the same text. The `@uirouter/angularjs` client tests decoded text, so a type it shares
+  with the server should accept both forms: `/(?:[a-z ]|%20)+/`.
+- **Text only a flag lets the pattern match:** `abc` on `/\p{L}+/u`. A type whose source is invalid
+  without its flags throws when its state registers or its route compiles.
+- **A replaced `path` type:** its pattern now applies to every group that has no regexp, declared
+  `type: 'path'` or not.
+
+One url still matches with another value: `/flags/false` on a `bool` now reads as `false`. It read
+as `true` before. If you changed only the decode of core's built-in `bool` in place, and left its
+pattern as `0|1`, that decode now receives `1` and `0` for `true` and `false`.
+
 ### Polyfill limits
 
 `urlpattern-polyfill` differs from the native engines in two ways that `urlPattern()` doesn't
@@ -1436,7 +1526,9 @@ state the router stands on keeps that state's resolves, so such a loop calls
 [`resetRouter(router)`](/reference/ui-router-server/ssr/functions/resetRouter)
 before each path: it restores the globals a new router starts with and
 deactivates every view, so the next transition runs every resolve as a fresh
-load does. The router must have no transition in flight.
+load does. It also starts that transition from the root: without the reset,
+`transition.from()` is the previous page's state, and a render that draws from
+it shows that page. The router must have no transition in flight.
 [`lit-ui-router-ssr`'s `prerender`](/packages/lit-ui-router-ssr) resets the
 router before each path itself.
 
@@ -1460,9 +1552,16 @@ the `URIError` its `cause`, which `isMalformedUrlError` detects; a
 before it renders, but only this rejection reports a malformed declared search
 param), on a failed transition, and past its
 [`timeout`](/reference/ui-router-server/ssr/interfaces/SettleOptions). The entry
-imports `@uirouter/core` and no renderer, so it runs under any renderer.
+imports no router and no renderer, so it runs under any renderer.
 [`lit-ui-router-ssr`](/packages/lit-ui-router-ssr) builds its
 prerender on the same step.
+
+The `/ssr` and `/ssr/client` functions take a `@uirouter/core` router or a
+[`ui-router-runtime`](/packages/ui-router-runtime) one, and hand back that
+router's own transition type. A runtime router needs `urlRulesPlugin` and a
+location plugin for `settle`, and `resolvesPlugin` for states with resolves;
+`ui-router-runtime/compat` is not needed. `seed`'s options are typed for core's
+`Transition` unless you name the runtime's: `SeedOptions<Transition>`.
 
 A `redirectTo` chain settles on its final state.
 [`redirectedTo(router, transition)`](/reference/ui-router-server/ssr/functions/redirectedTo)
@@ -1513,7 +1612,7 @@ the payload does not cover runs as usual:
   not drawn for adopts nothing, and neither does a missing payload.
 - **Later transitions.** The seed disarms once a transition succeeds.
 
-The client entry imports `@uirouter/core` and nothing from the server entry,
+The client entry imports no router and nothing from the server entry,
 so a browser bundle takes it alone; it exports the payload types too.
 Where the payload goes in the document is the renderer's choice.
 

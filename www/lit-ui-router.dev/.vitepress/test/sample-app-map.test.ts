@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
+import { requiresAuth } from 'sample-app-routes/requires-auth';
 import { stateTable } from 'sample-app-routes/state-table';
 
 import {
@@ -18,11 +19,10 @@ interface Row {
   name: string;
   url?: unknown;
   resolves?: readonly string[];
+  data?: unknown;
 }
 
 const APPS = join(workspaceRoot, 'apps');
-
-const SHARED_APP = join(APPS, 'sample-app-shared/src/app');
 
 // The components with a uiCanExit hook, by the state that renders them.
 const EXIT_GUARDS = {
@@ -56,12 +56,11 @@ describe('Sample App Map', () => {
   }
 
   it('frames the modules whose states the sample app marks requiresAuth', () => {
-    for (const name of GUARDED) {
-      // The module's states file imports its components, so its literals are read as text.
-      const source = readFileSync(join(SHARED_APP, name, 'states.ts'), 'utf8');
+    const marked = BOXES.map(({ name }) => name).filter((name) =>
+      requiresAuth.to(rows.get(name)),
+    );
 
-      assert.match(source, /requiresAuth: true/, name);
-    }
+    assert.deepEqual(marked.sort(), [...GUARDED].sort());
   });
 
   it('guards the exit of the states whose components define uiCanExit', () => {

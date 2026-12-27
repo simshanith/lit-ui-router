@@ -252,7 +252,7 @@ const E_DEMOS = `${['no', 'one', 'two', 'three', 'four', 'five'][E_APPS.length -
 // prose only — every figure in the schedule is computed from the two plates
 const NOTE = {
   1: SH.get(1).shadow?.join() === 'src/index.ts,src/interface.ts,src/pure.ts,src/register.ts,src/runtime-interface.ts,src/runtime-tag-map.ts' ? 'in shadow: barrels + type modules' : guardFail(1, 'only barrels and type modules are in shadow'),
-  2: SH.get(2).shadow?.join() === 'src/mount-hooks.ts,src/prerender-thread.ts' ? 'all but the prerender worker thread and the simulate hook types lit' : guardFail(2, 'only the prerender worker thread and the simulate hook types are in shadow'),
+  2: SH.get(2).shadow?.join() === 'src/mount-hooks.ts,src/prerender-thread.ts,src/ssr-router.ts' ? 'in shadow: the prerender worker thread and two type modules' : guardFail(2, 'only the prerender worker thread, the simulate hook types, and the ssr router types are in shadow'),
   3: SH.get(3).shadow?.join() === 'src/index.ts,src/router-store.ts' ? 'in shadow: the barrel and the router-store.ts re-export' : guardFail(3, 'the barrel and the router-store.ts re-export are in shadow'),
   4: NAV_FULL === 3 ? 'all three meters read 100' : `${['no', 'one', 'two'][NAV_FULL]} of three meters read 100`,
   5: 'tests pass · no provider in browser mode',
@@ -321,6 +321,7 @@ const NOTE = {
   69: SH.get(69).cat === 'n' ? 'private · the router types the runtime and lit-ui-router share, held by type tests, no test script' : guardFail(69, 'no test script'),
   70: SH.get(70).cat === 'n' ? 'the runtime demo — no test script; the e2e rig’s runtime suite drives its build' : guardFail(70, 'no test script'),
   71: SH.get(71).shadow?.length === 0 ? 'the pnpm workspace readers, every file loaded by its suite' : guardFail(71, 'no file in shadow'),
+  72: SH.get(72).shadow?.length === 0 ? 'private · the state param walk, lit wall to wall' : guardFail(72, 'lit wall to wall'),
 };
 const pctS = (v) => (v == null ? '—' : `${v}%`);
 // №12's callout stands under the shopfront district and east of the yard's edge; its leader ends on the lamp's east face
@@ -445,7 +446,7 @@ ${leader(594, YARD_Y - 4, X(g(16).x + g(16).s / 2), +Y(g(16).y + g(16).s) + 2)}
 </svg>`;
 
 export const sheet7a = {
-  num: '7A', id: 'shadow', rev: 'Q',
+  num: '7A', id: 'shadow', rev: 'R',
   title: 'THE SHADOW SURVEY',
   sub: `ALTITUDE 3½ — ALTERNATE PLATE TO SHEET 7: the measured city under its own test light · same city as sheet 7, ${M.length} members · reach = the source each suite loads, brightness = line coverage of what it loads · ${BASIS}`,
   scale: 'WHOLE WORKSPACE',

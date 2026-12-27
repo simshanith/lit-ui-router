@@ -9,6 +9,7 @@ import {
   parentUiViewContext,
   requestRouter,
 } from './context.js';
+import type { ContextRouter } from './context.js';
 import type { UIRouterLit } from './core.js';
 import { warnRouterSwapped } from './dev-warn.js';
 import {
@@ -61,7 +62,7 @@ export class UIRouterLitElement extends LitElement {
    * If not provided, the element creates and assigns a new instance.
    */
   @property({ attribute: false })
-  uiRouter: UIRouterLit | undefined;
+  uiRouter: ContextRouter | undefined;
 
   /**
    * @internal
@@ -108,7 +109,7 @@ export class UIRouterLitElement extends LitElement {
    *
    * @deprecated Use the `context-request` protocol instead: `requestRouter` or `routerContext` from `lit-ui-router/context`.
    */
-  static seekRouter(candidate: Element): UIRouterLit | undefined {
+  static seekRouter(candidate: Element): ContextRouter | undefined {
     const uiRouterContextEvent = this.uiRouterContextEvent();
     candidate.dispatchEvent(uiRouterContextEvent);
 
@@ -132,7 +133,7 @@ export class UIRouterLitElement extends LitElement {
     this.constructor.onUiRouterContextEvent(this.uiRouter)(event);
   };
 
-  /** Subscribers that took the placeholder, owed the app's router. */
+  /** Subscribers that took the placeholder, or asked before there was a router, owed the app's router. */
   private readonly routerSubscribers = new RouterSubscribers();
 
   /**
@@ -144,11 +145,24 @@ export class UIRouterLitElement extends LitElement {
    * kept and called once more with the router that replaces it, and gets an
    * unsubscribe that drops it. Any other answer is final: one call and a no-op
    * unsubscribe, since a later swap is unsupported and only warns.
+   *
+   * With no router and no placeholder, as from `lit-ui-router/view` alone, a
+   * `subscribe` request is held and answered by the rules above once there is a
+   * router. Any other request passes on to an outer provider.
    */
   private readonly onContextRequest = (event: Event) => {
     if (isContextRequest(event, parentUiViewContext)) {
       event.stopImmediatePropagation();
 
+      return;
+    }
+
+    // Not on the server, which never connects or updates it: the render's own provider answers.
+    if (
+      !this.uiRouter &&
+      this.isConnected &&
+      this.routerSubscribers.hold(event)
+    ) {
       return;
     }
 
@@ -234,6 +248,14 @@ export class UIRouterLitElement extends LitElement {
     // Only a placeholder's answers are kept, so this reaches subscribers on the upgrade alone.
     if (this.uiRouter && this.uiRouter !== this.ownRouter) {
       this.routerSubscribers.deliver(this.uiRouter);
+    }
+
+    // After the delivery, which moves a <ui-view> between here and a held requester to this router, and may have cleared it.
+    if (this.uiRouter) {
+      this.routerSubscribers.answerHeld(
+        this.uiRouter,
+        this.uiRouter === this.ownRouter,
+      );
     }
   }
 

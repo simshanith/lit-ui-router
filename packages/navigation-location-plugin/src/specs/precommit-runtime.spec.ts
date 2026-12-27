@@ -4,7 +4,10 @@
 import { UIRouter } from 'ui-router-runtime';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 
-import { navigationLocationPlugin } from '../index.js';
+import {
+  navigationLocationPlugin,
+  type NavigationLocationPluginOptions,
+} from '../index.js';
 import { restoreUrl } from './real-navigation.js';
 
 // The precommit option on a root-only ui-router-runtime router, which has no urlRouter (#2667).
@@ -39,7 +42,10 @@ describe.skipIf(!hasPrecommit)(
       router = new UIRouter();
       router.plugin(urlRulesPlugin);
       // SAFETY: the factory is typed against core's UIRouter, but reads only what both cores share (#2667).
-      router.plugin(navigationLocationPlugin as never, { precommit: true });
+      router.plugin(
+        navigationLocationPlugin as never,
+        { precommit: true } satisfies NavigationLocationPluginOptions as never,
+      );
       router.urlService!.config.baseHref = () => '/';
 
       for (const name of ['a', 'b']) {

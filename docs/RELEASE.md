@@ -294,7 +294,7 @@ back to `latest`, and the run names the missing tag.
 
 ### 6. Acceptance (`acceptance.yml`)
 
-**Triggers:** Pull requests; pushes to `main`; manual dispatch against any ref
+**Triggers:** Pull requests; pushes to `main`; manual dispatch against any ref; a daily schedule, for the links suite alone
 
 [Actions ▸ Acceptance ▸ **Run workflow**](https://github.com/simshanith/lit-ui-router/actions/workflows/acceptance.yml)
 
@@ -311,8 +311,10 @@ one job and reports one check run on the commit, named `acceptance (<suite>)`:
   Markdown, package READMEs and manifests, and the docs site's Markdown pages
   (`mise run check_links`, [`lychee.toml`](../lychee.toml)), with the broken ones
   listed per file in the job summary. `lit-ui-router.dev` URLs are left to the
-  build's offline check. Results are cached for a day, so most runs make few
-  requests; a red run can be another server's timeout or rate limit.
+  build's offline check. Only `main` saves lychee's cache, and its scheduled
+  run requests every URL, so a run on any other event reads main's results and
+  requests only the URLs missing from them: new links, and the ones that
+  failed. A red run can be another server's timeout or rate limit.
 - `acceptance (npm-diff)`: the patch the release-diffs worker stores against
   `npm diff`, byte for byte but for a final blank context line npm trims, for a few published version pairs (`mise run npm_diff_parity`).
   Both read the npm registry.
@@ -322,6 +324,24 @@ gates nothing: Tag & push needs only `build_and_test`. The README badges read
 these check runs.
 
 ## Step-by-Step Release Process
+
+### Choosing the increment
+
+A change that breaks a program bumps the major in the release that carries it,
+however small that release is. A planned major does not hold the number: if a
+break lands first, it takes the next major and the planned work takes a later
+one.
+
+Three kinds of change ship in a minor:
+
+- A break confined to surface the package documents as experimental, such as
+  `lit-ui-router`'s runtime entries. Its release note starts with the
+  surface's name, as in "experimental runtime entry: …", and gives the fix. A
+  break that can reach a program importing nothing experimental is not
+  confined.
+- A narrowed peer range, which the notes still list under
+  `⚠ BREAKING CHANGES` (see [Release notes](#release-notes)).
+- Any break in a 0.x package.
 
 ### Standard Release
 

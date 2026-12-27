@@ -199,10 +199,12 @@ const OTEL = G('ui-router-otel');
 const OTEL_FRAME = [OTEL.x - 12, OTEL.y - 12, OTEL.x + OTEL.s + 12, OTEL.y + OTEL.s + 12];
 const OTEL_LABEL = isoPt(OX, OY, OTEL_FRAME[2], OTEL_FRAME[3]);
 if (OTEL_FRAME[2] >= 20 || OTEL_FRAME[1] <= DEV_FRAME[3]) throw new Error('sheet 10: the reporter\'s frame runs into the machine or the devtools — move its lot');
+const DOOR_STRIP = ['.', './pure', './register', './ui-router.register', './ui-view.register', './context', './view', './runtime', './runtime/pure', './runtime/tag-map'];
+// nine doors fill one row of the strip; more wrap to a second
+const DOOR_ROW = DOOR_STRIP.length > 9 ? Math.ceil(DOOR_STRIP.length / 2) : 9;
 // the doors strip is the plate's lowest lettering
-const VB_H = DY + 58 + 20;
-
-const DOOR_STRIP = ['.', './pure', './register', './ui-router.register', './ui-view.register', './context', './runtime', './runtime/pure', './runtime/tag-map'];
+const DOOR_DROP = (Math.ceil(DOOR_STRIP.length / DOOR_ROW) - 1) * 38;
+const VB_H = DY + 58 + 20 + DOOR_DROP;
 // a flagship door the plate carries that the strip does not price is a build error
 for (const d of DOORS.rows.filter((r) => r.pkg === 'lit-ui-router')) {
   if (!DOOR_STRIP.includes(d.door)) throw new Error(`sheet 10: census-doors.json carries lit-ui-router «${d.door}»; the strip does not price it`);
@@ -212,13 +214,13 @@ ${txt(40, DY - 8, `THE ${NUMW(DOOR_STRIP.length).toUpperCase()} DOORS, PRICED �
 ${DOOR_STRIP.map((name, i) => {
   const d = door(name);
   const se = name.includes('register');
-  const x = 40 + i * 124;
-  return `${box(x, DY, 116, 30, se ? 'sk fp2' : 'ska fp')}
-${txt(x + 8, DY + 13, name, se ? 'lbls' : 'lbla')}
-${txt(x + 8, DY + 25, `${fmt(d.gz)} gz`, 'lblf')}`;
+  const x = 40 + (i % DOOR_ROW) * 124, y = DY + Math.floor(i / DOOR_ROW) * 38;
+  return `${box(x, y, 116, 30, se ? 'sk fp2' : 'ska fp')}
+${txt(x + 8, y + 13, name, se ? 'lbls' : 'lbla')}
+${txt(x + 8, y + 25, `${fmt(d.gz)} gz`, 'lblf')}`;
 }).join('\n')}
-${txt(40, DY + 44, `door "." prices at ${fmt(door('.').gz)} gz — this app pulls ${fmt(G('lit-ui-router').gz)}:`, 'lbls')}
-${txt(40, DY + 58, `the app leaves ${Math.round((1 - G('lit-ui-router').gz / door('.').gz) * 100)}% of the door on the shelf`, 'lbls')}
+${txt(40, DY + 44 + DOOR_DROP, `door "." prices at ${fmt(door('.').gz)} gz — this app pulls ${fmt(G('lit-ui-router').gz)}:`, 'lbls')}
+${txt(40, DY + 58 + DOOR_DROP, `the app leaves ${Math.round((1 - G('lit-ui-router').gz / door('.').gz) * 100)}% of the door on the shelf`, 'lbls')}
 </g>`;
 
 const CHROME_GZ = G('marked').gz + G('dompurify').gz;
@@ -262,7 +264,7 @@ ${doors}
 </svg>`;
 
 export const sheet10 = {
-  num: 10, id: 'bundled', rev: 'J',
+  num: 10, id: 'bundled', rev: 'K',
   title: 'THE BUNDLED CITY',
   sub: `ALTITUDE 2⅞ — inside the wire: what the bundler kept · one production bundle: ${all.length} package groups in ${T.chunks} chunks, ${fmt(T.gz)} gz, footprint from source kept and height from wire share — ${BASIS}`,
   scale: 'ONE BUNDLE',

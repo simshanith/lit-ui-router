@@ -103,22 +103,30 @@ instead.
 
 When there is no tree at all to bubble through — a server render, a test — the
 same entry publishes a router directly: `withRouterSync(router, run)` scopes it
-to one synchronous call, and anything that call reaches asks `getScopedRouter()`
-for it. `provideRouter(root, router)` is the event-target side of the same
-hand-off, answering `context-request` on a plain `EventTarget`; see
+to one synchronous call, and code that call reaches gets it from
+`getScopedRouter()`. `TransitionController` and
+[`SrefStatusController`](#active-link-status) read it from there themselves
+while their host is not connected, so a server render draws the state the
+client starts from. `provideRouter(root, router)` is the event-target side of
+the same hand-off, answering `context-request` on a plain `EventTarget`; see
 [Server-Side Routing](./server-route-matching#the-router-on-the-server).
 
 ## Reading router state
 
 The controller exposes the essentials directly:
 
-| Member                | What it returns                                                    |
-| --------------------- | ------------------------------------------------------------------ |
-| `current`             | The current `StateDeclaration` (`globals.current`)                 |
-| `params`              | The current parameter values (`globals.params`)                    |
-| `transition`          | The most recent observed `Transition`                              |
-| `includes(state, p?)` | `StateService.includes` — supports glob patterns like `'admin.**'` |
-| `router` / `globals`  | The discovered `UIRouter` instance and its globals                 |
+| Member                | What it returns                                                                    |
+| --------------------- | ---------------------------------------------------------------------------------- |
+| `current`             | The current `StateDeclaration` (`globals.current`)                                 |
+| `params`              | The current parameter values (`globals.params`)                                    |
+| `transition`          | The most recent observed `Transition`; in a server render, the last successful one |
+| `includes(state, p?)` | `StateService.includes` — supports glob patterns like `'admin.**'`                 |
+| `router` / `globals`  | The discovered `UIRouter` instance and its globals                                 |
+
+In a server render, `transition.from()` reflects the server router's history. If
+one router draws several pages, reset it between them with
+[`resetRouter(router)`](/reference/ui-router-server/ssr/functions/resetRouter), or
+don't render `from()`.
 
 ## Scoping with criteria and callbacks
 

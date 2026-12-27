@@ -40,3 +40,5 @@ export const custom: CustomUrlMatcher = matcher;
 export const params: UrlPatternParam[] = matcher.parameters();
 
 export const values: UrlPatternRawParams | null = matcher.exec('/users/7');
+
+export const patterns: RegExp[] = params.map(({ type }) => type.pattern);

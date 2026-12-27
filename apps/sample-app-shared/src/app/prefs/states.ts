@@ -12,8 +12,7 @@ export const states = bindStates(prefsTable, {
    */
   prefs: {
     component: Preferences,
-    // Mark this state as requiring authentication.  See ../global/requiresAuth.hook.js.
-    data: { requiresAuth: true, title: 'Preferences' },
+    data: { title: 'Preferences' },
   },
 });
 

@@ -29,8 +29,9 @@ public npm.
 - Model a new package on an existing one: each `exports` subpath names one
   `.ts` file, and every `src/*.ts` file but specs is named by one, including
   helpers only a sibling imports. oxc-emit inlines exported files only, and
-  `check:shared-source` fails on a file it would leave out. Register the
-  package in the `workspace` catalog of `pnpm-workspace.yaml`.
+  `check:shared-source` fails on a file it would leave out. The first consumer
+  registers the package in the `workspace` catalog of `pnpm-workspace.yaml`;
+  `lint:package-json` and `check:knip` reject an entry no manifest uses.
 - Give it a codecov component in `.github/codecov.yml` and add its coverage
   files to the Codecov upload step of `.github/workflows/build-test-run.yml`.
 - A consumer lists it in `devDependencies` as `catalog:workspace`, which is

@@ -71,7 +71,7 @@ const roleOf = (deploy, district) => (deploy === 'docs' ? ROLES : ATLAS_ROLES).f
 const DOCS_LOTS = [
   ['html pages', 'markdown pages', 'release diff', 'examples'],
   ['page chunks', 'vendored', 'images'],
-  ['inter fonts', 'vp framework', 'diagrams', 'app: vanilla', 'app: signals', 'app: effect', 'app: mobx', 'app: hash', 'static data', 'site css'],
+  ['inter fonts', 'vp framework', 'diagrams', 'app: vanilla', 'app: signals', 'app: effect', 'app: mobx', 'app: hash', 'app: full-stack', 'static data', 'site css'],
 ];
 const ATLAS_LOTS = [
   ['card pictures', 'routed pages', 'model viewer', 'bare plates'],
@@ -384,7 +384,7 @@ const HOME = {
 };
 
 export const sheetA4 = {
-  num: 'A4', id: 'self-shipped', rev: 'J',
+  num: 'A4', id: 'self-shipped', rev: 'K',
   head: 'APPENDIX A4 · META',
   appendix: true,
   title: 'THE ATLAS, SHIPPED',

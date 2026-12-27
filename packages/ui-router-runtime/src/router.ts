@@ -502,6 +502,9 @@ export type PluginFactory<T extends UIRouterPlugin, O> =
   | (new (router: UIRouter, options: O) => T)
   | ((router: UIRouter, options: O) => T);
 
+// Infers `O` from the plugin alone. The TypeScript 5.0 floor rules out `NoInfer` (5.4); use it once the floor rises (#1475).
+type NoInferOptions<O> = [O][O extends unknown ? 0 : never];
+
 interface Disposable {
   dispose?(router: UIRouter): void;
   _disposeRank?: DisposeRank;
@@ -518,6 +521,8 @@ export class UIRouter {
   readonly $id: number = nextId++;
   /** @internal Set by `dispose()`; hooks still queued reject ABORTED. */
   _disposed = false;
+  /** @internal Set by `goAfterAbortPlugin`: an aborted transition no longer counts as pending in the same-target check. */
+  declare _goAfterAbort?: boolean;
   /** Router-wide state: the current state, params and transition. */
   readonly globals: UIRouterGlobals = new UIRouterGlobals();
   /** Set by `urlRulesPlugin`: compiles state urls. */
@@ -586,7 +591,7 @@ export class UIRouter {
   plugin<T extends UIRouterPlugin, O = Record<string, never>>(
     plugin: PluginFactory<T, O>,
     // SAFETY: core passes {} when no options are given.
-    options: O = {} as O,
+    options: NoInferOptions<O> = {} as NoInferOptions<O>,
   ): T {
     // SAFETY: as core, a plugin function is called with `new`; a function declaration or class allows it.
     const Plugin = plugin as new (router: UIRouter, options: O) => T;

@@ -1,8 +1,8 @@
 # Census pipeline rework — design record
 
 **COMPLETE.** Initiatives I1–I8 all landed 2026-09-02/03; the cabinet has since been
-refreshed thirty-four times and stands at `origin/main` @ **a0c1418d** (commit
-2026-12-24T23:44:30Z), 25 census plates all pinned to the same ref.
+refreshed thirty-five times and stands at `origin/main` @ **5fe33ad0** (commit
+2026-12-27T08:43:02Z), 25 census plates all pinned to the same ref.
 
 The architecture that came out of it: `generator/basis.mjs` materializes any ref once (`git
 archive` → tmpdir), one `scc --by-file` pass over that archive is the master per-file
@@ -537,6 +537,25 @@ sitting); order is dependency order.
   gz; nm 173,820 lines / 41,155 d.ts; mass3b 13,307 hashes over 235 real tasks and 3,029 command
   sloc; the ci graph 864 / 235 / 3,024 edges; steam 643 commits; weather 448 dated files; 7A 11,937
   of 19,307 metered sloc lit over 25 members.
+- 2026-12-27 — THE THIRTY-FIFTH REFRESH, at `origin/main` @ 5fe33ad0 (commit 2026-12-27T08:43:02Z), the
+  census plates re-run at the one ref after lit-ui-router 1.29.0, ui-router-runtime 0.8.0, ui-router-server
+  0.17.1, and lit-ui-router-ssr 0.17.0. ONE MEMBER WAS BORN, `@repo/state-params`, №72; two doors opened,
+  one example joined the consumers, and the docs site serves a sixth app shell. lit-ui-router-ssr loads
+  neither machine in its emitted js, and the atlas's own app declares the runtime alone.
+  What the refresh taught: A REF NAME MOVES UNDER A LONG RUN: another session fetched while the chain ran, so
+  three plates filed at a later `origin/main` and `census-atlas` refused the set. They were re-run with
+  `GIT_DIR` on a private reference repo whose `origin/main` stood at the cabinet's commit; shared refs were
+  not touched. THE DOCUMENT PROBE WANTS HEAD AT THE CABINET: with the merge uncommitted it ran under the
+  same repo with `GIT_WORK_TREE` on the worktree, and it wants all four sample apps built fresh. A SHELL
+  THE PROBE DOES NOT KNOW FILES AS UNCLASSIFIED: `/full-stack-app` printed and then threw on sheet 9; the
+  shell list in `census-shipped.mjs` grows with the docs site's. A SLOT BETWEEN TWO DISTRICTS IS A BUDGET:
+  an annex that outgrows the gap between its neighbor and the next district moves the district. A CLAIM
+  WITH A FRACTION IN IT TAKES THE FRACTION FROM THE PLATE: "under a quarter" went false by 72 bytes.
+  THE NUMBERS: city 71 members, 872 src files / 98,949 sloc and 716 spec / 154,598; 15 published
+  packages; doors 78 at 1,448,551 min / 504,157 gz; the bundle 239,626 gz in 37 chunks; the deploy
+  5,280 files / 15,823,119 gz; the ci graph 1,840 nodes / 8,445 edges; mass3b 422 tasks; upstream 48
+  yards, 117 consignments; pins 72; city.glb 359,884 bytes, plant.glb 728,932; audit escapes 0, hits 0,
+  text-on-text 128; check-scenes stops under member 1's pin, which its annex hides.
 - 2026-12-24 — THE THIRTY-FOURTH REFRESH, at `origin/main` @ a0c1418d (commit 2026-12-24T23:44:30Z), the
   census plates re-run at the one ref after lit-ui-router 1.27.0 and ui-router-runtime 0.7.0. NO MEMBER
   WAS BORN OR RETIRED; twelve doors opened, eight of them on the runtime. `@uirouter/core` is an optional

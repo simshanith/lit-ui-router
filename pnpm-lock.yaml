@@ -485,15 +485,15 @@ catalogs:
       specifier: npm:signal-polyfill@0.2.2
       version: 0.2.2
     ui-router-runtime-floor:
-      specifier: npm:ui-router-runtime@0.7.0
-      version: npm:ui-router-runtime@0.7.0
+      specifier: npm:ui-router-runtime@0.8.0
+      version: npm:ui-router-runtime@0.8.0
   peerFloorEffect:
     lit-ui-router-floor:
       specifier: npm:lit-ui-router@1.16.0
       version: 1.16.0
     ui-router-effect-floor:
-      specifier: npm:ui-router-effect@0.5.0
-      version: 0.5.0
+      specifier: npm:ui-router-effect@0.6.0
+      version: npm:ui-router-effect@0.6.0
   peerFloorEslintPlugin:
     eslint-floor:
       specifier: npm:eslint@9.0.0
@@ -520,11 +520,11 @@ catalogs:
       specifier: npm:@lit-labs/ssr@4.1.0
       version: 4.1.0
     lit-ui-router-floor:
-      specifier: npm:lit-ui-router@1.26.0
-      version: 1.26.0
+      specifier: npm:lit-ui-router@1.28.0
+      version: 1.28.0
     ui-router-server-floor:
-      specifier: npm:ui-router-server@0.16.0
-      version: npm:ui-router-server@0.16.0
+      specifier: npm:ui-router-server@0.17.0
+      version: 0.17.0
   publishedDependencies:
     '@oxc-project/runtime':
       specifier: '>=0.50.0'
@@ -577,6 +577,9 @@ catalogs:
       specifier: workspace:*
       version: workspace:*
     '@repo/router-url':
+      specifier: workspace:*
+      version: workspace:*
+    '@repo/state-params':
       specifier: workspace:*
       version: workspace:*
     '@repo/transition-status':
@@ -1142,6 +1145,9 @@ importers:
       lodash-es:
         specifier: 'catalog:'
         version: 4.18.1
+      sample-app-routes:
+        specifier: catalog:workspace
+        version: link:../sample-app-routes
       sample-app-shared:
         specifier: catalog:workspace
         version: link:../sample-app-shared
@@ -1608,7 +1614,7 @@ importers:
         version: link:../ui-router-effect
       ui-router-effect-floor:
         specifier: catalog:peerFloorEffect
-        version: ui-router-effect@0.5.0(@uirouter/core@6.1.2)(effect@4.2.1)
+        version: link:../ui-router-effect
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -1835,6 +1841,9 @@ importers:
       '@repo/dev-gate':
         specifier: catalog:workspace
         version: link:../shared/dev-gate
+      '@repo/state-params':
+        specifier: catalog:workspace
+        version: link:../shared/state-params
       '@testing-library/dom':
         specifier: 'catalog:'
         version: 10.4.2
@@ -1888,7 +1897,7 @@ importers:
         version: link:../lit-ui-router
       lit-ui-router-floor:
         specifier: catalog:peerFloorSsr
-        version: lit-ui-router@1.26.0(@uirouter/core@6.1.2)(lit@3.3.3)(ui-router-runtime@packages+ui-router-runtime)
+        version: lit-ui-router@1.28.0(@uirouter/core@6.1.2)(lit@3.3.3)(ui-router-runtime@packages+ui-router-runtime)
       oxfmt:
         specifier: 'catalog:'
         version: 0.84.0
@@ -1919,12 +1928,15 @@ importers:
       typescript-7:
         specifier: 'catalog:'
         version: typescript@7.1.2
+      ui-router-runtime:
+        specifier: catalog:workspace
+        version: link:../ui-router-runtime
       ui-router-server:
         specifier: catalog:workspace
         version: link:../ui-router-server
       ui-router-server-floor:
         specifier: catalog:peerFloorSsr
-        version: link:../ui-router-server
+        version: ui-router-server@0.17.0(@uirouter/core@6.1.2)(hono@5.0.4)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       vite:
         specifier: 'catalog:'
         version: 8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -2147,6 +2159,33 @@ importers:
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
+      vitest:
+        specifier: 'catalog:'
+        version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+
+  packages/shared/state-params:
+    devDependencies:
+      '@types/node':
+        specifier: 'catalog:'
+        version: 24.19.5
+      '@uirouter/core':
+        specifier: 'catalog:'
+        version: 6.1.2
+      '@vitest/coverage-v8':
+        specifier: 'catalog:'
+        version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
+      oxfmt:
+        specifier: 'catalog:'
+        version: 0.84.0
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
+      ui-router-runtime:
+        specifier: catalog:workspace
+        version: link:../../ui-router-runtime
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -2767,9 +2806,18 @@ importers:
       '@repo/dev-gate':
         specifier: catalog:workspace
         version: link:../shared/dev-gate
+      '@repo/router-events':
+        specifier: catalog:workspace
+        version: link:../shared/router-events
+      '@repo/router-types':
+        specifier: catalog:workspace
+        version: link:../shared/router-types
       '@repo/router-url':
         specifier: catalog:workspace
         version: link:../shared/router-url
+      '@repo/state-params':
+        specifier: catalog:workspace
+        version: link:../shared/state-params
       '@testing-library/dom':
         specifier: 'catalog:'
         version: 10.4.2
@@ -9355,8 +9403,8 @@ packages:
       '@uirouter/core': ^6.0.8
       lit: ^2.0.0 || ^3.0.0
 
-  lit-ui-router@1.26.0:
-    resolution: {integrity: sha512-uScllYhOXpfS5ffjEDQnMpeKKhhnTMaDk2zKJJBw+R8XqoE98oXXFjZFVZH7dNcvm3J0WxAAt2cD8tL9I853zA==}
+  lit-ui-router@1.28.0:
+    resolution: {integrity: sha512-Ywdh3pLy9jwEOGfkr2Tlbffy+Cyx0G8LGJ1PTXgAVD4+St78yjfBG09UEPcX/7V3hHSMWs6niCALOTxcpurxoQ==}
     peerDependencies:
       '@uirouter/core': ^6.0.8
       lit: ^2.0.0 || ^3.0.0
@@ -10742,18 +10790,27 @@ packages:
   uc.micro@2.1.0:
     resolution: {integrity: sha512-ARDJmphmdvUk6Glw7y9DQ2bFkKBHwQHLi2lsaH6PPmz/Ka9sFOBsBluozhDltWmnv9u/cF6Rt87znRTPV+yp/A==}
 
-  ui-router-effect@0.5.0:
-    resolution: {integrity: sha512-LpZ/z9jDwGb1GKV6H5wAhsW4aEORqUW+3bj/eVusRwBzBuNV8NIo2RnxFodvhXhETM3ornGp8T/HI09Cx/G1Ug==}
-    peerDependencies:
-      '@uirouter/core': ^6.0.8
-      effect: ^3.22.0 || ^4.0.2
-
   ui-router-server@0.12.0:
     resolution: {integrity: sha512-5EiU7UKxE4C6feSYzn0ExzFD7P7OauO4Ofg+80OIdhubfJOfD6Vo2Pi+GZuqxJMXuym16ymvQ36cA4T8Ad7ssA==}
     engines: {node: '>=22.12'}
     peerDependencies:
       '@uirouter/core': ^6.0.8
       hono: ^4.0.0
+      vite: ^7.0.0 || ^8.0.0
+    peerDependenciesMeta:
+      '@uirouter/core':
+        optional: true
+      hono:
+        optional: true
+      vite:
+        optional: true
+
+  ui-router-server@0.17.0:
+    resolution: {integrity: sha512-B0WxxG0O9Pw9cx7gnJ37olTcFlyrG1LZgvrQUfHJJaBdKLth+kns0W7uWfemuyo4pDfyBcEuM9XJ6mM29KzuaA==}
+    engines: {node: '>=22.12'}
+    peerDependencies:
+      '@uirouter/core': ^6.0.8
+      hono: ^4.0.0 || ^5.0.0
       vite: ^7.0.0 || ^8.0.0
     peerDependenciesMeta:
       '@uirouter/core':
@@ -15927,7 +15984,7 @@ snapshots:
       '@uirouter/core': 6.1.2
       lit: 3.3.3
 
-  lit-ui-router@1.26.0(@uirouter/core@6.1.2)(lit@3.3.3)(ui-router-runtime@packages+ui-router-runtime):
+  lit-ui-router@1.28.0(@uirouter/core@6.1.2)(lit@3.3.3)(ui-router-runtime@packages+ui-router-runtime):
     dependencies:
       '@oxc-project/runtime': 0.161.0
       '@uirouter/core': 6.1.2
@@ -17742,17 +17799,20 @@ snapshots:
 
   uc.micro@2.1.0: {}
 
-  ui-router-effect@0.5.0(@uirouter/core@6.1.2)(effect@4.2.1):
-    dependencies:
-      '@uirouter/core': 6.1.2
-      effect: 4.2.1
-
   ui-router-server@0.12.0(@uirouter/core@6.1.2)(hono@4.0.0)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
     dependencies:
       escape-html: 1.0.3
     optionalDependencies:
       '@uirouter/core': 6.1.2
       hono: 4.0.0
+      vite: 8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
+  ui-router-server@0.17.0(@uirouter/core@6.1.2)(hono@5.0.4)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
+    dependencies:
+      escape-html: 1.0.3
+    optionalDependencies:
+      '@uirouter/core': 6.1.2
+      hono: 5.0.4
       vite: 8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
   unbash@6.0.5: {}

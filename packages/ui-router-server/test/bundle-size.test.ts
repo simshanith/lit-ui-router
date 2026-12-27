@@ -125,6 +125,41 @@ for (const bundler of bundlers) {
       assert.deepEqual(loop, [], 'ssr pulled in the prerender loop');
     });
 
+    // With nothing external, an import of either router would bundle it.
+    for (const label of ['ssr', 'ssr/client']) {
+      for (const build of ['production', 'development']) {
+        it(`bundles ${label} (${build}) without a router`, async () => {
+          const entry = entries.find((candidate) => candidate.label === label);
+          assert.ok(entry, `expected an ${label} export`);
+
+          const file =
+            build === 'production'
+              ? entry.file
+              : path.join(
+                  path.dirname(entry.file),
+                  'development',
+                  basename(entry.file),
+                );
+
+          const { chunks, inputs } = await bundleEntry(file, bundler, {
+            annotations: false,
+            define: DEVELOPMENT_DEFINE,
+          });
+
+          assert.ok(inputs.some((input) => input.endsWith('state-params.js')));
+          assert.deepEqual(
+            inputs.filter((input) =>
+              /@uirouter[/\\]core|ui-router-runtime/.test(input),
+            ),
+            [],
+          );
+
+          for (const { code } of chunks)
+            assert.doesNotMatch(code, /@uirouter\/core/);
+        });
+      }
+    }
+
     it('keeps URLPattern code out of the entries that take a string table', async () => {
       for (const label of [
         'index',
