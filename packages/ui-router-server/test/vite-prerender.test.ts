@@ -1608,6 +1608,34 @@ describe('serverRouterPlugin prerender, after failed, repeated and overlapping b
     await assertPrerendered(second);
   });
 
+  it('prerenders for each of two plugin instances in one build', async (t) => {
+    const outDir = await tempDir(t);
+
+    const nested = serverRouterPlugin(createServerRouter({ mounts }), {
+      prerender: './src/prerender-nested.ts',
+    });
+
+    await buildInto(outDir, [plugin(), nested]);
+
+    const pages = ['about/index.html', 'nested/about/index.html'].map((file) =>
+      path.normalize(file),
+    );
+
+    const files = await readdir(outDir, { recursive: true });
+
+    assert.deepEqual(
+      pages.filter((file) => files.includes(file)),
+      pages,
+    );
+
+    const [about = '', nestedAbout = ''] = await Promise.all(
+      pages.map((file) => readFile(path.join(outDir, file), 'utf8')),
+    );
+
+    assert.ok(paragraph(about, '/about 200'));
+    assert.ok(paragraph(nestedAbout, 'nested /about'));
+  });
+
   it("reports an earlier plugin's buildStart error after a successful build", async (t) => {
     let broken = false;
 
