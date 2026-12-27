@@ -1,4 +1,5 @@
 // `String` objects as page bodies, made by the real `hono/html`.
+import { css } from 'hono/css';
 import { html, raw } from 'hono/html';
 import { jsx } from 'hono/jsx';
 import { Suspense } from 'hono/jsx/streaming';
@@ -47,7 +48,7 @@ const suspended = async (): Promise<HtmlEscapedString> =>
   html`<div>${jsx(Suspense, { fallback: 'loading' }, jsx(Late, {}))}</div>`;
 
 const UNRESOLVED =
-  'lit-ui-router-ssr: a `String` object has unresolved streaming content in its `callbacks`; resolve it before returning it';
+  'lit-ui-router-ssr: a `String` object has unresolved content in its `callbacks`; resolve it before returning it';
 
 describe('a String object as a page body', () => {
   it('is written from `template` as the text it holds, escaped once', async () => {
@@ -104,13 +105,25 @@ describe('a String object as a page body', () => {
     );
   });
 
-  it('rejects one with unresolved streaming content', async () => {
+  it('rejects one with unresolved Suspense content', async () => {
     const body = await suspended();
 
     await expect(pageFrom({ template: () => body })).rejects.toThrow(
       UNRESOLVED,
     );
     await expect(pageFrom({ renderShell: suspended })).rejects.toThrow(
+      UNRESOLVED,
+    );
+  });
+
+  it('rejects one whose hono/css styles are unresolved', async () => {
+    const styled = await css`
+      color: red;
+    `;
+
+    const body = await html`<p class="${styled}">styled</p>`;
+
+    await expect(pageFrom({ template: () => body })).rejects.toThrow(
       UNRESOLVED,
     );
   });

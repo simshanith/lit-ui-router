@@ -419,7 +419,7 @@ export interface PrerenderResult extends Omit<SitePrerenderResult, 'pages'> {
  * @throws an `Error` when the 404 document needs a default probe and only a `resolver` is supplied
  * @throws an `Error` when both `dehydrate` and `payload` are supplied
  * @throws an `Error` when both `template` and `renderShell` are supplied, or neither
- * @throws an `Error` when `template` or `renderShell` returns a `String` object with unresolved streaming content in its `callbacks`
+ * @throws an `Error` when `template` or `renderShell` returns a `String` object with unresolved content in its `callbacks`
  * @throws an `Error` when a render lands a router that has no url service
  * @throws an `Error` when a render settles the router where its links don't spell the page's served path: `baseHref()` plus its url, against `base` plus the path
  *

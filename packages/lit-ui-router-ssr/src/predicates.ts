@@ -10,7 +10,7 @@ export const isString = (value: unknown): value is string =>
 
 /**
  * The text of a string or a `String` object, such as `hono/html` returns.
- * @throws an `Error` for a `String` object with non-empty `callbacks`: its text lacks the content they stream in.
+ * @throws an `Error` for a `String` object with non-empty `callbacks`: its text lacks the content they add.
  */
 // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a predicate over any value, as its neighbours are
 export const stringOf = (value: unknown): string | undefined => {
@@ -24,7 +24,7 @@ export const stringOf = (value: unknown): string | undefined => {
     value.callbacks.length > 0
   )
     throw new Error(
-      'lit-ui-router-ssr: a `String` object has unresolved streaming content in its `callbacks`; resolve it before returning it',
+      'lit-ui-router-ssr: a `String` object has unresolved content in its `callbacks`; resolve it before returning it',
     );
 
   return value.toString();

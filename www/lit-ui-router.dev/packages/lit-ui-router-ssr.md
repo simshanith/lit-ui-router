@@ -122,7 +122,7 @@ string that already holds a signature, such as the `html` from
 adopts the page.
 
 A `String` object, such as an awaited `html` result from `hono/html`, counts as a
-string. One that still has streaming content to resolve throws.
+string. One that still has content to resolve throws.
 
 ```ts
 await prerender({
