@@ -52,8 +52,8 @@ possibly absent, such as `urlService` or `redirectedFrom()`, it handles the abse
 
 ## The state tables
 
-The states' names, urls, params, parents and resolve tokens live in
-data-only tables, one per module on its own subpath
+The states' names, urls, params, parents, resolve tokens and `requiresAuth`
+flags live in data-only tables, one per module on its own subpath
 (`sample-app-routes/state-table/app`, `/contacts`, `/mymessages`,
 `/prefs`). The `app` table also holds each lazy module's future state. The
 server mounts read all of them, through `sample-app-routes/state-table`, as

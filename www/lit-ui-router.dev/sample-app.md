@@ -114,7 +114,7 @@ side by side:
 
 ## Two axes, one app
 
-Across the routing axis — `/app`, `/app-hash`, and the three exhibits above —
+Across the routing axis — `/app`, `/app-hash`, and the four exhibits above —
 the mounts differ only in the HTTP **verdict** a URL earns (the four `/app*`
 variants share the same route table and verdicts, varying only client-state
 bindings). The [Server-Side Routing guide](./guides/server-route-matching) is

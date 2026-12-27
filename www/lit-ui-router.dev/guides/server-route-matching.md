@@ -679,7 +679,7 @@ reaches them after `settle`
 ([which decides when](/packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when)).
 Until then the flagships stay on the matcher tier. The switch is the mount's
 `strategy` plus the `simulate` loader on `createServerRouter`, which the docs
-worker already passes for its simulate mount.
+worker already passes for its simulate mounts.
 
 ## Auth at the edge
 
@@ -726,9 +726,12 @@ status detection; the 403 is HTTP semantics.
 The apps keep sign-in in `sessionStorage`, which a GET never carries. The
 `/full-stack-app` build (`vite build --mode full-stack-app`) turns on the
 vanilla `AuthService`'s mirror of it into a `sample-app-auth=1` cookie, scoped to
-`Path=/full-stack-app`, `SameSite=Lax`. It's set on sign-in, cleared on
-sign-out, and reconciled at boot, since a new tab shares the cookie but not
-`sessionStorage`. The worker reads it into the request's `locals`:
+`Path=/full-stack-app`, `SameSite=Lax`, and `Secure` on https. It's set on
+sign-in and cleared on sign-out. At boot the app agrees with what the server
+saw: a stored sign-in without the cookie is signed out. A new tab shares the
+cookie but not `sessionStorage`, so there a protected url answers 200 and the
+client still shows the login view until you sign in. The worker reads the
+cookie into the request's `locals`:
 
 ```ts
 createFetchHandler(router, {
@@ -742,9 +745,13 @@ createFetchHandler(router, {
 
 `locals` runs only for this mount, the one with `setup`, and `vary` puts
 `Vary: Cookie` on each of its answers; its shell also goes out as
-`Cache-Control: private`. The cookie is a flag, not a credential: the shell it
-gates is public, so this is honest HTTP status, not a security boundary, and
-the data APIs still check auth themselves. A session tier, where the worker
+`Cache-Control: private`.
+
+The guard is honest HTTP status, not a security boundary. The cookie is a
+flag, not a credential: page script writes it, so it can't be `HttpOnly`, and
+anyone can set it by hand and get the 200. What that unlocks is the same
+public shell. An app with real data has to check auth in its data APIs, with
+a credential the server issued. A session tier, where the worker
 issues an `HttpOnly` cookie from a login endpoint, is the next step.
 [Guards on simulate mounts](/packages/ui-router-server#guards-on-simulate-mounts)
 covers the API, including the 302-to-login alternative to `denied`.
