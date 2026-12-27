@@ -433,11 +433,7 @@ export class UiViewController implements ReactiveController {
 
   /** @internal */
   hostDisconnected(): void {
-    this.host.removeEventListener(
-      uiViewContextEventName,
-      // SAFETY: only `UiViewContextEvent`s are dispatched under this name
-      this.onUiViewContextEvent as EventListener,
-    );
+    // the enclosing-view listener stays: a link in the outlet may look it up after the page is removed
     this.host.removeEventListener(
       contextRequestEventName,
       this.onContextRequest,
