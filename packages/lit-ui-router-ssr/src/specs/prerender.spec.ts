@@ -37,7 +37,11 @@ import { registerTraceCategory } from '../trace-categories.js';
 import { signatureSelector } from '../signature.js';
 import { UiViewRenderer } from '../ui-view-renderer.js';
 import type { HydrationSignature } from '../client.js';
-import type { FileWriter, RedirectLine } from '../prerender.js';
+import type {
+  FileWriter,
+  PrerenderOptions,
+  RedirectLine,
+} from '../prerender.js';
 import { signatureText, withoutSignature } from './markup.js';
 
 // --- fixtures ------------------------------------------------------------
@@ -1000,6 +1004,36 @@ describe('the template option', () => {
     expect(signatureIn(page)).toMatchObject({ state: 'notFound' });
     expect(router.globals.current.name).toBe('notFound');
     expect(result.tally.document).toBe(1);
+  });
+
+  it('renders the template a promise resolves to, signed and dehydrated, on a page and the 404 document', async () => {
+    const site = async (
+      template: PrerenderOptions['template'],
+    ): Promise<Map<string, string>> => {
+      const router = notFoundRouter();
+      router.urlService.rules.otherwise({ state: 'notFound' });
+
+      const { files } = await run({
+        router,
+        paths: ['/', '/sheet/7B'],
+        renderShell: undefined,
+        dehydrate: {},
+        template,
+      });
+
+      return files;
+    };
+
+    const promised = await site(async (router) => {
+      await Promise.resolve();
+
+      return sheetPage(router);
+    });
+
+    expect(signatureIn(promised.get('dist/404.html')!)).toMatchObject({
+      state: 'notFound',
+    });
+    expect(promised).toEqual(await site(sheetPage));
   });
 
   it('rejects the 404 document when the router declares no otherwise', async () => {

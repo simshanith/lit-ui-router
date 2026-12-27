@@ -76,9 +76,9 @@ re-exports `isMalformedUrlError`, which the server has exported since 0.14.
 
 Path enumeration, the html document, and `<title>` stay with the caller —
 `paths`, `document()` (or [`head`](#a-title-per-page) under `definePrerender`),
-and `template` or an async `renderShell()` are the
+and `template` or `renderShell()` are the
 seams for them. `template` takes the router and returns the page's template,
-or [its body as a string](#a-page-from-a-string);
+or [its body as a string](#a-page-from-a-string), or a promise of either;
 `prerender` [settles](#settling-the-router-on-each-path) the router on each path
 within its mount before calling it. That includes the 404 document's probe path, so a mount that
 projects an `otherwise` needs the router to declare an `otherwise` rule of its
@@ -122,13 +122,38 @@ string that already holds a signature, such as the `html` from
 [`renderToString`](#rendering-one-page-per-request), keeps it, and the client
 adopts the page.
 
-A `String` object, such as an awaited `html` result from `hono/html`, counts as a
-string. One with unresolved content, from hono's `Suspense` or `hono/css`, throws.
+Either hook may also return a promise, and a `String` object counts as a string,
+so `template` can return a `hono/html` result directly. Its `html` escapes the
+strings you put in it:
+
+```ts check
+import { html } from 'hono/html';
+import { UIRouterLit } from 'lit-ui-router/pure';
+import { definePrerender } from 'lit-ui-router-ssr/vite';
+import { installServerLocation } from 'ui-router-server/location';
+
+const routes = [{ name: 'home', url: '/' }];
+const router = installServerLocation(new UIRouterLit());
+for (const route of routes) router.stateRegistry.register(route);
+
+export default definePrerender(() => ({
+  mounts: { '/': { routes } },
+  router,
+  paths: ['/'],
+  template: ({ globals }) => html`<h1>${globals.current.name}</h1>`,
+}));
+```
+
+A `String` object with unresolved content, from hono's `Suspense` or `hono/css`, throws.
 Resolve it before you return it, with
-`await resolveCallback(result, HtmlEscapedCallbackPhase.Stringify, false, {})`
+`String(await resolveCallback(result, HtmlEscapedCallbackPhase.Stringify, false, {}))`
 from `hono/utils/html`, which is hono's API and may change with hono's major.
-Wrapping an unresolved result in `raw(…)` or a JSX element hides it from the check,
-so the page gets the fallback, or an empty `<style>`, with no error.
+Without `String(…)`, some results still throw, such as one with a `<Style />` and no
+css class. Once awaited, an unresolved result wrapped in `raw(…)` or a JSX element
+is hidden from the check, so the page gets the fallback, or an empty `<style>`,
+with no error.
+
+One `template` can return a string for some pages and a Lit template for the rest:
 
 ```ts
 await prerender({

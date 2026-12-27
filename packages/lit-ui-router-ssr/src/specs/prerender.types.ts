@@ -1,3 +1,4 @@
+import { html as honoHtml } from 'hono/html';
 import type { HtmlEscapedString } from 'hono/utils/html';
 import { html } from 'lit';
 
@@ -19,6 +20,16 @@ export const returnsEscaped: (escaped: HtmlEscapedString) => Template =
   (escaped) => () =>
     escaped;
 
+/** `hono/html`'s own return: a result, or a promise of one. */
+export const returnsHono: Template = ({ globals }) =>
+  honoHtml`<p>${globals.current.name}</p>`;
+
+export const returnsPromisedTemplate: Template = () =>
+  Promise.resolve(html`<p>page</p>`);
+
+export const returnsPromisedString: Template = () =>
+  Promise.resolve('<p>page</p>');
+
 export const returnsEither: Template = (router) =>
   router.globals.current.name === 'home' ? html`<p>home</p>` : '<p>plate</p>';
 
@@ -26,10 +37,10 @@ export const returnsEither: Template = (router) =>
 export const scriptTakesString: PrerenderScriptOptions['template'] =
   returnsString;
 
-/** `template` returns what `renderShell` resolves to. */
+/** `template` returns what `renderShell` does. */
 export const sharesBodies: [
   ReturnType<Template>,
-  Awaited<ReturnType<RenderShell>>,
+  ReturnType<RenderShell>,
 ] extends [infer Body, infer Shell]
   ? [Body, Shell] extends [Shell, Body]
     ? true
@@ -39,5 +50,5 @@ export const sharesBodies: [
 // @ts-expect-error a page body is a template or html, not a number
 export const rejectsNumber: Template = () => 7;
 
-// @ts-expect-error `template` is synchronous; an async page takes `renderShell`
-export const rejectsPromise: Template = () => Promise.resolve('<p>page</p>');
+// @ts-expect-error nor a promise of a number
+export const rejectsPromisedNumber: Template = () => Promise.resolve(7);

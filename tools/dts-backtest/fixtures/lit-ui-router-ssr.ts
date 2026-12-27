@@ -1,3 +1,4 @@
+import { html as honoHtml } from 'hono/html';
 import { html, type TemplateResult } from 'lit';
 import { UIRouterLit } from 'lit-ui-router';
 import {
@@ -64,6 +65,17 @@ const options: PrerenderOptions = {
   write,
   dryRun: false,
 };
+
+type Template = NonNullable<PrerenderOptions['template']>;
+
+/** `hono/html` types a result as itself or a promise of one. */
+export const honoTemplate: Template = ({ globals }) =>
+  honoHtml`<p>${globals.current.name}</p>`;
+
+export const promisedTemplate: Template = ({ globals }) =>
+  Promise.resolve(html`<p>${globals.current.name}</p>`);
+
+export const promisedString: Template = () => Promise.resolve('<p>page</p>');
 
 export const emit = async (): Promise<{
   tally: PrerenderTally;

@@ -11,17 +11,24 @@ import { installServerLocation } from 'ui-router-server/location';
 import { states } from './app.ts';
 import { mounts, paths } from './routes.ts';
 
-// What a prerender script holds, over the page template the entry picks.
-export const scriptFor = (
-  template: (router: UIRouterLit) => TemplateResult,
-  head?: PrerenderScriptOptions['head'],
-): PrerenderEntry => {
+/** The app's router, with its states and its `otherwise` rule. */
+export const appRouter = (): UIRouterLit => {
   const router = installServerLocation(new UIRouterLit(), {
     urlConfig: { strict: false },
   });
 
   for (const state of states) router.stateRegistry.register(state);
   router.urlService.rules.otherwise({ state: 'notFound' });
+
+  return router;
+};
+
+// What a prerender script holds, over the page template the entry picks.
+export const scriptFor = (
+  template: (router: UIRouterLit) => TemplateResult,
+  head?: PrerenderScriptOptions['head'],
+): PrerenderEntry => {
+  const router = appRouter();
 
   return definePrerender(() => ({
     mounts,
