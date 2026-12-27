@@ -425,8 +425,8 @@ answers alone. For a per-user answer, set `Cache-Control: private` in
 shell is public, and your data APIs still check auth. `prerender` has no
 request, so it throws for a path a hook redirects or denies. Leave those paths
 out of its list.
-Route declarations omit `resolve`, so resolves do not run on simulate-mount
-verdicts.
+A simulate mount runs the resolves its routes declare; `routesFromStates`
+drops `resolve`, so routes built from shared states declare none.
 
 ## Installation
 
@@ -445,9 +445,10 @@ installs it as a dev dependency or keeps `skipLibCheck` on.
 
 ### Single-file bundles
 
-A router without a `simulate` loader has no dynamic `import()` of
-`@uirouter/core`, so a single-file bundler bundles it without the optional
-peer. See [matcher-only routers](#matcher-only-routers).
+A bundler that emits one file inlines every dynamic `import()`. A router
+without a `simulate` loader has none that reaches `@uirouter/core`, so it
+bundles into one file without the optional peer. See
+[matcher-only routers](#matcher-only-routers).
 
 A router with a `'simulate'` mount on `/strategies/simulate` needs
 `@uirouter/core` installed, since its loader imports it. Either bundle it or keep it out of the entry chunk:

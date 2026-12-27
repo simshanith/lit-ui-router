@@ -341,8 +341,8 @@ answers alone. For a per-user answer, set `Cache-Control: private` in
 shell is public, and your data APIs still check auth. `prerender` has no
 request, so it throws for a path a hook redirects or denies. Leave those paths
 out of its list.
-Route declarations omit `resolve`, so resolves do not run on simulate-mount
-verdicts.
+A simulate mount runs the resolves its routes declare; `routesFromStates`
+drops `resolve`, so routes built from shared states declare none.
 
 See [guards on simulate mounts](https://lit-ui-router.dev/packages/ui-router-server#guards-on-simulate-mounts).
 
