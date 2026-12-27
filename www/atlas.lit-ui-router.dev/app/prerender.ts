@@ -108,10 +108,6 @@ const PLATES = allSheets(manifest);
  * `globals.$current`, so it has to have entered the page's own state.
  */
 // The one url shape (src/routes.ts): the client router and the mount take the same object.
-// RUNTIME TRIAL: ui-router-server's dehydrate and lit-ui-router-ssr's signature call StateObject#parameters(),
-// which only compat installs. A computed specifier keeps compat's types out of the program.
-const COMPAT = 'ui-router-runtime/compat';
-await import(/* @vite-ignore */ COMPAT);
 const router: LitRouter = new UIRouterLit();
 router.plugin(resolvesPlugin);
 router.plugin(memoryLocationPlugin, { html5Mode: true, baseHref: BASE });
@@ -387,8 +383,7 @@ const site = definePrerender(({ shellHtml, base }) => {
         }),
       };
     },
-    // RUNTIME TRIAL: lit-ui-router-ssr 0.16 types core's router alone.
-    router: router as never,
+    router,
     paths: [...titles.keys(), ...verdictOnly],
     extraRules: megacanvas,
     // The default `[UiViewRenderer, LightElementRenderer]` draws each
@@ -396,7 +391,7 @@ const site = definePrerender(({ shellHtml, base }) => {
     // `settle()` drives the url directly and never calls `router.start()`; a
     // page that fails to land rejects, which fails the build.
     renderShell: async (_verdict, { path }) => {
-      await settle(router as never, path);
+      await settle(router, path);
       checkRouteRef(served(path));
       // A string is written as-is, with no hydration signature: the bare plate.
       const plate = plateOf.get(served(path));

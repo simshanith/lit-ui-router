@@ -1,5 +1,3 @@
-// RUNTIME TRIAL: lit-ui-router-ssr's seed and signature call StateObject#parameters(), which only compat installs.
-import './compat-effects.js';
 import 'lit-ui-router-ssr/register';
 // types routerContext, <ui-router> and <ui-view> for the runtime's router
 import type {} from 'lit-ui-router/runtime/tag-map';
@@ -57,7 +55,7 @@ await installTrace(router);
 await installTelemetry(router);
 await installPrefs(router);
 // THE BOOT: seed from the signature's payload, start, adopt or render cold; resolves when every awake <ui-view> has updated.
-const { outcome, signature, error } = await bootstrap(router as never, root, page(router), {
+const { outcome, signature, error } = await bootstrap(router, root, page(router), {
   // Every served view reports its wake; anything but an adoption is a finding.
   onAdopt: (view, viewOutcome, viewError) => {
     if (import.meta.env.DEV && viewOutcome !== 'adopted')

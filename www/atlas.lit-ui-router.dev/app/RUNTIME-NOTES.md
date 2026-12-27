@@ -6,7 +6,50 @@ Versions: ui-router-runtime 0.7.0, lit-ui-router 1.27.0, lit-ui-router-ssr 0.16.
 ui-router-server 0.16.0, ui-router-registry 0.9.0, lit-ui-router-effect 0.9.1, ui-router-effect
 0.5.1, ui-router-otel 0.4.1, ui-router-devtools 0.5.0, vite 8.4.5, node 24.22.2.
 
-## Verdict
+## Second run, 2026-12-26
+
+Versions: ui-router-runtime 0.8.0, lit-ui-router 1.29.0, lit-ui-router-ssr 0.17.0,
+ui-router-server 0.17.1, ui-router-registry 0.10.0, lit-ui-router-effect 0.10.0, ui-router-effect
+0.6.0, ui-router-otel 0.4.2, ui-router-devtools 0.5.1, eslint-plugin-lit-ui-router 1.4.0.
+
+The blockers are gone. The app passes its router to `bootstrap`, `settle` and
+`definePrerender` with no cast, loads no compat on either side, and bundles no
+`@uirouter/core`. Everything below this section records the first run on 0.7.0.
+
+| Check                            | Core (1.27 pins)           | Runtime, second run                             |
+| -------------------------------- | -------------------------- | ----------------------------------------------- |
+| `tsc --noEmit`, `tsrs --noEmit`  | 0 errors                   | 0 errors, no casts                              |
+| oxlint, eslint, test, bench      | pass                       | pass                                            |
+| Prerender                        | 84 pages, 85/85            | 84 pages, 85/85                                 |
+| Prerendered pages                | baseline                   | same but the signature version and one preload  |
+| `_redirects`, 263 rules          | baseline                   | identical                                       |
+| Browser probe (Chromium)         | baseline                   | same as the first run, plus the seed trace line |
+| Single-file artifact             | routes                     | builds; 7,299,401 bytes                         |
+| Entry chunk, raw / gzip / brotli | 384,303 / 114,413 / 99,701 | 342,601 / 105,574 / 92,467                      |
+
+The entry chunk is 41,702 bytes smaller raw and 8,839 smaller gzipped than the core build.
+
+By finding:
+
+- **1, 2, 12 fixed.** The three `as never` casts, `src/compat-effects.js` and the computed
+  compat import in `prerender.ts` are removed.
+- **3, 4, 5 fixed.** No client-side dist the app loads imports `@uirouter/core`, and the entry
+  chunk holds none of it.
+- **6 fixed.** A page with no url params signs `"params":{}`.
+- **7 fixed.** With the trace switch on, the first line is `Seeded from payload: adopted [],
+re-runs [atlas.manifest]`; one boot and one click print 25 lines.
+- **8 stands.** The app keeps the `BrowserNavigationInterceptOptions` annotation.
+- **10 stands.** `ui-router-registry/runtime` 0.10.0 still exports `TypedStateService` alone.
+- **13 stands.** Each shell page preloads one `path-*.js` chunk more than the core build.
+- **22 stands.** npm still installs `@uirouter/core` 6.1.2: lit-ui-router, lit-ui-router-ssr,
+  lit-ui-router-effect and ui-router-registry peer on it as required, the other four as optional.
+- **19, 21 not rechecked.** Nor were Firefox, WebKit, or anything else under "Not checked".
+
+Left before a switch: the about page and README still describe the app as built on
+`@uirouter/core` with the navigation plugin, and the ship steps of the real tree (audit, scene
+checks, thumbnails) have not run on this build.
+
+## Verdict of the first run
 
 The atlas builds, prerenders, hydrates, and routes on the runtime today. It is not ready to
 ship that way: the app has to cast its router at three lit-ui-router-ssr call sites, load
