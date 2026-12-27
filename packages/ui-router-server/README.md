@@ -215,10 +215,11 @@ where the two routers format a url differently
   `'bad'` for `:id(\d+)`, answers the shell; on core it redirects to the
   mount's base.
 
-This is tested against `ui-router-runtime` 0.7, which `ui-router-server`
-doesn't declare as a peer. The entry's declarations still name `@uirouter/core`'s
-types, so a TypeScript project without core keeps `skipLibCheck` on; params
-such as `transition.params()` are then `any`.
+This is tested against the `ui-router-runtime` in the same repository, not a
+published version, and `ui-router-server` doesn't declare it as a peer. The
+entry's declarations still name `@uirouter/core`'s types, so a TypeScript
+project without core keeps `skipLibCheck` on; params such as
+`transition.params()` are then `any`.
 
 ## Guards on simulate mounts
 

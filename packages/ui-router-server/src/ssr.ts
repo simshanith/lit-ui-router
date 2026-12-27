@@ -230,7 +230,10 @@ const landIgnoredRedirect = (
  * place (`location: false`). A path that changes only a `dynamic` param of
  * the state the router stands on keeps that state's resolves, so a loop that
  * must re-run them calls `resetRouter` before each path, as
- * `lit-ui-router-ssr`'s `prerender` does.
+ * `lit-ui-router-ssr`'s `prerender` does. A reused router also starts each
+ * transition from the last one that landed, so without that reset
+ * `transition.from()` is the previous page's state, and a render that draws
+ * from it shows that page.
  *
  * It answers for the first transition its url sync starts and that
  * transition's redirects, a lazy load retry included; a transition an app
