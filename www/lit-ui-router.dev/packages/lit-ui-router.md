@@ -232,12 +232,8 @@ the same reason. Fix it on the side the program belongs to:
 - In a runtime program, build the router from `lit-ui-router/runtime`, and type
   a `uiRouter` you declare as `ContextRouter` from `lit-ui-router/context`.
 
-Three setups tend to mix the two:
+Two setups tend to mix the two:
 
-- One tsconfig covers both `src` and a `vite.config.ts` that imports
-  `lit-ui-router-ssr/vite`. That import brings the root entry's tag map, the
-  clash described next. Give `vite.config.ts` a tsconfig of its own; see
-  [Tag types](/packages/lit-ui-router-ssr#tag-types) in `lit-ui-router-ssr`.
 - You're moving an app from core to the runtime piece by piece. Switch a whole
   program at a time: its router, its imports, and the tag map together.
 - Tests in a runtime app build a core router from `lit-ui-router/pure`. Build
@@ -245,10 +241,17 @@ Three setups tend to mix the two:
   own that loads no tag map.
 
 Don't load the tag map in a program that also loads the root entry's tag map, from
-`lit-ui-router`, `lit-ui-router/register`, a `*.register` entry or
-`lit-ui-router-ssr`. Both declare the same tags with different types: with
-`skipLibCheck: false`, TypeScript reports TS2717; with `skipLibCheck: true`, it
-reports nothing and the first declaration it reads wins.
+`lit-ui-router`, `lit-ui-router/register` or a `*.register` entry. Both declare
+the same tags with different types: with `skipLibCheck: false`, TypeScript
+reports TS2717; with `skipLibCheck: true`, it reports nothing and the first
+declaration it reads wins.
+
+No `lit-ui-router-ssr` entry loads either tag map, `lit-ui-router-ssr/vite`
+included, so the tag types come from your app's own imports. A runtime app
+imports `lit-ui-router/runtime/tag-map`. A core app that imports
+`lit-ui-router` has them already, and one that imports only
+`lit-ui-router/pure` adds `import type {} from 'lit-ui-router/register'`. See
+[Tag types](/packages/lit-ui-router-ssr#tag-types) in `lit-ui-router-ssr`.
 
 To check that you're not loading both, assert `RuntimeTagMapCheck` once in
 your app:
@@ -283,11 +286,10 @@ export default [
             { name: 'lit-ui-router', message },
             { name: 'lit-ui-router/pure', message },
             { name: 'lit-ui-router/register', message },
-            { name: 'lit-ui-router-ssr', message },
           ],
           patterns: [
             {
-              group: ['lit-ui-router/*.register', 'lit-ui-router-ssr/*'],
+              group: ['lit-ui-router/*.register'],
               message,
             },
           ],

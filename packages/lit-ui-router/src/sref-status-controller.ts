@@ -44,9 +44,12 @@ export interface SrefStatusControllerOptions extends SrefTargetParams {
    * no DOM. A relative `state` still waits for the host's view.
    *
    * Without it, a host that is not connected — as under `@lit-labs/ssr`,
-   * which never connects one — reads its status from the router the enclosing
-   * `withRouterSync` scoped, afresh on every read and without keeping it, so
-   * the server writes the status the client computes on connect.
+   * which never connects one by default — reads its status from the router the
+   * enclosing `withRouterSync` scoped, afresh on every read and without keeping
+   * it, so the server writes the status the client computes on connect. A host
+   * the server does connect looks for its router as in the browser, so
+   * `withRouterSync` alone is not enough there: it also needs `provideRouter`,
+   * or an ancestor <code>&lt;ui-router&gt;</code> that the server connects too.
    *
    * A relative `state` resolves against the state of the enclosing
    * `<ui-view>`, for the router that view renders for. On the server that is
