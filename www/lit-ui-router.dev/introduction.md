@@ -85,6 +85,69 @@ The tutorial uses TypeScript decorators (`@customElement`, `@property`), so set
 
 Then start with the [Hello World tutorial](./tutorial/helloworld).
 
+### Use the experimental runtime entry
+
+The steps above put your router on `@uirouter/core`. That's the default path,
+and core is the reference these docs are written against. If you want
+tree-shaking with a modern bundler, pick the `lit-ui-router/runtime` entry
+instead. It runs the same elements, directives, and controllers on
+[`ui-router-runtime`](./packages/ui-router-runtime), a modular re-imagining of
+core with a core-compatible API.
+
+A runtime router starts headless: `UIRouterLit` from this entry installs only
+the views plugin. Your app adds a location plugin and `urlRulesPlugin`, plus
+`resolvesPlugin` and `lazyLoadPlugin` when its states use them, so the bundle
+holds only what it imports. Install `ui-router-runtime` beside the usual peers:
+
+```bash
+npm install lit-ui-router lit @uirouter/core ui-router-runtime
+```
+
+`@uirouter/core` is still a required peer of `lit-ui-router`, so it stays in
+the install line. A runtime app imports none of it, and none of it is in the
+bundle.
+
+The runtime starter is Hello World with its router built this way:
+
+```bash
+npx tiged simshanith/lit-ui-router/examples/helloworld-runtime my-app
+```
+
+The source is
+[`examples/helloworld-runtime`](https://github.com/simshanith/lit-ui-router/tree/main/examples/helloworld-runtime)
+on GitHub. Its production build is 104,746 bytes of JavaScript, or 35,046
+gzipped, against 143,134 and 42,668 for the core starter: 26.8% less raw and
+17.9% less gzipped. Both builds include `lit` and the app's own code, and the
+starter's
+[README](https://github.com/simshanith/lit-ui-router/blob/main/examples/helloworld-runtime/README.md#bundle-size)
+has the versions and the method.
+
+What you learn carries over. The runtime keeps core's object model, so the
+[tutorial](./tutorial/helloworld), the [guides](./guides/), and
+[UI-Router's own docs](https://ui-router.github.io/) teach the same states,
+transitions, and resolves on either path. The imports and the router setup are
+what differ: the runtime is finer grained, and your app installs the plugins it
+uses.
+
+The runtime is directly inspired by core and tested against it. The
+`*.differential.test.ts` files in
+[its test suite](https://github.com/simshanith/lit-ui-router/tree/main/packages/ui-router-runtime/test)
+run the same scenarios on `@uirouter/core` and on the runtime and compare the
+results: scenarios ported from core's own specs, and seeded fuzzing of
+transitions and URLs. Where the runtime differs from core on purpose, its
+package page says so: [what throws today](./packages/ui-router-runtime),
+[how its locations differ](./packages/ui-router-runtime#location-services-and-core),
+and
+[the core members it leaves out](./packages/ui-router-runtime#core-members-on-compat),
+which the experimental `ui-router-runtime/compat` entry puts back. Expect
+core's API, not each of core's quirks.
+
+The entry is experimental, so a minor release of `lit-ui-router` can break it.
+The release note for such a break starts with the entry's name and gives the
+fix. `ui-router-runtime` is a 0.x package, where a minor release can break too.
+[The experimental runtime entry](./packages/lit-ui-router#the-experimental-runtime-entry)
+has the setup in full.
+
 ## Why state-based routing?
 
 Most routers map **URLs to components**. UI-Router instead models your
@@ -130,23 +193,23 @@ resolves. `lit-ui-router` layers the Lit integration on top:
 This repository publishes a small family of packages. The core router is all
 you need to start; the companions are optional layers.
 
-| Package                                                                                                 | What it is                                                                                                                                                                                                               |
-| ------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| [`lit-ui-router`](https://npmx.dev/package/lit-ui-router)                                               | The Lit renderer: `<ui-router>`/`<ui-view>` elements, navigation directives, and `TransitionController`, built on `@uirouter/core`. [Package →](./packages/lit-ui-router) [API →](./reference/lit-ui-router/)            |
-| [`lit-ui-router-mobx`](https://npmx.dev/package/lit-ui-router-mobx)                                     | [MobX](https://mobx.js.org) bindings: an observable `RouterStore` and reaction-based controllers. [Package →](./packages/lit-ui-router-mobx)                                                                             |
-| [`lit-ui-router-effect`](https://npmx.dev/package/lit-ui-router-effect)                                 | [Effect](https://effect.website) bindings: a `SubscriptionRef` of the route and ref-following controllers. [Package →](./packages/lit-ui-router-effect)                                                                  |
-| [`lit-ui-router-signals`](https://npmx.dev/package/lit-ui-router-signals)                               | [TC39 Signals](https://github.com/tc39/proposal-signals) bindings: watcher-based controllers over `ui-router-signals`. [Package →](./packages/lit-ui-router-signals)                                                     |
-| [`ui-router-navigation-location-plugin`](https://npmx.dev/package/ui-router-navigation-location-plugin) | A location plugin built on the modern browser Navigation API. [Package →](./packages/ui-router-navigation-location-plugin)                                                                                               |
-| [`ui-router-server`](https://npmx.dev/package/ui-router-server)                                         | Server-side routing verdicts at the edge — honest 404/302/200 for static SPAs (early `0.x`). [Package →](./packages/ui-router-server)                                                                                    |
-| [`lit-ui-router-ssr`](https://npmx.dev/package/lit-ui-router-ssr)                                       | Static prerendering from a `ui-router-server` mount table, or per-request HTML from a Lit template and settled router. [Package →](./packages/lit-ui-router-ssr)                                                         |
-| [`ui-router-signals`](https://npmx.dev/package/ui-router-signals)                                       | [TC39 Signals](https://github.com/tc39/proposal-signals) for UI-Router: a framework-agnostic mirror of the router's state. [Package →](./packages/ui-router-signals)                                                     |
-| [`ui-router-effect`](https://npmx.dev/package/ui-router-effect)                                         | [Effect](https://effect.website) for UI-Router: a framework-agnostic `SubscriptionRef` of the router's state. [Package →](./packages/ui-router-effect)                                                                   |
-| [`ui-router-mobx`](https://npmx.dev/package/ui-router-mobx)                                             | [MobX](https://mobx.js.org) for UI-Router: a framework-agnostic observable store of the router's state. [Package →](./packages/ui-router-mobx)                                                                           |
-| [`ui-router-registry`](https://npmx.dev/package/ui-router-registry)                                     | Typed state names and params for UI-Router: a types-only registry for `@uirouter/core`. [Package →](./packages/ui-router-registry)                                                                                       |
-| [`ui-router-devtools`](https://npmx.dev/package/ui-router-devtools)                                     | Development tooling for UI-Router: a transition recorder, a Lit panel of the state tree and transition log, and Performance and console reporters. [Package →](./packages/ui-router-devtools)                            |
-| [`eslint-plugin-lit-ui-router`](https://npmx.dev/package/eslint-plugin-lit-ui-router)                   | ESLint rules that understand the router's directives — hrefless anchors, inert `href`s, `aria-current` conflicts, misplaced directives, and silent routing mistakes. [Package →](./packages/eslint-plugin-lit-ui-router) |
-| [`ui-router-otel`](https://npmx.dev/package/ui-router-otel)                                             | OpenTelemetry for UI-Router: reports each transition, with its phases and resolves, as spans on the tracer your app already has. [Package →](./packages/ui-router-otel)                                                  |
-| [`ui-router-runtime`](https://npmx.dev/package/ui-router-runtime)                                       | A modular UI-Router runtime with `@uirouter/core`'s object model and no dependencies; location and url rules are plugins, so a bundle holds only what it imports. [Package →](./packages/ui-router-runtime)              |
+| Package                                                                                                 | What it is                                                                                                                                                                                                                                                                                          |
+| ------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| [`lit-ui-router`](https://npmx.dev/package/lit-ui-router)                                               | The Lit renderer: `<ui-router>`/`<ui-view>` elements, navigation directives, and `TransitionController`, on `@uirouter/core` by default or on `ui-router-runtime` through the experimental `lit-ui-router/runtime` entry. [Package →](./packages/lit-ui-router) [API →](./reference/lit-ui-router/) |
+| [`lit-ui-router-mobx`](https://npmx.dev/package/lit-ui-router-mobx)                                     | [MobX](https://mobx.js.org) bindings: an observable `RouterStore` and reaction-based controllers. [Package →](./packages/lit-ui-router-mobx)                                                                                                                                                        |
+| [`lit-ui-router-effect`](https://npmx.dev/package/lit-ui-router-effect)                                 | [Effect](https://effect.website) bindings: a `SubscriptionRef` of the route and ref-following controllers. [Package →](./packages/lit-ui-router-effect)                                                                                                                                             |
+| [`lit-ui-router-signals`](https://npmx.dev/package/lit-ui-router-signals)                               | [TC39 Signals](https://github.com/tc39/proposal-signals) bindings: watcher-based controllers over `ui-router-signals`. [Package →](./packages/lit-ui-router-signals)                                                                                                                                |
+| [`ui-router-navigation-location-plugin`](https://npmx.dev/package/ui-router-navigation-location-plugin) | A location plugin built on the modern browser Navigation API. [Package →](./packages/ui-router-navigation-location-plugin)                                                                                                                                                                          |
+| [`ui-router-server`](https://npmx.dev/package/ui-router-server)                                         | Server-side routing verdicts at the edge — honest 404/302/200 for static SPAs (early `0.x`). [Package →](./packages/ui-router-server)                                                                                                                                                               |
+| [`lit-ui-router-ssr`](https://npmx.dev/package/lit-ui-router-ssr)                                       | Static prerendering from a `ui-router-server` mount table, or per-request HTML from a Lit template and settled router. [Package →](./packages/lit-ui-router-ssr)                                                                                                                                    |
+| [`ui-router-signals`](https://npmx.dev/package/ui-router-signals)                                       | [TC39 Signals](https://github.com/tc39/proposal-signals) for UI-Router: a framework-agnostic mirror of the router's state. [Package →](./packages/ui-router-signals)                                                                                                                                |
+| [`ui-router-effect`](https://npmx.dev/package/ui-router-effect)                                         | [Effect](https://effect.website) for UI-Router: a framework-agnostic `SubscriptionRef` of the router's state. [Package →](./packages/ui-router-effect)                                                                                                                                              |
+| [`ui-router-mobx`](https://npmx.dev/package/ui-router-mobx)                                             | [MobX](https://mobx.js.org) for UI-Router: a framework-agnostic observable store of the router's state. [Package →](./packages/ui-router-mobx)                                                                                                                                                      |
+| [`ui-router-registry`](https://npmx.dev/package/ui-router-registry)                                     | Typed state names and params for UI-Router: a types-only registry for `@uirouter/core`. [Package →](./packages/ui-router-registry)                                                                                                                                                                  |
+| [`ui-router-devtools`](https://npmx.dev/package/ui-router-devtools)                                     | Development tooling for UI-Router: a transition recorder, a Lit panel of the state tree and transition log, and Performance and console reporters. [Package →](./packages/ui-router-devtools)                                                                                                       |
+| [`eslint-plugin-lit-ui-router`](https://npmx.dev/package/eslint-plugin-lit-ui-router)                   | ESLint rules that understand the router's directives — hrefless anchors, inert `href`s, `aria-current` conflicts, misplaced directives, and silent routing mistakes. [Package →](./packages/eslint-plugin-lit-ui-router)                                                                            |
+| [`ui-router-otel`](https://npmx.dev/package/ui-router-otel)                                             | OpenTelemetry for UI-Router: reports each transition, with its phases and resolves, as spans on the tracer your app already has. [Package →](./packages/ui-router-otel)                                                                                                                             |
+| [`ui-router-runtime`](https://npmx.dev/package/ui-router-runtime)                                       | A modular UI-Router runtime with `@uirouter/core`'s object model and no dependencies; location and url rules are plugins, so a bundle holds only what it imports. [Package →](./packages/ui-router-runtime)                                                                                         |
 
 Because `lit-ui-router` is a `@uirouter/core` implementation, the wider
 UI-Router plugin ecosystem works too. The <a href="/app" target="_self">sample

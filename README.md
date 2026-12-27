@@ -44,7 +44,7 @@ what each color means.
 
 ---
 
-## State based routing for Lit (v2+)
+## State based routing for Lit
 
 lit-ui-router is a client-side [Single Page Application](https://en.wikipedia.org/wiki/Single-page_application)
 routing framework for [Lit](https://lit.dev/).
@@ -64,6 +64,7 @@ application states in a transaction-like manner.
 - **Data Resolution** - Fetch data before rendering with built-in resolve system
 - **Navigation Directives** - `uiSref` and `uiSrefActive` for declarative navigation, with `aria-current` on active links out of the box
 - **Attribute-part forms** - `srefHref`, `srefActiveClass` and `srefAriaCurrent` bind the same links from inside the attribute, so the `href` is real markup a static analyser or server renderer can read — see [Attribute-part forms](https://lit-ui-router.dev/packages/lit-ui-router#attribute-part-forms)
+- **Experimental runtime entry** - `lit-ui-router/runtime` runs the same elements, directives, and controllers on [`ui-router-runtime`](https://lit-ui-router.dev/packages/ui-router-runtime), a modular router with a core-compatible API, so a bundle holds only the plugins your app installs — see [The experimental runtime entry](https://lit-ui-router.dev/packages/lit-ui-router#the-experimental-runtime-entry)
 
 ## Get Started
 
@@ -78,7 +79,15 @@ The UI-Router package is distributed using [npm](https://www.npmjs.com/), the no
 npm install lit-ui-router lit @uirouter/core
 ```
 
-Import `UIRouterLit` into your project, register some states, and you're good to go!
+Or, if you want tree-shaking with a modern bundler, add [`ui-router-runtime`](https://lit-ui-router.dev/packages/ui-router-runtime) and import from the experimental `lit-ui-router/runtime` entry:
+
+```bash
+npm install lit-ui-router lit @uirouter/core ui-router-runtime
+```
+
+The runtime is a modular re-imagining of `@uirouter/core` with a core-compatible API, where your app installs the location, URL rules, resolves, and lazy loading it uses. Built that way, the [Hello World example](./examples/helloworld-runtime/README.md#bundle-size) is 104,746 bytes of JavaScript (35,046 gzipped) against 143,134 (42,668 gzipped) on core: 26.8% less raw and 17.9% less gzipped. The entry is experimental, so a minor release can break it, and `@uirouter/core` stays a required peer of `lit-ui-router` that a runtime app installs but doesn't bundle. [The experimental runtime entry](https://lit-ui-router.dev/packages/lit-ui-router#the-experimental-runtime-entry) has the setup.
+
+On the default path, import `UIRouterLit` into your project, register some states, and you're good to go!
 
 ```ts check
 import { render, html } from 'lit';
