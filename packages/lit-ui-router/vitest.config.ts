@@ -44,6 +44,7 @@ const nodeOnlySpecs = [
   'src/specs/runtime-bundle.spec.ts',
   'src/specs/sref-ssr.spec.ts',
   'src/specs/ssr-emit.spec.ts',
+  'src/specs/transition-controller-ssr.spec.ts',
   'src/specs/view-development.spec.ts',
 ];
 

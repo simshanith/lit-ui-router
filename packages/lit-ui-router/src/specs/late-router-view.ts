@@ -3,7 +3,7 @@ import { beforeAll, describe, expect, it, vi } from 'vitest';
 import { html, LitElement } from 'lit';
 import type { TemplateResult } from 'lit';
 
-import { requestRouter } from '../context.js';
+import { requestRouter, withRouterSync } from '../context.js';
 import type { ContextRouter } from '../context.js';
 import { SrefStatusController } from '../sref-status-controller.js';
 import { srefHref } from '../sref-href.js';
@@ -118,6 +118,9 @@ export const describeLateRouter = (
     placeholder: () => new Page(`placeholder-${i}`),
   }));
 
+  // Connected with the pages above, and never given a router.
+  const waiting = new Page('waiting');
+
   let createApp: () => LateApp;
 
   beforeAll(async () => {
@@ -149,6 +152,44 @@ export const describeLateRouter = (
 
     return { router, go: app.go };
   };
+
+  it.each([
+    { name: 'no router', page: () => waiting },
+    { name: 'a placeholder', page: () => new Page('scoped') },
+  ])(
+    'reads no router but its own while <ui-router> has $name',
+    async ({ page: open }) => {
+      const page = open();
+      const { routerEl, host } = page;
+      await routerEl.updateComplete;
+      const own = routerEl.uiRouter;
+      // SAFETY: the page reads either router structurally
+      const scoped = createApp().router as ContextRouter;
+      await scoped.stateService.go('shell');
+      page.defineNav();
+      const { nav } = page;
+
+      const read = () => ({
+        router: nav.transitions.router,
+        current: nav.transitions.current?.name || 'none',
+        includes: nav.transitions.includes('shell'),
+        transition: nav.transitions.transition,
+        status: nav.status.router,
+      });
+
+      expect(withRouterSync(scoped, read)).toEqual({
+        router: own,
+        current: 'none',
+        includes: false,
+        transition: undefined,
+        status: own,
+      });
+
+      host.remove();
+      own?.dispose();
+      scoped.dispose();
+    },
+  );
 
   describe.each(cases)('$timing', ({ pause, late, placeholder }) => {
     it.each([
