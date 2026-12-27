@@ -7,6 +7,9 @@ import {
   onBefore,
   onStart,
   redirect,
+  resolve,
+  type ResolveRouter,
+  type ResolveTransition,
   snapshotRoute,
 } from '../index.js';
 import {
@@ -14,6 +17,8 @@ import {
   makeSignal,
   openScope,
   outcomeOfGo,
+  outcomeOfPlainGo,
+  resolveRouters,
   type TestRouter,
 } from './hook-routers.js';
 import { tick } from './test-utils.js';
@@ -371,5 +376,206 @@ for (const [name, createRouter] of hookRouters) {
 
       await reg.close();
     });
+  });
+}
+
+type Kind = 'an Effect resolve' | 'a plain resolve';
+
+type Wait = 'WAIT' | 'NOWAIT';
+
+type Caller = 'go' | 'stateService.go';
+
+/** A gate a test opens, in place of a timer. */
+function makeGate() {
+  let open = (): void => {};
+
+  const opened = new Promise<void>((settle) => {
+    open = settle;
+  });
+
+  return { open, opened };
+}
+
+const settle = async (): Promise<void> => {
+  for (let turn = 0; turn < 4; turn += 1) await tick();
+};
+
+/** A router whose `inbox` loads a `feed` resolve of `kind`, read by a plain `onBefore` guard that runs `fallback` when the read fails. */
+async function inboxApp(
+  router: TestRouter & ResolveRouter,
+  kind: Kind,
+  wait: Wait,
+  caller: Caller,
+  fallback: () => Promise<void> | void,
+) {
+  const reg = openScope();
+  const feed = makeGate();
+  const loadFeed = () => feed.opened.then(() => 'feed');
+  const seen: string[] = [];
+
+  // A variable, since `TestRouter` leaves `resolve` out of a declaration both cores take it on.
+  const declaration = {
+    name: 'inbox',
+    resolve:
+      kind === 'a plain resolve'
+        ? [
+            {
+              token: 'feed',
+              deps: [],
+              policy: { async: wait },
+              resolveFn: loadFeed,
+            },
+          ]
+        : [],
+  };
+
+  router.stateRegistry.register(declaration);
+
+  if (kind === 'an Effect resolve') {
+    await reg.run(
+      resolve(router, 'inbox', 'feed', () => Effect.promise(loadFeed), {
+        policy: { async: wait },
+      }),
+    );
+  }
+
+  router.transitionService.onBefore({ to: 'inbox' }, async (transition) => {
+    try {
+      // SAFETY: a `ResolveRouter`'s transitions carry `injector`.
+      const injector = (transition as ResolveTransition).injector();
+      seen.push(await injector.getAsync<string>('feed'));
+    } catch {
+      seen.push('failed');
+      await fallback();
+    }
+  });
+
+  await router.stateService.go('home');
+  let inbox: string | number | undefined = 'pending';
+
+  void (
+    caller === 'go'
+      ? outcomeOfGo(router, 'inbox')
+      : outcomeOfPlainGo(router, 'inbox')
+  ).then((outcome) => {
+    inbox = outcome;
+  });
+  await settle();
+
+  return {
+    feed,
+    report: () => ({
+      inbox,
+      // A copy: closing the Scope cancels an Effect feed still loading, and the guard then falls back.
+      seen: [...seen],
+      at: router.globals.current?.name,
+    }),
+    close: reg.close,
+  };
+}
+
+const cells = (['WAIT', 'NOWAIT'] as const).flatMap((wait) =>
+  (['go', 'stateService.go'] as const).map((caller) => ({ wait, caller })),
+);
+
+for (const [name, createRouter] of resolveRouters) {
+  describe(`a guard reading a feed in a plain onBefore as newer navigations run (${name})`, () => {
+    for (const doesLoad of [false, true]) {
+      it.each(cells)(
+        `ends as with a plain resolve, the feed ${doesLoad ? 'loading later' : 'never answering'} and a cached copy to fall back on: $wait, by $caller`,
+        async ({ wait, caller }) => {
+          const run = async (kind: Kind) => {
+            const router = createRouter();
+            const cached = makeGate();
+            const lastReady = makeGate();
+
+            const app = await inboxApp(
+              router,
+              kind,
+              wait,
+              caller,
+              () => cached.opened,
+            );
+
+            router.transitionService.onStart(
+              { to: 'login' },
+              () => lastReady.opened,
+            );
+
+            const second = outcomeOfGo(router, 'b');
+            await settle();
+            const last = outcomeOfGo(router, 'login');
+            await settle();
+            cached.open();
+            await settle();
+            lastReady.open();
+            await settle();
+            const before = app.report().inbox;
+
+            if (doesLoad) app.feed.open();
+
+            await settle();
+            const report = { ...app.report(), before };
+            await app.close();
+
+            return { ...report, second: await second, last: await last };
+          };
+
+          const landed = caller === 'go' ? 'at inbox' : 'resolved';
+
+          const [effect, plain] = [
+            await run('an Effect resolve'),
+            await run('a plain resolve'),
+          ];
+
+          expect(effect).toEqual(plain);
+          expect(effect).toEqual({
+            inbox: doesLoad ? landed : 'pending',
+            before: 'pending',
+            seen: doesLoad ? ['feed'] : [],
+            at: doesLoad ? 'inbox' : 'login',
+            second: 'at b',
+            last: 'at login',
+          });
+        },
+      );
+    }
+
+    it.each(cells)(
+      'leaves a guard waiting on a slow feed alone, so its catch does not run: $wait, by $caller',
+      async ({ wait, caller }) => {
+        const run = async (kind: Kind) => {
+          const router = createRouter();
+
+          const app = await inboxApp(router, kind, wait, caller, () => {
+            router.stateService.go('login').catch(() => {});
+          });
+
+          const second = await outcomeOfGo(router, 'b');
+          await settle();
+          const before = app.report().at;
+          app.feed.open();
+          await settle();
+          const report = { ...app.report(), before, second };
+          await app.close();
+
+          return report;
+        };
+
+        const [effect, plain] = [
+          await run('an Effect resolve'),
+          await run('a plain resolve'),
+        ];
+
+        expect(effect).toEqual(plain);
+        expect(effect).toEqual({
+          inbox: caller === 'go' ? 'at inbox' : 'resolved',
+          seen: ['feed'],
+          at: 'inbox',
+          before: 'b',
+          second: 'at b',
+        });
+      },
+    );
   });
 }

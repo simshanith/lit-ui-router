@@ -53,6 +53,31 @@ for (const [name, createRouter] of resolveRouters) {
     });
   });
 
+  describe(`a navigation reading a WAIT Effect resolve that interrupts itself (${name})`, () => {
+    it('is aborted before it starts, although a plain onBefore hook swallows the read', async () => {
+      const router = createRouter();
+      const reg = openScope();
+      let starts = 0;
+      await router.stateService.go('home');
+
+      await reg.run(resolve(router, 'a', 'feed', () => Effect.interrupt));
+      router.transitionService.onBefore({ to: 'a' }, async (transition) => {
+        // SAFETY: a `ResolveRouter`'s transitions carry `injector`.
+        const injector = (transition as ResolveTransition).injector();
+        await injector.getAsync('feed').catch(() => {});
+      });
+      router.transitionService.onStart({ to: 'a' }, () => {
+        starts += 1;
+      });
+
+      expect(await outcomeOfGo(router, 'a')).toBe('TransitionAborted');
+      expect(starts).toBe(0);
+      expect(router.globals.current?.name).toBe('home');
+
+      await reg.close();
+    });
+  });
+
   describe(`a started navigation the tracker has not yet seen start (${name})`, () => {
     const cases = (['WAIT', 'NOWAIT'] as const).flatMap((wait) =>
       (['go', 'stateService.go'] as const).map((by) => [wait, by] as const),
