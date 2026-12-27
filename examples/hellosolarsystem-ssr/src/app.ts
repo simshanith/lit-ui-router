@@ -2,7 +2,8 @@ import { html, LitElement, css, type TemplateResult } from 'lit';
 import { uiViewSlot } from 'lit-ui-router-ssr/client';
 // Defines <ui-router> and the served <ui-view>, in place of lit-ui-router's root entry.
 import 'lit-ui-router-ssr/register';
-import 'lit-ui-router/ui-router.register';
+// Adds the tags' types. It must follow the import above, whose definitions it keeps.
+import 'lit-ui-router/register';
 import { customElement, property } from 'lit/decorators.js';
 import type { Transition } from '@uirouter/core';
 import {
