@@ -282,8 +282,8 @@ The tag map also fills in `RouterContextTypes` from `lit-ui-router/context`, an 
 interface that decides which router the context entry's types carry. Empty, they
 carry the root entry's `UIRouterLit`; filled in, `routerContext`,
 `requestRouter`, and `provideRouter` carry the runtime's, while
-`withRouterSync` (the tree-less router hand-off from `lit-ui-router/context`)
-takes the router a view is handed. The key is the same one at runtime either
+`withRouterSync`, the context entry's tree-less router hand-off, takes the
+router a view is handed. The key is the same one at runtime either
 way. Importing `lit-ui-router/runtime` alone doesn't change these types; the tag
 map does. Only this tag map fills the interface in, so the runtime's router wins
 in a program that loads both entries, whichever comes first, even when a
@@ -329,7 +329,7 @@ hides the TS2717. An app read after such a library gets TS2717 on its own
 
 The tag map types the router for the whole program, not only for the file that
 imports it. So pick one router per program, which means per tsconfig: core's or
-the runtime's. No package in this project loads the tag map automatically; it enters a program
+the runtime's. None of this project's published packages loads the tag map; it enters a program
 only through your own import or a third-party dependency's. Only the types are at stake: what runs is
 the same either way.
 
