@@ -2,6 +2,70 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-server/).
 
+## 0.17.0 (2026-12-27)
+
+<!-- notes-through: d44cfdae057924c7d008cf96522ac488cd1dc84f -->
+
+### ⚠ BREAKING CHANGES
+
+* **ui-router-server:** a `urlPattern()` group without a regexp matches only text
+  that its param type's whole pattern matches. Other urls, such as
+  `/planets/3abc` on an `int` param, answer 404 or go to a later state whose url
+  matches. A group of the built-in `bool` type also takes `true` and `false`, and
+  `/flags/false` now reads as false; it read as true.
+  The text is tested still percent-encoded, as in a string url: a custom
+  `/[a-z ]+/` type no longer matches `/x/a%20b`, the url its own `href()`
+  builds, so write `/(?:[a-z]|%20)+/`, or `/(?:[a-z ]|%20)+/` for a type shared
+  with an `@uirouter/angularjs` client. A replaced `path` type's pattern applies
+  to groups that declare no type or `type: 'path'`. A type's regexp flags are
+  not applied, and a pattern that is invalid without them throws when its state
+  registers or its route compiles. `UrlPatternParam` on
+  `ui-router-server/url-pattern/client` gains a required `type.pattern`.
+* **ui-router-server:** types derived from the ssr functions are no longer core's.
+  Direct calls with a core router compile as before. Each derived type, with
+  its fix (`UIRouter` and `Transition` are from `@uirouter/core`):
+
+  - `Awaited<ReturnType<typeof settle>>` is `SsrTransition`: use
+    `Awaited<ReturnType<typeof settle<UIRouter>>>`, or `Transition`.
+  - `Parameters<typeof settle>[0]` is `SsrRouter`: use
+    `Parameters<typeof settle<UIRouter>>[0]`, or `UIRouter`.
+  - A `(...args: Parameters<typeof settle>)` wrapper resolves with
+    `SsrTransition`: use `Parameters<typeof settle<UIRouter>>`.
+  - `Parameters<typeof dehydrate>[0]` is `SsrTransition`: use `Transition`.
+  - `Parameters<typeof resetRouter>[0]` is `ResettableRouter`: use `UIRouter`.
+  - `Parameters<typeof redirectedTo>` is `[SsrRouter, SsrTransition]`: use
+    `[UIRouter, Transition]`.
+  - `Parameters<typeof seed>[0]` and `[2]` are `SsrRouter` and
+    `SeedOptions<SsrTransition>`: use `Parameters<typeof seed<UIRouter>>`.
+  - A mock, injected function or wrapper typed `typeof settle` or `typeof seed`
+    must take any router: type it `typeof settle<UIRouter>` or
+    `typeof seed<UIRouter>`.
+  - A mock typed `typeof dehydrate`, `typeof resetRouter` or
+    `typeof redirectedTo` must take any router or transition: write core's
+    signature out, such as
+    `(t: Transition, o?: DehydrateOptions) => DehydrateResult`.
+  - `settle(router)` with a router typed `any` resolves with `any`: type the
+    router.
+
+### Features
+
+* **ui-router-server:** accept a ui-router-runtime router in the ssr entries ([#3100](https://github.com/simshanith/lit-ui-router/issues/3100)) ([492f0dc](https://github.com/simshanith/lit-ui-router/commit/492f0dc92e14247bda44503844583c24a66d0997)), references [#2916](https://github.com/simshanith/lit-ui-router/issues/2916) [#2636](https://github.com/simshanith/lit-ui-router/issues/2636)
+
+### Bug Fixes
+
+* **ui-router-server:** apply a param type's pattern to urlPattern() groups ([#3073](https://github.com/simshanith/lit-ui-router/issues/3073)) ([7807a83](https://github.com/simshanith/lit-ui-router/commit/7807a83e5901a9829b66f3f6450d4fdc17db8003)), closes [#3071](https://github.com/simshanith/lit-ui-router/issues/3071)
+* **ui-router-server:** report the bundler's error when the client build fails ([#3119](https://github.com/simshanith/lit-ui-router/issues/3119)) ([d44cfda](https://github.com/simshanith/lit-ui-router/commit/d44cfdae057924c7d008cf96522ac488cd1dc84f)), closes [#3094](https://github.com/simshanith/lit-ui-router/issues/3094)
+
+### Code Refactoring
+
+* **ui-router-server:** split prerender into load and run ([#3060](https://github.com/simshanith/lit-ui-router/issues/3060)) ([da112fc](https://github.com/simshanith/lit-ui-router/commit/da112fcdcf0f94c71e9470c109d558a09b960022))
+
+### Build System
+
+* **ui-router-server:** build types before lint:oxlint ([#3081](https://github.com/simshanith/lit-ui-router/issues/3081)) ([a769155](https://github.com/simshanith/lit-ui-router/commit/a76915564bdcf23e1229beb2253542717f7f464a))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-server/0.17.0/) · [Diff from 0.16.0](https://lit-ui-router.dev/releases/ui-router-server/diff/0.16.0...0.17.0/)
+
 ## 0.16.0 (2026-12-24)
 
 <!-- notes-through: adeb4ab796410d49ef9b6cf6559e816f59288c5a -->
