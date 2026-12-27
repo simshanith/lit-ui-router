@@ -2,6 +2,28 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router/).
 
+## 1.29.0 (2026-12-27)
+
+<!-- notes-through: 357b7499f18d034e2df88ce9e4fbd4f1dd74009d -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router:** the ui-router-runtime peer narrows from ^0.7.0 to ^0.8.0.
+
+### Bug Fixes
+
+* **lit-ui-router:** serve the state TransitionController hydrates with ([#3129](https://github.com/simshanith/lit-ui-router/issues/3129)) ([e6aacc9](https://github.com/simshanith/lit-ui-router/commit/e6aacc9c866a29892a41d3dc5e9137042a156dfe)), closes [#3123](https://github.com/simshanith/lit-ui-router/issues/3123), references [#2545](https://github.com/simshanith/lit-ui-router/issues/2545)
+
+### Build System
+
+* **lit-ui-router:** narrow the ui-router-runtime peer to ^0.8.0 ([#3133](https://github.com/simshanith/lit-ui-router/issues/3133)) ([ff3ec52](https://github.com/simshanith/lit-ui-router/commit/ff3ec521730658fe9538dd55993a48dcd2139842))
+
+### Documentation
+
+* **lit-ui-router:** correct where the tag types and a server router come from ([#3136](https://github.com/simshanith/lit-ui-router/issues/3136)) ([357b749](https://github.com/simshanith/lit-ui-router/commit/357b7499f18d034e2df88ce9e4fbd4f1dd74009d)), references [#3114](https://github.com/simshanith/lit-ui-router/issues/3114) [#3129](https://github.com/simshanith/lit-ui-router/issues/3129)
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.29.0/) · [Diff from 1.28.0](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.28.0...1.29.0/)
+
 ## 1.28.0 (2026-12-27)
 
 <!-- notes-through: b980238f3147fdebecef6c7a8df75913b76954a1 -->
