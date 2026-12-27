@@ -6,6 +6,10 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
 
 <!-- notes-through: b980238f3147fdebecef6c7a8df75913b76954a1 -->
 
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router:** experimental runtime entry: a program that loads `lit-ui-router/runtime/tag-map` and holds a `@uirouter/core` router in `<ui-view>` or `<ui-router>` now gets type errors TS2739 and TS2416, on the root and `pure` entries too, because both elements type `uiRouter` as `ContextRouter` from `lit-ui-router/context`. Run-time behaviour is unchanged. Fix: stop loading the tag map in that program, or, if the router is the runtime's, type it as `ContextRouter`. ([#3110](https://github.com/simshanith/lit-ui-router/issues/3110))
+
 ### Features
 
 * **lit-ui-router:** add lit-ui-router/view, \<ui-view> and its renderers without a router ([#3110](https://github.com/simshanith/lit-ui-router/issues/3110)) ([0af5806](https://github.com/simshanith/lit-ui-router/commit/0af580635f9f52f6765c7c163e8426f5c212a938)), references [#2907](https://github.com/simshanith/lit-ui-router/issues/2907) [#2636](https://github.com/simshanith/lit-ui-router/issues/2636) [#3107](https://github.com/simshanith/lit-ui-router/issues/3107)
