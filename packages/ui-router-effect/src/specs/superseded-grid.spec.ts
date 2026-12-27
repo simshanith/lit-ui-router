@@ -255,55 +255,54 @@ async function mismatchOf(
   return `${wait} ${when} x${count}, read ${moment}, ${manner}, ${caller}: ${String(got)} on ${at}${isStarted ? ', started' : ''}; expected ${String(wanted)} on ${state}`;
 }
 
+/** One test's share of the grid: the outer axes fixed, the sixteen arrangements of the inner four under it. */
+const slices = targets.flatMap((target) =>
+  fates.flatMap((fate) =>
+    readers.flatMap((reader) =>
+      // The router reads at its own moment, in its own manner.
+      (reader.phase ? moments : (['before'] as const)).flatMap((moment) =>
+        (reader.phase ? manners : (['passes on'] as const)).map((manner) => ({
+          target,
+          fate,
+          reader,
+          moment,
+          manner,
+          title: `the newer one, to ${target}, ${fate}; resolves read by ${reader.by}${reader.phase ? ` in ${reader.phase}` : ''}, ${moment}, ${manner}`,
+        })),
+      ),
+    ),
+  ),
+);
+
 for (const [name, createRouter] of resolveRouters) {
   describe(`an older navigation with Effect resolves, and a newer one (${name})`, () => {
-    for (const target of targets) {
-      for (const fate of fates) {
-        it.each(readers)(
-          `ends as the rule says when the newer one, to ${target}, ${fate}: resolves read by $by in $phase`,
-          async (reader) => {
-            const arrangements: Arrangement[] = [];
-
-            for (const wait of waits) {
-              for (const when of whens) {
-                for (const count of counts) {
-                  for (const caller of callers) {
-                    // The router reads at its own moment, in its own manner.
-                    for (const moment of reader.phase
-                      ? moments
-                      : (['before'] as const)) {
-                      for (const manner of reader.phase
-                        ? manners
-                        : (['passes on'] as const)) {
-                        arrangements.push({
-                          target,
-                          fate,
-                          reader,
-                          wait,
-                          when,
-                          count,
-                          moment,
-                          manner,
-                          caller,
-                        });
-                      }
-                    }
-                  }
-                }
-              }
-            }
-
-            // Each on a router of its own, so they run side by side.
-            const mismatches = await Promise.all(
-              arrangements.map((arrangement) =>
-                mismatchOf(createRouter(), arrangement),
-              ),
-            );
-
-            expect(mismatches.filter(Boolean)).toEqual([]);
-          },
+    // A loop, since `it.each` shortens a long `$title`.
+    for (const slice of slices) {
+      it(`ends as the rule says: ${slice.title}`, async () => {
+        const arrangements: Arrangement[] = waits.flatMap((wait) =>
+          whens.flatMap((when) =>
+            counts.flatMap((count) =>
+              callers.map((caller) => ({
+                ...slice,
+                wait,
+                when,
+                count,
+                caller,
+              })),
+            ),
+          ),
         );
-      }
+
+        // Each on a router of its own, so they run side by side.
+        const mismatches = await Promise.all(
+          arrangements.map((arrangement) =>
+            mismatchOf(createRouter(), arrangement),
+          ),
+        );
+
+        expect(arrangements).toHaveLength(16);
+        expect(mismatches.filter(Boolean)).toEqual([]);
+      });
     }
   });
 }
