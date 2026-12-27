@@ -21,7 +21,7 @@ import type {
   ResolveResolvable,
 } from './hook-types.js';
 import { recordCause } from './cause.js';
-import { noteSettledFor } from './navigation.js';
+import { noteSettled } from './navigation.js';
 import { onRouterDispose } from './router-dispose.js';
 
 type Deregister = () => void;
@@ -209,11 +209,17 @@ function redirectChain(transition: HookTransition): Set<HookTransition> {
   return chain;
 }
 
-// SAFETY: router-types.types.ts pins `_ignoredReason` on both cores' `Transition`.
-const ignoredReason = (transition: HookTransition): string | undefined =>
-  (
-    transition as HookTransition & { _ignoredReason(): string | undefined }
-  )._ignoredReason();
+function ignoredReason(transition: HookTransition): string | undefined {
+  try {
+    // SAFETY: router-types.types.ts pins `_ignoredReason` on both cores' `Transition`.
+    return (
+      transition as HookTransition & { _ignoredReason(): string | undefined }
+    )._ignoredReason();
+  } catch {
+    // The `date` type throws on `null`: not known to be the same navigation, so a different one.
+    return undefined;
+  }
+}
 
 // A redirect gets a fresh `$id`, so navigations are ordered by the `$id` each one began with.
 function originId(transition: HookTransition): number {
@@ -445,7 +451,7 @@ function acquireTracker(
             router.globals.transition === succeeded
           ) {
             // The same navigation again: left to run, it would enter the state a second time.
-            noteSettledFor(other, succeeded);
+            noteSettled(other);
             cancelEntry(older, CancelReason.Ignored());
           } else {
             cancelEntry(older, CancelReason.Superseded({ by: succeeded }));
@@ -577,7 +583,11 @@ function cancelledResolve(
   transition: HookTransition,
 ): RouterRejection {
   // A plain hook can swallow what `getAsync` rejects with; the abort flag still stops the transition.
-  if (mode === 'wait-resolve' && CancelReason.$is('ScopeClosed')(reason)) {
+  if (
+    mode === 'wait-resolve' &&
+    (CancelReason.$is('ScopeClosed')(reason) ||
+      CancelReason.$is('Superseded')(reason))
+  ) {
     transition.abort();
   }
 

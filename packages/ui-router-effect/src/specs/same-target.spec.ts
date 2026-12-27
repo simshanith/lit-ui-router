@@ -432,6 +432,69 @@ for (const [name, createRouter] of resolveRouters) {
       },
     );
 
+    it.each([
+      ['stays', [], 'at a', 'a'],
+      ['reloads the target', [['a', { reload: true }]], 'at a', 'a'],
+      ['leaves and comes back', [['home'], ['a']], 'at a', 'a'],
+      ['leaves', [['home']], 'TransitionSuperseded', 'home'],
+    ] as const)(
+      'answers the older go a plain hook let run on by where the router is, when it %s',
+      async (_, moves, outcome, state) => {
+        const router = createRouter();
+        const reg = openScope();
+        const started = makeSignal();
+        const busy = makeSignal();
+        let resolves = 0;
+        let hooks = 0;
+        let starts = 0;
+        await router.stateService.go('home');
+
+        await reg.run(
+          resolve(
+            router,
+            'a',
+            'user',
+            () =>
+              ++resolves === 1
+                ? Effect.flatMap(started.trigger, () => Effect.never)
+                : Effect.succeed('user'),
+            { policy: { when: 'LAZY' } },
+          ),
+        );
+        router.transitionService.onBefore({ to: 'a' }, (transition) => {
+          if (++hooks > 1) return undefined;
+
+          // SAFETY: a `ResolveRouter`'s transitions carry `injector`.
+          (transition as ResolveTransition)
+            .injector()
+            .getAsync('user')
+            .catch(() => {});
+
+          return busy.wait();
+        });
+
+        const older = outcomeOfGo(router, 'a');
+        await started.wait();
+        await router.stateService.go('a');
+
+        for (const [to, options] of moves) {
+          await router.stateService.go(to, {}, options);
+        }
+
+        router.transitionService.onStart({ to: 'a' }, () => {
+          starts += 1;
+        });
+        await Effect.runPromise(busy.trigger);
+
+        expect(await older).toBe(outcome);
+        expect(router.globals.current?.name).toBe(state);
+        // The older one starts, and stops on the resolve cancelled for the newer one.
+        expect(starts).toBe(1);
+
+        await reg.close();
+      },
+    );
+
     it('ends as its own navigation did when the newer one failed', async () => {
       const router = createRouter();
       const started = makeSignal();

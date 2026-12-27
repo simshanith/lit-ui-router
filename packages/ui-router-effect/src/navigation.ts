@@ -697,15 +697,12 @@ function leaveTrail(router: GoRouter, trail: Trail): void {
   deregisterAll(trail.deregisters);
 }
 
-// The navigation that succeeded while an Effect hook or resolve held the key, which the router calls the same one.
-const settledFor = new WeakMap<RouterTransition, RouterTransition>();
+// Settled as ignored for a navigation to the same target that succeeded while an Effect hook or resolve held them.
+const settled = new WeakSet<RouterTransition>();
 
-/** Notes that `transition` is settled as ignored for `succeeded`, for a {@link go} to answer with where that one led. */
-export function noteSettledFor(
-  transition: RouterTransition,
-  succeeded: RouterTransition,
-): void {
-  settledFor.set(transition, succeeded);
+/** Notes that `transition` is settled as ignored for a navigation that succeeded, for a {@link go} to answer with where the router is. */
+export function noteSettled(transition: RouterTransition): void {
+  settled.add(transition);
 }
 
 /** The end of the line `next` leads along from `transition`. */
@@ -740,13 +737,13 @@ async function outcomeOf(
 
       if (current) return current;
 
-      const succeeded = settledFor.get(transition);
-      const last = router.globals.successfulTransitions.peekTail();
+      const isSettled = settled.has(transition);
 
-      // A plain hook can swallow a resolve's cancellation: the transition runs on, and the router can have moved since.
-      if (succeeded && succeeded === last) return snapshotRoute(router, last);
+      // A plain hook can swallow a resolve's cancellation: the transition runs on, and the router can have left since.
+      if (isSettled && isThere(router, transition))
+        return snapshotRoute(router);
 
-      if (succeeded || trail.outrun.has(transition))
+      if (isSettled || trail.outrun.has(transition))
         throw new TransitionSuperseded({
           rejection: createRejection(
             RejectType.SUPERSEDED,

@@ -26,7 +26,12 @@ export type TestRouter = HookRouter &
   GoRouter & {
     dispose(): void;
     readonly stateRegistry: {
-      register(state: { name: string; abstract?: boolean }): void;
+      register(state: {
+        name: string;
+        abstract?: boolean;
+        url?: string;
+        params?: Record<string, { value: unknown }>;
+      }): void;
     };
   };
 

@@ -514,3 +514,115 @@ for (const [name, createRouter] of resolveRouters) {
     });
   });
 }
+
+for (const [name, createRouter] of resolveRouters) {
+  describe(`an older navigation a plain hook lets run on after its Effect resolve was cancelled (${name})`, () => {
+    it('is aborted before it starts, and leaves a navigation in flight alone', async () => {
+      const router = createRouter();
+      const reg = openScope();
+      const started = makeSignal();
+      const busy = makeSignal();
+      const entering = makeSignal();
+      const landing = makeSignal();
+      let starts = 0;
+      await router.stateService.go('home');
+
+      await reg.run(
+        resolve(
+          router,
+          'a',
+          'user',
+          () => Effect.flatMap(started.trigger, () => Effect.never),
+          { policy: { when: 'LAZY' } },
+        ),
+      );
+      router.transitionService.onBefore({ to: 'a' }, (transition) => {
+        // SAFETY: a `ResolveRouter`'s transitions carry `injector`.
+        (transition as ResolveTransition)
+          .injector()
+          .getAsync('user')
+          .catch(() => {});
+
+        return busy.wait();
+      });
+      router.transitionService.onStart({ to: 'a' }, () => {
+        starts += 1;
+      });
+      router.transitionService.onEnter({ entering: 'login' }, async () => {
+        await Effect.runPromise(entering.trigger);
+        await landing.wait();
+      });
+
+      const older = outcomeOfGo(router, 'a');
+      await started.wait();
+
+      expect(await outcomeOfGo(router, 'b')).toBe('at b');
+
+      const third = outcomeOfGo(router, 'login');
+      await entering.wait();
+      await Effect.runPromise(busy.trigger);
+
+      // Not `TransitionSuperseded`: the hook swallowed that rejection, and the abort flag is what stops it.
+      expect(await older).toBe('TransitionAborted');
+
+      await Effect.runPromise(landing.trigger);
+
+      expect(await third).toBe('at login');
+      expect(router.globals.current?.name).toBe('login');
+      expect(starts).toBe(0);
+
+      await reg.close();
+    });
+  });
+}
+
+for (const [name, createRouter] of hookRouters) {
+  describe(`two navigations the router cannot compare (${name})`, () => {
+    it.each([
+      ['the same state', 'dated', 'dated'],
+      ['siblings under it', 'dated.x', 'dated.y'],
+    ])(
+      'are different ones, to %s with a null date parameter',
+      async (_, olderTo, newerTo) => {
+        const router = createRouter();
+        const reg = openScope();
+        const started = makeSignal();
+        let interrupts = 0;
+        let runs = 0;
+
+        router.stateRegistry.register({
+          name: 'dated',
+          url: '/dated?{day:date}',
+          params: { day: { value: null } },
+        });
+        router.stateRegistry.register({ name: 'dated.x' });
+        router.stateRegistry.register({ name: 'dated.y' });
+        await router.stateService.go('home');
+
+        await reg.run(
+          onBefore(router, { to: olderTo }, () =>
+            ++runs === 1
+              ? Effect.flatMap(started.trigger, () => Effect.never).pipe(
+                  Effect.onInterrupt(() =>
+                    Effect.sync(() => {
+                      interrupts += 1;
+                    }),
+                  ),
+                )
+              : Effect.void,
+          ),
+        );
+
+        const older = outcomeOfGo(router, olderTo);
+        await started.wait();
+        await router.stateService.go(newerTo);
+
+        expect(await older).toBe('TransitionSuperseded');
+        expect(interrupts).toBe(1);
+        expect(router.globals.current?.name).toBe(newerTo);
+
+        await reg.close();
+      },
+    );
+  });
+}

@@ -481,6 +481,14 @@ parent span, and deregisters the hook when the caller's `Scope` closes.
   - A `go` to the current state is left to the router, which ignores it when
     its hooks finish: its hook runs to its end, and `go` answers as
     [Ignored transitions](#navigation) describes.
+  - A plain `onBefore` hook that only reads an Effect resolve can swallow the
+    resolve's cancellation and go on waiting. The older navigation is then
+    aborted before it starts, and its `go` fails with `TransitionAborted`. When
+    the two are the same navigation it does start once the hook finishes: its
+    `onStart` hooks ahead of the resolve run a second time, it supersedes a
+    navigation in flight, and the cancelled resolve stops it there. Its `go`
+    then succeeds if the router is still at the target and fails with
+    `TransitionSuperseded` if it has left.
 - **Differences from plain hooks**:
   - Once the newer navigation has succeeded, a plain hook's older navigation
     still goes on when its hook finishes: it moves the router again, or enters
