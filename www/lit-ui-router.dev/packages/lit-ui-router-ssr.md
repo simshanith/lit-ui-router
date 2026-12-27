@@ -848,7 +848,8 @@ throws. A script that passes a `document` to write
 for its other pages.
 
 [Prerender with Vite](/guides/prerender-with-vite#give-each-page-its-own-title)
-shows it with its shell and a canonical link.
+works through a whole site: the output, the title on later navigations, and a
+head written with Lit.
 
 ### An app with its own registry
 

@@ -644,6 +644,10 @@ A `document` hook builds the whole page, its head included, so passing both thro
 passes a `document` to write [a whole page from a string](#a-page-from-a-string) therefore can't use
 `head` for its other pages.
 
+"Give each page its own title" in
+[Prerender with Vite](https://lit-ui-router.dev/guides/prerender-with-vite) works through a whole
+site: the output, the title on later navigations, and a head written with Lit.
+
 ### An app with its own registry
 
 It imports `lit-ui-router/pure`, which registers nothing, and defines the served class under a tag
