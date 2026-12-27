@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import * as RejectType from '@repo/transition-status/transition-reject-type';
 import { Effect } from 'effect';
 
 import {
@@ -17,6 +18,7 @@ import {
   makeSignal,
   openScope,
   outcomeOfGo,
+  outcomeOfPlainGo,
   resolveRouters,
   type TestRouter,
 } from './hook-routers.js';
@@ -579,11 +581,13 @@ for (const [name, createRouter] of resolveRouters) {
 for (const [name, createRouter] of hookRouters) {
   describe(`two navigations the router cannot compare (${name})`, () => {
     it.each([
-      ['the same state', 'dated', 'dated'],
-      ['siblings under it', 'dated.x', 'dated.y'],
+      ['the same state', 'dated', 'dated', true],
+      ['the same state', 'dated', 'dated', false],
+      ['siblings under it', 'dated.x', 'dated.y', true],
+      ['siblings under it', 'dated.x', 'dated.y', false],
     ])(
-      'are different ones, to %s with a null date parameter',
-      async (_, olderTo, newerTo) => {
+      'are different ones, to %s with a null date parameter (%s to %s, as a go: %s)',
+      async (_, olderTo, newerTo, isGo) => {
         const router = createRouter();
         const reg = openScope();
         const started = makeSignal();
@@ -613,11 +617,17 @@ for (const [name, createRouter] of hookRouters) {
           ),
         );
 
-        const older = outcomeOfGo(router, olderTo);
+        // Settled as ignored, the router's own promise would resolve.
+        const older = isGo
+          ? outcomeOfGo(router, olderTo)
+          : outcomeOfPlainGo(router, olderTo);
+
         await started.wait();
         await router.stateService.go(newerTo);
 
-        expect(await older).toBe('TransitionSuperseded');
+        expect(await older).toBe(
+          isGo ? 'TransitionSuperseded' : RejectType.SUPERSEDED,
+        );
         expect(interrupts).toBe(1);
         expect(router.globals.current?.name).toBe(newerTo);
 

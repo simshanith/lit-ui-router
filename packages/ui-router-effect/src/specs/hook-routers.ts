@@ -130,3 +130,18 @@ export const outcomeOfGo = (router: TestRouter, to: string): Promise<string> =>
       }),
     ),
   );
+
+/** How the router's own promise ended: `'resolved'`, or the type of the rejection it rejected with. */
+export async function outcomeOfPlainGo(
+  router: TestRouter,
+  to: string,
+): Promise<string | number | undefined> {
+  try {
+    await router.stateService.go(to);
+
+    return 'resolved';
+  } catch (error) {
+    // SAFETY: the router rejects its promise with its own `Rejection`, which carries a `type`.
+    return (error as { type?: number }).type;
+  }
+}

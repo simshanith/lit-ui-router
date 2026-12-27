@@ -455,6 +455,9 @@ function acquireTracker(
             cancelEntry(older, CancelReason.Ignored());
           } else {
             cancelEntry(older, CancelReason.Superseded({ by: succeeded }));
+
+            // A plain `onBefore` hook can swallow a resolve's cancellation: the flag stops it starting. After the cancel, whose rejection stands.
+            other.abort();
           }
         }
 
@@ -583,11 +586,7 @@ function cancelledResolve(
   transition: HookTransition,
 ): RouterRejection {
   // A plain hook can swallow what `getAsync` rejects with; the abort flag still stops the transition.
-  if (
-    mode === 'wait-resolve' &&
-    (CancelReason.$is('ScopeClosed')(reason) ||
-      CancelReason.$is('Superseded')(reason))
-  ) {
+  if (mode === 'wait-resolve' && CancelReason.$is('ScopeClosed')(reason)) {
     transition.abort();
   }
 

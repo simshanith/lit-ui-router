@@ -418,6 +418,56 @@ longer learns that the router moved to a different state: `stay` then succeeds
 with that state's route, unless the caller compares its `current` and `params`
 with the target.
 
+### Following a redirect, or refusing one
+
+`go` follows a redirect and succeeds with the route it landed on, whether a hook
+returned `redirect(...)`, a plain hook returned a `TargetState`, or the state has
+a `redirectTo`. A redirect never fails a `go` with `TransitionSuperseded`. To say
+where it landed, read the snapshot; to treat a redirect as a refusal, compare
+the state name and fail with an error of your own:
+
+```ts check
+import { Data, Effect } from 'effect';
+import { go, type GoRouter } from 'ui-router-effect';
+
+declare const router: GoRouter;
+
+export const landed = (to: string) =>
+  go(router, to).pipe(
+    Effect.map((route) => `asked for ${to}, landed on ${route.current?.name}`),
+  );
+
+// Your own error: `ui-router-effect` exports none for a redirect.
+export class Redirected extends Data.TaggedError('Redirected')<{
+  readonly to: string;
+  readonly landed: string | undefined;
+}> {}
+
+export const goExactly = (to: string) =>
+  go(router, to).pipe(
+    Effect.flatMap((route) =>
+      route.current?.name === to
+        ? Effect.succeed(route)
+        : Effect.fail(new Redirected({ to, landed: route.current?.name })),
+    ),
+  );
+```
+
+- When `goExactly` fails, the router is already on the redirect's target. To
+  keep it where it was, the guard must return `abort()`, not a redirect.
+- Compare the state name, not `redirectedFrom()` on the snapshot's transition. After a
+  redirect to the state the router is already on, nothing is entered and the
+  snapshot holds the earlier transition that put the router there.
+- A state whose `redirectTo` names a default child (`admin` to `admin.users`)
+  fails the name check; `route.includes('admin')` is true there.
+- A plain guard that navigates by hand and returns nothing does not guard: an
+  `onBefore` hook that calls `stateService.go('login')`, awaited or not, lets
+  the original navigation through, and the router ends on its target. Return
+  the redirect instead.
+- `redirectTo` acts after the navigation has started, so a newer navigation
+  supersedes it as soon as that one starts, even if it then fails; a guard in
+  `onBefore` still has its answer honoured when the newer navigation fails.
+
 ## Transition hooks
 
 [`onBefore`](/reference/ui-router-effect/functions/onBefore),
@@ -500,7 +550,9 @@ parent span, and deregisters the hook when the caller's `Scope` closes.
     interrupted with the hook and aborts what it started, so the router stays
     where it was. Return
     [`redirect(...)`](/reference/ui-router-effect/functions/redirect) to send
-    the transition elsewhere.
+    the transition elsewhere: an `onBefore` hook that runs `go` and ignores its
+    failure lets the original navigation through when a newer navigation
+    interrupts the inner `go` and then fails.
   - With plain and Effect hooks on one navigation, the kind running as the
     newer navigation succeeds decides: an Effect hook is cancelled, a plain one
     lets the older navigation go on.
