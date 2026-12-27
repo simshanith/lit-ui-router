@@ -87,69 +87,55 @@ Then start with the [Hello World tutorial](./tutorial/helloworld).
 
 ### Use the experimental runtime entry
 
-The steps above put your router on `@uirouter/core`. That's the default path,
-and core is the reference these docs are written against. If you want
-tree-shaking with a modern bundler, pick the `lit-ui-router/runtime` entry
-instead. It runs the same elements, directives, and controllers on
-[`ui-router-runtime`](./packages/ui-router-runtime), a modular re-imagining of
-core with a core-compatible API.
-
-Extracted from our server-side route matcher `ui-router-server` for apps that don't use every subsystem, `ui-router-runtime` proved out first on our apps, including the Altitude Atlas, as our runtime integrations do. Recent releases have narrowed what it doesn't support yet, and we track the remaining gaps in [#2636](https://github.com/simshanith/lit-ui-router/issues/2636).
-
-A runtime router starts headless: `UIRouterLit` from this entry installs only
-the views plugin. A browser app adds a location plugin and `urlRulesPlugin`, plus
+The steps above use `@uirouter/core`, the default install and the primary
+reference for these docs. If you want tree-shaking with a modern bundler, pick
+the `lit-ui-router/runtime` entry instead: it runs the same elements,
+directives, and controllers on
+[`ui-router-runtime`](./packages/ui-router-runtime), a modular router that keeps
+`@uirouter/core`'s object model. `UIRouterLit` from this entry installs only the
+views plugin, and your app adds a location plugin and `urlRulesPlugin`, plus
 `resolvesPlugin` and `lazyLoadPlugin` when its states use them, so the bundle
-holds only what it imports. Install `ui-router-runtime` beside the usual peers:
+holds only what you import.
+
+Install `ui-router-runtime` beside the usual peers:
 
 ```bash
 npm install lit-ui-router lit @uirouter/core ui-router-runtime
 ```
 
-`@uirouter/core` is a required peer of `lit-ui-router`, for the root entry, so
-it's in the install line. A runtime app imports none of it, and none of it is in the
-bundle.
+`@uirouter/core` is a required peer of `lit-ui-router`, so it stays in the
+install line, though a runtime app imports and bundles none of it.
 
-The runtime starter is Hello World with its router built this way:
+Copy the runtime Hello World starter:
 
 ```bash
 npx tiged simshanith/lit-ui-router/examples/helloworld-runtime my-app
 ```
 
-The source is
+Its source is
 [`examples/helloworld-runtime`](https://github.com/simshanith/lit-ui-router/tree/main/examples/helloworld-runtime)
-on GitHub. Its production build is 104,746 bytes of JavaScript, or 35,046
-gzipped, against 143,134 and 42,668 for the core starter: 26.8% less raw and
-17.9% less gzipped. Both builds include `lit` and the app's own code, and the
-starter's
+on GitHub. Its production JavaScript is 104,746 bytes (35,046 gzipped) against
+143,134 (42,668 gzipped) for the core starter: 26.8% less raw and 17.9% less
+gzipped, `lit` and app code included (see the starter's
 [README](https://github.com/simshanith/lit-ui-router/blob/main/examples/helloworld-runtime/README.md#bundle-size)
-has the versions and the method.
+for the versions and method).
 
-What you learn carries over. The runtime keeps core's object model, so the
-[tutorial](./tutorial/helloworld), the [guides](./guides/), and
-[UI-Router's own docs](https://ui-router.github.io/) teach the same states,
-transitions, and resolves on either path. The imports and the router setup are
-what differ: the runtime is finer grained, and your app installs the plugins it
-uses. A few core members are also left out, and the runtime's package page
-lists each with its replacement.
-
-The runtime is directly inspired by core and tested against it. The
-`*.differential.test.ts` files in
-[its test suite](https://github.com/simshanith/lit-ui-router/tree/main/packages/ui-router-runtime/test)
-run the same scenarios on `@uirouter/core` and on the runtime and compare the
-results: scenarios ported from core's own specs, which run on the runtime's
-compat entry, and seeded fuzzing of transitions and URLs. Where the runtime differs from core, its package
-page says so: [what throws today](./packages/ui-router-runtime),
+What you learn carries over: the [tutorial](./tutorial/helloworld), the
+[guides](./guides/), and [UI-Router's own docs](https://ui-router.github.io/)
+teach the same states, transitions, and resolves on either path. The imports and
+plugin setup differ, and `ui-router-runtime`'s package page lists the rest:
+[what it doesn't support yet](./packages/ui-router-runtime),
 [how its locations differ](./packages/ui-router-runtime#location-services-and-core),
 and
-[the core members it leaves out](./packages/ui-router-runtime#core-members-on-compat),
-with the ones the experimental `ui-router-runtime/compat` entry puts back. Expect
-core's API, not each of core's quirks.
+[the core members it leaves out](./packages/ui-router-runtime#core-members-on-compat).
 
-The entry is experimental, so a minor release of `lit-ui-router` can break it.
-The release note for such a break starts with the entry's name and gives the
-fix. `ui-router-runtime` is a 0.x package, where a minor release can break too.
+The runtime is directly inspired by `@uirouter/core` and tested against it:
+[its test suite](https://github.com/simshanith/lit-ui-router/tree/main/packages/ui-router-runtime/test)
+runs the same scenarios on both and compares the results.
+
+The entry is experimental, so a minor release can break it. See
 [The experimental runtime entry](./packages/lit-ui-router#the-experimental-runtime-entry)
-has the setup in full.
+for the full setup.
 
 ## Why state-based routing?
 
