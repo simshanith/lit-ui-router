@@ -308,13 +308,21 @@ describe("definePrerender's head hook", () => {
     );
   });
 
-  it('throws for a String object with unresolved content', async () => {
-    const head = () =>
-      html`${jsx(Suspense, { fallback: 'loading' }, jsx(Late, {}))}`;
+  it('throws for a String object with unresolved content, naming the page', async () => {
+    const head: PrerenderScriptOptions['head'] = ({ path }) =>
+      path === '/about'
+        ? html`${jsx(Suspense, { fallback: 'loading' }, jsx(Late, {}))}`
+        : '';
 
-    await expect(build(HEADED, { head })).rejects.toThrow(
-      'lit-ui-router-ssr: a `String` object has unresolved content in its `callbacks`; resolve it before returning it',
-    );
+    const unresolved =
+      'lit-ui-router-ssr: a `String` object has unresolved content in its `callbacks`; resolve it before returning it';
+
+    await expect(
+      run(HEADED, { ...pages, router: pagesRouter(), head }),
+    ).rejects.toMatchObject({
+      message: `definePrerender: \`head\` returned unresolved content for '/about' (about/index.html): ${unresolved}`,
+      cause: { message: unresolved },
+    });
   });
 
   it('throws for the 404 document alone, naming its probe path and file', async () => {

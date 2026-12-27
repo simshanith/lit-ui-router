@@ -158,9 +158,9 @@ describe('lit-ui-router-ssr/vite serverRouterPlugin', () => {
     ]);
   });
 
-  it('fails the build when head returns a hono/html result with a Suspense to resolve', async () => {
+  it('fails the build, naming the page, when head returns a hono/html result with a Suspense to resolve', async () => {
     await expect(buildSite('./prerender-head-suspense.ts')).rejects.toThrow(
-      'a `String` object has unresolved content in its `callbacks`',
+      "definePrerender: `head` returned unresolved content for '/' (index.html): lit-ui-router-ssr: a `String` object has unresolved content in its `callbacks`",
     );
   });
 

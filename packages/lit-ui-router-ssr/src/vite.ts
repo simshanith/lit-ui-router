@@ -149,11 +149,23 @@ const headHtml = async (
   context: RenderContext,
   router: ContextRouter,
 ): Promise<string> => {
-  const html = stringOf(await head(context, router));
+  const returned = await head(context, router);
+  const page = `'${context.path}' (${context.file})`;
+  let html: string | undefined;
+
+  try {
+    html = stringOf(returned);
+  } catch (error) {
+    // SAFETY: `stringOf` throws nothing but its own `Error`.
+    throw new Error(
+      `definePrerender: \`head\` returned unresolved content for ${page}: ${(error as Error).message}`,
+      { cause: error },
+    );
+  }
 
   if (html === undefined)
     throw new Error(
-      `definePrerender: \`head\` returned something other than a string for '${context.path}' (${context.file}); return the page's head html, or '' for none`,
+      `definePrerender: \`head\` returned something other than a string for ${page}; return the page's head html, or '' for none`,
     );
 
   return html;
