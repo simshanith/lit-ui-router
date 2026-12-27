@@ -211,6 +211,15 @@ describe("definePrerender's head hook", () => {
     );
   });
 
+  it.each([
+    ['a string', '\n <title>x</title> \n'],
+    ['a String object', raw('\n <title>x</title> \n')],
+  ])('writes the text of %s untrimmed', async (_, text) => {
+    expect(await build(HEADED, { head: () => text })).toContain(
+      '<head>\n <title>x</title> \n</head>',
+    );
+  });
+
   it('leaves a marker inside a page’s own html alone', async () => {
     const page = await build(HEADED, {
       renderShell: () => '<p><!--head--><!--app--></p>',

@@ -327,8 +327,16 @@ export const headHtml = (title: string, canonical?: string) => {
 };
 ```
 
-Keep the quotes around a value in an attribute. A result with unresolved content,
-such as one that holds a `Suspense` or a `hono/css` style, fails the build.
+Keep the quotes around a value in an attribute.
+
+A result with unresolved content, such as one that holds a `Suspense` or a
+`hono/css` style, fails the build, unless it is wrapped in `raw(…)` or, once
+awaited, in a JSX element, which hides it.
+[Resolve it first](/packages/lit-ui-router-ssr#a-page-from-a-string). A resolved
+result needs `raw(…)` inside another `html`, which would escape it again.
+
+Return `html` or a stringified element, `await element.toString()`, not a bare JSX
+element. `head` refuses one, and `template` writes its tags as text.
 
 #### Render the whole document with Lit
 
