@@ -37,12 +37,12 @@ describe('routeTrie on the sample-app mounts', () => {
     });
   }
 
-  it('leaves only /simulated-routing off the matcher strategy', () => {
+  it('leaves only the simulate exhibits off the matcher strategy', () => {
     assert.deepEqual(
       Object.entries(mounts)
         .filter(([, config]) => config.strategy === 'simulate')
         .map(([base]) => base),
-      ['/simulated-routing'],
+      ['/simulated-routing', '/full-stack-app'],
     );
   });
 

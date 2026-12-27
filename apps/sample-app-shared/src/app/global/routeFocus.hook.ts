@@ -16,7 +16,7 @@ const isTitleResolver = (
 /** The top-level state under `app`: `contacts.contact.edit` is `contacts`. */
 const sectionOf = (state: StateDeclaration) => state.name?.split('.')[0] ?? '';
 
-interface TitleData {
+export interface TitleData {
   title?: RouteTitle;
   /** Replaces `title` in analytics where `title` reads record content. */
   analyticsTitle?: string;
