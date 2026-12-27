@@ -122,7 +122,12 @@ string that already holds a signature, such as the `html` from
 adopts the page.
 
 A `String` object, such as an awaited `html` result from `hono/html`, counts as a
-string. One that still has content to resolve throws.
+string. One with unresolved content, from hono's `Suspense` or `hono/css`, throws.
+Resolve it before you return it, with
+`await resolveCallback(result, HtmlEscapedCallbackPhase.Stringify, false, {})`
+from `hono/utils/html`, which is hono's API and may change with hono's major.
+Wrapping an unresolved result in `raw(…)` or a JSX element hides it from the check,
+so the page gets the fallback, or an empty `<style>`, with no error.
 
 ```ts
 await prerender({

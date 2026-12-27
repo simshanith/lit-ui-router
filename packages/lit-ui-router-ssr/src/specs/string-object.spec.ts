@@ -1,8 +1,9 @@
 // `String` objects as page bodies, made by the real `hono/html`.
-import { css } from 'hono/css';
+import { css, Style } from 'hono/css';
 import { html, raw } from 'hono/html';
 import { jsx } from 'hono/jsx';
 import { Suspense } from 'hono/jsx/streaming';
+import { HtmlEscapedCallbackPhase, resolveCallback } from 'hono/utils/html';
 import type { HtmlEscapedString } from 'hono/utils/html';
 import { UIRouterLit } from 'lit-ui-router';
 import { installServerLocation } from 'ui-router-server/location';
@@ -47,6 +48,20 @@ const Late = async (): Promise<HtmlEscapedString> => {
 const suspended = async (): Promise<HtmlEscapedString> =>
   html`<div>${jsx(Suspense, { fallback: 'loading' }, jsx(Late, {}))}</div>`;
 
+/** A page whose styles are still in `callbacks`. */
+const styled = async (): Promise<HtmlEscapedString> => {
+  const red = await css`
+    color: red;
+  `;
+
+  return html`${Style({})}
+    <p class="${red}">styled</p>`;
+};
+
+/** The call the docs name. */
+const resolved = (result: HtmlEscapedString): Promise<string> =>
+  resolveCallback(result, HtmlEscapedCallbackPhase.Stringify, false, {});
+
 const UNRESOLVED =
   'lit-ui-router-ssr: a `String` object has unresolved content in its `callbacks`; resolve it before returning it';
 
@@ -73,6 +88,7 @@ describe('a String object as a page body', () => {
   it.each([
     ['raw', () => raw('<i>&amp;</i>'), '<i>&amp;</i>'],
     ['empty', () => html``, ''],
+    ['outer whitespace', () => raw('\n <p>x</p> \n'), '\n <p>x</p> \n'],
     [
       'nested html',
       () => html`<p>${html`<b>${unsafe}</b>`}</p>`,
@@ -117,15 +133,45 @@ describe('a String object as a page body', () => {
   });
 
   it('rejects one whose hono/css styles are unresolved', async () => {
-    const styled = await css`
-      color: red;
-    `;
-
-    const body = await html`<p class="${styled}">styled</p>`;
+    const body = await styled();
 
     await expect(pageFrom({ template: () => body })).rejects.toThrow(
       UNRESOLVED,
     );
+  });
+
+  it('writes the late content of one passed through resolveCallback', async () => {
+    const body = await resolved(await suspended());
+
+    expect(await pageFrom({ template: () => body })).toBe(
+      '<main><div><b>late</b></div></main>',
+    );
+  });
+
+  it('writes the styles of one passed through resolveCallback', async () => {
+    const body = await resolved(await styled());
+
+    expect(await pageFrom({ template: () => body })).toMatch(
+      /^<main><style id="hono-css">\.(css-\d+)\{color:red\}<\/style>\s*<p class="\1">styled<\/p><\/main>$/,
+    );
+  });
+
+  it('rejects an unresolved one nested in another html', async () => {
+    const body = await html`<p>${await suspended()}</p>`;
+
+    await expect(pageFrom({ template: () => body })).rejects.toThrow(
+      UNRESOLVED,
+    );
+  });
+
+  it.each([
+    ['raw', async () => raw(await suspended())],
+    ['a JSX element', async () => html`${jsx('p', {}, await suspended())}`],
+  ])('writes the fallback of one hidden in %s', async (_label, make) => {
+    const page = await pageFrom({ renderShell: make });
+
+    expect(page).toContain('loading');
+    expect(page).not.toContain('<b>late</b>');
   });
 
   it('leaves any other object to the lit render', async () => {
