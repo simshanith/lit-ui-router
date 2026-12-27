@@ -140,7 +140,7 @@ export const goExactly = (to: string) =>
   );
 ```
 
-- When `goExactly` fails, the router is already on the redirect's target. To keep it where it was, the guard must return `abort()`, not a redirect.
+- When `goExactly` fails with `Redirected`, the router is already on the redirect's target. To keep it where it was, the guard must return `abort()`, not a redirect.
 - Compare the state name, not `redirectedFrom()` on the snapshot's transition. After a redirect to the state the router is already on, nothing is entered and the snapshot holds the earlier transition that put the router there.
 - A state whose `redirectTo` names a default child (`admin` to `admin.users`) fails the name check; `route.includes('admin')` is true there.
 - A plain guard that navigates by hand and returns nothing does not guard: an `onBefore` hook that calls `stateService.go('login')`, awaited or not, lets the original navigation through, and the router ends on its target. Return the redirect instead.

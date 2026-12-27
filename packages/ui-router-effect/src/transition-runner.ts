@@ -385,6 +385,44 @@ function teardownTracker(router: HookRouter, tracker: RouterTracker): void {
   tracker.unregisterDispose();
 }
 
+/** Settles the navigations older than `succeeded` that still hold an Effect hook or resolve. */
+function cancelOlder(
+  router: HookRouter,
+  transitions: Map<HookTransition, TransitionEntry>,
+  startedTransitions: WeakSet<HookTransition>,
+  succeeded: HookTransition,
+): void {
+  for (const [other, older] of [...transitions.entries()]) {
+    // The one in flight started since, a microtask before its `onStart` hooks: it is the router's to settle.
+    if (
+      other === router.globals.transition ||
+      originId(other) >= originId(succeeded)
+    )
+      continue;
+
+    const ignored = ignoredReason(other);
+
+    // To where the router was: it never starts, and the router ignores it when its hooks finish.
+    if (ignored === 'SameAsCurrent') continue;
+
+    // The reason is by what is in flight, which a navigation started since has replaced.
+    if (
+      ignored === 'SameAsPending' &&
+      router.globals.transition === succeeded
+    ) {
+      // The same navigation again: left to run, it would enter the state a second time.
+      noteSettled(other);
+      cancelEntry(older, CancelReason.Ignored());
+    } else {
+      cancelEntry(older, CancelReason.Superseded({ by: succeeded }));
+
+      // A plain `onBefore` hook can swallow a resolve's cancellation: the flag stops it starting. After the cancel, whose rejection stands.
+      // One that has started is superseded already, and the router reads the flag first.
+      if (!startedTransitions.has(other)) other.abort();
+    }
+  }
+}
+
 function acquireTracker(
   router: HookRouter,
   onDispose: () => void,
@@ -432,34 +470,7 @@ function acquireTracker(
     const deregisterSuccess = router.transitionService.onSuccess(
       {},
       (succeeded) => {
-        for (const [other, older] of [...transitions.entries()]) {
-          // The one in flight started since, a microtask before its `onStart` hooks: it is the router's to settle.
-          if (
-            other === router.globals.transition ||
-            originId(other) >= originId(succeeded)
-          )
-            continue;
-
-          const ignored = ignoredReason(other);
-
-          // To where the router was: it never starts, and the router ignores it when its hooks finish.
-          if (ignored === 'SameAsCurrent') continue;
-
-          // The reason is by what is in flight, which a navigation started since has replaced.
-          if (
-            ignored === 'SameAsPending' &&
-            router.globals.transition === succeeded
-          ) {
-            // The same navigation again: left to run, it would enter the state a second time.
-            noteSettled(other);
-            cancelEntry(older, CancelReason.Ignored());
-          } else {
-            cancelEntry(older, CancelReason.Superseded({ by: succeeded }));
-
-            // A plain `onBefore` hook can swallow a resolve's cancellation: the flag stops it starting. After the cancel, whose rejection stands.
-            other.abort();
-          }
-        }
+        cancelOlder(router, transitions, startedTransitions, succeeded);
 
         const entry = transitions.get(succeeded);
 

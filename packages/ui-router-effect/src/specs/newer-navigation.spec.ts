@@ -226,44 +226,55 @@ for (const [name, createRouter] of hookRouters) {
       },
     );
 
-    it('supersedes the older go although a third navigation to its target started as the newer one succeeded', async () => {
-      const router = createRouter();
-      const reg = openScope();
-      const started = makeSignal();
-      const held = makeSignal();
-      let runs = 0;
-      let third: Promise<unknown> | undefined;
-      await router.stateService.go('home');
+    it.each([
+      ['go', 'TransitionSuperseded'],
+      // Settled as ignored instead, the router's own promise would resolve.
+      ['stateService.go', RejectType.SUPERSEDED],
+    ] as const)(
+      'supersedes the older navigation although a third one to its target started as the newer one succeeded: %s',
+      async (caller, outcome) => {
+        const router = createRouter();
+        const reg = openScope();
+        const started = makeSignal();
+        const held = makeSignal();
+        let runs = 0;
+        let third: Promise<unknown> | undefined;
+        await router.stateService.go('home');
 
-      await reg.run(
-        onBefore(router, { to: 'a' }, () =>
-          ++runs === 1
-            ? Effect.flatMap(started.trigger, () => Effect.never)
-            : Effect.void,
-        ),
-      );
-      router.transitionService.onStart({ to: 'a' }, () => held.wait());
-      // Ahead of the hook that settles the older one: with synchronous `onBefore` hooks this one is in flight at once.
-      router.transitionService.onSuccess(
-        { to: 'b' },
-        () => {
-          third = router.stateService.go('a');
-        },
-        { priority: Number.MAX_VALUE },
-      );
+        await reg.run(
+          onBefore(router, { to: 'a' }, () =>
+            ++runs === 1
+              ? Effect.flatMap(started.trigger, () => Effect.never)
+              : Effect.void,
+          ),
+        );
+        router.transitionService.onStart({ to: 'a' }, () => held.wait());
+        // Ahead of the hook that settles the older one: with synchronous `onBefore` hooks this one is in flight at once.
+        router.transitionService.onSuccess(
+          { to: 'b' },
+          () => {
+            third = router.stateService.go('a');
+          },
+          { priority: Number.MAX_VALUE },
+        );
 
-      const older = outcomeOfGo(router, 'a');
-      await started.wait();
+        const older =
+          caller === 'go'
+            ? outcomeOfGo(router, 'a')
+            : outcomeOfPlainGo(router, 'a');
 
-      expect(await outcomeOfGo(router, 'b')).toBe('at b');
-      expect(await older).toBe('TransitionSuperseded');
+        await started.wait();
 
-      await Effect.runPromise(held.trigger);
-      await third;
-      expect(router.globals.current?.name).toBe('a');
+        expect(await outcomeOfGo(router, 'b')).toBe('at b');
+        expect(await older).toBe(outcome);
 
-      await reg.close();
-    });
+        await Effect.runPromise(held.trigger);
+        await third;
+        expect(router.globals.current?.name).toBe('a');
+
+        await reg.close();
+      },
+    );
 
     for (const first of holders) {
       for (const second of holders) {
