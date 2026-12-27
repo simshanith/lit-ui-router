@@ -31,7 +31,7 @@ the router from the [runtime entry](#quick-start-on-the-runtime-entry):
 npm install lit-ui-router lit @uirouter/core ui-router-runtime
 ```
 
-`@uirouter/core` is still in that line because `lit-ui-router` declares it as a
+`@uirouter/core` is in that line because `lit-ui-router` declares it as a
 required peer, for the root entry, and `ui-router-runtime` as an optional one;
 an app on the runtime entry imports no `@uirouter/core` and bundles none of it.
 
@@ -98,12 +98,13 @@ state that reads the query needs the function form — see
 modern bundler. It has the same elements, directives, and controllers, on
 [`ui-router-runtime`](/packages/ui-router-runtime): a modern,
 modular re-imagining of `@uirouter/core` with a core-compatible API. The runtime
-is directly inspired by core and differential-tested against it: its
-[differential suite](https://github.com/simshanith/lit-ui-router/blob/main/packages/ui-router-runtime/test/core-specs.differential.test.ts)
-runs each scenario on the runtime and compares the trace with the one recorded
-from `@uirouter/core`, scenarios ported from core's own specs included. Where it
-diverges from core, it does so by choice, and [Entry Points](#entry-points) links
-the lists.
+is directly inspired by core and differential-tested against it: the
+`*.differential.test.ts` files in [its test suite](https://github.com/simshanith/lit-ui-router/tree/main/packages/ui-router-runtime/test)
+run the same scenarios on `@uirouter/core` and on the runtime and compare the
+results: scenarios ported from core's own specs, which run on the runtime's
+compat entry, and seeded fuzzing of transitions and URLs. Where it differs from
+core, `ui-router-runtime`'s page says so, section by section, and lists what it
+doesn't support yet; [Entry Points](#entry-points) links the lists.
 
 `UIRouterLit` from this entry installs only the views plugin. The app adds a
 location plugin and `urlRulesPlugin`, plus `resolvesPlugin` and `lazyLoadPlugin`
@@ -175,7 +176,8 @@ example. Its production JavaScript is 104,746 bytes, 35,046 gzipped, against
 143,134 bytes, 42,668 gzipped, for
 [`helloworld`](https://github.com/simshanith/lit-ui-router/tree/main/examples/helloworld)
 on the root entry: 26.8% less raw and 17.9% less gzipped. Both bundles include
-`lit` and each app's own code, and the example's README has the
+`lit` and each app's own code. They were measured with `lit-ui-router` 1.29.0 and
+`ui-router-runtime` 0.8.0, and the example's README has the
 [measurement](https://github.com/simshanith/lit-ui-router/blob/main/examples/helloworld-runtime/README.md#bundle-size).
 
 The entry is experimental: a minor release can break it, and the release note
@@ -185,7 +187,7 @@ The concepts carry over one to one. What you learn from the
 [tutorial](/tutorial/helloworld), the
 [guides](/guides/), and
 [`@uirouter/core`'s own docs](https://ui-router.github.io/core/docs/latest/)
-applies on either path; the runtime is finer grained, because the app installs
+applies on either entry; the runtime is finer grained, because the app installs
 the plugins it uses.
 
 [The experimental runtime entry](#the-experimental-runtime-entry) is the full
@@ -198,14 +200,14 @@ The root entry runs on `@uirouter/core`, and the runtime entry on
 `ui-router-runtime`. Core is the default and the primary reference; pick the
 runtime entry if you want tree-shaking with a modern bundler.
 
-| Entry                 | Core: `lit-ui-router`                                                                                                                                                 | Runtime: `lit-ui-router/runtime`                                                                                                                                                                                                                                                                                                                                                                                                                                                                             |
-| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Installed by default  | `@uirouter/core`'s whole router: URL rules, resolves, lazy loading, views, and trace are built in.                                                                    | The views plugin only, on `ui-router-runtime`'s headless router, which holds the state tree, the transition pipeline, and `StateService`.                                                                                                                                                                                                                                                                                                                                                                    |
-| The app adds          | A location plugin.                                                                                                                                                    | A location plugin and `urlRulesPlugin`, plus `resolvesPlugin` and `lazyLoadPlugin` when states use them. A state that declares `resolve` without `resolvesPlugin` throws when it registers.                                                                                                                                                                                                                                                                                                                  |
-| Bundle size           | 143,134 bytes, 42,668 gzipped, for the `helloworld` example's production JavaScript, `lit` included.                                                                  | 104,746 bytes, 35,046 gzipped, for `helloworld-runtime`: 26.8% less raw and 17.9% less gzipped. See the [measurement](https://github.com/simshanith/lit-ui-router/blob/main/examples/helloworld-runtime/README.md#bundle-size).                                                                                                                                                                                                                                                                              |
-| Stability             | A change that breaks a program bumps the major, under the [break rule](https://github.com/simshanith/lit-ui-router/blob/main/docs/RELEASE.md#choosing-the-increment). | Experimental: under the same rule, a minor release can break it, and the release note names the entry.                                                                                                                                                                                                                                                                                                                                                                                                       |
-| Divergences from core | None: the router is `@uirouter/core`'s.                                                                                                                               | Chosen, and listed on [`ui-router-runtime`'s page](/packages/ui-router-runtime): what throws today, in its opening, then the lists under [Location services and core](/packages/ui-router-runtime#location-services-and-core), [Views](/packages/ui-router-runtime#views), [Resolves](/packages/ui-router-runtime#resolves), and [Trace](/packages/ui-router-runtime#trace), and the core members its classes leave out, under [Core members on compat](/packages/ui-router-runtime#core-members-on-compat). |
-| Runs in production    | The [sample apps](/sample-app) on the docs site.                                                                                                                      | [The Altitude Atlas](https://atlas.lit-ui-router.dev), whose [router](https://github.com/simshanith/lit-ui-router/blob/www/atlas/www/atlas.lit-ui-router.dev/app/src/router.ts) comes from `lit-ui-router/runtime/pure`.                                                                                                                                                                                                                                                                                     |
+| Entry                 | Core: `lit-ui-router`                                                                                                                                                                         | Runtime: `lit-ui-router/runtime`                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Installed by default  | `@uirouter/core`'s whole router: URL rules, resolves, lazy loading, views, and trace are built in.                                                                                            | The views plugin only, on `ui-router-runtime`'s headless router, which holds the state tree, the transition pipeline, and `StateService`.                                                                                                                                                                                                                                                                                                                                                                                                   |
+| The app adds          | A location plugin.                                                                                                                                                                            | A location plugin and `urlRulesPlugin`, plus `resolvesPlugin` and `lazyLoadPlugin` when states use them. A state that declares `resolve` without `resolvesPlugin` throws when it registers, as does a future state (`name.**`) or one that declares `lazyLoad` without `lazyLoadPlugin`.                                                                                                                                                                                                                                                    |
+| Bundle size           | 143,134 bytes, 42,668 gzipped, for the `helloworld` example's production JavaScript, `lit` included.                                                                                          | 104,746 bytes, 35,046 gzipped, for `helloworld-runtime`: 26.8% less raw and 17.9% less gzipped. See the [measurement](https://github.com/simshanith/lit-ui-router/blob/main/examples/helloworld-runtime/README.md#bundle-size).                                                                                                                                                                                                                                                                                                             |
+| Stability             | A break bumps the major, and a narrowed peer range ships in a minor, under the [release rules](https://github.com/simshanith/lit-ui-router/blob/main/docs/RELEASE.md#choosing-the-increment). | Experimental: under the same rules, a minor release can break it, and the release note names the entry. `ui-router-runtime` is a 0.x package, where a minor release can break too.                                                                                                                                                                                                                                                                                                                                                          |
+| Divergences from core | None: the router is `@uirouter/core`'s.                                                                                                                                                       | Listed on [`ui-router-runtime`'s page](/packages/ui-router-runtime): what throws today, in its opening, then each section's list of where it differs from core, such as [Location services and core](/packages/ui-router-runtime#location-services-and-core), [Views](/packages/ui-router-runtime#views), [Resolves](/packages/ui-router-runtime#resolves), and [Trace](/packages/ui-router-runtime#trace), and the core members its classes leave out, under [Core members on compat](/packages/ui-router-runtime#core-members-on-compat). |
+| Runs in production    | The docs site's release pages, server-rendered on `lit-ui-router/pure`, and its [sample apps](/sample-app).                                                                                   | [The Altitude Atlas](https://atlas.lit-ui-router.dev), built on `lit-ui-router/runtime/pure`.                                                                                                                                                                                                                                                                                                                                                                                                                                               |
 
 The full list of entries:
 
@@ -236,7 +238,7 @@ omit both custom elements.
 
 ### The experimental runtime entry
 
-`lit-ui-router/runtime` runs the same elements, directives and controllers on
+`lit-ui-router/runtime` runs the same elements, directives, and controllers on
 [`ui-router-runtime`](/packages/ui-router-runtime) instead of `@uirouter/core`.
 Its JS and `.d.ts` import no `@uirouter/core`.
 [Installation](#installation) has the install line, and
