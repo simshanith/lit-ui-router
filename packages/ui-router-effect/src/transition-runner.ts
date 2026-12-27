@@ -389,7 +389,6 @@ function teardownTracker(router: HookRouter, tracker: RouterTracker): void {
 function cancelOlder(
   router: HookRouter,
   transitions: Map<HookTransition, TransitionEntry>,
-  startedTransitions: WeakSet<HookTransition>,
   succeeded: HookTransition,
 ): void {
   for (const [other, older] of [...transitions.entries()]) {
@@ -415,10 +414,6 @@ function cancelOlder(
       cancelEntry(older, CancelReason.Ignored());
     } else {
       cancelEntry(older, CancelReason.Superseded({ by: succeeded }));
-
-      // A plain `onBefore` hook can swallow a resolve's cancellation: the flag stops it starting. After the cancel, whose rejection stands.
-      // One that has started is superseded already, and the router reads the flag first.
-      if (!startedTransitions.has(other)) other.abort();
     }
   }
 }
@@ -470,7 +465,7 @@ function acquireTracker(
     const deregisterSuccess = router.transitionService.onSuccess(
       {},
       (succeeded) => {
-        cancelOlder(router, transitions, startedTransitions, succeeded);
+        cancelOlder(router, transitions, succeeded);
 
         const entry = transitions.get(succeeded);
 

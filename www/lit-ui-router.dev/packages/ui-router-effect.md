@@ -462,8 +462,11 @@ export const goExactly = (to: string) =>
   fails the name check; `route.includes('admin')` is true there.
 - A plain guard that navigates by hand and returns nothing does not guard: an
   `onBefore` hook that calls `stateService.go('login')`, awaited or not, lets
-  the original navigation through, and the router ends on its target. Return
-  the redirect instead.
+  the original navigation through, and the router ends on its target. The one
+  exception is no guard either: when the hook left an Effect `WAIT` resolve of
+  the original loading and awaited its own navigation, that navigation's
+  success cancels the resolve, and the original starts and fails with
+  `TransitionSuperseded`. Return the redirect instead.
 - `redirectTo` acts after the navigation has started, so a newer navigation
   supersedes it as soon as that one starts, even if it then fails; a guard in
   `onBefore` still has its answer honoured when the newer navigation fails.
@@ -531,13 +534,15 @@ parent span, and deregisters the hook when the caller's `Scope` closes.
   - A `go` to the current state is left to the router, which ignores it when
     its hooks finish: its hook runs to its end, and `go` answers as
     [Ignored transitions](#navigation) describes.
-  - A plain `onBefore` hook that only reads an Effect resolve can swallow the
-    resolve's cancellation and go on waiting. The older navigation is then
-    aborted before it starts, and its `go` fails with `TransitionAborted`. When
-    the two are the same navigation it does start once the hook finishes: its
-    `onStart` hooks ahead of the resolve run a second time, it supersedes a
-    navigation in flight, and the cancelled resolve stops it there. Its `go`
-    then succeeds if the router is still at the target and fails with
+  - A cancelled Effect resolve stops the older navigation only through its
+    rejection. Where that is kept from the router, the older navigation goes
+    on when its hooks finish, as a plain hook's does. A plain `onBefore` hook
+    that swallows the rejection or never awaits the read does that, and so do
+    a plain resolve that falls back and a read from outside any hook. A
+    navigation that needs the resolve (`WAIT`) then starts, supersedes a
+    navigation in flight, and fails with `TransitionSuperseded`; one that does
+    not (`NOWAIT`) can land. When the two are the same navigation, its `go`
+    succeeds if the router is still at the target and fails with
     `TransitionSuperseded` if it has left.
 - **Differences from plain hooks**:
   - Once the newer navigation has succeeded, a plain hook's older navigation
@@ -681,7 +686,10 @@ hooks run.
   transition proceeds; closing the caller's `Scope` still awaits its in-flight
   fibers and finalizers). A cancelled resolve rejects with the router's own
   rejection for the reason (superseded, aborted), so resolves depending on it
-  do not run and the navigation stays a cancellation rather than an error.
+  do not run and a navigation waiting on it stays a cancellation rather than
+  an error. An exited state and a closed `Scope` reject with the aborted
+  rejection, so a navigation that reads the resolve can then fail with
+  `TransitionAborted`, also one a newer navigation has superseded.
   Failures and defects reject as [Failures](#failures) describes.
 
 ```ts

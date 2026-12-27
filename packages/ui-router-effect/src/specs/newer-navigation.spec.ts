@@ -530,62 +530,68 @@ for (const [name, createRouter] of resolveRouters) {
 
 for (const [name, createRouter] of resolveRouters) {
   describe(`an older navigation a plain hook lets run on after its Effect resolve was cancelled (${name})`, () => {
-    it('is aborted before it starts, and leaves a navigation in flight alone', async () => {
-      const router = createRouter();
-      const reg = openScope();
-      const started = makeSignal();
-      const busy = makeSignal();
-      const entering = makeSignal();
-      const landing = makeSignal();
-      let starts = 0;
-      await router.stateService.go('home');
+    it.each([
+      ['WAIT', 'TransitionSuperseded', 'b'],
+      ['NOWAIT', 'at a', 'a'],
+    ] as const)(
+      'goes on as a plain one would, and takes a navigation in flight with it: %s',
+      async (wait, outcome, state) => {
+        const router = createRouter();
+        const reg = openScope();
+        const started = makeSignal();
+        const busy = makeSignal();
+        const entering = makeSignal();
+        const landing = makeSignal();
+        let starts = 0;
+        await router.stateService.go('home');
 
-      await reg.run(
-        resolve(
-          router,
-          'a',
-          'user',
-          () => Effect.flatMap(started.trigger, () => Effect.never),
-          { policy: { when: 'LAZY' } },
-        ),
-      );
-      router.transitionService.onBefore({ to: 'a' }, (transition) => {
-        // SAFETY: a `ResolveRouter`'s transitions carry `injector`.
-        (transition as ResolveTransition)
-          .injector()
-          .getAsync('user')
-          .catch(() => {});
+        await reg.run(
+          resolve(
+            router,
+            'a',
+            'user',
+            () => Effect.flatMap(started.trigger, () => Effect.never),
+            { policy: { when: 'LAZY', async: wait } },
+          ),
+        );
+        router.transitionService.onBefore({ to: 'a' }, (transition) => {
+          // SAFETY: a `ResolveRouter`'s transitions carry `injector`.
+          (transition as ResolveTransition)
+            .injector()
+            .getAsync('user')
+            .catch(() => {});
 
-        return busy.wait();
-      });
-      router.transitionService.onStart({ to: 'a' }, () => {
-        starts += 1;
-      });
-      router.transitionService.onEnter({ entering: 'login' }, async () => {
-        await Effect.runPromise(entering.trigger);
-        await landing.wait();
-      });
+          return busy.wait();
+        });
+        router.transitionService.onStart({ to: 'a' }, () => {
+          starts += 1;
+        });
+        router.transitionService.onEnter({ entering: 'login' }, async () => {
+          await Effect.runPromise(entering.trigger);
+          await landing.wait();
+        });
 
-      const older = outcomeOfGo(router, 'a');
-      await started.wait();
+        const older = outcomeOfGo(router, 'a');
+        await started.wait();
 
-      expect(await outcomeOfGo(router, 'b')).toBe('at b');
+        expect(await outcomeOfGo(router, 'b')).toBe('at b');
 
-      const third = outcomeOfGo(router, 'login');
-      await entering.wait();
-      await Effect.runPromise(busy.trigger);
+        const third = outcomeOfGo(router, 'login');
+        await entering.wait();
+        await Effect.runPromise(busy.trigger);
 
-      // Not `TransitionSuperseded`: the hook swallowed that rejection, and the abort flag is what stops it.
-      expect(await older).toBe('TransitionAborted');
+        expect(await older).toBe(outcome);
 
-      await Effect.runPromise(landing.trigger);
+        // The router settles the one it left behind when its hook returns.
+        await Effect.runPromise(landing.trigger);
 
-      expect(await third).toBe('at login');
-      expect(router.globals.current?.name).toBe('login');
-      expect(starts).toBe(0);
+        expect(await third).toBe('TransitionSuperseded');
+        expect(router.globals.current?.name).toBe(state);
+        expect(starts).toBe(1);
 
-      await reg.close();
-    });
+        await reg.close();
+      },
+    );
   });
 }
 

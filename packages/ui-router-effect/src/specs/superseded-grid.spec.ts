@@ -105,17 +105,15 @@ function expected({
   // The newer one found nothing of it to cancel.
   if (moment === 'after') return ['at a', 'a'];
 
-  return [
-    manner === 'passes on' ? 'TransitionSuperseded' : 'TransitionAborted',
-    'b',
-  ];
+  // Kept from the router, the cancellation stops only a navigation that cannot finish without the resolve.
+  return manner === 'passes on' || wait === 'WAIT'
+    ? ['TransitionSuperseded', 'b']
+    : ['at a', 'a'];
 }
 
 /** The type the router's own promise rejects with, by the tag `go` fails with. */
 function typeOf(tag: string): string | number {
-  if (tag === 'TransitionSuperseded') return RejectType.SUPERSEDED;
-
-  return tag === 'TransitionAborted' ? RejectType.ABORTED : 'resolved';
+  return tag === 'TransitionSuperseded' ? RejectType.SUPERSEDED : 'resolved';
 }
 
 /** Runs one arrangement, and says how it differs from what is expected, if it does. */
@@ -133,7 +131,6 @@ async function mismatchOf(
   const loading = makeGate();
   const tokens = ['one', 'two'].slice(0, count);
   let older: HookTransition | undefined;
-  let starts = 0;
   await router.stateService.go('home');
 
   router.transitionService.onBefore(
@@ -143,9 +140,6 @@ async function mismatchOf(
     },
     { priority: 10_000 },
   );
-  router.transitionService.onStart({ to: 'a' }, (transition) => {
-    if (transition === older) starts += 1;
-  });
 
   for (const token of tokens) {
     await reg.run(
@@ -241,18 +235,11 @@ async function mismatchOf(
   const wanted = caller === 'go' ? tag : typeOf(tag);
   const got = await outcome;
   const at = router.globals.current?.name;
-  const isStarted = starts > 0;
   await reg.close();
 
-  if (
-    got === wanted &&
-    at === state &&
-    !(isStarted && tag === 'TransitionAborted')
-  ) {
-    return undefined;
-  }
+  if (got === wanted && at === state) return undefined;
 
-  return `${wait} ${when} x${count}, read ${moment}, ${manner}, ${caller}: ${String(got)} on ${at}${isStarted ? ', started' : ''}; expected ${String(wanted)} on ${state}`;
+  return `${wait} ${when} x${count}, read ${moment}, ${manner}, ${caller}: ${String(got)} on ${at}; expected ${String(wanted)} on ${state}`;
 }
 
 /** One test's share of the grid: the outer axes fixed, the sixteen arrangements of the inner four under it. */

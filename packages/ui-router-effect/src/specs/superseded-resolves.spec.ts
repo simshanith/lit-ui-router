@@ -80,11 +80,8 @@ async function arrange(
 for (const [name, createRouter] of resolveRouters) {
   describe(`an older navigation whose Effect resolves a newer one cancels (${name})`, () => {
     it.each(readings)(
-      'ends superseded, or aborted when a plain onBefore hook swallowed the cancellation: read by %s, %i resolve(s), %s, swallowing %s',
+      'ends superseded, also when a plain hook swallowed the cancellation: read by %s, %i resolve(s), %s, swallowing %s',
       async (...reading) => {
-        const [reader, , , isSwallowing] = reading;
-        const isStopped = reader === 'onBefore' && isSwallowing;
-
         // Once as a `go`, once as the router's own promise.
         for (const by of ['go', 'stateService.go'] as const) {
           const router = createRouter();
@@ -103,10 +100,9 @@ for (const [name, createRouter] of resolveRouters) {
           await tick();
           await release();
 
-          const tag = isStopped ? 'TransitionAborted' : 'TransitionSuperseded';
-          const type = isStopped ? RejectType.ABORTED : RejectType.SUPERSEDED;
-
-          expect(await older).toBe(by === 'go' ? tag : type);
+          expect(await older).toBe(
+            by === 'go' ? 'TransitionSuperseded' : RejectType.SUPERSEDED,
+          );
           expect(router.globals.current?.name).toBe('b');
 
           await reg.close();
@@ -134,5 +130,125 @@ for (const [name, createRouter] of resolveRouters) {
       expect(starts).toBe(0);
       expect(router.globals.current?.name).toBe('home');
     });
+  });
+
+  describe(`a started navigation the tracker has not yet seen start (${name})`, () => {
+    const cases = (['WAIT', 'NOWAIT'] as const).flatMap((wait) =>
+      (['go', 'stateService.go'] as const).map((by) => [wait, by] as const),
+    );
+
+    it.each(
+      cases.flatMap(([wait, by]) =>
+        (['above', 'level with'] as const).map(
+          (priority) => [priority, wait, by] as const,
+        ),
+      ),
+    )(
+      'stays superseded, held in a plain onStart hook %s the tracker: %s, %s',
+      async (priority, wait, by) => {
+        const router = createRouter();
+        const reg = openScope();
+        const held = makeSignal();
+        await router.stateService.go('home');
+
+        // Registered before the tracker's, so ahead of it at its priority too.
+        router.transitionService.onStart(
+          { to: 'a' },
+          (transition) => {
+            // SAFETY: a `ResolveRouter`'s transitions carry `injector`.
+            (transition as ResolveTransition)
+              .injector()
+              .getAsync('feed')
+              .catch(() => {});
+
+            return held.wait();
+          },
+          {
+            priority:
+              priority === 'above' ? Number.MAX_VALUE : Number.MAX_SAFE_INTEGER,
+          },
+        );
+        await reg.run(
+          resolve(router, 'a', 'feed', () => Effect.never, {
+            policy: { when: 'LAZY', async: wait },
+          }),
+        );
+
+        const older =
+          by === 'go'
+            ? outcomeOfGo(router, 'a')
+            : outcomeOfPlainGo(router, 'a');
+
+        await tick();
+
+        expect(router.globals.transition?.to().name).toBe('a');
+        expect(await outcomeOfGo(router, 'b')).toBe('at b');
+
+        await Effect.runPromise(held.trigger);
+
+        expect(await older).toBe(
+          by === 'go' ? 'TransitionSuperseded' : RejectType.SUPERSEDED,
+        );
+
+        await reg.close();
+      },
+    );
+
+    it.each(cases)(
+      'stays superseded, when hooks of three navigations let go in one tick: %s, %s',
+      async (wait, by) => {
+        const router = createRouter();
+        const reg = openScope();
+        let open = (): void => {};
+
+        // One native promise, so its waiters let go in the order they began to wait.
+        const session = new Promise<void>((settle) => {
+          open = settle;
+        });
+
+        const landed: (string | undefined)[] = [];
+        router.stateRegistry.register({ name: 'third' });
+        await router.stateService.go('home');
+
+        await reg.run(
+          resolve(router, 'a', 'feed', () => Effect.never, {
+            policy: { when: 'LAZY', async: wait },
+          }),
+        );
+        router.transitionService.onBefore({ to: 'a' }, (transition) => {
+          // SAFETY: a `ResolveRouter`'s transitions carry `injector`.
+          (transition as ResolveTransition)
+            .injector()
+            .getAsync('feed')
+            .catch(() => {});
+
+          return session;
+        });
+        router.transitionService.onBefore({ to: 'third' }, () => session);
+        router.transitionService.onFinish({ to: 'b' }, () => session);
+        router.transitionService.onSuccess({}, (transition) => {
+          landed.push(transition.to().name);
+        });
+
+        const older =
+          by === 'go'
+            ? outcomeOfGo(router, 'a')
+            : outcomeOfPlainGo(router, 'a');
+
+        const third = outcomeOfPlainGo(router, 'third');
+        const newer = outcomeOfPlainGo(router, 'b');
+        await tick();
+        open();
+
+        expect(await newer).toBe('resolved');
+        expect(await third).toBe('resolved');
+        expect(landed).toEqual(['b', 'third']);
+        expect(await older).toBe(
+          by === 'go' ? 'TransitionSuperseded' : RejectType.SUPERSEDED,
+        );
+
+        await reg.close();
+      },
+    );
   });
 }

@@ -218,9 +218,10 @@ function attachResolvable<A, E, R>(
  * (`RejectType.SUPERSEDED`, `RejectType.ABORTED`, or `RejectType.IGNORED` when
  * a newer navigation to the same target succeeded first), so the router skips
  * the resolves that depend on it, `getAsync` rejects with that rejection, and
- * the transition stays superseded, aborted or ignored. A transition still in its
- * `onBefore` hooks when the newer navigation succeeds is also aborted, so a plain
- * hook there that swallows the rejection cannot let it start. The router drops its own `.then` on
+ * a transition waiting on the resolve stays superseded, aborted or ignored. A
+ * plain hook that swallows the rejection lets its transition go on: one that
+ * needs the resolve (`WAIT`) still fails with it once started, and one that
+ * does not (`NOWAIT`) can succeed. The router drops its own `.then` on
  * a `NOWAIT` resolve: a cancellation there stays quiet, and a failure nothing
  * else handles is reported as an unhandled rejection, as the router reports
  * one from a plain `NOWAIT` resolve.
