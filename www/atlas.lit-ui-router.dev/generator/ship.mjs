@@ -71,6 +71,43 @@ const git = (...args) => execFileSync('git', ['-C', ROOT, ...args], { encoding: 
 const lastRun = () => (existsSync(join(STATE, 'last.json')) ? JSON.parse(readFileSync(join(STATE, 'last.json'), 'utf8')) : {});
 const remember = (patch) => { mkdirSync(STATE, { recursive: true }); writeFileSync(join(STATE, 'last.json'), JSON.stringify({ ...lastRun(), ...patch }, null, 1)); };
 
+/** Reads each numbered or bare url's redirect without following it. */
+async function verifyMoved(site) {
+  // a sheet's number is a redirect to its name, its query kept; the redirect itself is read, never followed
+  const MOVED = {
+    '/sheet/3A/?focus=12': [302, '/sheet/handoff-works/?focus=12'],
+    '/sheet/3a?focus=12': [302, '/sheet/handoff-works/?focus=12'],
+    '/sheet/14i/': [302, '/sheet/survey-office-interactive/'],
+    '/office': [302, '/sheet/survey-office/'],
+    '/sheet/handoff-works': [308, '/sheet/handoff-works/'],
+    '/plate/3a': [302, '/plate/3A/'],
+  };
+  for (const [path, [status, target]] of Object.entries(MOVED)) {
+    const r = await fetch(`${site}${path}`, { redirect: 'manual', cache: 'no-store' });
+    const location = r.headers.get('location');
+    const { pathname, search } = new URL(location ?? path, site);
+    if (r.status !== status || !location || `${pathname}${search}` !== target) stop(`${path}: ${r.status} to ${location ?? 'nowhere'}, expected ${status} to ${target}`);
+  }
+  say(`${Object.keys(MOVED).length} redirects read unfollowed · /sheet/3A/?focus=12 → /sheet/handoff-works/?focus=12`);
+}
+
+/** Checks the models arrive brotli-coded and byte-equal to the tracked files. */
+async function verifyModels(site) {
+  const model = '/models/city.glb', tracked = readFileSync(join(APP, 'public', model));
+  const sent = await wire(`${site}${model}`);
+  if (sent.status !== 200 || sent.coding !== 'br') stop(`${model}: ${sent.status} with content-encoding ${sent.coding ?? 'none'}, expected 200 and br`);
+  if (!brotliDecompressSync(sent.body).equals(tracked)) stop(`${model}: the decoded body is not app/public${model}`);
+  say(`${model}: br, ${sent.body.length.toLocaleString('en-US')} bytes on the wire for the tracked ${tracked.length.toLocaleString('en-US')}`);
+  // a slice's model takes the same road, and a published package's own url lands on its family's slice
+  const slice = '/models/slices/element.glb', sliced = await wire(`${site}${slice}`);
+  if (sliced.status !== 200 || sliced.coding !== 'br') stop(`${slice}: ${sliced.status} with content-encoding ${sliced.coding ?? 'none'}, expected 200 and br`);
+  if (!brotliDecompressSync(sliced.body).equals(readFileSync(join(APP, 'public', slice)))) stop(`${slice}: the decoded body is not app/public${slice}`);
+  const housed = await fetch(`${site}/package/lit-ui-router/`, { redirect: 'manual', cache: 'no-store' });
+  const to = housed.headers.get('location') ?? '';
+  if (housed.status < 300 || housed.status > 308 || !/\/slice\/element\/\?focus=\d+$/.test(to)) stop(`/package/lit-ui-router/: ${housed.status} to ${to || 'nowhere'}, expected a redirect to /slice/element/?focus=<its number>`);
+  say(`${slice}: br · /package/lit-ui-router/ → ${to}`);
+}
+
 const STEPS = {
   build() {
     run('node', [join(ATLAS, 'generator', 'build.mjs'), ATLAS], ROOT);
@@ -168,35 +205,8 @@ const STEPS = {
       const r = await fetch(`${site}${path}`, { redirect: 'follow', cache: 'no-store' });
       if (r.status !== status) stop(`${path}: ${r.status}, expected ${status}`);
     }
-    // a sheet's number is a redirect to its name, its query kept; the redirect itself is read, never followed
-    const MOVED = {
-      '/sheet/3A/?focus=12': [302, '/sheet/handoff-works/?focus=12'],
-      '/sheet/3a?focus=12': [302, '/sheet/handoff-works/?focus=12'],
-      '/sheet/14i/': [302, '/sheet/survey-office-interactive/'],
-      '/office': [302, '/sheet/survey-office/'],
-      '/sheet/handoff-works': [308, '/sheet/handoff-works/'],
-      '/plate/3a': [302, '/plate/3A/'],
-    };
-    for (const [path, [status, target]] of Object.entries(MOVED)) {
-      const r = await fetch(`${site}${path}`, { redirect: 'manual', cache: 'no-store' });
-      const location = r.headers.get('location');
-      const { pathname, search } = new URL(location ?? path, site);
-      if (r.status !== status || !location || `${pathname}${search}` !== target) stop(`${path}: ${r.status} to ${location ?? 'nowhere'}, expected ${status} to ${target}`);
-    }
-    say(`${Object.keys(MOVED).length} redirects read unfollowed · /sheet/3A/?focus=12 → /sheet/handoff-works/?focus=12`);
-    const model = '/models/city.glb', tracked = readFileSync(join(APP, 'public', model));
-    const sent = await wire(`${site}${model}`);
-    if (sent.status !== 200 || sent.coding !== 'br') stop(`${model}: ${sent.status} with content-encoding ${sent.coding ?? 'none'}, expected 200 and br`);
-    if (!brotliDecompressSync(sent.body).equals(tracked)) stop(`${model}: the decoded body is not app/public${model}`);
-    say(`${model}: br, ${sent.body.length.toLocaleString('en-US')} bytes on the wire for the tracked ${tracked.length.toLocaleString('en-US')}`);
-    // a slice's model takes the same road, and a published package's own url lands on its family's slice
-    const slice = '/models/slices/element.glb', sliced = await wire(`${site}${slice}`);
-    if (sliced.status !== 200 || sliced.coding !== 'br') stop(`${slice}: ${sliced.status} with content-encoding ${sliced.coding ?? 'none'}, expected 200 and br`);
-    if (!brotliDecompressSync(sliced.body).equals(readFileSync(join(APP, 'public', slice)))) stop(`${slice}: the decoded body is not app/public${slice}`);
-    const housed = await fetch(`${site}/package/lit-ui-router/`, { redirect: 'manual', cache: 'no-store' });
-    const to = housed.headers.get('location') ?? '';
-    if (housed.status < 300 || housed.status > 308 || !/\/slice\/element\/\?focus=\d+$/.test(to)) stop(`/package/lit-ui-router/: ${housed.status} to ${to || 'nowhere'}, expected a redirect to /slice/element/?focus=<its number>`);
-    say(`${slice}: br · /package/lit-ui-router/ → ${to}`);
+    await verifyMoved(site);
+    await verifyModels(site);
     say(`${site}${page}: typekit ${kit.join('/')} · ${Object.keys(EXPECT).length} status codes as expected`);
   },
 

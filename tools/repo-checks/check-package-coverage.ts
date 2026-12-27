@@ -35,6 +35,10 @@ const EXCLUDED: Exclusion[] = [
     file: 'examples/lint-eslint/package.json',
     why: 'ships its own eslint.config.js, which ESLint resolves ahead of the root one; eslint.config.ts ignores the tree',
   },
+  {
+    file: 'www/atlas.lit-ui-router.dev/app/package.json',
+    why: 'an npm-managed app with its own eslint.config.js, whose parser the workspace never installs; eslint.config.ts ignores the tree',
+  },
 ];
 
 const main = async (): Promise<void> => {

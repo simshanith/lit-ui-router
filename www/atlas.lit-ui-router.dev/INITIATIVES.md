@@ -1147,7 +1147,6 @@ sitting); order is dependency order.
 - THE BUILD NUMERALS STAND AT THEIR LIMIT. Twelve builds with the atlas app reach 2C's ROMAN at XII,
   where `numeral()` throws, and builds-scene's `WORD` ends at twelve; a thirteenth build needs both
   tables extended in the same change.
-
 - A PIN THE ATLAS TAKES CAN RUN AHEAD OF THE CABINET'S NPM PLATE. The atlas pin of `ui-router-registry`
   0.1.1 read `ahead` of `census-npm.json`'s latest (0.1.0); re-reading npm filed 0.1.1 and sheet 11's
   guard refused it against the cabinet tree's 0.1.0. The npm plate belongs to the cabinet's sha: restore

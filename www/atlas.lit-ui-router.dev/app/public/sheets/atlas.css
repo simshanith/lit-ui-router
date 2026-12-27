@@ -48,6 +48,7 @@
 }
 
 *, *::before, *::after { box-sizing: border-box; min-width: 0; margin: 0; }
+/* stylelint-disable-next-line no-duplicate-selectors -- the reset's root rules sit with the reset, apart from the color tokens */
 :root {
   --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
   --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
@@ -92,6 +93,7 @@ button, [role="button"] { user-select: none; -webkit-user-select: none; }
               else. No Google stand-in by decision: off the kit it falls to
               --data, so the artifact loads nothing new.
    --serif    kept as an alias of --prose so nothing downstream breaks. */
+/* stylelint-disable-next-line no-duplicate-selectors -- the type roles sit under their own schedule, apart from the color tokens */
 :root {
   /* the system stack; since 2026-09-06 nothing reads it but --code's tail */
   --mono: ui-monospace, "SF Mono", Menlo, Consolas, "Liberation Mono", monospace;
@@ -368,6 +370,7 @@ figcaption .figno {
   border-block-start: 1px solid var(--ink);
   padding-block-start: 16px;
   align-items: start;
+  container-type: inline-size;
 }
 @media (max-width: 1180px) { .notes-grid { grid-template-columns: minmax(0, 3fr) minmax(260px, 2fr); } }
 @media (max-width: 720px) { .notes-grid { grid-template-columns: minmax(0, 1fr); } }
@@ -387,7 +390,6 @@ figcaption .figno {
    3 at 2560, 2 at 1440, with no column narrower than 447px or wider than 706
    between 1200 and 3400. The measure cap on the paragraph is the one guard the
    count cannot give: it bites only at a single column. */
-.notes-grid { container-type: inline-size; }
 .notes {
   column-count: calc((100cqw - var(--inset) - var(--inset-gap)) / 38rem);
   column-gap: 44px;
