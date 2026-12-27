@@ -37,7 +37,7 @@ import {
 } from './render.js';
 import type { PagePayload } from './render.js';
 import { responder } from './respond.js';
-import { isString } from './predicates.js';
+import { stringOf } from './predicates.js';
 import { tracerFor } from './trace-categories.js';
 import type { BoundResponses } from './respond.js';
 
@@ -419,6 +419,7 @@ export interface PrerenderResult extends Omit<SitePrerenderResult, 'pages'> {
  * @throws an `Error` when the 404 document needs a default probe and only a `resolver` is supplied
  * @throws an `Error` when both `dehydrate` and `payload` are supplied
  * @throws an `Error` when both `template` and `renderShell` are supplied, or neither
+ * @throws an `Error` when `template` or `renderShell` returns a `String` object with unresolved streaming content in its `callbacks`
  * @throws an `Error` when a render lands a router that has no url service
  * @throws an `Error` when a render settles the router where its links don't spell the page's served path: `baseHref()` plus its url, against `base` plus the path
  *
@@ -556,7 +557,9 @@ export async function prerender(
       checkSettled(router, base, context.path);
     }
 
-    const markup = isString(body) ? body : renderTemplate(body, context);
+    // SAFETY: what `stringOf` finds no text in is the hook's other return type.
+    const markup =
+      stringOf(body) ?? renderTemplate(body as TemplateResult, context);
 
     return document ? document(markup, context) : markup;
   };

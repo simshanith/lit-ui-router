@@ -60,6 +60,9 @@ at the `<!--app-->` marker. `prerender` adds no hydration signature or resolve p
 client that boots on the page empties the container and renders it cold. A string that already holds
 a signature, such as the `html` from `renderToString()`, keeps it, and the client adopts the page.
 
+A `String` object, such as an awaited `html` result from `hono/html`, counts as a string. One that
+still has streaming content to resolve throws.
+
 To write a string that is a whole page, pass a `document()` that returns its body unchanged for that
 path. Under `definePrerender`, a `document()` replaces the default one for every page, so it also has
 to put the other pages' bodies into `site.shellHtml`.

@@ -1,3 +1,4 @@
+import type { HtmlEscapedString } from 'hono/utils/html';
 import { html } from 'lit';
 
 import type { PrerenderOptions } from '../prerender.js';
@@ -12,6 +13,11 @@ type RenderShell = NonNullable<PrerenderOptions['renderShell']>;
 export const returnsTemplate: Template = () => html`<p>page</p>`;
 
 export const returnsString: Template = () => '<p>page</p>';
+
+/** What an awaited `hono/html` result is typed as. */
+export const returnsEscaped: (escaped: HtmlEscapedString) => Template =
+  (escaped) => () =>
+    escaped;
 
 export const returnsEither: Template = (router) =>
   router.globals.current.name === 'home' ? html`<p>home</p>` : '<p>plate</p>';

@@ -121,6 +121,9 @@ string that already holds a signature, such as the `html` from
 [`renderToString`](#rendering-one-page-per-request), keeps it, and the client
 adopts the page.
 
+A `String` object, such as an awaited `html` result from `hono/html`, counts as a
+string. One that still has streaming content to resolve throws.
+
 ```ts
 await prerender({
   mounts,
