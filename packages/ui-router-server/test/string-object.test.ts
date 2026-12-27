@@ -13,7 +13,11 @@ import type { HtmlEscapedString } from 'hono/utils/html';
 import { prerender } from '../src/prerender.ts';
 import type { PrerenderOptions } from '../src/prerender.ts';
 
-const run = async (render: PrerenderOptions['render'], paths = ['/about']) => {
+const run = async (
+  render: PrerenderOptions['render'],
+  paths = ['/about'],
+  overrides: Partial<PrerenderOptions> = {},
+) => {
   const files = new Map<string, string>();
 
   const result = await prerender({
@@ -33,6 +37,7 @@ const run = async (render: PrerenderOptions['render'], paths = ['/about']) => {
     notFound: false,
     render,
     write: (file, body) => void files.set(file, body),
+    ...overrides,
   });
 
   return { files, result };
@@ -123,6 +128,15 @@ describe('a String object as a rendered page', () => {
         return true;
       });
     });
+
+  it('names the path as listed, base included, for unresolved content', async () => {
+    await assert.rejects(
+      run(suspended, ['/app/about'], { base: '/app/', pathsIncludeBase: true }),
+      {
+        message: `prerender: the render returned unresolved content for '/app/about' (about/index.html): ${UNRESOLVED}`,
+      },
+    );
+  });
 
   it('names the 404 document’s file for unresolved content in it', async () => {
     await assert.rejects(

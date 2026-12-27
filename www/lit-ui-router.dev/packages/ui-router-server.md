@@ -1715,10 +1715,15 @@ const result = await prerender({
 });
 ```
 
-A `render` hook, or a `document` hook under
-[`lit-ui-router-ssr`](/packages/lit-ui-router-ssr), may return a `String` object,
-such as an awaited `html` result from `hono/html`; one with unresolved content,
-from hono's `Suspense` or `hono/css`, throws an error that names the page.
+A `render` hook, or a `document` hook under `lit-ui-router-ssr`, may return a
+`String` object, such as an awaited `html` result from `hono/html`. One with
+unresolved content, from hono's `Suspense` or `hono/css`, throws an error that
+names the page. Resolve it before you return it, with
+`await resolveCallback(result, HtmlEscapedCallbackPhase.Stringify, false, {})`
+from `hono/utils/html`, which is hono's API and may change with hono's major.
+Wrapping an unresolved result in `raw(…)`, or in a JSX element inside `html`,
+hides it from the check, so the page gets the fallback, or an empty `<style>`,
+with no error.
 
 The loop never touches a filesystem itself: `write` receives each file with
 `outDir` joined on, so the same call emits through `node:fs`, a virtual fs, or
