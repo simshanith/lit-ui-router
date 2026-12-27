@@ -5,6 +5,7 @@ import {
   mkdtemp,
   readFile,
   readdir,
+  rename,
   rm,
   writeFile,
 } from 'node:fs/promises';
@@ -18,7 +19,14 @@ import { inspect, promisify } from 'node:util';
 import { getByText } from '@testing-library/dom';
 import { parseHtml } from '@tools/lit-test-env/parse-html.ts';
 import { build, createBuilder, createLogger, preview } from 'vite';
-import type { Plugin, PluginOption, PreviewServer } from 'vite';
+import type {
+  BuildOptions,
+  Plugin,
+  PluginOption,
+  PreviewServer,
+  Rollup,
+  ViteBuilder,
+} from 'vite';
 
 import { serverRouterPlugin } from '../src/vite.ts';
 import type { PrerenderLoader } from '../src/vite.ts';
@@ -1427,7 +1435,7 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
   });
 });
 
-describe('serverRouterPlugin prerender, after a failed build', () => {
+describe('serverRouterPlugin prerender, after failed, repeated and overlapping builds', () => {
   const missingExport = /"nope" is not exported by/;
 
   // Rewrites the client entry to import a name its dependency lacks, while `broken()` holds.
@@ -1442,12 +1450,17 @@ describe('serverRouterPlugin prerender, after a failed build', () => {
     },
   });
 
-  const buildInto = (outDir: string, plugins: PluginOption[]) =>
+  const buildInto = (
+    outDir: string,
+    plugins: PluginOption[],
+    options: BuildOptions = {},
+    customLogger = createLogger('silent'),
+  ) =>
     build({
       root,
       configFile: false,
-      logLevel: 'silent',
-      build: { outDir, emptyOutDir: true },
+      customLogger,
+      build: { outDir, emptyOutDir: true, ...options },
       plugins,
     });
 
@@ -1455,12 +1468,14 @@ describe('serverRouterPlugin prerender, after a failed build', () => {
     outDir: string,
     ssrOutDir: string,
     plugins: PluginOption[],
+    buildApp?: (builder: ViteBuilder) => Promise<void>,
+    customLogger = createLogger('silent'),
   ) => {
     const builder = await createBuilder({
       root,
       configFile: false,
-      logLevel: 'silent',
-      builder: {},
+      customLogger,
+      builder: buildApp ? { buildApp } : {},
       environments: {
         client: { build: { outDir, emptyOutDir: true } },
         ssr: {
@@ -1475,6 +1490,36 @@ describe('serverRouterPlugin prerender, after a failed build', () => {
     });
 
     await builder.buildApp();
+  };
+
+  const bundling = (rollupOptions: {
+    input?: string;
+    output?: Rollup.OutputOptions[];
+  }): BuildOptions => ({
+    // oxlint-disable-next-line typescript/no-deprecated -- Vite 7 has no `rolldownOptions`
+    rollupOptions,
+  });
+
+  // This plugin's own log lines, one per prerender, and every warning.
+  const recordingLogger = () => {
+    const logger = createLogger('silent');
+    const lines: string[] = [];
+    const warnings: string[] = [];
+
+    logger.info = (message) => {
+      if (message.startsWith('ui-router-server/vite:')) lines.push(message);
+    };
+
+    logger.warn = (message) => {
+      warnings.push(message);
+    };
+
+    return { logger, lines, warnings };
+  };
+
+  const assertPrerendered = async (outDir: string) => {
+    const about = await readFile(path.join(outDir, 'about/index.html'), 'utf8');
+    assert.ok(paragraph(about, '/about 200'));
   };
 
   it("reports the bundler's error when the client build fails", async (t) => {
@@ -1518,9 +1563,7 @@ describe('serverRouterPlugin prerender, after a failed build', () => {
       buildAppInto(outDir, ssrOutDir, [breaks('ssr'), plugin()]),
       missingExport,
     );
-
-    const about = await readFile(path.join(outDir, 'about/index.html'), 'utf8');
-    assert.ok(paragraph(about, '/about 200'));
+    await assertPrerendered(outDir);
   });
 
   it('follows each build of one plugin instance, failed or not', async (t) => {
@@ -1532,15 +1575,154 @@ describe('serverRouterPlugin prerender, after a failed build', () => {
 
     broken = false;
     await buildInto(outDirs[1], plugins);
-
-    const about = await readFile(
-      path.join(outDirs[1], 'about/index.html'),
-      'utf8',
-    );
-
-    assert.ok(paragraph(about, '/about 200'));
+    await assertPrerendered(outDirs[1]);
 
     broken = true;
     await assert.rejects(buildInto(outDirs[2], plugins), missingExport);
   });
+
+  it('prerenders each of two overlapping builds of one plugin instance', async (t) => {
+    const [first, second] = await Promise.all([tempDir(t), tempDir(t)]);
+    const shared = plugin();
+    let overlapping: Promise<unknown> | undefined;
+
+    // Between the first build's `writeBundle` and its prerender, runs the second as far as its `buildStart`.
+    const overlaps: Plugin = {
+      name: 'fixture-overlaps',
+      closeBundle: {
+        order: 'pre',
+        handler: () =>
+          new Promise<void>((resolve) => {
+            overlapping = buildInto(second, [
+              shared,
+              { name: 'fixture-started', buildStart: () => resolve() },
+            ]);
+          }),
+      },
+    };
+
+    await buildInto(first, [shared, overlaps]);
+    await overlapping;
+
+    await assertPrerendered(first);
+    await assertPrerendered(second);
+  });
+
+  it("reports an earlier plugin's buildStart error after a successful build", async (t) => {
+    let broken = false;
+
+    const throws: Plugin = {
+      name: 'fixture-throws',
+      buildStart() {
+        if (broken) throw new Error('no start');
+      },
+    };
+
+    const plugins = [throws, plugin()];
+
+    await buildInto(await tempDir(t), plugins);
+    broken = true;
+    await assert.rejects(buildInto(await tempDir(t), plugins), /no start/);
+  });
+
+  it('prerenders once for a build with two outputs', async (t) => {
+    const outDir = await tempDir(t);
+    const { logger, lines } = recordingLogger();
+
+    await buildInto(
+      outDir,
+      [plugin()],
+      bundling({ output: [{}, { entryFileNames: 'second/[name].js' }] }),
+      logger,
+    );
+
+    assert.ok((await readdir(outDir)).includes('second'));
+    await assertPrerendered(outDir);
+    assert.equal(lines.length, 1);
+  });
+
+  for (const [order, buildApp] of [
+    [
+      'the ssr build first',
+      async (builder: ViteBuilder) => {
+        await builder.build(builder.environments.ssr);
+        await builder.build(builder.environments.client);
+      },
+    ],
+    [
+      'both builds at once',
+      async (builder: ViteBuilder) => {
+        await Promise.all(
+          Object.values(builder.environments).map((environment) =>
+            builder.build(environment),
+          ),
+        );
+      },
+    ],
+  ] as const)
+    it(`prerenders once under buildApp with ${order}`, async (t) => {
+      const [outDir, ssrOutDir] = await Promise.all([tempDir(t), tempDir(t)]);
+      const { logger, lines } = recordingLogger();
+
+      await buildAppInto(outDir, ssrOutDir, [plugin()], buildApp, logger);
+
+      await assertPrerendered(outDir);
+      assert.equal(lines.length, 1);
+      assert.ok(!(await readdir(ssrOutDir)).includes('_redirects'));
+    });
+
+  it('skips a build that writes nothing, without a warning', async (t) => {
+    const outDir = await tempDir(t);
+    const { logger, lines, warnings } = recordingLogger();
+
+    await buildInto(outDir, [plugin()], { write: false }, logger);
+
+    assert.deepEqual(await readdir(outDir), []);
+    assert.deepEqual(lines, []);
+    assert.deepEqual(warnings, []);
+  });
+
+  const removes = (remove: (file: string) => Promise<void>): Plugin => ({
+    name: 'fixture-removes',
+    async writeBundle({ dir = '' }) {
+      await remove(path.join(dir, 'index.html'));
+    },
+  });
+
+  const main = path.join(root, 'src/main.ts');
+
+  const withoutShell: [string, BuildOptions, PluginOption][] = [
+    ['a script input', bundling({ input: main }), null],
+    ['a library build', { lib: { entry: main, formats: ['es'] } }, null],
+    [
+      'a plugin that deletes it from writeBundle',
+      {},
+      removes((file) => rm(file)),
+    ],
+    [
+      'a plugin that moves it from writeBundle',
+      {},
+      removes((file) => rename(file, `${file}.moved`)),
+    ],
+  ];
+
+  for (const [name, options, extra] of withoutShell)
+    it(`names the missing index.html after ${name}`, async (t) => {
+      const outDir = await tempDir(t);
+
+      await assert.rejects(
+        buildInto(outDir, [plugin(), extra], options),
+        // The bundler puts its own `code` on a hook's error, and the hook's in `pluginCode`.
+        (error: Error & { pluginCode?: string }) => {
+          assert.ok(
+            error.message.includes(
+              `there was no index.html at ${path.join(outDir, 'index.html')} when the prerender ran`,
+            ),
+          );
+          assert.equal(error.pluginCode, 'ENOENT');
+
+          return true;
+        },
+      );
+    });
 });

@@ -195,7 +195,8 @@ export interface ServerRouterPluginOptions extends ConnectAdapterOptions {
    * reaches Vite's process. It loads with the build's root, mode, `base`,
    * `resolve.alias` and `define`, and through the app's Vite plugins, unless
    * {@link PrerenderOptions.loader | loader} is `'isolated'`. `node_modules`
-   * dependencies still load from node.
+   * dependencies still load from node. A build that writes nothing, as under
+   * `build.write: false`, skips the prerender.
    *
    * The script has a server environment of its own, so a plugin's
    * `applyToEnvironment` is asked about it; match it with
@@ -268,9 +269,9 @@ export interface ServerRouterPlugin {
   configureServer(server: ViteMiddlewareServer): void;
   /** Installs the same middleware into `vite preview`, serving the prerendered pages when there are any. */
   configurePreviewServer(server: ViteMiddlewareServer): void;
-  /** Starts a client build as one that has written nothing yet. */
+  /** Starts a build as one that has written nothing yet. */
   buildStart(this: ViteBuildContext): void;
-  /** Records that the client build wrote its output; a failed build never gets here. */
+  /** Records that a build wrote an output; without it, `closeBundle` skips the prerender. */
   writeBundle(this: ViteBuildContext): void;
   /** Runs the prerender entry once the client build has written its output. */
   closeBundle: {
@@ -285,8 +286,11 @@ export interface ServerRouterPlugin {
 
 const LOADERS: readonly PrerenderLoader[] = ['runner', 'isolated'];
 
-const isClient = ({ environment }: ViteBuildContext): boolean =>
-  environment === undefined || environment.name === 'client';
+const NO_ENVIRONMENT = {};
+
+// Vite hands every hook of a build the same environment object, and each `build()` call its own.
+const buildKey = ({ environment }: ViteBuildContext): object =>
+  environment ?? NO_ENVIRONMENT;
 
 type ShellVerdict = Extract<Verdict, { kind: 'shell' }>;
 
@@ -779,9 +783,12 @@ const runPrerender = async (
 
   const shellHtml = await fs.readFile(shell, 'utf8').catch((cause: unknown) => {
     if (cause instanceof Error && 'code' in cause && cause.code === 'ENOENT')
-      throw new Error(
-        `serverRouterPlugin: prerender: the client build wrote no index.html at ${shell}; the prerender reads it as shellHtml`,
-        { cause },
+      throw Object.assign(
+        new Error(
+          `serverRouterPlugin: prerender: there was no index.html at ${shell} when the prerender ran; the prerender reads it as shellHtml`,
+          { cause },
+        ),
+        { code: cause.code },
       );
 
     throw cause;
@@ -876,8 +883,8 @@ export function serverRouterPlugin(
   createConnectMiddleware(router, adapter);
   let resolved: ViteResolvedConfig | undefined;
   let configured: PluginOption[] | undefined;
-  // Vite calls `closeBundle` after a failed build too, and not always with the error.
-  let clientWritten = false;
+  // Vite calls `closeBundle` after a failed build too, not always with the error, and overlapping builds share this plugin.
+  const written = new WeakSet();
 
   const siteBase = (): string =>
     normalizeBase(resolved?.base ?? router.base, 'serverRouterPlugin');
@@ -944,10 +951,10 @@ export function serverRouterPlugin(
       server.middlewares.use(preview());
     },
     buildStart() {
-      if (isClient(this)) clientWritten = false;
+      written.delete(buildKey(this));
     },
     writeBundle() {
-      if (isClient(this)) clientWritten = true;
+      written.add(buildKey(this));
     },
     closeBundle: {
       order: 'post',
@@ -955,7 +962,9 @@ export function serverRouterPlugin(
       async handler(error) {
         const environment = this.environment;
 
-        if (!isClient(this) || !clientWritten) return;
+        if (environment && environment.name !== 'client') return;
+
+        if (!written.delete(buildKey(this))) return;
         // Under `buildApp`, `configResolved` last saw another environment's config.
         const config = environment?.config ?? resolved;
 
