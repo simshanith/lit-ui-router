@@ -30,7 +30,7 @@
       "head": "SHEET 2G",
       "title": "THE SHIFT",
       "rev": "D",
-      "desc": "lit-ui-router-ssr leaves core’s plate for the shelf"
+      "desc": "the runtime’s plate is cut into a lot per door, and one example’s doors are filled REV D 2026-12-27: lit-ui-router-ssr leaves core’s plate for the shelf"
     },
     {
       "date": "2026-12-27",
@@ -2922,13 +2922,14 @@
         "projection": "isometric",
         "mode": "static"
       },
-      "rev": "D",
+      "rev": "E",
       "file": "sheets/2g.html",
       "interactive": false,
       "needsCytoscape": false,
       "plates": [
         "census-bricks.json",
         "census-city.json",
+        "census-doors.json",
         "census-files.json",
         "census-machines.json",
         "census-plate.json",
@@ -3615,7 +3616,7 @@
       "num": "A2i",
       "slug": "survey-office-interactive",
       "title": "THE SURVEY OFFICE — INTERACTIVE",
-      "sub": "the census pipeline as a live graph · 100 nodes · 156 edges · 25 writes / 86 reads / 45 imports",
+      "sub": "the census pipeline as a live graph · 100 nodes · 157 edges · 25 writes / 87 reads / 45 imports",
       "caption": "appendix A2's interactive Cytoscape twin — the same introspected nodes and edges, hoverable and pinnable, highlighting the master plate's fan-out",
       "scale": "THE CENSUS PIPELINE",
       "verdict": "appendix A2's interactive Cytoscape twin — the same introspected nodes and edges, hoverable and pinnable, highlighting the master plate's fan-out",

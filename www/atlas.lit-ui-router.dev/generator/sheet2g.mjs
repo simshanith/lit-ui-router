@@ -14,10 +14,12 @@ const P = 's2g';
 const PLATE = JSON.parse(readFileSync(new URL('../data/census-machines.json', import.meta.url), 'utf8'));
 const BRICKS = JSON.parse(readFileSync(new URL('../data/census-bricks.json', import.meta.url), 'utf8'));
 const fail = (msg) => { throw new Error(`sheet 2G: ${msg}`); };
+const DOORS = JSON.parse(readFileSync(new URL('../data/census-doors.json', import.meta.url), 'utf8'));
+if (PLATE.sha !== DOORS.sha) fail(`census-machines.json is at ${PLATE.sha} and census-doors.json at ${DOORS.sha}`);
 if (PLATE.sha !== BRICKS.sha) fail(`census-machines.json is at ${PLATE.sha} and census-bricks.json at ${BRICKS.sha}`);
 const COUNTED = `counted at ${PLATE.ref} @ ${PLATE.sha} (${PLATE.commitDate.slice(0, 10)})`;
 const fmt = (v) => v.toLocaleString('en-US');
-const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen'];
+const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty'];
 const word = (n) => WORD[n] ?? fail(`no number word for ${n}; extend WORD`);
 const Cap = (w) => w[0].toUpperCase() + w.slice(1);
 const oxford = (xs) => (xs.length < 3 ? xs.join(' and ') : `${xs.slice(0, -1).join(', ')}, and ${xs.at(-1)}`);
@@ -97,7 +99,7 @@ const covers = (gx, gy) => (i, j) => SEATED.some((m) => gx + i + 0.5 > m.x && gx
 const badge = (n, x, y, r = 8.5) => `<circle cx="${x}" cy="${y}" r="${r}" class="sk fp"/>${txt(x, +(y + 3.6).toFixed(1), String(n), 'lblb', 'middle', 'style="font-size:9.5px"')}`;
 const DASH = '4 3';
 const slab = (g) => kit.block(OX, OY, g.x * U, g.y * U, g.w * U, g.d * U, 0, SLAB, { edge: 'sks' });
-const ground = (g, edge) => kit.plate(OX, OY, g.w, g.d, { x: g.x * U, y: g.y * U, edge, covered: covers(g.x, g.y) });
+const ground = (g, edge, named) => kit.plate(OX, OY, g.w, g.d, { x: g.x * U, y: g.y * U, edge, named, covered: covers(g.x, g.y) });
 const brickOf = (m) => kit.brick(OX, OY, m.x * U, m.y * U, m.w, m.d, m.courses, { z0: m.z0, hue: BRICK_HUES[m.name] ?? null, edge: 'sk', studEdge: 'sks', dash: m.stand === 'types' ? DASH : '' });
 const boxes = SEATED.map((m) => ({ x: m.x, y: m.y, w: m.w, d: m.d, z0: m.z0, h: m.courses * CRS }));
 const bricks = paintOrder(boxes).map((i) => brickOf(SEATED[i])).join('\n');
@@ -121,7 +123,7 @@ ${tiles(x, ty, carries(k), TILE[k])}${txt(under ? x : x + carries(k) * 11 + 5, u
 };
 
 const doorLine = `${reaches(ACROSS, 'core').length} doors load core · ${reaches(ACROSS, 'runtime').length} load the runtime · ${reaches(ACROSS).length} load neither`;
-const C1 = { x: 706, y: 74 }, C2 = { x: 50, y: 74 }, C3 = { x: 50, y: 676 }, C4 = { x: 800, y: 652 }, C5 = { x: 520, y: 838 };
+const C1 = { x: 706, y: 74 }, C2 = { x: 50, y: 74 }, C3 = { x: 50, y: 650 }, C4 = { x: 800, y: 652 }, C5 = { x: 520, y: 838 };
 const toCore = at(10, -11, PT / 2), toAcross = at(0.4, 1, PT + ACROSS.courses * CRS * 0.72), toRuntime = at(1.2, 10, PT / 2), toShelf = at(19.5, 1.5, SLAB / 2), toLot = at(19.5, 14.5, SLAB / 2);
 
 const COL = 1086, NUM_X = COL + 7;
@@ -153,13 +155,57 @@ const springs = at(RING.x + 0.5, SPAN.y + SPAN.d, SPAN.z0 + CRS), lands = at(RIN
 const bridge = `<circle cx="${springs[0]}" cy="${springs[1]}" r="2" class="sk fi"/><line x1="${springs[0]}" y1="${springs[1]}" x2="${lands[0]}" y2="${lands[1]}" class="sk" stroke-dasharray="${DASH}"/><ellipse cx="${lands[0]}" cy="${lands[1]}" rx="${kit.RX + 3.5}" ry="${kit.RY + 2.5}" class="sk fnone"/>`;
 const C6 = { x: 50, y: 330 };
 
+// ---- the runtime's doors as lots on its plate: the open studs shared by gzip price, a door never under one stud ----
+const PRICED = DOORS.rows.filter((r) => r.pkg === RUNTIME.name);
+if (PRICED.length !== RUNTIME.doors || PRICED.map((r) => r.door).sort().join() !== KIT.doors.map((d) => d.door).sort().join()) fail(`census-doors.json prices [${PRICED.map((r) => r.door)}] and the runtime opens ${RUNTIME.doors} doors`);
+// a consumer's doors: the ones its own source names, and the ones lit-ui-router's doors it names load
+const opensOf = (c) => [...new Set([...c.doors, ...c.via.flatMap((v) => (ACROSS.doors.find((d) => d.door === v) ?? fail(`${c.name} names ${ACROSS.name}'s ${v}, which is no door on the plate`)).opens ?? [])])].sort();
+const TAKERS = PLATE.consumers.filter((c) => c.doors).map((c) => ({ ...c, opens: opensOf(c) })).sort((a, b) => a.opens.length - b.opens.length || a.name.localeCompare(b.name));
+for (const c of TAKERS) for (const d of c.opens) if (!PRICED.some((r) => r.door === d)) fail(`${c.name} opens ${d}, which the runtime does not price`);
+// the filled subset is the runtime example's: the one consumer that declares core and imports the runtime alone
+const SUBSET_NAME = 'helloworld-runtime';
+const SUBSET = TAKERS.find((c) => c.name === SUBSET_NAME) ?? fail(`${SUBSET_NAME} opens no runtime door on the plate`);
+if (SUBSET.opens.includes('./compat')) fail(`the filled lots show a build without the compat door, and ${SUBSET.name} opens it`);
+const taken = (door) => SUBSET.opens.includes(door);
+const FREE = [];
+for (let j = 0; j < GROUND.runtime.d; j++) for (let i = 0; i < GROUND.runtime.w; i++) if (!covers(GROUND.runtime.x, GROUND.runtime.y)(i, j)) FREE.push([i, j]);
+// the bridge's door heads the row so its lot holds the ringed stud; the filled lots follow, then the rest, each by price
+const LOT_ORDER = [...PRICED].sort((a, b) => (b.door === BRIDGE.door) - (a.door === BRIDGE.door) || taken(b.door) - taken(a.door) || b.gz - a.gz || a.door.localeCompare(b.door));
+const GZ = PRICED.reduce((t, r) => t + r.gz, 0);
+const LOTS = (() => {
+  const spare = FREE.length - LOT_ORDER.length;
+  if (spare < 0) fail(`the plate holds ${FREE.length} open studs for ${LOT_ORDER.length} doors`);
+  const want = LOT_ORDER.map((r) => (r.gz / GZ) * spare);
+  const n = want.map((w) => 1 + Math.floor(w));
+  const rest = want.map((w, k) => [w - Math.floor(w), k]).sort((a, b) => b[0] - a[0] || a[1] - b[1]);
+  for (let k = 0; n.reduce((t, v) => t + v, 0) < FREE.length; k++) n[rest[k][1]] += 1;
+  let from = 0;
+  return LOT_ORDER.map((r, k) => { const cells = FREE.slice(from, from + n[k]); from += n[k]; return { ...r, cells, taken: taken(r.door) }; });
+})();
+const lotAt = new Map(LOTS.flatMap((l) => l.cells.map(([i, j]) => [`${i},${j}`, l])));
+if (lotAt.get(`${RING.x},${RING.y}`)?.door !== BRIDGE.door) fail(`the ringed stud stands in ${lotAt.get(`${RING.x},${RING.y}`)?.door}'s lot, not ${BRIDGE.door}'s`);
+const STUD_BYTES = Math.round(GZ / FREE.length / 10) * 10;
+const lotStuds = new Map(LOTS.filter((l) => l.taken).flatMap((l) => l.cells.map(([i, j]) => [`${i},${j}`, { edge: 'ska', cap: 'fa' }])));
+// a line on the plate wherever two lots meet: accent where a filled lot meets an open one
+const lotLines = (() => {
+  const out = [], g = GROUND.runtime;
+  const seg = (a, b, cls) => { const [x1, y1] = at(g.x + a[0], g.y + a[1], PT), [x2, y2] = at(g.x + b[0], g.y + b[1], PT); out.push(`<line x1="${x1}" y1="${y1}" x2="${x2}" y2="${y2}" class="${cls}"/>`); };
+  for (const [i, j] of FREE) for (const [di, dj] of [[1, 0], [0, 1]]) {
+    const a = lotAt.get(`${i},${j}`), b = lotAt.get(`${i + di},${j + dj}`);
+    if (!b || a === b) continue;
+    seg(di ? [i + 1, j] : [i, j + 1], [i + 1, j + 1], a.taken !== b.taken ? 'ska' : 'sks');
+  }
+  return out.join('\n');
+})();
+
 const N = FAMILY.length;
-const ARIA = `Two equal baseplates on the isometric grid with a channel between them: @uirouter/core behind, ui-router-runtime in front. ${Cap(word(by('value').length))} ${by('value').length === 1 ? 'brick is' : 'bricks are'} seated on core and ${word(by('types').length)} more stand there dashed, for types alone. ${ACROSS.name} lies across the channel onto both plates, and is the one brick the runtime's plate holds. A shelf beside both plates carries ${word(by('either').length)} bricks that name neither machine, tied to core by a dashed line for the peer range. A second dashed line runs from brick ${SPAN.n}, ${SPAN.name}, across the channel to a ringed stud on the runtime's plate, the door ${BRIDGE.door}, and ${LINT.name} stands on a lot of its own. Small squares beside each callout count the ${T.consumers} consumers by the machine each declares.`;
+const ARIA = `Two equal baseplates on the isometric grid with a channel between them: @uirouter/core behind, ui-router-runtime in front. ${Cap(word(by('value').length))} ${by('value').length === 1 ? 'brick is' : 'bricks are'} seated on core and ${word(by('types').length)} more stand there dashed, for types alone. ${ACROSS.name} lies across the channel onto both plates, and is the one brick the runtime's plate holds. A shelf beside both plates carries ${word(by('either').length)} bricks that name neither machine, tied to core by a dashed line for the peer range. A second dashed line runs from brick ${SPAN.n}, ${SPAN.name}, across the channel to a ringed stud on the runtime's plate, the door ${BRIDGE.door}, and ${LINT.name} stands on a lot of its own. Lines cut the runtime's plate into ${PRICED.length} lots, one per door and sized by gzip price, and the studs of ${SUBSET.opens.length} lots are filled: the doors ${SUBSET.name} opens. Small squares beside each callout count the ${T.consumers} consumers by the machine each declares.`;
 
 const svg = `<svg viewBox="0 0 ${VW} ${VH}" role="img" aria-label="${ARIA}">
 ${defs(P)}
 ${ground(GROUND.core, 'sk')}
-${ground(GROUND.runtime, 'ska')}
+${ground(GROUND.runtime, 'ska', lotStuds)}
+${lotLines}
 ${tie}
 ${slab(GROUND.shelf)}
 ${slab(GROUND.lot)}
@@ -171,7 +217,7 @@ ${callout(C1.x, C1.y, [[`${CORE.name} ${CORE.version}`, 'lblb'], [`${T.coreRequi
 ${leader(C2.x + 150, C2.y + 50, ...toAcross)}
 ${callout(C2.x, C2.y, [[`${ACROSS.name} ${ACROSS.version}`, 'lblb'], [doorLine], [`core peer required · runtime peer optional`]], 'both', `${carries('both')} consumers declare both machines`)}
 ${leader(C3.x + 60, C3.y - 14, ...toRuntime)}
-${callout(C3.x, C3.y, [[`${RUNTIME.name} ${RUNTIME.version}`, 'lbla'], [`${RUNTIME.doors} doors, no dependencies`], [`${T.runtimePeers} manifests peer it, both optionally`]], 'runtime', `${carries('runtime')} ${carries('runtime') === 1 ? 'consumer declares' : 'consumers declare'} it alone`)}
+${callout(C3.x, C3.y, [[`${RUNTIME.name} ${RUNTIME.version}`, 'lbla'], [`${RUNTIME.doors} doors, no dependencies`], [`${T.runtimePeers} manifests peer it, both optionally`], [`a lot per door, a stud to ${STUD_BYTES} B gzip`], [`filled: ${SUBSET.name}'s ${SUBSET.opens.length} doors`]], 'runtime', `${carries('runtime')} ${carries('runtime') === 1 ? 'consumer declares' : 'consumers declare'} it alone`)}
 ${leader(C6.x + 70, C6.y + 3 * LINE + 13, lands[0] - kit.RX - 3.5, lands[1])}
 ${block(C6.x, C6.y, [['THE BRIDGE', 'lblb'], [`brick ${SPAN.n} holds this location on core ${BRIDGE.core}`], [`runtime door: ${BRIDGE.door}`], [`${BRIDGE.specs} of its spec files run on the runtime`]])}
 ${leader(C4.x - 8, C4.y - 4, ...toShelf)}
@@ -209,6 +255,13 @@ const STANDING = schedule(
     m === KIT ? 'its own' : `${reaches(m, 'core').length} · ${reaches(m, 'runtime').length} · ${reaches(m).length}`, peerCell(m.peer.runtime), m.specs.files.length, openCell(m), milestoneCell(m)]),
   `TOTAL — ${N} published packages · ${T.coreRequired} require the core peer, ${T.coreOptional} take it optionally, ${N - T.coreRequired - T.coreOptional} declare none · ${T.loadCore} load core in emitted js, ${T.loadRuntime} loads the runtime · ${BOARD} · ${COUNTED} · tracker read ${READ}`,
 );
+const DOOR_ROWS = [...LOTS].sort((a, b) => b.gz - a.gz || a.door.localeCompare(b.door));
+const DOORWAYS = schedule(
+  `DOOR SCHEDULE — one row per door of ${RUNTIME.name} · each priced alone, minified and gzipped, the studs its lot holds, and the consumers whose source opens it`,
+  ['#', 'door', 'min', 'gzip', 'studs', ...TAKERS.map((c) => c.name)],
+  DOOR_ROWS.map((l, i) => [i + 1, l.door, fmt(l.min), fmt(l.gz), l.cells.length, ...TAKERS.map((c) => (c.opens.includes(l.door) ? 'opens' : '—'))]),
+  `TOTAL — ${PRICED.length} doors on ${FREE.length} open studs · ${TAKERS.map((c) => `${c.name} opens ${c.opens.length}`).join(' · ')} · a door's price counts the modules it shares with other doors, so the prices do not add up to a bundle · census-doors.json and census-machines.json, ${COUNTED}`,
+);
 const RECORD = [...PLATE.releases.map((r) => [r.published, RUNTIME.name, r.version, '']), [PLATE.door.published, PLATE.door.package, PLATE.door.version, `opens ${PLATE.door.export}`]]
   .sort((a, b) => a[0].localeCompare(b[0]));
 const RELEASES = schedule(
@@ -240,13 +293,13 @@ export const SHEET2G_SCALE = `${word(N).toUpperCase()} PACKAGES, TWO MACHINES`;
 export const SHEET2G_VERDICT = `the ground under the bricks: ${T.loadCore} of ${N} published packages load core in their emitted files, ${ACROSS.name} alone lies across onto ui-router-runtime, and ${by('either').length} name neither and run on both`;
 
 export const sheet2g = {
-  num: '2G', id: 'companions-machines', rev: 'D',
+  num: '2G', id: 'companions-machines', rev: 'E',
   title: 'THE SHIFT',
   sub: `ALTITUDE 2 — SIBLING PLATE, THE GROUND: ${N} published packages stood on the router machine their emitted files load, ${CORE.name} ${CORE.version} or ${RUNTIME.name} ${RUNTIME.version} · census-machines.json, ${COUNTED} · tracker read ${READ}`,
   scale: SHEET2G_SCALE,
   form: 'BRICK ASSEMBLY',
   svg,
-  schedules: [STANDING, RELEASES],
+  schedules: [STANDING, DOORWAYS, RELEASES],
   caption: `Two router machines stand side by side, and each published package stands on the one its emitted files load. ${Cap(word(T.loadCore))} of ${N} load @uirouter/core, one of those also loads ui-router-runtime through doors of its own, ${word(by('types').length)} name core in their declarations alone, and ${word(by('either').length)} name neither, so a peer range is their only tie to core.`,
   notes: `
 <p><strong>A brick stands where its emitted files load.</strong> <a href="${PROBE}">The probe</a> builds every published package at the cabinet's ref and parses the imports in <code>dist/</code>, comments left out. A brick is seated on a plate when its JavaScript loads that machine, stands dashed when only its <code>.d.ts</code> files name it, and stands on the shelf when neither does and one of its specs runs on ${npmLink(RUNTIME.name)}. Each stand is read twice, over all the files and then by walking the imports out from each door, and the two readings agree. The machines are drawn as equal plates because they are ground here, not mass; the bricks keep sheet 2's mold.</p>
@@ -254,6 +307,7 @@ export const sheet2g = {
 <p><strong>One brick lies across the channel.</strong> ${npmLink(ACROSS.name)} opens ${ACROSS.doors.length} doors: ${reaches(ACROSS, 'core').length} load core, ${oxford(reaches(ACROSS, 'runtime').map((d) => `<code>${d.door}</code>`))} load the runtime, and the other ${reaches(ACROSS).length} name a machine in their types alone, ${oxford(TYPED.map(([d, name]) => `<code>${d}</code> naming ${name}`))}. Its range on the runtime is optional, at <code>${ACROSS.peer.runtime.range}</code>, and ${npmLink(REG.name)} holds the one other, optional at the same range. Sheet 1 letters the same doors under the render loop, and sheet 11 prices them.</p>
 <p><strong>Seated bricks lean on core unequally.</strong> ${oxford(HEAVY.map((m) => `${npmLink(m.name)} takes ${m.js.core.names.length} names from core through ${reaches(m, 'core').length} of its ${m.doors.length} doors`))}, and the server is the one package that loads core and takes it as an optional peer. The ${word(by('types').length)} dashed bricks load nothing: ${oxford(LIT_TYPED.map((m) => npmLink(m.name)))} each name core in one declaration file, ${npmLink(NAV.name)} types its service with core's types, and ${npmLink(REG.name)} extends them, naming the runtime's as well at ${oxford(REG_RT.map((d) => `<code>${d}</code>`))}.</p>
 <p><strong>Brick ${NAV.n} bridges one location back to core ${BRIDGE.core}.</strong> ${npmLink(RUNTIME.name)} opens its Navigation API location at <code>${BRIDGE.door}</code>, and <a href="${BRIDGE.readme}">its README</a> says that location is core ${BRIDGE.core}'s, from ${npmLink(NAV.name)}. The plugin holds it on core: its manifest requires <code>${CORE.name}</code>, and its declarations name core. Neither package loads the other; the dashed line across the channel marks one location on two machines. ${Cap(word(BRIDGE.specs))} of the plugin's spec files run on a runtime router.</p>
+<p><strong>A build takes the doors it names.</strong> The runtime's plate is cut into ${word(PRICED.length)} lots, one per door, and its ${FREE.length} open studs are shared among them by gzip price, about ${STUD_BYTES} bytes a stud. The filled lots are the ${word(SUBSET.opens.length)} doors <code>${SUBSET.name}</code> opens: ${oxford(SUBSET.opens.map((d) => `<code>${d}</code>`))}. ${Cap(oxford(TAKERS.filter((c) => c !== SUBSET).map((c) => `<code>${c.name}</code> opens ${word(c.opens.length)}`)))}. A door counts when the consumer's own source names it, or when a <code>${ACROSS.name}</code> door it names loads it; the door schedule lists each one.</p>
 <p><strong>The consumers stand mostly on core.</strong> Of the ${T.consumers} consumers sheet 2E masses, ${carries('core')} declare core alone, ${carries('both')} declare both machines, ${carries('runtime')} ${carries('runtime') === 1 ? 'declares' : 'declare'} the runtime alone, and ${carries('none')} declare neither. <code>${HELLO[0].name}</code> is counted under both although its source imports only the runtime, because <code>${ACROSS.name}</code> requires the core peer.</p>
 <p><strong>The tracker is counted in the schedule and not drawn.</strong> ${issue(rollout.number)} holds ${rollout.total} sub-issues, ${rollout.closed} of them closed; ${FILED}, so its count measures a young board. ${issue(groundwork.number)}, the groundwork for running the agnostic packages on either machine, holds ${groundwork.total}, all closed, ${filed(groundwork)}. The schedule gives each package the open issue that names it and the milestone that issue is filed on.</p>
 <p><strong>What the plate does not measure.</strong> Standing is by import, not by behavior: a brick on core may lean on one helper or on the whole router, and a package's own peers can load core behind it. The plate says nothing about how much of core's surface the runtime covers. All counts come from <code>www/atlas.lit-ui-router.dev/data/census-machines.json</code>—${COUNTED}.</p>`,
@@ -262,6 +316,7 @@ export const sheet2g = {
     keyRow(`<polygon points="6,12 24,5 42,12 24,17" class="sk fp" stroke-dasharray="${DASH}"/>`, 'dashed brick — types only: its declarations name core and its js loads nothing'),
     keyRow('<polygon points="4,11 24,4 44,11 24,17" class="sks fp2"/>', 'bare slab — the shelf and the lot, for parts that name neither machine'),
     keyRow('<polygon points="4,11 24,4 44,11 24,17" class="ska fp"/>', 'accent edge — ui-router-runtime’s plate'),
+    keyRow('<polygon points="4,11 24,4 44,11 24,17" class="ska fp"/><line x1="24" y1="4" x2="24" y2="17" class="sks"/><ellipse cx="14" cy="10.5" rx="5" ry="2.6" class="ska fa"/><ellipse cx="34" cy="10.5" rx="5" ry="2.6" class="sks fp2"/>', `lot — one door of the runtime, its studs by gzip price; filled studs are the doors ${SUBSET.name} opens`),
     keyRow(`<line x1="4" y1="9" x2="44" y2="9" class="sks" stroke-dasharray="${DASH}"/>`, 'dashed tie — the core peer range the shelf’s parts declare'),
     keyRow(`<line x1="4" y1="9" x2="26" y2="9" class="sk" stroke-dasharray="${DASH}"/><ellipse cx="35" cy="9" rx="9" ry="5" class="sk fnone"/><ellipse cx="35" cy="9" rx="5" ry="2.6" class="sks fp2"/>`, `dashed tie to a ringed stud — the bridge: the location brick ${SPAN.n} holds on core, at the runtime’s door ${BRIDGE.door}`),
     keyRow('<rect x="2" y="5" width="8" height="8" class="sk fi"/><rect x="14" y="5" width="8" height="8" class="ska fa"/><rect x="26" y="5" width="8" height="8" class="ska fhalo"/><rect x="38" y="5" width="8" height="8" class="sks fnone"/>', 'square — one consumer: declares core, the runtime, both, or neither'),

@@ -75,7 +75,9 @@ const resolveFrom = (file, spec, dts) => {
   const p = join(dirname(file), spec);
   return dts ? p.replace(/\.js$/, '.d.ts') : p;
 };
-const reachOf = (entry, dts) => {
+// a runtime specifier as the door it opens: the bare name is ".", a subpath "./<subpath>"
+const doorOf = (spec) => (spec === RUNTIME ? '.' : `./${spec.slice(RUNTIME.length + 1)}`);
+const reachOf = (entry, dts, opens = null) => {
   const seen = new Set(), hits = new Set(), queue = [entry];
   while (queue.length) {
     const f = queue.pop();
@@ -84,7 +86,10 @@ const reachOf = (entry, dts) => {
     if (!existsSync(f)) fail(`${f} is imported and was not emitted`);
     for (const i of importsIn(f)) {
       if (i.spec.startsWith('.')) queue.push(resolveFrom(f, i.spec, dts));
-      else if (machineOf(i.spec)) hits.add(machineOf(i.spec));
+      else if (machineOf(i.spec)) {
+        hits.add(machineOf(i.spec));
+        if (machineOf(i.spec) === 'runtime') opens?.add(doorOf(i.spec));
+      }
     }
   }
   return [...hits].sort();
@@ -94,7 +99,9 @@ const doorsOf = (dir, pkg) => Object.entries(pkg.publishConfig?.exports ?? pkg.e
   const js = targetOf(v, 'default');
   if (door === './package.json' || door.includes('*') || !/\.js$/.test(js ?? '')) return [];
   const types = targetOf(v, 'types') ?? js.replace(/\.js$/, '.d.ts');
-  return [{ door, js: reachOf(join(dir, js), false), dts: reachOf(join(dir, types), true) }];
+  const opens = new Set();
+  const reach = reachOf(join(dir, js), false, opens);
+  return [{ door, js: reach, dts: reachOf(join(dir, types), true), ...(opens.size ? { opens: [...opens].sort() } : {}) }];
 });
 
 // ---- specs that put the runtime under test: a surviving import or literal names it, or one of lit-ui-router's doors onto it ----
@@ -223,7 +230,10 @@ const consumers = BUILDS.withAtlas.consumers.map((c) => {
   const declares = { core: c.runtimes.includes(CORE), runtime: c.pinned.includes(RUNTIME) };
   const imports = { core: specs.some((s) => machineOf(s) === 'core'), runtime: specs.some((s) => machineOf(s) === 'runtime' || s.startsWith('lit-ui-router/runtime')) };
   const carries = declares.core && declares.runtime ? 'both' : declares.core ? 'core' : declares.runtime ? 'runtime' : 'none';
-  return { name: c.name, kind: c.kind, carries, declares, imports };
+  // the runtime doors its own source names, and the lit-ui-router doors it names that load the runtime
+  const doors = uniq(specs.filter((s) => machineOf(s) === 'runtime').map(doorOf)).sort();
+  const via = uniq(specs.filter((s) => s.startsWith('lit-ui-router/runtime')).map((s) => `./${s.slice('lit-ui-router/'.length)}`)).sort();
+  return { name: c.name, kind: c.kind, carries, declares, imports, ...(imports.runtime ? { doors, via } : {}) };
 });
 
 // ---- the registry: every runtime release up to the cabinet's commit, and the lit-ui-router release that opened the door ----

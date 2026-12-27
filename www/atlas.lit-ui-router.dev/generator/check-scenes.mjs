@@ -278,6 +278,12 @@ const materialAt = (page, x, y) => page.evaluate(([px, py]) => {
   const r = mv.getBoundingClientRect();
   return mv.materialFromPoint(r.left + px, r.top + py)?.name ?? null;
 }, [x, y]);
+// a member's middle can stand behind its own annex: the nearest point of the row, within 48 px, that shows `want`
+const openAt = async (page, p, want) => {
+  const shows = async (x) => want.test((await materialAt(page, x, p.y)) ?? '');
+  for (let d = 0; d <= 48; d += 4) for (const x of d ? [p.x - d, p.x + d] : [p.x]) if ((await shows(x)) && (await shows(x - 4)) && (await shows(x + 4))) return { x, y: p.y };
+  return p;
+};
 // the metered member whose own suite lights the least of it: its cap's middle stands in shadow on the test-light lane
 const DIM = SURVEY.filter((r) => r.cat === 'm' && r.ext > 0).sort((a, b) => a.ext - b.ext)[0];
 if (!(DIM?.ext < 40)) throw new Error(`check-scenes: no metered member is mostly in shadow; the dimmest is ${DIM?.n} at ${DIM?.ext}%`);
@@ -336,8 +342,9 @@ try {
       // under member 1's pin: the city shows its cap, line tier, no roof wash; the plant, its crown
       await page.evaluate(() => window.__cityScene.photo());
       // the city's probe lands on member 1's cap, the pin's own lift under it; the plant's 18 px under its pin, on the crown
-      const p1 = id === 'plant' ? await pinAt(page, 1).then((p) => ({ x: p.x, y: p.y + 18 })) : await capAt(page, 1, cityModel({ plant: false }).layout.lift);
       const crown = /^(plant-|lamp-|band-)/, foot = id === 'plant' ? CROWN_FOOT : 1;
+      const mid = id === 'plant' ? await pinAt(page, 1).then((p) => ({ x: p.x, y: p.y + 18 })) : await capAt(page, 1, cityModel({ plant: false }).layout.lift);
+      const p1 = await openAt(page, mid, id === 'plant' ? crown : /^cap-line$/);
       await probePixel(page, `${tag} under member 1's pin`, p1.x, p1.y, id === 'plant' ? crown : /^cap-line$/, cityDress(pal, (await materialsOf(page)).M, 'tier'), foot);
       await page.locator('#cs-lane').check();
       await page.waitForFunction(() => document.querySelector('#cs-viewer').variantName === 'test-light');

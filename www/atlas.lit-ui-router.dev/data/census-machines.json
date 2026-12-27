@@ -2,7 +2,7 @@
   "ref": "origin/main",
   "sha": "5fe33ad0",
   "commitDate": "2026-12-27T00:43:02-08:00",
-  "generatedAtTime": "2026-12-27T20:24:56.148Z",
+  "generatedAtTime": "2026-12-27T23:32:44.039Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/census-machines.mjs",
   "used": "git archive origin/main @ 5fe33ad0 + pnpm install --frozen-lockfile --silent (mise-provisioned pnpm) + turbo run build:js build:types --filter <each public member>, imports parsed from dist; the atlas app at 7a5cc463; peers from census-couplings.json, doors checked against census-doors.json, consumers from census-builds.json; registry.npmjs.org; gh api repos/simshanith/lit-ui-router/issues, milestones",
   "wasAssociatedWith": [
@@ -50,7 +50,7 @@
   ],
   "members": [
     {"name":"eslint-plugin-lit-ui-router","version":"1.4.0","stand":"none","peer":{"core":{"tie":"none","range":null},"runtime":{"tie":"none","range":null}},"js":{"core":{"files":[],"names":[]},"runtime":{"files":[],"names":[]}},"dts":{"core":{"files":[],"names":[]},"runtime":{"files":[],"names":[]}},"doors":[{"door":".","js":[],"dts":[]}],"specs":{"files":[],"tests":0}},
-    {"name":"lit-ui-router","version":"1.29.0","stand":"both","peer":{"core":{"tie":"required","range":"^6.0.8"},"runtime":{"tie":"optional","range":"^0.8.0"}},"js":{"core":{"files":["dist/core.js"],"names":["ResolveContext","UIRouter","ViewService","equals","servicesPlugin"]},"runtime":{"files":["dist/runtime-core.js"],"names":["UIRouter","ViewService","viewsPlugin"]}},"dts":{"core":{"files":["dist/context.d.ts","dist/core.d.ts","dist/events.d.ts","dist/interface.d.ts","dist/keyed-view.d.ts","dist/lit-view-config.d.ts","dist/routed-view.d.ts","dist/router-hooks.d.ts","dist/scoped-view-context.d.ts","dist/sref-active.d.ts","dist/sref-href.d.ts","dist/sref-internals.d.ts","dist/sref-status-controller.d.ts","dist/sref-status.d.ts","dist/transition-controller.d.ts","dist/ui-sref-active.d.ts","dist/ui-sref.d.ts","dist/ui-view-controller.d.ts","dist/ui-view.d.ts","dist/view-builder.d.ts","dist/view-registration.d.ts","dist/view-rendered.d.ts","dist/view-state.d.ts"],"names":["ActiveUIView","HookMatchCriteria","HookResult","PathNode","RawParams","ResolveContext","StateDeclaration","StateObject","StateOrName","TargetState","Transition","TransitionOptions","UIRouter","UIRouterGlobals","ViewConfig","ViewContext","_ViewDeclaration"]},"runtime":{"files":["dist/runtime-core.d.ts","dist/runtime-interface.d.ts","dist/runtime-pure.d.ts","dist/runtime-tag-map.d.ts"],"names":["HookMatchCriteria","HookResult","PathNode","RawParams","RouterWith","StateDeclaration","TargetState","Transition","TransitionOptions","UIRouter","UIRouterGlobals","UIRouterPlugin","ViewConfig","ViewService","_ViewDeclaration"]}},"doors":[{"door":".","js":["core"],"dts":["core"]},{"door":"./context","js":[],"dts":["core"]},{"door":"./pure","js":["core"],"dts":["core"]},{"door":"./register","js":["core"],"dts":["core"]},{"door":"./runtime","js":["runtime"],"dts":["runtime"]},{"door":"./runtime/pure","js":["runtime"],"dts":["runtime"]},{"door":"./runtime/tag-map","js":[],"dts":["core","runtime"]},{"door":"./ui-router.register","js":["core"],"dts":["core"]},{"door":"./ui-view.register","js":["core"],"dts":["core"]},{"door":"./view","js":[],"dts":["core"]}],"specs":{"files":["src/specs/late-router-view-runtime.browser.spec.ts","src/specs/resolve-context-unregistered.spec.ts","src/specs/runtime-bundle.spec.ts","src/specs/runtime-lifecycle.browser.spec.ts","src/specs/runtime-params-changed.spec.ts","src/specs/runtime-placeholder.spec.ts","src/specs/runtime.spec.ts","src/specs/transition-controller-ssr.spec.ts","src/specs/ui-view-controller-runtime.spec.ts","src/specs/view-entry.spec.ts","src/specs/view-render.spec.ts"],"tests":49}},
+    {"name":"lit-ui-router","version":"1.29.0","stand":"both","peer":{"core":{"tie":"required","range":"^6.0.8"},"runtime":{"tie":"optional","range":"^0.8.0"}},"js":{"core":{"files":["dist/core.js"],"names":["ResolveContext","UIRouter","ViewService","equals","servicesPlugin"]},"runtime":{"files":["dist/runtime-core.js"],"names":["UIRouter","ViewService","viewsPlugin"]}},"dts":{"core":{"files":["dist/context.d.ts","dist/core.d.ts","dist/events.d.ts","dist/interface.d.ts","dist/keyed-view.d.ts","dist/lit-view-config.d.ts","dist/routed-view.d.ts","dist/router-hooks.d.ts","dist/scoped-view-context.d.ts","dist/sref-active.d.ts","dist/sref-href.d.ts","dist/sref-internals.d.ts","dist/sref-status-controller.d.ts","dist/sref-status.d.ts","dist/transition-controller.d.ts","dist/ui-sref-active.d.ts","dist/ui-sref.d.ts","dist/ui-view-controller.d.ts","dist/ui-view.d.ts","dist/view-builder.d.ts","dist/view-registration.d.ts","dist/view-rendered.d.ts","dist/view-state.d.ts"],"names":["ActiveUIView","HookMatchCriteria","HookResult","PathNode","RawParams","ResolveContext","StateDeclaration","StateObject","StateOrName","TargetState","Transition","TransitionOptions","UIRouter","UIRouterGlobals","ViewConfig","ViewContext","_ViewDeclaration"]},"runtime":{"files":["dist/runtime-core.d.ts","dist/runtime-interface.d.ts","dist/runtime-pure.d.ts","dist/runtime-tag-map.d.ts"],"names":["HookMatchCriteria","HookResult","PathNode","RawParams","RouterWith","StateDeclaration","TargetState","Transition","TransitionOptions","UIRouter","UIRouterGlobals","UIRouterPlugin","ViewConfig","ViewService","_ViewDeclaration"]}},"doors":[{"door":".","js":["core"],"dts":["core"]},{"door":"./context","js":[],"dts":["core"]},{"door":"./pure","js":["core"],"dts":["core"]},{"door":"./register","js":["core"],"dts":["core"]},{"door":"./runtime","js":["runtime"],"dts":["runtime"],"opens":[".","./views"]},{"door":"./runtime/pure","js":["runtime"],"dts":["runtime"],"opens":[".","./views"]},{"door":"./runtime/tag-map","js":[],"dts":["core","runtime"]},{"door":"./ui-router.register","js":["core"],"dts":["core"]},{"door":"./ui-view.register","js":["core"],"dts":["core"]},{"door":"./view","js":[],"dts":["core"]}],"specs":{"files":["src/specs/late-router-view-runtime.browser.spec.ts","src/specs/resolve-context-unregistered.spec.ts","src/specs/runtime-bundle.spec.ts","src/specs/runtime-lifecycle.browser.spec.ts","src/specs/runtime-params-changed.spec.ts","src/specs/runtime-placeholder.spec.ts","src/specs/runtime.spec.ts","src/specs/transition-controller-ssr.spec.ts","src/specs/ui-view-controller-runtime.spec.ts","src/specs/view-entry.spec.ts","src/specs/view-render.spec.ts"],"tests":49}},
     {"name":"lit-ui-router-effect","version":"0.10.0","stand":"types","peer":{"core":{"tie":"required","range":"^6.0.8"},"runtime":{"tie":"none","range":null}},"js":{"core":{"files":[],"names":[]},"runtime":{"files":[],"names":[]}},"dts":{"core":{"files":["dist/router-ref-controller.d.ts"],"names":["UIRouter"]},"runtime":{"files":[],"names":[]}},"doors":[{"door":".","js":[],"dts":["core"]}],"specs":{"files":["src/specs/runtime-import-order.spec.ts"],"tests":1}},
     {"name":"lit-ui-router-mobx","version":"2.0.1","stand":"types","peer":{"core":{"tie":"required","range":"^6.0.8"},"runtime":{"tie":"none","range":null}},"js":{"core":{"files":[],"names":[]},"runtime":{"files":[],"names":[]}},"dts":{"core":{"files":["dist/router-reaction-controller.d.ts"],"names":["Rejection","Transition","UIRouter"]},"runtime":{"files":[],"names":[]}},"doors":[{"door":".","js":[],"dts":["core"]}],"specs":{"files":["src/specs/runtime-import-order.spec.ts"],"tests":1}},
     {"name":"lit-ui-router-signals","version":"0.6.1","stand":"types","peer":{"core":{"tie":"required","range":"^6.0.8"},"runtime":{"tie":"none","range":null}},"js":{"core":{"files":[],"names":[]},"runtime":{"files":[],"names":[]}},"dts":{"core":{"files":["dist/router-signal-controller.d.ts"],"names":["Rejection","Transition","UIRouter"]},"runtime":{"files":[],"names":[]}},"doors":[{"door":".","js":[],"dts":["core"]}],"specs":{"files":["src/specs/runtime-import-order.spec.ts"],"tests":1}},
@@ -69,16 +69,16 @@
     {"name":"sample-app-lit-e2e","kind":"sample-app","carries":"none","declares":{"core":false,"runtime":false},"imports":{"core":false,"runtime":false}},
     {"name":"sample-app-lit-effect","kind":"sample-app","carries":"core","declares":{"core":true,"runtime":false},"imports":{"core":false,"runtime":false}},
     {"name":"sample-app-lit-mobx","kind":"sample-app","carries":"core","declares":{"core":true,"runtime":false},"imports":{"core":false,"runtime":false}},
-    {"name":"sample-app-lit-runtime","kind":"sample-app","carries":"runtime","declares":{"core":false,"runtime":true},"imports":{"core":false,"runtime":true}},
+    {"name":"sample-app-lit-runtime","kind":"sample-app","carries":"runtime","declares":{"core":false,"runtime":true},"imports":{"core":false,"runtime":true},"doors":[".","./compat"],"via":["./runtime/tag-map"]},
     {"name":"sample-app-lit-signals","kind":"sample-app","carries":"core","declares":{"core":true,"runtime":false},"imports":{"core":false,"runtime":false}},
     {"name":"sample-app-lit-vanilla","kind":"sample-app","carries":"core","declares":{"core":true,"runtime":false},"imports":{"core":true,"runtime":false}},
     {"name":"sample-app-routes","kind":"sample-app","carries":"none","declares":{"core":false,"runtime":false},"imports":{"core":false,"runtime":false}},
-    {"name":"sample-app-shared","kind":"sample-app","carries":"both","declares":{"core":true,"runtime":true},"imports":{"core":true,"runtime":true}},
+    {"name":"sample-app-shared","kind":"sample-app","carries":"both","declares":{"core":true,"runtime":true},"imports":{"core":true,"runtime":true},"doors":[".","./custom-url-matchers","./location/hash","./location/navigation","./location/push-state","./on-invalid","./resolves","./trace","./url-rules"],"via":["./runtime"]},
     {"name":"@www/lit-ui-router.dev","kind":"docs-site","carries":"core","declares":{"core":true,"runtime":false},"imports":{"core":true,"runtime":false}},
     {"name":"helloworld","kind":"example","carries":"core","declares":{"core":true,"runtime":false},"imports":{"core":true,"runtime":false}},
     {"name":"helloworld-buildless","kind":"example","carries":"core","declares":{"core":true,"runtime":false},"imports":{"core":true,"runtime":false}},
     {"name":"helloworld-nudeps","kind":"example","carries":"core","declares":{"core":true,"runtime":false},"imports":{"core":true,"runtime":false}},
-    {"name":"helloworld-runtime","kind":"example","carries":"both","declares":{"core":true,"runtime":true},"imports":{"core":false,"runtime":true}},
+    {"name":"helloworld-runtime","kind":"example","carries":"both","declares":{"core":true,"runtime":true},"imports":{"core":false,"runtime":true},"doors":["./location/hash-history","./location/hash-navigation","./url-rules"],"via":["./runtime","./runtime/tag-map"]},
     {"name":"features-tour","kind":"example","carries":"core","declares":{"core":true,"runtime":false},"imports":{"core":true,"runtime":false}},
     {"name":"hellosolarsystem","kind":"example","carries":"core","declares":{"core":true,"runtime":false},"imports":{"core":true,"runtime":false}},
     {"name":"hellosolarsystem-mobx","kind":"example","carries":"core","declares":{"core":true,"runtime":false},"imports":{"core":true,"runtime":false}},
@@ -94,7 +94,7 @@
     {"name":"urlpattern-shared-routes","kind":"example","carries":"core","declares":{"core":true,"runtime":false},"imports":{"core":true,"runtime":false}},
     {"name":"loading-and-error-views","kind":"example","carries":"core","declares":{"core":true,"runtime":false},"imports":{"core":true,"runtime":false}},
     {"name":"uirouter-react","kind":"example","carries":"core","declares":{"core":true,"runtime":false},"imports":{"core":true,"runtime":false}},
-    {"name":"altitude-atlas-app","kind":"atlas-app","carries":"runtime","declares":{"core":false,"runtime":true},"imports":{"core":false,"runtime":true}}
+    {"name":"altitude-atlas-app","kind":"atlas-app","carries":"runtime","declares":{"core":false,"runtime":true},"imports":{"core":false,"runtime":true},"doors":[".","./location/hash","./location/memory","./location/navigation","./location/push-state","./resolves","./trace","./url-rules","./views"],"via":["./runtime","./runtime/pure","./runtime/tag-map"]}
   ],
   "releases": [
     {"version":"0.1.0","published":"2026-12-10T21:43:50.087Z"},
@@ -129,7 +129,7 @@
     "published": "2026-12-15T04:49:06.777Z"
   },
   "tracker": {
-    "readAt": "2026-12-27T20:24:56.148Z",
+    "readAt": "2026-12-27T23:32:44.040Z",
     "rollout": {
       "number": 2636,
       "title": "architecture: modular, tree-shakeable UI-Router core grown from ui-router-server",
@@ -188,7 +188,7 @@
       {"title":"lit-ui-router-mobx@2.0","state":"closed","open":0,"closed":2},
       {"title":"lit-ui-router-signals@0.5","state":"closed","open":0,"closed":2},
       {"title":"lit-ui-router-signals@0.7","state":"open","open":1,"closed":1},
-      {"title":"lit-ui-router-ssr@0.18","state":"open","open":12,"closed":2},
+      {"title":"lit-ui-router-ssr@0.18","state":"open","open":14,"closed":3},
       {"title":"lit-ui-router@2.0","state":"open","open":21,"closed":5},
       {"title":"ui-router-devtools@0.3","state":"closed","open":0,"closed":5},
       {"title":"ui-router-devtools@0.5","state":"closed","open":0,"closed":8},
@@ -202,8 +202,8 @@
       {"title":"ui-router-registry@0.11","state":"open","open":4,"closed":0},
       {"title":"ui-router-runtime@0.6","state":"closed","open":0,"closed":13},
       {"title":"ui-router-runtime@0.7","state":"closed","open":0,"closed":21},
-      {"title":"ui-router-runtime@0.9","state":"open","open":13,"closed":0},
-      {"title":"ui-router-server@0.18","state":"open","open":26,"closed":0},
+      {"title":"ui-router-runtime@0.9","state":"open","open":13,"closed":1},
+      {"title":"ui-router-server@0.18","state":"open","open":30,"closed":1},
       {"title":"ui-router-signals@0.4","state":"closed","open":0,"closed":2},
       {"title":"ui-router-signals@0.6","state":"open","open":1,"closed":0}
     ]
