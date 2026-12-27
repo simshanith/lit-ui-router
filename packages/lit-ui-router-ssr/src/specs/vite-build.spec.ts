@@ -3,6 +3,7 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { parseHtml } from '@tools/lit-test-env/parse-html.ts';
 import {
   element,
   outline,
@@ -121,6 +122,20 @@ describe('lit-ui-router-ssr/vite serverRouterPlugin', () => {
     );
     expect('document' in globalThis).toBe(false);
     expect('customElements' in globalThis).toBe(false);
+  });
+
+  it('fills each page’s <!--head--> marker from the script’s head hook', async () => {
+    const outDir = await buildSite('./prerender-head.ts');
+
+    const titles = await Promise.all(
+      ['index.html', 'about/index.html', '404.html'].map(
+        async (file) =>
+          parseHtml(await page(outDir, file)).head.querySelector('title')
+            ?.textContent,
+      ),
+    );
+
+    expect(titles).toEqual(['home', 'about', 'notFound']);
   });
 
   it('renders an empty <ui-view> when the page leaves out uiViewSlot()', async () => {

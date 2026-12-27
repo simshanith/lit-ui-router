@@ -128,6 +128,61 @@ is why the plugin preloads it rather than the script importing it:
 script that imports the shim itself has to follow. A page whose `<ui-view>`
 leaves out `uiViewSlot()` renders that view empty, with no error.
 
+### Give each page its own title
+
+Every page carries the shell's `<head>`. For tags that differ per page, such as
+the `<title>`, the description, or a canonical link, put a `<!--head-->` marker
+in the `<head>` of `index.html`, in place of the shell's own copies:
+
+```html
+<head>
+  <meta charset="utf-8" />
+  <!--head-->
+</head>
+```
+
+Then return a `head` hook from the prerender script. Its HTML goes in place of
+the marker:
+
+```ts
+const titles: Record<string, string> = {
+  home: 'Hello Solar System',
+  about: 'About & credits',
+  notFound: 'Page not found',
+};
+
+const escapeHtml = (text: string): string =>
+  text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+
+export default definePrerender(() => ({
+  mounts,
+  router,
+  paths: ['/', '/about', '/legacy'],
+  template: page,
+  head: (_context, router) => {
+    const title =
+      titles[router.globals.current.name ?? ''] ?? 'Hello Solar System';
+
+    return `<title>${escapeHtml(title)}</title>`;
+  },
+}));
+```
+
+- **Escape what you put in it.** The HTML is written as returned, so a `<` or a
+  quote in a title or description would otherwise become markup.
+- **Read the page from the router.** It still stands on the page when the hook
+  runs. The first argument holds the page's `path`, `subpath`, and `file`, but for
+  `404.html` its `path` is a probe path no route claims.
+- **The shell needs the marker.** With `head` and no `<!--head-->`, the build
+  fails at the first page. Without `head`, the marker stays as a comment.
+- **Use `head` or `document`, not both.** A `document` hook builds the whole page,
+  its head included, so passing both throws.
+
+Only the first `<!--app-->` and `<!--head-->` in the shell are filled. The same
+text in a page's own HTML is left alone. `vite dev` serves the shell unfilled, so
+its pages have no title unless the app sets `document.title`, which it also has
+to do for later navigations in the browser.
+
 ## What `vite build` writes as an SSG
 
 Next to Vite's own `assets/`, `dist/` gains:

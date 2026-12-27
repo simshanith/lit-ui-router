@@ -1,7 +1,7 @@
 import type { PrerenderEntry as SitePrerenderEntry } from 'ui-router-server/vite';
 
-import type { PagePayload } from '../prerender.js';
-import type { PrerenderEntry } from '../vite.js';
+import type { PagePayload, PrerenderOptions } from '../prerender.js';
+import type { PrerenderEntry, PrerenderScriptOptions } from '../vite.js';
 
 // Type-level checks on definePrerender's entry: the compile is the assertion (package `typecheck`; the umbrella tsconfig covers src/specs), and nothing here runs.
 
@@ -18,3 +18,18 @@ export const asSiteEntry = (entry: PrerenderEntry): SitePrerenderEntry => entry;
 export const dropsRoot: 'root' extends keyof Awaited<ReturnType<PrerenderEntry>>
   ? never
   : true = true;
+
+type Head = NonNullable<PrerenderScriptOptions['head']>;
+
+/** `head` reads the page's context and the settled router without a cast. */
+export const readsPage: Head = ({ path, file }, router) =>
+  `<title>${path} ${file} ${router.globals.current.name}</title>`;
+
+export const awaitsHead: Head = () => Promise.resolve('<title>page</title>');
+
+// @ts-expect-error `head` returns html, not a template or a number
+export const rejectsNumber: Head = () => 7;
+
+/** `head` belongs to the script: `prerender()` itself has no such option. */
+export const scriptOnly: 'head' extends keyof PrerenderOptions ? never : true =
+  true;

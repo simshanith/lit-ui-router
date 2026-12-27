@@ -1,7 +1,7 @@
 import { parseHtml } from '@tools/lit-test-env/parse-html.ts';
 import { UIRouterLit } from 'lit-ui-router';
 import { installServerLocation } from 'ui-router-server/location';
-import { describe, expect, it } from 'vitest';
+import { describe, expect, it, vi } from 'vitest';
 
 import type { FileWriter } from '../prerender.js';
 import { definePrerender } from '../vite.js';
@@ -113,5 +113,138 @@ describe("definePrerender's default document", () => {
     });
 
     expect(page).toBe('<main><p>page $& $1</p></main>');
+  });
+});
+
+describe("definePrerender's head hook", () => {
+  const HEADED = SHELL.replace('<title>shell</title>', '<!--head-->');
+
+  const pages = {
+    mounts: {
+      '/': {
+        routes: [
+          { name: 'home', url: '/' },
+          { name: 'about', url: '/about' },
+          { name: 'notFound' },
+        ],
+        otherwise: { state: 'notFound' },
+      },
+    },
+    paths: ['/', '/about'],
+    notFound: undefined,
+    renderShell: undefined,
+    template: (router) => `<p>${router.globals.current.name}</p>`,
+  } satisfies Partial<PrerenderScriptOptions>;
+
+  /** A router standing up every state of {@link pages}. */
+  const pagesRouter = (): UIRouterLit => {
+    const router = new UIRouterLit();
+    installServerLocation(router);
+    router.stateRegistry.register({ name: 'home', url: '/' });
+    router.stateRegistry.register({ name: 'about', url: '/about' });
+    router.stateRegistry.register({ name: 'notFound' });
+    router.urlService.rules.otherwise({ state: 'notFound' });
+
+    return router;
+  };
+
+  it('fills each page’s marker from the settled router and the page’s context, the 404 document included', async () => {
+    const router = pagesRouter();
+
+    const files = await run(HEADED, {
+      ...pages,
+      router,
+      head: ({ file }, settled) =>
+        `<title>${settled.globals.current.name}</title><meta name="file" content="${file}">`,
+    });
+
+    const read = ['index.html', 'about/index.html', '404.html'].map((file) => {
+      const written = parseHtml(files.get(`dist/${file}`)!);
+
+      return [
+        written.title,
+        written.head.querySelector<HTMLMetaElement>('meta[name="file"]')
+          ?.content,
+        written.querySelector('#app')?.textContent,
+      ];
+    });
+
+    expect(read).toEqual([
+      ['home', 'index.html', 'home'],
+      ['about', 'about/index.html', 'about'],
+      ['notFound', '404.html', 'notFound'],
+    ]);
+  });
+
+  it('hands the hook the script’s own router', async () => {
+    const router = pagesRouter();
+    const head = vi.fn(() => '');
+
+    await run(HEADED, {
+      ...pages,
+      router,
+      paths: ['/'],
+      head,
+      notFound: false,
+    });
+
+    expect(head).toHaveBeenCalledExactlyOnceWith(
+      expect.objectContaining({ path: '/', subpath: '', file: 'index.html' }),
+      router,
+    );
+  });
+
+  it('writes the html verbatim and awaits a promise of it', async () => {
+    const page = await build(HEADED, {
+      head: () => Promise.resolve('<title>$& $1</title>'),
+    });
+
+    expect(page).toBe(
+      HEADED.replace('<!--head-->', () => '<title>$& $1</title>').replace(
+        '<!--app-->',
+        () => '<p>page $& $1</p>',
+      ),
+    );
+  });
+
+  it('leaves a marker inside a page’s own html alone', async () => {
+    const page = await build(HEADED, {
+      renderShell: () => '<p><!--head--><!--app--></p>',
+      head: () => '<meta content="<!--app--><!--head-->">',
+    });
+
+    expect(page).toBe(
+      '<!doctype html><html><head><meta content="<!--app--><!--head-->"></head><body><div id="app"><p><!--head--><!--app--></p></div><script type="module" src="/assets/main.js"></script></body></html>',
+    );
+  });
+
+  it('fills a <!--head--> marker that follows <!--app-->', async () => {
+    const page = await build('<main><!--app--></main><!--head-->|<!--head-->', {
+      renderShell: () => 'body',
+      head: () => 'head',
+    });
+
+    expect(page).toBe('<main>body</main>head|<!--head-->');
+  });
+
+  it('leaves the marker in place without the hook', async () => {
+    expect(await build(HEADED)).toContain('<head><!--head--></head>');
+  });
+
+  it('throws at the first shell page, naming the marker, when the shell has none', async () => {
+    await expect(build(SHELL, { head: () => '' })).rejects.toThrow(
+      "definePrerender: the built index.html has no <!--head--> marker; put <!--head--> where each page's `head` html goes, or leave out `head`",
+    );
+  });
+
+  it('throws beside a document hook, before any page renders', async () => {
+    const renderShell = vi.fn(() => '');
+
+    await expect(
+      build(HEADED, { renderShell, head: () => '', document: (body) => body }),
+    ).rejects.toThrow(
+      'definePrerender: pass `document` or `head`, not both; a `document` hook writes the head itself',
+    );
+    expect(renderShell).not.toHaveBeenCalled();
   });
 });
