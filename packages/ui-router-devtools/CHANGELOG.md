@@ -6,7 +6,9 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
 
 <!-- notes-through: 7b820d01d9ea27d55bd186f48706145702aff17e -->
 
-No changes to this package's published code.
+### Code Refactoring
+
+* **ui-router-devtools:** the built `dist/shared/router-events.js` and `dist/shared/thrown.js` changed: the shared router-events source moved `invalidOf` into its `thrown` module ([#2503](https://github.com/simshanith/lit-ui-router/issues/2503)). No change in behaviour or in this package's exports.
 
 <details>
 <summary>Also touched this package (1)</summary>
