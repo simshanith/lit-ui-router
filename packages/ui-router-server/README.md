@@ -363,6 +363,10 @@ The script loads through the app's Vite plugins, `resolve.alias`, `define` and `
 `loader: 'isolated'` beside `entry` loads it as 0.15 did, without them; it is deprecated, a
 migration aid.
 
+A `render` hook, or a `document` hook under `lit-ui-router-ssr`, may return a `String` object, such
+as an awaited `html` result from `hono/html`; one with unresolved content, from hono's `Suspense` or
+`hono/css`, throws an error that names the page.
+
 [Prerender with Vite](https://lit-ui-router.dev/guides/prerender-with-vite) walks through the
 plugin option and the script.
 

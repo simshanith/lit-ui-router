@@ -1715,6 +1715,11 @@ const result = await prerender({
 });
 ```
 
+A `render` hook, or a `document` hook under
+[`lit-ui-router-ssr`](/packages/lit-ui-router-ssr), may return a `String` object,
+such as an awaited `html` result from `hono/html`; one with unresolved content,
+from hono's `Suspense` or `hono/css`, throws an error that names the page.
+
 The loop never touches a filesystem itself: `write` receives each file with
 `outDir` joined on, so the same call emits through `node:fs`, a virtual fs, or
 a `Map`, under any runtime.
