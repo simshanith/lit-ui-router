@@ -10,12 +10,15 @@ no_progress = true
 format = "markdown"
 
 cache = true
-max_cache_age = "1d"
+# Main's scheduled run refetches every URL daily (acceptance.yml); three days
+# keeps its results usable through a late or skipped run.
+max_cache_age = "3d"
 # Retry rate limits and server errors on the next run instead of caching them.
 cache_exclude_status = "429, 500.."
 
 timeout = 20
-# Retries wait 5, 10 and 20 seconds.
+# Timeouts, dropped connections and 429 are retried, after 5, 10 and 20 seconds;
+# a refused connection or a 5xx fails on the first answer.
 max_retries = 3
 retry_wait_time = 5
 max_concurrency = 16
