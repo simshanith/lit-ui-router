@@ -239,6 +239,7 @@ describe("definePrerender's head hook", () => {
 
   it.each<[string, unknown]>([
     ['undefined', undefined],
+    ['null', null],
     ['an object', { title: 'home' }],
     ['a promise of a number', Promise.resolve(7)],
   ])('throws, naming the page, when the hook returns %s', async (_, value) => {
@@ -247,6 +248,20 @@ describe("definePrerender's head hook", () => {
 
     await expect(build(HEADED, { head })).rejects.toThrow(
       "definePrerender: `head` returned something other than a string for '/' (index.html); return the page's head html, or '' for none",
+    );
+  });
+
+  it('throws for the 404 document alone, naming its probe path and file', async () => {
+    const missing: unknown = undefined;
+
+    const head: NonNullable<PrerenderScriptOptions['head']> = ({ file }) =>
+      // SAFETY: as above, a script can return any value.
+      file === '404.html' ? (missing as string) : '';
+
+    await expect(
+      run(HEADED, { ...pages, router: pagesRouter(), head }),
+    ).rejects.toThrow(
+      "definePrerender: `head` returned something other than a string for '/__ui-router-server-probe__' (404.html); return the page's head html, or '' for none",
     );
   });
 

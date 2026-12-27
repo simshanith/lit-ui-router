@@ -181,7 +181,8 @@ export default definePrerender((site) => ({
   trailing slash `paths` lists it with, so list `/about/` if your host serves the
   page there.
 - **Leave the canonical link out of `404.html`.** The hook runs for that page too,
-  and its `path` is a probe path no route claims.
+  and its `path` is a probe path no route claims. `404.html` is the default file
+  name; a script that sets `notFound.file` compares against its own.
 - **Return a string.** Vite doesn't type-check the script, so any other value fails
   the build with an error that names the page. Return `''` for a page that needs
   no tags. An error the hook throws fails the build with its own message, which
