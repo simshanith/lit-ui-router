@@ -2,6 +2,16 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/eslint-plugin-lit-ui-router/).
 
+## 1.4.0 (2026-12-27)
+
+<!-- notes-through: 7b820d01d9ea27d55bd186f48706145702aff17e -->
+
+### Features
+
+* **eslint-plugin:** add four opt-in rules for silent failure modes ([#2900](https://github.com/simshanith/lit-ui-router/issues/2900)) ([bc2e324](https://github.com/simshanith/lit-ui-router/commit/bc2e3245b0ea7d670b2efa5912d637590603912f))
+
+[Release page](https://lit-ui-router.dev/releases/eslint-plugin-lit-ui-router/1.4.0/) · [Diff from 1.3.4](https://lit-ui-router.dev/releases/eslint-plugin-lit-ui-router/diff/1.3.4...1.4.0/)
+
 ## 1.3.4 (2026-12-20)
 
 <!-- notes-through: b1e1c74dd8e36872c74f5760a3c5fc7996745576 -->
