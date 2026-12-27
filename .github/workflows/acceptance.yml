@@ -12,15 +12,20 @@ on:
   pull_request:
   # Runs a suite against any ref; ci-main/ branches don't run it.
   workflow_dispatch:
+  # The links job alone: main's one full fetch a day, which fills the cache
+  # every other run reads. Off the hour, GitHub's most congested cron slot.
+  schedule:
+    - cron: '43 4 * * *'
 
 # Standard husky CI setup: skip the prepare-script git-hook install on CI installs.
 env:
   HUSKY: 0
 
 # Every main commit needs its own verdict, so main groups per commit; other refs
-# share one group and cancel superseded runs.
+# share one group and cancel superseded runs. Scheduled runs share a group of
+# their own, so one never queues behind a commit's run.
 concurrency:
-  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && github.sha || 'latest' }}
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.ref == 'refs/heads/main' && (github.event_name == 'schedule' && 'schedule' || github.sha) || 'latest' }}
   cancel-in-progress: ${{ github.ref != 'refs/heads/main' }}
 
 jobs:
@@ -28,6 +33,7 @@ jobs:
     # tinybench timings for ui-router-server (`bench`), rendered as the job
     # summary. No thresholds, so only a crashing bench turns it red.
     name: acceptance (bench)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-26.04
     timeout-minutes: 15
     permissions:
@@ -124,6 +130,7 @@ jobs:
     # The release-diffs worker's npm diff against `npm diff` (`test:npm-diff`),
     # byte for byte, both reading the npm registry.
     name: acceptance (npm-diff)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-26.04
     timeout-minutes: 10
     permissions:
@@ -215,6 +222,7 @@ jobs:
     # axe-core over the docs pages and sample-app mounts (`test:e2e:a11y`),
     # served by `wrangler dev`.
     name: acceptance (a11y)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-26.04
     timeout-minutes: 20
     permissions:
@@ -347,7 +355,8 @@ jobs:
     # lychee over the external URLs in READMEs, manifests and the docs pages'
     # Markdown (`mise run check_links`, lychee.toml), reported as the job summary.
     # Other servers decide the verdict, so a red run can be a timeout. Runs on
-    # every commit like its siblings; the day-long cache keeps a rerun to seconds.
+    # every commit like its siblings, reading the results main cached; the
+    # scheduled run on main requests every URL and refills that cache.
     name: acceptance (links)
     runs-on: ubuntu-26.04
     timeout-minutes: 15
@@ -364,12 +373,14 @@ jobs:
         with:
           auto_update: true
       - name: Restore lychee cache
-        # Results from the last day skip the request; a fresh key saves each run's.
+        # Cached results skip the request. Only main saves under this prefix, so
+        # every ref restores main's latest; the scheduled run starts empty.
+        if: github.event_name != 'schedule'
         uses: actions/cache/restore@v6
         with:
           path: .lycheecache
-          key: lychee-${{ github.run_id }}
-          restore-keys: lychee-
+          key: lychee-main-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: lychee-main-
       - name: Links
         id: links
         continue-on-error: true
@@ -389,9 +400,10 @@ jobs:
         env:
           LINKS_OUTCOME: ${{ steps.links.outcome }}
       - name: Save lychee cache
-        # A separate save: the combined action saves only from a green job.
-        if: ${{ !cancelled() }}
+        # Main only: a PR-scoped entry would outrank main's on that PR's next
+        # run. A separate save: the combined action saves only from a green job.
+        if: ${{ !cancelled() && github.ref == 'refs/heads/main' }}
         uses: actions/cache/save@v6
         with:
           path: .lycheecache
-          key: lychee-${{ github.run_id }}
+          key: lychee-main-${{ github.run_id }}-${{ github.run_attempt }}
