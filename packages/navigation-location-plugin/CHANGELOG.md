@@ -2,6 +2,23 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/).
 
+## 1.6.1 (2026-12-27)
+
+<!-- notes-through: 7b820d01d9ea27d55bd186f48706145702aff17e -->
+
+### Bug Fixes
+
+* **ui-router-navigation-location-plugin:** name the fallback option in the missing-API error ([#3034](https://github.com/simshanith/lit-ui-router/issues/3034)) ([2e8c786](https://github.com/simshanith/lit-ui-router/commit/2e8c7863c5ad6e2e5e70df9c4b9f7794cfab795c))
+
+<details>
+<summary>Also touched this package (1)</summary>
+
+* **examples:** use the navigation plugin's fallback option ([#3035](https://github.com/simshanith/lit-ui-router/pull/3035))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/1.6.1/) · [Diff from 1.6.0](https://lit-ui-router.dev/releases/ui-router-navigation-location-plugin/diff/1.6.0...1.6.1/)
+
 ## 1.6.0 (2026-12-23)
 
 <!-- notes-through: 19f59dd7f158764cd12817f198bdb879a4ca9599 -->
