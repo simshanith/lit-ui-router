@@ -304,9 +304,7 @@ the settled route snapshot (typed by `RouteTypes`).
     ends at the redirect's target.
   - A navigation to the same target that is still in its `onBefore` hooks is not
     in flight yet, so `go` can't follow it: both run, and one can supersede the
-    other. With the older one in an Effect [`onBefore`](#transition-hooks) hook
-    as the newer one succeeds, it is settled as ignored and its `go` succeeds
-    with the newer one's route.
+    other.
 - **Rejections** map to a tagged
   [`GoError`](/reference/ui-router-effect/type-aliases/GoError)
   carrying the structural `RouterRejection` on `rejection`:
@@ -462,14 +460,11 @@ export const goExactly = (to: string) =>
   fails the name check; `route.includes('admin')` is true there.
 - A plain guard that navigates by hand and returns nothing does not guard: an
   `onBefore` hook that calls `stateService.go('login')`, awaited or not, lets
-  the original navigation through, and the router ends on its target. The one
-  exception is no guard either: when the hook left an Effect `WAIT` resolve of
-  the original loading and awaited its own navigation, that navigation's
-  success cancels the resolve, and the original starts and fails with
-  `TransitionSuperseded`. Return the redirect instead.
+  the original navigation through, and the router ends on its target. Return
+  the redirect instead.
 - `redirectTo` acts after the navigation has started, so a newer navigation
   supersedes it as soon as that one starts, even if it then fails; a guard in
-  `onBefore` still has its answer honoured when the newer navigation fails.
+  `onBefore` has its answer honoured whatever becomes of the newer navigation.
 
 ## Transition hooks
 
@@ -517,54 +512,58 @@ parent span, and deregisters the hook when the caller's `Scope` closes.
   transition proceeds. Closing the caller's `Scope` mid-hook deregisters the
   hook, aborts affected transitions promptly, and awaits interruption
   (including finalizers) of its in-flight fibers.
-- **An older navigation still in `onBefore`**: a newer navigation cancels an
-  older one that is still in an Effect `onBefore` hook, or still reading an
-  Effect resolve there, only once the newer one has succeeded; until then the
-  older hook keeps running and its answer counts. So when the newer one fails,
-  is refused or is still in flight as the hook finishes, the older navigation
-  ends as its hook decides.
-  - Once the newer one has succeeded, the older navigation fails with
-    `RejectType.SUPERSEDED` and its [`go`](#navigation) with
-    `TransitionSuperseded`. Like any superseded navigation it reaches
-    `defaultErrorHandler`.
-  - When the router calls the two the same navigation, the older one is settled
-    as ignored instead: its `go` succeeds with the newer one's route, and a
-    plain `stateService.go` resolves there. A newer one that was redirected
-    elsewhere, or that used `reload: true`, is a different navigation.
-  - A `go` to the current state is left to the router, which ignores it when
-    its hooks finish: its hook runs to its end, and `go` answers as
-    [Ignored transitions](#navigation) describes.
-  - A cancelled Effect resolve stops the older navigation only through its
-    rejection. Where that is kept from the router, the older navigation goes
-    on when its hooks finish, as a plain hook's does. A plain `onBefore` hook
-    that swallows the rejection or never awaits the read does that, and so do
-    a plain resolve that falls back and a read from outside any hook. A
-    navigation that needs the resolve (`WAIT`) then starts, supersedes a
-    navigation in flight, and fails with `TransitionSuperseded`; one that does
-    not (`NOWAIT`) can land. When the two are the same navigation, its `go`
-    succeeds if the router is still at the target and fails with
-    `TransitionSuperseded` if it has left.
-- **Differences from plain hooks**:
-  - Once the newer navigation has succeeded, a plain hook's older navigation
-    still goes on when its hook finishes: it moves the router again, or enters
-    the shared target a second time. Here the older hook's answer is dropped.
-  - A [`go`](#navigation) run inside an `onBefore` hook cancels that hook as it
-    succeeds, so the outer navigation fails with `TransitionSuperseded` and the
-    router stays on the nested target; a plain hook's navigation carries on.
-    Run inside a later hook, it supersedes the outer navigation at once, is
-    interrupted with the hook and aborts what it started, so the router stays
-    where it was. Return
+- **An older navigation still in `onBefore`**: a newer navigation does not stop
+  it, as it does not with plain hooks. Work held in an Effect `onBefore` hook,
+  or in an Effect resolve such a hook reads, keeps running after a newer
+  navigation has succeeded, and the hook's answer counts when it finishes.
+  - The older navigation's [`go`](#navigation) stays pending while its hook is
+    held, and then gives its own result.
+  - The user can be taken back: when the held hook finishes, the older
+    navigation goes on and lands, after the newer one.
+  - A state asked for twice is entered twice, when a hook holds the first
+    navigation and the second lands meanwhile.
+  - A [`go`](#navigation) run inside an `onBefore` hook does not stop the
+    outer navigation, which lands after the inner one. Return
     [`redirect(...)`](/reference/ui-router-effect/functions/redirect) to send
-    the transition elsewhere: an `onBefore` hook that runs `go` and ignores its
-    failure lets the original navigation through when a newer navigation
-    interrupts the inner `go` and then fails.
-  - With plain and Effect hooks on one navigation, the kind running as the
-    newer navigation succeeds decides: an Effect hook is cancelled, a plain one
-    lets the older navigation go on.
+    the transition elsewhere. Run inside a later hook, a `go` supersedes the
+    outer navigation at once, is interrupted with the hook and aborts what it
+    started, so the router stays where it was.
+  - A `go` to the current state is ignored by the router when its hooks
+    finish, and `go` answers as [Ignored transitions](#navigation) describes.
+  - A navigation that has started is the router's to end. A newer one that
+    starts supersedes it: its Effect hooks and resolves are interrupted, and
+    its `go` fails with `TransitionSuperseded`.
+- **Stopping held work**: closing the registration `Scope`, disposing the
+  router, or interrupting the `go` that started the navigation interrupts the
+  hook or resolve. Nothing else does before the navigation starts; the guard
+  below shows what that costs.
 - **The same as plain hooks, and easy to trip over**: an older navigation whose
   hook finishes while the newer one is still in flight starts last, so the
   router supersedes the newer one; a `go` to the current state that finishes
   then aborts it.
+
+This guard asks a server until it says yes:
+
+```ts check
+import { Effect } from 'effect';
+import { onBefore, type HookRouter } from 'ui-router-effect';
+
+declare const router: HookRouter;
+declare const isReady: Effect.Effect<boolean>;
+
+const untilReady: Effect.Effect<void> = Effect.flatMap(isReady, (ready) =>
+  ready
+    ? Effect.void
+    : Effect.flatMap(Effect.sleep('1 second'), () => untilReady),
+);
+
+export const guardInbox = onBefore(router, { to: 'inbox' }, () => untilReady);
+```
+
+If the server never says yes, five visits to `inbox`, each followed by a visit
+to another page, leave five guards asking. An app that registers its hooks
+once, for its whole life, keeps them until it stops. Give such a guard an end
+of its own, or run the navigation as a `go` you can interrupt.
 
 `ManagedRuntime.make` builds its layer lazily on first use, so run once (for
 example `await runtime.runPromise(Effect.void)`) to attach the hooks
@@ -689,7 +688,9 @@ hooks run.
   do not run and a navigation waiting on it stays a cancellation rather than
   an error. An exited state and a closed `Scope` reject with the aborted
   rejection, so a navigation that reads the resolve can then fail with
-  `TransitionAborted`, also one a newer navigation has superseded.
+  `TransitionAborted`. A resolve read by an `onBefore` hook is not cancelled
+  by a newer navigation: [Transition hooks](#transition-hooks) says how to
+  stop it.
   Failures and defects reject as [Failures](#failures) describes.
 
 ```ts

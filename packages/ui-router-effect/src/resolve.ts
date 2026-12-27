@@ -193,8 +193,7 @@ function attachResolvable<A, E, R>(
  * `injector.getAsync<T>(token)` for dynamic lookups). Both plain core resolves
  * and other Effect resolves interoperate in either direction.
  *
- * When an in-flight transition is superseded (one still in its `onBefore`
- * hooks, only once the newer navigation has succeeded),
+ * When an in-flight transition is superseded,
  * aborted (`transition.abort()` or a hook returning `false`), redirected away,
  * fails on a sibling resolve, or when `router.dispose()` or caller
  * `Scope.close` runs while the resolve is in flight, interruption starts and
@@ -214,14 +213,14 @@ function attachResolvable<A, E, R>(
  * it. A failure that is itself a router `Rejection` is wrapped, as in
  * {@link onBefore}.
  *
- * A cancelled resolve rejects with the router's own `Rejection`
- * (`RejectType.SUPERSEDED`, `RejectType.ABORTED`, or `RejectType.IGNORED` when
- * a newer navigation to the same target succeeded first), so the router skips
- * the resolves that depend on it, `getAsync` rejects with that rejection, and
- * a transition waiting on the resolve stays superseded, aborted or ignored. A
- * plain hook that swallows the rejection lets its transition go on: one that
- * needs the resolve (`WAIT`) still fails with it once started, and one that
- * does not (`NOWAIT`) can succeed. The router drops its own `.then` on
+ * A cancelled resolve rejects with the router's own `Rejection`: superseded
+ * or aborted, or the one its transition failed with. So the router skips the
+ * resolves that depend on it, `getAsync` rejects with that rejection, and a
+ * transition waiting on the resolve stays a cancellation. A `WAIT` resolve
+ * that its `Scope` closing cancels, or that interrupts itself, also aborts
+ * its transition, so a plain hook that swallows the rejection does not carry
+ * the navigation on. A resolve read by an `onBefore` hook is not cancelled by
+ * a newer navigation. The router drops its own `.then` on
  * a `NOWAIT` resolve: a cancellation there stays quiet, and a failure nothing
  * else handles is reported as an unhandled rejection, as the router reports
  * one from a plain `NOWAIT` resolve.

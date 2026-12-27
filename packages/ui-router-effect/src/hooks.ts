@@ -266,20 +266,16 @@ export function redirect(
  * starts and the transition settles promptly. Hook finalizers run in the
  * background and may still be finishing when the next transition proceeds.
  *
- * A newer navigation cancels an older one that is still in an Effect
- * `onBefore` hook, or still reading an Effect resolve there, only once the
- * newer one has succeeded; until then the older hook keeps running and its
- * answer counts. The older navigation then fails with `RejectType.SUPERSEDED`,
- * and a {@link go} that started it with `TransitionSuperseded`; when the
- * router calls the two the same navigation it is settled with
- * `RejectType.IGNORED` instead, and its `go` succeeds with the newer one's
- * route. A `go` to the current state is left to the router, which ignores it
- * when its hooks finish. With a plain hook the older navigation still goes on
- * once its hook finishes.
+ * A newer navigation does not stop an older one that is still in its
+ * `onBefore` hooks, as it does not with plain hooks: the hook runs to its end
+ * and its answer counts, so the older navigation can land after the newer
+ * one, and a state asked for twice can be entered twice. To stop the hook,
+ * close the registration `Scope`, dispose the router, or interrupt the
+ * {@link go} that started the navigation.
  *
- * A {@link go} run inside the hook cancels the hook as it succeeds, so the
- * outer navigation fails with `TransitionSuperseded`. Return {@link redirect}
- * to send the transition elsewhere.
+ * A {@link go} run inside the hook does not stop the outer navigation, which
+ * goes on when the hook finishes. Return {@link redirect} to send the
+ * transition elsewhere.
  *
  * Return `void` to proceed, {@link abort} to abort (`RejectType.ABORTED`), or
  * {@link redirect} to redirect. A failure in `E` rejects the transition with
