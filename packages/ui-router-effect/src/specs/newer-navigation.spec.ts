@@ -1,16 +1,12 @@
 import { describe, expect, it } from 'vitest';
-import * as RejectType from '@repo/transition-status/transition-reject-type';
-import { Effect, Exit } from 'effect';
+import { Effect } from 'effect';
 
 import {
   abort,
   go,
-  type HookTransition,
   onBefore,
   onStart,
   redirect,
-  resolve,
-  type ResolveTransition,
   snapshotRoute,
 } from '../index.js';
 import {
@@ -18,8 +14,6 @@ import {
   makeSignal,
   openScope,
   outcomeOfGo,
-  outcomeOfPlainGo,
-  resolveRouters,
   type TestRouter,
 } from './hook-routers.js';
 import { tick } from './test-utils.js';
@@ -126,44 +120,20 @@ function newerTo(router: TestRouter, fate: Fate) {
   };
 }
 
-/** Each fate of the newer navigation: its `go`'s end, then the older `go`'s end and the router's state per holder. */
-const rows: readonly (readonly [
-  Fate,
-  string,
-  Record<Holder, readonly [string, string]>,
-])[] = [
-  [
-    'succeeds',
-    'at b',
-    {
-      'an Effect hook': ['TransitionSuperseded', 'b'],
-      // The plain hook's navigation finishes once it lets go, and moves the router.
-      'a plain hook': ['at a', 'a'],
-    },
-  ],
-  [
-    'fails in its onStart',
-    'TransitionError',
-    { 'an Effect hook': ['at a', 'a'], 'a plain hook': ['at a', 'a'] },
-  ],
-  [
-    'is refused in its own onBefore',
-    'TransitionAborted',
-    { 'an Effect hook': ['at a', 'a'], 'a plain hook': ['at a', 'a'] },
-  ],
-  [
-    // The older one starts last, so the router supersedes the newer one.
-    'is still in flight as the hook finishes',
-    'TransitionSuperseded',
-    { 'an Effect hook': ['at a', 'a'], 'a plain hook': ['at a', 'a'] },
-  ],
+/** Each fate of the newer navigation, and its `go`'s end. */
+const fates: readonly (readonly [Fate, string])[] = [
+  ['succeeds', 'at b'],
+  ['fails in its onStart', 'TransitionError'],
+  ['is refused in its own onBefore', 'TransitionAborted'],
+  // The older one starts last, so the router supersedes the newer one.
+  ['is still in flight as the hook finishes', 'TransitionSuperseded'],
 ];
 
 for (const [name, createRouter] of hookRouters) {
   describe(`an older go that an onBefore hook holds as a newer navigation runs (${name})`, () => {
-    for (const [fate, newerEnd, olderEnds] of rows) {
+    for (const [fate, newerEnd] of fates) {
       it.each(holders)(
-        `ends as its hook decides unless the newer one has succeeded: it ${fate}, %s holds`,
+        `is not stopped, and lands when its hook lets go: the newer one ${fate}, %s holds`,
         async (holder) => {
           const router = createRouter();
           const reg = openScope();
@@ -175,17 +145,13 @@ for (const [name, createRouter] of hookRouters) {
           await held.started();
           const { outcome: newerOutcome } = await newer.run();
 
-          expect(held.isInterrupted()).toBe(
-            fate === 'succeeds' && holder === 'an Effect hook',
-          );
-
           await held.release();
-          const [olderEnd, state] = olderEnds[holder];
 
-          expect(await older).toBe(olderEnd);
+          expect(await older).toBe('at a');
           await newer.land();
           expect(await newerOutcome).toBe(newerEnd);
-          expect(router.globals.current?.name).toBe(state);
+          expect(router.globals.current?.name).toBe('a');
+          expect(held.isInterrupted()).toBe(false);
 
           await reg.close();
         },
@@ -197,132 +163,68 @@ for (const [name, createRouter] of hookRouters) {
       ['redirects', Effect.succeed(redirect('login')), 'at login'],
       ['refuses', Effect.succeed(abort()), 'TransitionAborted'],
     ] as const)(
-      'honours an Effect guard that %s after the newer navigation failed',
+      'runs an Effect guard that %s, its turn coming after a newer navigation succeeded',
       async (_, answer, expected) => {
         const router = createRouter();
         const reg = openScope();
-        const started = makeSignal();
-        const gate = makeSignal();
+        let guards = 0;
         await router.stateService.go('home');
+
+        const earlier = await hold(router, reg, 'a plain hook', 'a', {
+          priority: 1,
+        });
 
         await reg.run(
           onBefore(router, { to: 'a' }, () =>
-            Effect.flatMap(started.trigger, () =>
-              Effect.promise(() => gate.wait()),
-            ).pipe(Effect.flatMap(() => answer)),
+            Effect.suspend(() => {
+              guards += 1;
+
+              return answer;
+            }),
           ),
         );
-        const newer = newerTo(router, 'fails in its onStart');
 
         const older = outcomeOfGo(router, 'a');
-        await started.wait();
-
-        expect(await (await newer.run()).outcome).toBe('TransitionError');
-        await Effect.runPromise(gate.trigger);
-
-        expect(await older).toBe(expected);
-
-        await reg.close();
-      },
-    );
-
-    it.each([
-      ['go', 'TransitionSuperseded'],
-      // Settled as ignored instead, the router's own promise would resolve.
-      ['stateService.go', RejectType.SUPERSEDED],
-    ] as const)(
-      'supersedes the older navigation although a third one to its target started as the newer one succeeded: %s',
-      async (caller, outcome) => {
-        const router = createRouter();
-        const reg = openScope();
-        const started = makeSignal();
-        const held = makeSignal();
-        let runs = 0;
-        let third: Promise<unknown> | undefined;
-        await router.stateService.go('home');
-
-        await reg.run(
-          onBefore(router, { to: 'a' }, () =>
-            ++runs === 1
-              ? Effect.flatMap(started.trigger, () => Effect.never)
-              : Effect.void,
-          ),
-        );
-        router.transitionService.onStart({ to: 'a' }, () => held.wait());
-        // Ahead of the hook that settles the older one: with synchronous `onBefore` hooks this one is in flight at once.
-        router.transitionService.onSuccess(
-          { to: 'b' },
-          () => {
-            third = router.stateService.go('a');
-          },
-          { priority: Number.MAX_VALUE },
-        );
-
-        const older =
-          caller === 'go'
-            ? outcomeOfGo(router, 'a')
-            : outcomeOfPlainGo(router, 'a');
-
-        await started.wait();
+        await earlier.started();
 
         expect(await outcomeOfGo(router, 'b')).toBe('at b');
-        expect(await older).toBe(outcome);
+        expect(guards).toBe(0);
+        await earlier.release();
 
-        await Effect.runPromise(held.trigger);
-        await third;
-        expect(router.globals.current?.name).toBe('a');
+        expect(await older).toBe(expected);
+        expect(guards).toBe(1);
 
         await reg.close();
       },
     );
 
-    for (const first of holders) {
-      for (const second of holders) {
-        it.each([1, 2] as const)(
-          `goes by the hook running as the newer one succeeds: ${first} then ${second}, during hook %i`,
-          async (during) => {
-            const router = createRouter();
-            const reg = openScope();
-            await router.stateService.go('home');
-            const one = await hold(router, reg, first, 'a', { priority: 1 });
-            const two = await hold(router, reg, second, 'a');
+    it.each(holders)(
+      'enters the same state twice when it is asked for again, %s holding the first',
+      async (holder) => {
+        const router = createRouter();
+        const reg = openScope();
+        let enters = 0;
+        await router.stateService.go('home');
+        const held = await hold(router, reg, holder, 'a');
 
-            const newer = newerTo(
-              router,
-              during === 1
-                ? 'succeeds'
-                : 'is still in flight as the hook finishes',
-            );
+        router.transitionService.onSuccess({ to: 'a' }, () => {
+          enters += 1;
+        });
 
-            const older = outcomeOfGo(router, 'a');
-            await one.started();
-            const { outcome: newerOutcome } = await newer.run();
+        const older = outcomeOfGo(router, 'a');
+        await held.started();
 
-            if (during === 2) {
-              await one.release();
-              await two.started();
-              await newer.land();
-              expect(await newerOutcome).toBe('at b');
-            }
+        expect(await outcomeOfGo(router, 'a')).toBe('at a');
+        expect(enters).toBe(1);
+        await held.release();
 
-            await one.release();
-            await tick();
-            await two.release();
+        expect(await older).toBe('at a');
+        expect(enters).toBe(2);
+        expect(held.isInterrupted()).toBe(false);
 
-            const running = during === 1 ? first : second;
-
-            expect(await older).toBe(
-              running === 'an Effect hook' ? 'TransitionSuperseded' : 'at a',
-            );
-            expect(router.globals.current?.name).toBe(
-              running === 'an Effect hook' ? 'b' : 'a',
-            );
-
-            await reg.close();
-          },
-        );
-      }
-    }
+        await reg.close();
+      },
+    );
   });
 
   describe(`a go to the current state that an onBefore hook holds (${name})`, () => {
@@ -383,7 +285,6 @@ for (const [name, createRouter] of hookRouters) {
           await other.land();
           await tick();
           expect(router.globals.current?.name).toBe(ends);
-          // Its target never needs a start, so no newer navigation's success stops the hook.
           expect(held.isInterrupted()).toBe(false);
 
           await reg.close();
@@ -413,35 +314,38 @@ for (const [name, createRouter] of hookRouters) {
   });
 
   describe(`a nested go (${name})`, () => {
-    it('supersedes the navigation whose Effect onBefore hook ran it, where a plain hook would go on', async () => {
-      const router = createRouter();
-      const reg = openScope();
-      const seen: HookTransition[] = [];
-      const nested: boolean[] = [];
-      await router.stateService.go('home');
+    it.each(holders)(
+      'lands first, and then the navigation whose onBefore hook ran it: %s',
+      async (holder) => {
+        const router = createRouter();
+        const reg = openScope();
+        const nested: string[] = [];
+        let runs = 0;
+        await router.stateService.go('home');
 
-      await reg.run(
-        onBefore(router, { to: 'a' }, (transition) => {
-          seen.push(transition);
-
-          return go(router, 'b').pipe(
-            Effect.onExit((exit) =>
-              Effect.sync(() => nested.push(Exit.isFailure(exit))),
+        if (holder === 'an Effect hook') {
+          await reg.run(
+            onBefore(router, { to: 'a' }, () =>
+              go(router, 'b').pipe(
+                Effect.map(() => nested.push(`at b, run ${++runs}`)),
+                Effect.ignore,
+              ),
             ),
-            Effect.ignore,
           );
-        }),
-      );
+        } else {
+          router.transitionService.onBefore({ to: 'a' }, async () => {
+            await router.stateService.go('b');
+            nested.push(`at b, run ${++runs}`);
+          });
+        }
 
-      expect(await outcomeOfGo(router, 'a')).toBe('TransitionSuperseded');
-      await tick();
-      expect(seen).toHaveLength(1);
-      // `b` succeeding cancels the hook, which interrupts the nested go as it is about to return.
-      expect(nested).toEqual([true]);
-      expect(router.globals.current?.name).toBe('b');
+        expect(await outcomeOfGo(router, 'a')).toBe('at a');
+        expect(nested).toEqual(['at b, run 1']);
+        expect(router.globals.current?.name).toBe('a');
 
-      await reg.close();
-    });
+        await reg.close();
+      },
+    );
 
     it('is interrupted with the Effect onStart hook that ran it, and aborts what it started', async () => {
       const router = createRouter();
@@ -467,198 +371,5 @@ for (const [name, createRouter] of hookRouters) {
 
       await reg.close();
     });
-  });
-}
-
-for (const [name, createRouter] of resolveRouters) {
-  describe(`an older navigation that starts as the newer one succeeds (${name})`, () => {
-    it('is left to the router, with the Effect resolve its hook had started', async () => {
-      const outcomes: string[] = [];
-
-      // The newer one is past its last hook for a few microtasks; some of these counts of hooks put the older one's start there.
-      for (let extra = 0; extra < 16; extra += 1) {
-        const router = createRouter();
-        const reg = openScope();
-        let release = (): void => {};
-
-        const gate = new Promise<void>((settle) => {
-          release = settle;
-        });
-
-        let runs = 0;
-        let isHit = false;
-        await router.stateService.go('home');
-
-        await reg.run(
-          resolve(
-            router,
-            'a',
-            'user',
-            () => Effect.promise(() => tick()).pipe(Effect.as('user')),
-            { policy: { when: 'LAZY' } },
-          ),
-        );
-        router.transitionService.onBefore({ to: 'a' }, (transition) => {
-          if (++runs > 1) return undefined;
-
-          // SAFETY: a `ResolveRouter`'s transitions carry `injector`.
-          (transition as ResolveTransition)
-            .injector()
-            .getAsync('user')
-            .catch(() => {});
-
-          return gate;
-        });
-        router.transitionService.onFinish({ to: 'b' }, () => release());
-
-        for (let index = 0; index < extra; index += 1) {
-          router.transitionService.onFinish({ to: 'b' }, () => undefined, {
-            priority: -1,
-          });
-        }
-
-        router.transitionService.onSuccess({ to: 'b' }, () => {
-          isHit = router.globals.transition?.to().name === 'a';
-        });
-
-        const older = outcomeOfGo(router, 'a');
-        await tick();
-        const newer = outcomeOfGo(router, 'b');
-
-        const outcome = await older;
-
-        if (isHit) outcomes.push(`${outcome}, ${await newer}`);
-
-        await reg.close();
-      }
-
-      expect(new Set(outcomes)).toEqual(new Set(['at a, at b']));
-    });
-  });
-}
-
-for (const [name, createRouter] of resolveRouters) {
-  describe(`an older navigation a plain hook lets run on after its Effect resolve was cancelled (${name})`, () => {
-    it.each([
-      ['WAIT', 'TransitionSuperseded', 'b'],
-      ['NOWAIT', 'at a', 'a'],
-    ] as const)(
-      'goes on as a plain one would, and takes a navigation in flight with it: %s',
-      async (wait, outcome, state) => {
-        const router = createRouter();
-        const reg = openScope();
-        const started = makeSignal();
-        const busy = makeSignal();
-        const entering = makeSignal();
-        const landing = makeSignal();
-        let starts = 0;
-        await router.stateService.go('home');
-
-        await reg.run(
-          resolve(
-            router,
-            'a',
-            'user',
-            () => Effect.flatMap(started.trigger, () => Effect.never),
-            { policy: { when: 'LAZY', async: wait } },
-          ),
-        );
-        router.transitionService.onBefore({ to: 'a' }, (transition) => {
-          // SAFETY: a `ResolveRouter`'s transitions carry `injector`.
-          (transition as ResolveTransition)
-            .injector()
-            .getAsync('user')
-            .catch(() => {});
-
-          return busy.wait();
-        });
-        router.transitionService.onStart({ to: 'a' }, () => {
-          starts += 1;
-        });
-        router.transitionService.onEnter({ entering: 'login' }, async () => {
-          await Effect.runPromise(entering.trigger);
-          await landing.wait();
-        });
-
-        const older = outcomeOfGo(router, 'a');
-        await started.wait();
-
-        expect(await outcomeOfGo(router, 'b')).toBe('at b');
-
-        const third = outcomeOfGo(router, 'login');
-        await entering.wait();
-        await Effect.runPromise(busy.trigger);
-
-        expect(await older).toBe(outcome);
-
-        // The router settles the one it left behind when its hook returns.
-        await Effect.runPromise(landing.trigger);
-
-        expect(await third).toBe('TransitionSuperseded');
-        expect(router.globals.current?.name).toBe(state);
-        expect(starts).toBe(1);
-
-        await reg.close();
-      },
-    );
-  });
-}
-
-for (const [name, createRouter] of hookRouters) {
-  describe(`two navigations the router cannot compare (${name})`, () => {
-    it.each([
-      ['the same state', 'dated', 'dated', true],
-      ['the same state', 'dated', 'dated', false],
-      ['siblings under it', 'dated.x', 'dated.y', true],
-      ['siblings under it', 'dated.x', 'dated.y', false],
-    ])(
-      'are different ones, to %s with a null date parameter (%s to %s, as a go: %s)',
-      async (_, olderTo, newerTo, isGo) => {
-        const router = createRouter();
-        const reg = openScope();
-        const started = makeSignal();
-        let interrupts = 0;
-        let runs = 0;
-
-        router.stateRegistry.register({
-          name: 'dated',
-          url: '/dated?{day:date}',
-          params: { day: { value: null } },
-        });
-        router.stateRegistry.register({ name: 'dated.x' });
-        router.stateRegistry.register({ name: 'dated.y' });
-        await router.stateService.go('home');
-
-        await reg.run(
-          onBefore(router, { to: olderTo }, () =>
-            ++runs === 1
-              ? Effect.flatMap(started.trigger, () => Effect.never).pipe(
-                  Effect.onInterrupt(() =>
-                    Effect.sync(() => {
-                      interrupts += 1;
-                    }),
-                  ),
-                )
-              : Effect.void,
-          ),
-        );
-
-        // Settled as ignored, the router's own promise would resolve.
-        const older = isGo
-          ? outcomeOfGo(router, olderTo)
-          : outcomeOfPlainGo(router, olderTo);
-
-        await started.wait();
-        await router.stateService.go(newerTo);
-
-        expect(await older).toBe(
-          isGo ? 'TransitionSuperseded' : RejectType.SUPERSEDED,
-        );
-        expect(interrupts).toBe(1);
-        expect(router.globals.current?.name).toBe(newerTo);
-
-        await reg.close();
-      },
-    );
   });
 }

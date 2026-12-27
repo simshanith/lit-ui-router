@@ -80,8 +80,6 @@ function expected({
   fate,
   reader,
   wait,
-  moment,
-  manner,
 }: Arrangement): readonly [string, string] {
   const isNewerElsewhere = target === 'b';
   const landsNewer = isNewerElsewhere && fate === 'succeeds';
@@ -97,18 +95,8 @@ function expected({
     return ['TransitionSuperseded', landsNewer ? 'b' : 'home'];
   }
 
-  // Still in `onBefore`: only a newer navigation that succeeded elsewhere stops it.
-  if (!landsNewer) return ['at a', 'a'];
-
-  if (reader.by === 'an Effect hook') return ['TransitionSuperseded', 'b'];
-
-  // The newer one found nothing of it to cancel.
-  if (moment === 'after') return ['at a', 'a'];
-
-  // Kept from the router, the cancellation stops only a navigation that cannot finish without the resolve.
-  return manner === 'passes on' || wait === 'WAIT'
-    ? ['TransitionSuperseded', 'b']
-    : ['at a', 'a'];
+  // Still in `onBefore`: no newer navigation stops it, and it lands last.
+  return ['at a', 'a'];
 }
 
 /** The type the router's own promise rejects with, by the tag `go` fails with. */
@@ -265,7 +253,7 @@ for (const [name, createRouter] of resolveRouters) {
   describe(`an older navigation with Effect resolves, and a newer one (${name})`, () => {
     // A loop, since `it.each` shortens a long `$title`.
     for (const slice of slices) {
-      it(`ends as the rule says: ${slice.title}`, async () => {
+      it(`ends as the router decides: ${slice.title}`, async () => {
         const arrangements: Arrangement[] = waits.flatMap((wait) =>
           whens.flatMap((when) =>
             counts.flatMap((count) =>

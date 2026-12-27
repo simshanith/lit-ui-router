@@ -1104,7 +1104,7 @@ function defineHookSuite<
       await reg.close();
     });
 
-    it('settles promptly on supersede, onBefore cancel, and transition.abort() without waiting for hook finalizers', async () => {
+    it('settles promptly on supersede and transition.abort() without waiting for hook finalizers', async () => {
       // RUN-phase supersede settles promptly as SUPERSEDED without waiting for finalizers.
       const runRouter = adapter.createRouter();
       const runStarted = makeSignal();
@@ -1150,53 +1150,6 @@ function defineHookSuite<
       } finally {
         await Effect.runPromise(runFinGate.trigger);
         await runReg.close();
-      }
-
-      // BEFORE-phase cancel by a newer transition that succeeded settles promptly as SUPERSEDED without waiting for finalizers.
-      const router = adapter.createRouter();
-      const started = makeSignal();
-      const finStarted = makeSignal();
-      const finGate = makeSignal();
-      const finDoneSignal = makeSignal();
-      let finDone = false;
-      const reg = openScope();
-
-      await reg.run(
-        onBefore(router, { to: 'a' }, () =>
-          Effect.gen(function* () {
-            yield* started.trigger;
-            yield* Effect.never;
-          }).pipe(
-            Effect.ensuring(
-              Effect.gen(function* () {
-                yield* finStarted.trigger;
-                yield* Effect.promise(() => finGate.wait());
-                finDone = true;
-                yield* finDoneSignal.trigger;
-              }),
-            ),
-          ),
-        ),
-      );
-
-      try {
-        const first = adapter.go(router, 'a');
-        await started.wait();
-
-        const second = adapter.go(router, 'b', { id: '1' });
-        await expect(first).rejects.toMatchObject({
-          type: RejectType.SUPERSEDED,
-        });
-        await second;
-        expect(finDone).toBe(false);
-
-        await finStarted.wait();
-        await Effect.runPromise(finGate.trigger);
-        await finDoneSignal.wait();
-        expect(finDone).toBe(true);
-      } finally {
-        await Effect.runPromise(finGate.trigger);
-        await reg.close();
       }
 
       const router2 = adapter.createRouter();

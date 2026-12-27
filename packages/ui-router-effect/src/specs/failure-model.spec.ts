@@ -622,61 +622,6 @@ for (const adapter of adapters) {
       await reg.close();
     });
 
-    it('starts one NOWAIT resolve fiber for two gos to the same target, and interrupts it on exit', async () => {
-      const router = adapter.createRouter();
-      const started = makeSignal();
-      let runs = 0;
-      let fibers = 0;
-      let interrupts = 0;
-      const reg = openScope();
-
-      await reg.run(
-        onBefore(router, { to: 'a' }, () =>
-          ++runs === 1
-            ? Effect.flatMap(started.trigger, () => Effect.never)
-            : Effect.void,
-        ),
-      );
-      await reg.run(
-        resolve(
-          router,
-          'a',
-          'stream',
-          () =>
-            Effect.suspend(() => {
-              fibers += 1;
-
-              return Effect.never;
-            }).pipe(
-              Effect.onInterrupt(() =>
-                Effect.sync(() => {
-                  interrupts += 1;
-                }),
-              ),
-            ),
-          { policy: { async: 'NOWAIT' } },
-        ),
-      );
-
-      const older = failureOfGo(router, 'a');
-      await started.wait();
-      await tick();
-      const newer = failureOfGo(router, 'a');
-
-      expect(await Promise.all([older, newer])).toEqual([undefined, undefined]);
-      await tick();
-      expect(fibers).toBe(1);
-      expect(interrupts).toBe(0);
-
-      expect(await failureOfGo(router, 'b')).toBeUndefined();
-      await tick();
-      expect(fibers).toBe(1);
-      expect(interrupts).toBe(1);
-
-      await reg.close();
-      expect(interrupts).toBe(1);
-    });
-
     it('interrupts a committed NOWAIT resolve when an older navigation finishes later and leaves its state', async () => {
       const router = adapter.createRouter();
       const paused = makeSignal();

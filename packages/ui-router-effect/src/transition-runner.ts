@@ -21,7 +21,6 @@ import type {
   ResolveResolvable,
 } from './hook-types.js';
 import { recordCause } from './cause.js';
-import { noteSettled } from './navigation.js';
 import { onRouterDispose } from './router-dispose.js';
 
 type Deregister = () => void;
@@ -31,7 +30,6 @@ export type TaskMode = 'hook' | 'wait-resolve' | 'nowait-resolve';
 type CancelReason =
   | { readonly _tag: 'Aborted' }
   | { readonly _tag: 'Disposed' }
-  | { readonly _tag: 'Ignored' }
   | { readonly _tag: 'Superseded'; readonly by: HookTransition }
   | { readonly _tag: 'ScopeClosed'; readonly label: string }
   | { readonly _tag: 'StateExited'; readonly state: string }
@@ -128,7 +126,6 @@ interface RejectionFactory {
   new (...args: never[]): RouterRejection;
   superseded(detail?: HookTransition): RouterRejection;
   aborted(detail?: string): RouterRejection;
-  ignored(): RouterRejection;
 }
 
 /** A rejection as either core builds it: an instance of the class holding the factories. */
@@ -209,33 +206,6 @@ function redirectChain(transition: HookTransition): Set<HookTransition> {
   return chain;
 }
 
-function ignoredReason(transition: HookTransition): string | undefined {
-  try {
-    // SAFETY: router-types.types.ts pins `_ignoredReason` on both cores' `Transition`.
-    return (
-      transition as HookTransition & { _ignoredReason(): string | undefined }
-    )._ignoredReason();
-  } catch {
-    // The `date` type throws on `null`: not known to be the same navigation, so a different one.
-    return undefined;
-  }
-}
-
-// A redirect gets a fresh `$id`, so navigations are ordered by the `$id` each one began with.
-function originId(transition: HookTransition): number {
-  let origin = transition;
-
-  for (
-    let previous = origin.redirectedFrom();
-    previous;
-    previous = origin.redirectedFrom()
-  ) {
-    origin = previous;
-  }
-
-  return origin.$id;
-}
-
 function rejectionForCancel(
   reason: CancelReason,
   router: HookRouter,
@@ -245,7 +215,6 @@ function rejectionForCancel(
 
   const rejection = CancelReason.$match(reason, {
     Aborted: () => rejections.aborted(),
-    Ignored: () => rejections.ignored(),
     Disposed: () =>
       rejections.aborted(
         `UIRouter instance #${router.$id} has been stopped (disposed)`,
@@ -385,39 +354,6 @@ function teardownTracker(router: HookRouter, tracker: RouterTracker): void {
   tracker.unregisterDispose();
 }
 
-/** Settles the navigations older than `succeeded` that still hold an Effect hook or resolve. */
-function cancelOlder(
-  router: HookRouter,
-  transitions: Map<HookTransition, TransitionEntry>,
-  succeeded: HookTransition,
-): void {
-  for (const [other, older] of [...transitions.entries()]) {
-    // The one in flight started since, a microtask before its `onStart` hooks: it is the router's to settle.
-    if (
-      other === router.globals.transition ||
-      originId(other) >= originId(succeeded)
-    )
-      continue;
-
-    const ignored = ignoredReason(other);
-
-    // To where the router was: it never starts, and the router ignores it when its hooks finish.
-    if (ignored === 'SameAsCurrent') continue;
-
-    // The reason is by what is in flight, which a navigation started since has replaced.
-    if (
-      ignored === 'SameAsPending' &&
-      router.globals.transition === succeeded
-    ) {
-      // The same navigation again: left to run, it would enter the state a second time.
-      noteSettled(other);
-      cancelEntry(older, CancelReason.Ignored());
-    } else {
-      cancelEntry(older, CancelReason.Superseded({ by: succeeded }));
-    }
-  }
-}
-
 function acquireTracker(
   router: HookRouter,
   onDispose: () => void,
@@ -438,7 +374,7 @@ function acquireTracker(
         const alive = redirectChain(started);
 
         for (const [other, entry] of [...transitions.entries()]) {
-          // One still in its `onBefore` hooks can yet start, and then wins: only a success stops it.
+          // One still in its `onBefore` hooks can yet start, and then wins.
           if (alive.has(other) || !startedTransitions.has(other)) continue;
 
           cancelEntry(entry, CancelReason.Superseded({ by: started }));
@@ -465,8 +401,6 @@ function acquireTracker(
     const deregisterSuccess = router.transitionService.onSuccess(
       {},
       (succeeded) => {
-        cancelOlder(router, transitions, succeeded);
-
         const entry = transitions.get(succeeded);
 
         if (entry) {
@@ -606,12 +540,7 @@ function deliverCancel<Out>(
   transition: HookTransition,
   slot: OutcomeSlot<Out>,
 ): void {
-  // Settled here as ignored or superseded: the router's own supersede check passes a transition still in its `onBefore` hooks.
-  if (
-    mode === 'hook' &&
-    !CancelReason.$is('Ignored')(reason) &&
-    !CancelReason.$is('Superseded')(reason)
-  ) {
+  if (mode === 'hook') {
     // SAFETY: lifecycle hooks accept `boolean | undefined` (`false` aborts on scope close; `undefined` defers to core's not-current check).
     deliverValue(
       slot,
