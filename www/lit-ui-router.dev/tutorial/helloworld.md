@@ -37,10 +37,9 @@ To add the router to an existing Vite project, install it with its peers:
 npm install lit-ui-router lit @uirouter/core
 ```
 
-The code below uses TypeScript decorators (`@customElement`). In `tsconfig.json`,
-set `"experimentalDecorators": true` and `"useDefineForClassFields": false` —
-Vite's `lit-ts` template already sets both (see
-[Getting started](../introduction#add-to-an-existing-project)).
+The code below uses TypeScript decorators (`@customElement`); see
+[Getting started](../introduction#add-to-an-existing-project) for the
+`tsconfig.json` settings.
 
 ## Full Source Code
 
@@ -165,7 +164,7 @@ When navigation occurs, `lit-ui-router` renders the component for the active sta
 
 ### State Definitions
 
-States are the fundamental building blocks of UI-Router. Each state defines a URL and the component to render:
+States are the fundamental building blocks of UI-Router. Here, each state defines a URL and the component to render:
 
 ```typescript
 const helloState: LitStateDeclaration = {
@@ -185,7 +184,7 @@ const aboutState: LitStateDeclaration = {
 
 - **name**: A unique identifier for the state
 - **url**: The URL path that activates this state
-- **component**: The Lit component to render when this state is active
+- **component**: The template function or `LitElement` class to render when this state is active
 
 ### Navigation with uiSref
 
@@ -207,7 +206,7 @@ class AppRoot extends LitElement {
 ```
 
 - **`uiSref('hello')`**: Creates a link to the `hello` state. The directive sets the `href` attribute and handles click events.
-- **`uiSrefActive({})`**: Sets `aria-current="page"` on the link while its state is active. Screen readers announce it as the current page, and the `nav a[aria-current='page']` rule draws the highlight from the same attribute, so the look cannot drift from what assistive technology reports. Pass `activeClasses` to add CSS classes as well.
+- **`uiSrefActive({})`**: Uses the default options to set `aria-current="page"` on the link while its exact state is active. Screen readers announce it as the current page, and the `nav a[aria-current='page']` rule draws the highlight from the same attribute, so the look cannot drift from what assistive technology reports. Pass `activeClasses` to add CSS classes as well.
 - **`<ui-view>`**: The viewport where routed components are rendered.
 
 ::: tip What is `sref`?

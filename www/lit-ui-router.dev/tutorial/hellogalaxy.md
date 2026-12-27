@@ -116,7 +116,7 @@ class GalaxyShellComponent extends LitElement {
 }
 ```
 
-`uiSrefActive` matches by state _inclusion_: the Stars tab stays highlighted while the child `galaxy.stars.star` state is active.
+`uiSrefActive`'s `activeClasses` match by state _inclusion_, so the Stars tab stays highlighted while the child `galaxy.stars.star` state is active. By contrast, its default `aria-current="page"` matches only the exact state.
 
 ### Nested ui-view with Fallback Content
 
@@ -173,7 +173,7 @@ The nested `<ui-view>`:
 
 - Renders the child state's component (`StarDetailComponent`)
 - Shows the slotted fallback ("Select a star from the list") when no child state is active
-- Only child states of `galaxy.stars` will render here
+- By default, only child states of `galaxy.stars` render here
 
 Each list entry gets a glowing dot colored by the star's spectral class letter — O and B stars render blue, G stars like the Sun render yellow, M stars like Betelgeuse render orange-red:
 
@@ -209,7 +209,7 @@ ${uiSref('.star', { starId: star.id })}
 ${uiSref('galaxy.stars.star', { starId: star.id })}
 ```
 
-The `.` means "relative to the current state's context". This is useful because:
+The `.` means "relative to the enclosing `<ui-view>`'s state" (`galaxy.stars` here, even while a child `galaxy.stars.star` state is active). This is useful because:
 
 - It's shorter to write
 - If you rename an ancestor state, child references still work
@@ -342,11 +342,11 @@ router.urlService.rules.otherwise({ state: 'galaxy.stars' });
 router.start();
 ```
 
-`initial` sends the app root to the star list; `otherwise` sends any URL no state matches, such as `#/nowhere`, there too. A URL that does match a state still enters it: `#/galaxy/stars/nowhere` enters `galaxy.stars.star` and shows "Star not found". [Unmatched URLs](/guides/unmatched-urls) covers routing to a 404 state instead.
+`initial` sends the app root to the star list, and `otherwise` sends any unmatched URL, such as `#/nowhere`, to the star list too. A URL that does match a state still enters it: `#/galaxy/stars/nowhere` enters `galaxy.stars.star` and shows "Star not found". [Unmatched URLs](/guides/unmatched-urls) covers routing to a 404 state instead.
 
 ## Full Source Code
 
-The complete source — including the full ten-star catalog and the deep-space styling — is in [`examples/hellogalaxy/src/main.ts`](https://github.com/simshanith/lit-ui-router/blob/main/examples/hellogalaxy/src/main.ts), or browse it in the StackBlitz embed above.
+The complete source, including the full ten-star catalog and the component styling, is in [`examples/hellogalaxy/src/main.ts`](https://github.com/simshanith/lit-ui-router/blob/main/examples/hellogalaxy/src/main.ts), with the Milky Way page backdrop in `index.html`. You can also switch to the **Edit in StackBlitz** tab in the Live Demo above.
 
 ---
 

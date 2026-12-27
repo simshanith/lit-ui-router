@@ -189,7 +189,7 @@ you need to start; the companions are optional layers.
 | [`lit-ui-router-effect`](https://npmx.dev/package/lit-ui-router-effect)                                 | [Effect](https://effect.website) bindings: a `SubscriptionRef` of the route and ref-following controllers. [Package →](./packages/lit-ui-router-effect)                                                                                                                                             |
 | [`lit-ui-router-signals`](https://npmx.dev/package/lit-ui-router-signals)                               | [TC39 Signals](https://github.com/tc39/proposal-signals) bindings: watcher-based controllers over `ui-router-signals`. [Package →](./packages/lit-ui-router-signals)                                                                                                                                |
 | [`ui-router-navigation-location-plugin`](https://npmx.dev/package/ui-router-navigation-location-plugin) | A location plugin built on the modern browser Navigation API. [Package →](./packages/ui-router-navigation-location-plugin)                                                                                                                                                                          |
-| [`ui-router-server`](https://npmx.dev/package/ui-router-server)                                         | Server-side routing verdicts at the edge — honest 404/302/200 for static SPAs (early `0.x`). [Package →](./packages/ui-router-server)                                                                                                                                                               |
+| [`ui-router-server`](https://npmx.dev/package/ui-router-server)                                         | Server-side routing verdicts at the edge — honest 404/302/200 for static SPAs. [Package →](./packages/ui-router-server)                                                                                                                                                                             |
 | [`lit-ui-router-ssr`](https://npmx.dev/package/lit-ui-router-ssr)                                       | Static prerendering from a `ui-router-server` mount table, or per-request HTML from a Lit template and settled router. [Package →](./packages/lit-ui-router-ssr)                                                                                                                                    |
 | [`ui-router-signals`](https://npmx.dev/package/ui-router-signals)                                       | [TC39 Signals](https://github.com/tc39/proposal-signals) for UI-Router: a framework-agnostic mirror of the router's state. [Package →](./packages/ui-router-signals)                                                                                                                                |
 | [`ui-router-effect`](https://npmx.dev/package/ui-router-effect)                                         | [Effect](https://effect.website) for UI-Router: a framework-agnostic `SubscriptionRef` of the router's state. [Package →](./packages/ui-router-effect)                                                                                                                                              |
@@ -204,8 +204,8 @@ Because `lit-ui-router` is a `@uirouter/core` implementation, the wider
 UI-Router plugin ecosystem works too. The <a href="/app" target="_self">sample
 app</a> uses [`@uirouter/sticky-states`](https://github.com/ui-router/sticky-states),
 [`@uirouter/dsr`](https://github.com/ui-router/dsr) (deep state redirect), and
-its own devtools panel, which shows the state tree and each transition (see the
-[Sample App overview](./sample-app) for the
+the `ui-router-devtools` panel, which shows the state tree and each transition
+(see the [Sample App overview](./sample-app) for the
 [`@uirouter/visualizer`](https://github.com/ui-router/visualizer) query flag).
 The Hello Solar System and Hello Galaxy examples load the
 [`ui-router-devtools`](./packages/ui-router-devtools) panel when the page URL
@@ -219,16 +219,16 @@ has `?devtools`, as in
   ([Hello Solar System](./tutorial/hellosolarsystem)), nested states and views
   ([Hello Galaxy](./tutorial/hellogalaxy)). Each step runs live on StackBlitz.
 - **[Guides](./guides/)** — focused, task-oriented pages on URLs and location,
-  transitions and guards, views and links, reactivity, server-side routing, and
-  builds.
+  transitions and guards, views and links, reactivity, server-side routing,
+  builds and diagnostics, and coming from another router.
 - **[Packages](./packages/)** — installation, entry points, and usage for
   `lit-ui-router` and every companion package.
 - **[Examples](./examples/)** — live runnable examples from the tutorials and
   guides.
 - **<a href="/releases/" target="_self">Releases</a>** — release notes and
   version diffs across every published package.
-- **[API](./reference/)** — a generated reference for each runtime
-  package; the ESLint plugin's rules are documented on its
+- **[API](./reference/)** — a generated reference for every package except the
+  ESLint plugin, whose rules are documented on its
   [package page](./packages/eslint-plugin-lit-ui-router).
 - **[Sample app](./sample-app)** — one non-trivial application written in four
   reactivity idioms, <a href="/app" target="_self">vanilla Lit</a>,
