@@ -833,9 +833,10 @@ export default definePrerender(() => ({
 
 The hook gets the page's `context` and the router, still settled on the page. Its
 html is written as returned, so escape every title, and return `''` for a page
-that needs none; anything but a string fails the build. Leave out of the shell any
-tag the hook returns, or the page carries both. A shell with no `<!--head-->`
-marker fails the build when `head` is given.
+that needs none; anything but a string fails the build. An `html` result from
+`hono/html` counts as a string. Leave out of the shell any tag the hook returns,
+or the page carries both. A shell with no `<!--head-->` marker fails the build
+when `head` is given.
 
 `context.path` has no `base`, so a canonical link needs the build's `base` in
 front of it. The 404 document runs the hook too, with a probe path in

@@ -1,4 +1,8 @@
 import { parseHtml } from '@tools/lit-test-env/parse-html.ts';
+import { html, raw } from 'hono/html';
+import { jsx } from 'hono/jsx';
+import { Suspense } from 'hono/jsx/streaming';
+import type { HtmlEscapedString } from 'hono/utils/html';
 import { UIRouterLit } from 'lit-ui-router';
 import { installServerLocation } from 'ui-router-server/location';
 import { describe, expect, it, vi } from 'vitest';
@@ -241,6 +245,7 @@ describe("definePrerender's head hook", () => {
     ['undefined', undefined],
     ['null', null],
     ['an object', { title: 'home' }],
+    ['a number', 7],
     ['a promise of a number', Promise.resolve(7)],
   ])('throws, naming the page, when the hook returns %s', async (_, value) => {
     // SAFETY: Vite runs a script without type-checking it, so the hook can return any value.
@@ -248,6 +253,67 @@ describe("definePrerender's head hook", () => {
 
     await expect(build(HEADED, { head })).rejects.toThrow(
       "definePrerender: `head` returned something other than a string for '/' (index.html); return the page's head html, or '' for none",
+    );
+  });
+
+  const unsafe = 'a & <b>';
+
+  const Late = async (): Promise<HtmlEscapedString> => {
+    await Promise.resolve();
+
+    return html`<title>late</title>`;
+  };
+
+  it.each<[string, PrerenderScriptOptions['head'], string]>([
+    [
+      'html',
+      () => html`<title>${unsafe}</title>`,
+      '<title>a &amp; &lt;b&gt;</title>',
+    ],
+    [
+      'html over a promise',
+      () => html`<title>${Promise.resolve(unsafe)}</title>`,
+      '<title>a &amp; &lt;b&gt;</title>',
+    ],
+    ['raw', () => raw('<title>&amp;</title>'), '<title>&amp;</title>'],
+    [
+      'nested html',
+      () => html`${html`<title>${unsafe}</title>`}<meta name="x" />`,
+      '<title>a &amp; &lt;b&gt;</title><meta name="x" />',
+    ],
+    [
+      'an array of results',
+      () => html`${['<', '"'].map((x) => html`<meta content="${x}" />`)}`,
+      '<meta content="&lt;" /><meta content="&quot;" />',
+    ],
+    ['an empty result', () => html``, ''],
+  ])('writes hono’s %s as the text it holds', async (_, head, expected) => {
+    expect(await build(HEADED, { head })).toContain(`<head>${expected}</head>`);
+  });
+
+  class Tagged extends String {
+    readonly isEscaped = true;
+    readonly callbacks: string[] = [];
+  }
+
+  it.each<[string, unknown]>([
+    ['a String object', Object('<title>x</title>')],
+    ['a String subclass with fields', new Tagged('<title>x</title>')],
+  ])('writes %s as its text', async (_, value) => {
+    // SAFETY: hono types its own String objects as strings too.
+    const head = () => value as string;
+
+    expect(await build(HEADED, { head })).toContain(
+      '<head><title>x</title></head>',
+    );
+  });
+
+  it('throws for a String object with unresolved content', async () => {
+    const head = () =>
+      html`${jsx(Suspense, { fallback: 'loading' }, jsx(Late, {}))}`;
+
+    await expect(build(HEADED, { head })).rejects.toThrow(
+      'lit-ui-router-ssr: a `String` object has unresolved content in its `callbacks`; resolve it before returning it',
     );
   });
 

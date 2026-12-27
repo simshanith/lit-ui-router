@@ -140,6 +140,30 @@ describe('lit-ui-router-ssr/vite serverRouterPlugin', () => {
     expect(titles).toEqual(['home', 'about', 'notFound']);
   });
 
+  it('writes the text of a hono/html result, or of a promise of one, that head returns', async () => {
+    const outDir = await buildSite('./prerender-head-hono.ts');
+
+    const titles = await Promise.all(
+      ['index.html', 'about/index.html', '404.html'].map(
+        async (file) =>
+          parseHtml(await page(outDir, file)).head.querySelector('title')
+            ?.innerHTML,
+      ),
+    );
+
+    expect(titles).toEqual([
+      'home: a &amp; &lt;b&gt;',
+      'about: a &amp; &lt;b&gt;',
+      'notFound: a &amp; &lt;b&gt;',
+    ]);
+  });
+
+  it('fails the build when head returns a hono/html result with a Suspense to resolve', async () => {
+    await expect(buildSite('./prerender-head-suspense.ts')).rejects.toThrow(
+      'a `String` object has unresolved content in its `callbacks`',
+    );
+  });
+
   it('hands head a path without the base, and site.base to put in front of it', async () => {
     const outDir = await buildSite('./prerender-canonical.ts', [], '/solar/');
 

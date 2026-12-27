@@ -1,3 +1,4 @@
+import type { HtmlEscapedString } from 'hono/utils/html';
 import type { PrerenderEntry as SitePrerenderEntry } from 'ui-router-server/vite';
 
 import type { PagePayload, PrerenderOptions } from '../prerender.js';
@@ -26,6 +27,11 @@ export const readsPage: Head = ({ path, file }, router) =>
   `<title>${path} ${file} ${router.globals.current.name}</title>`;
 
 export const awaitsHead: Head = () => Promise.resolve('<title>page</title>');
+
+/** What `hono/html`'s `html` is typed to return. */
+export const returnsEscaped: (
+  escaped: HtmlEscapedString | Promise<HtmlEscapedString>,
+) => Head = (escaped) => () => escaped;
 
 // @ts-expect-error `head` returns html, not a template or a number
 export const rejectsNumber: Head = () => 7;

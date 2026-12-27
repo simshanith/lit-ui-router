@@ -1,3 +1,4 @@
+import { html as honoHtml } from 'hono/html';
 import { html } from 'lit';
 import { UIRouterLit } from 'lit-ui-router';
 import {
@@ -22,6 +23,11 @@ const head: NonNullable<PrerenderScriptOptions['head']> = (
   { path, file },
   settled,
 ) => `<title>${path} ${file} ${settled.globals.current.name ?? ''}</title>`;
+
+export const honoHead: NonNullable<PrerenderScriptOptions['head']> = (
+  _context,
+  settled,
+) => honoHtml`<title>${settled.globals.current.name ?? ''}</title>`;
 
 const script: PrerenderScript = ({ shellHtml }: PrerenderBuild) => ({
   mounts,

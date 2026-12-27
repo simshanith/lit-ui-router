@@ -310,6 +310,26 @@ and around other tags it leaves the comments hydration reads. `renderToString`
 from `lit-ui-router-ssr` is for a page's body: it puts the page's hydration
 signature in front.
 
+#### Write the head with `hono/html`
+
+If your site already uses [Hono](https://hono.dev/docs/helpers/html), its `html`
+fits too. It escapes the values you put in and adds no comments. This `headHtml`
+replaces the one above, and the hook stays the same:
+
+```ts check
+import { html } from 'hono/html';
+
+/** A page's head tags, with no canonical link when `canonical` is left out. */
+export const headHtml = (title: string, canonical?: string) => {
+  const link = canonical && html`<link rel="canonical" href="${canonical}" />`;
+
+  return html`<title>${title}</title>${link}`;
+};
+```
+
+Keep the quotes around a value in an attribute. A result with unresolved content,
+such as one that holds a `Suspense` or a `hono/css` style, fails the build.
+
 #### Render the whole document with Lit
 
 A site can render its document with Lit instead of filling `index.html`. That is a
