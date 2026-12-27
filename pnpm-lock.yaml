@@ -492,8 +492,8 @@ catalogs:
       specifier: npm:lit-ui-router@1.16.0
       version: 1.16.0
     ui-router-effect-floor:
-      specifier: npm:ui-router-effect@0.5.0
-      version: 0.5.0
+      specifier: npm:ui-router-effect@0.6.0
+      version: npm:ui-router-effect@0.6.0
   peerFloorEslintPlugin:
     eslint-floor:
       specifier: npm:eslint@9.0.0
@@ -1614,7 +1614,7 @@ importers:
         version: link:../ui-router-effect
       ui-router-effect-floor:
         specifier: catalog:peerFloorEffect
-        version: ui-router-effect@0.5.0(@uirouter/core@6.1.2)(effect@4.2.1)
+        version: link:../ui-router-effect
       vitest:
         specifier: 'catalog:'
         version: 5.1.2(@opentelemetry/api@1.10.0)(@types/node@24.19.5)(@vitest/browser-playwright@5.1.2)(@vitest/coverage-v8@5.1.2)(@vitest/ui@5.1.2)(happy-dom@21.0.4)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -10780,12 +10780,6 @@ packages:
   uc.micro@2.1.0:
     resolution: {integrity: sha512-ARDJmphmdvUk6Glw7y9DQ2bFkKBHwQHLi2lsaH6PPmz/Ka9sFOBsBluozhDltWmnv9u/cF6Rt87znRTPV+yp/A==}
 
-  ui-router-effect@0.5.0:
-    resolution: {integrity: sha512-LpZ/z9jDwGb1GKV6H5wAhsW4aEORqUW+3bj/eVusRwBzBuNV8NIo2RnxFodvhXhETM3ornGp8T/HI09Cx/G1Ug==}
-    peerDependencies:
-      '@uirouter/core': ^6.0.8
-      effect: ^3.22.0 || ^4.0.2
-
   ui-router-runtime@0.7.0:
     resolution: {integrity: sha512-elZ4LpZTUPAgE2uMSLoA4z94K0+J5tXQsKKnzHe4GQrijU0QI7qyD1j5sw920qLGE9KhvdvF/+vyYjPfiPBNkw==}
 
@@ -17774,11 +17768,6 @@ snapshots:
   typical@4.0.0: {}
 
   uc.micro@2.1.0: {}
-
-  ui-router-effect@0.5.0(@uirouter/core@6.1.2)(effect@4.2.1):
-    dependencies:
-      '@uirouter/core': 6.1.2
-      effect: 4.2.1
 
   ui-router-runtime@0.7.0: {}
 
