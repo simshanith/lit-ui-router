@@ -53,6 +53,7 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
 * **lit-ui-router-ssr:** `responder` is generic over its router. Code that derives
   types from it names the router: `Parameters<typeof responder<UIRouter>>`. A
   mock, injected function or wrapper typed `typeof responder` must take any
+  router: type one that takes a core router `typeof responder<UIRouter>`.
 * **lit-ui-router-ssr:** `ui-router-server` 0.17 changes what `lit-ui-router-ssr`
   re-exports from it. Types derived from `settle` and `redirectedTo` are no longer
   core's: use `typeof settle<UIRouter>`, and write `redirectedTo`'s core signature
