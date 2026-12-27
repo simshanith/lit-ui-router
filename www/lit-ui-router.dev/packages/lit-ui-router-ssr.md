@@ -75,7 +75,8 @@ re-exports `isMalformedUrlError`, which the server has exported since 0.14.
   transition landed with.
 
 Path enumeration, the html document, and `<title>` stay with the caller —
-`paths`, `document()`, and `template` or an async `renderShell()` are the
+`paths`, `document()` (or [`head`](#a-title-per-page) under `definePrerender`),
+and `template` or an async `renderShell()` are the
 seams for them. `template` takes the router and returns the page's template,
 or [its body as a string](#a-page-from-a-string);
 `prerender` [settles](#settling-the-router-on-each-path) the router on each path
@@ -802,6 +803,54 @@ served class, and a `<ui-view>` nothing defined on the server renders as an
 inert element with an empty part pair — no error, and every page's body
 missing. In development `prerender()` warns when the registry holds no
 `<ui-view>`.
+
+#### A title per page
+
+Put a `<!--head-->` marker in the `<head>` of `index.html` and return a `head`
+hook, whose html takes the marker's place on each page:
+
+```ts
+const titles: Record<string, string> = {
+  home: 'Home',
+  about: 'About & credits',
+};
+
+const escapeHtml = (text: string): string =>
+  text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+
+export default definePrerender(() => ({
+  mounts,
+  router,
+  paths,
+  template: page,
+  head: (_context, router) => {
+    const title = titles[router.globals.current.name ?? ''] ?? 'My site';
+
+    return `<title>${escapeHtml(title)}</title>`;
+  },
+}));
+```
+
+The hook gets the page's `context` and the router, still settled on the page. Its
+html is written as returned, so escape every title, and return `''` for a page
+that needs none; anything but a string fails the build. An `html` result from
+`hono/html` counts as a string. Leave out of the shell any tag the hook returns,
+or the page carries both. A shell with no `<!--head-->` marker fails the build
+when `head` is given.
+
+`context.path` has no `base`, so a canonical link needs the build's `base` in
+front of it. The 404 document runs the hook too, with a probe path in
+`context.path`, so read the title from the router and leave the canonical link
+out when `context.file` is `404.html`.
+
+A `document` hook builds the whole page, its head included, so passing both
+throws. A script that passes a `document` to write
+[a whole page from a string](#a-page-from-a-string) therefore can't use `head`
+for its other pages.
+
+[Prerender with Vite](/guides/prerender-with-vite#give-each-page-its-own-title)
+works through a whole site: the output, the title on later navigations, and a
+head written with Lit.
 
 ### An app with its own registry
 
