@@ -199,7 +199,7 @@ const settledTemplate =
   };
 
 /** What `document` returned, a `String` object as its text: the server's loop takes any object for a redirect. */
-const documentText = (
+export const documentText = (
   returned: string,
   { path, file }: RenderContext,
 ): string => {

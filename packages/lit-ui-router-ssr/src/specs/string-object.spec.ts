@@ -10,8 +10,8 @@ import { installServerLocation } from 'ui-router-server/location';
 import { describe, expect, it } from 'vitest';
 
 import { isString, stringOf } from '../predicates.js';
-import { prerender } from '../prerender.js';
-import type { PrerenderOptions } from '../prerender.js';
+import { documentText, prerender } from '../prerender.js';
+import type { PrerenderOptions, RenderContext } from '../prerender.js';
 
 type Hook = Pick<PrerenderOptions, 'template' | 'renderShell'>;
 
@@ -301,6 +301,42 @@ describe('a String object from `document`', () => {
       { from: '/about', to: '/elsewhere', status: 301 },
       { from: '/about/', to: '/elsewhere', status: 301 },
     ]);
+  });
+});
+
+// The workspace server may take a `String` object itself; the published floor does not.
+describe('documentText', () => {
+  const context: RenderContext = {
+    path: '/',
+    subpath: '',
+    file: 'index.html',
+    root: new EventTarget(),
+  };
+
+  class Tagged extends String {}
+
+  it.each([
+    ['a result', () => html`<p>${unsafe}</p>`, '<p>a &amp; &lt;b&gt;</p>'],
+    [
+      'an awaited promised result',
+      () => html`<p>${Promise.resolve(unsafe)}</p>`,
+      '<p>a &amp; &lt;b&gt;</p>',
+    ],
+    ['an empty String object', () => raw(''), ''],
+    [
+      'a String subclass',
+      // SAFETY: a wrapper object, as an untyped caller may return.
+      () => new Tagged('page') as string,
+      'page',
+    ],
+  ])('returns a primitive for %s', async (_label, make, expected) => {
+    const returned = await make();
+
+    expect(isString(returned)).toBe(false);
+
+    // `toBe` tells a primitive from a String object of the same text.
+    expect(documentText(returned, context)).toBe(expected);
+    expect(isString(documentText(returned, context))).toBe(true);
   });
 });
 

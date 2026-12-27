@@ -147,8 +147,14 @@ export const documentWith =
 In a script that calls `definePrerender((site) => …)`, the option is
 `document: documentWith(site.shellHtml, 'Moons & more')`.
 `html` escapes the footer; `raw` keeps the shell and the body, which are HTML
-already, as they are. A result with unresolved content, such as one that holds a
-`Suspense` or a `hono/css` style, fails the build with an error that names the page.
+already, as they are.
+
+A result with unresolved content, such as one that holds a `Suspense` or a
+`hono/css` style, fails the build with an error that names the page. Wrapped in
+`raw(…)` or a JSX element, it gets past that check: the page is written with the
+fallback, or an empty `<style>`, and no error.
+[A page from a string](/packages/lit-ui-router-ssr#a-page-from-a-string) shows how to
+resolve the content first.
 
 The shim must finish installing before anything defines an element, which
 is why the plugin preloads it rather than the script importing it:
