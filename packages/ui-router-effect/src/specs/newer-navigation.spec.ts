@@ -4,6 +4,7 @@ import { Effect } from 'effect';
 import {
   abort,
   go,
+  type HookTransition,
   onBefore,
   onStart,
   redirect,
@@ -575,6 +576,333 @@ for (const [name, createRouter] of resolveRouters) {
           before: 'b',
           second: 'at b',
         });
+      },
+    );
+  });
+}
+
+/** A router on `inbox`, whose `NOWAIT` feed of `kind` is still loading, with a plain `onBefore` guard on `inbox.message` that is handed the read. */
+async function leftInboxApp(
+  router: TestRouter & ResolveRouter,
+  kind: Kind,
+  guard: (read: () => Promise<string>) => Promise<boolean | void>,
+  guarded: 'inbox.message' | 'login' = 'inbox.message',
+) {
+  const reg = openScope();
+  const feed = makeGate();
+  const loadFeed = () => feed.opened.then(() => 'feed');
+  let interrupts = 0;
+
+  // A variable, since `TestRouter` leaves `resolve` out of a declaration both cores take it on.
+  const declaration = {
+    name: 'inbox',
+    resolve:
+      kind === 'a plain resolve'
+        ? [
+            {
+              token: 'feed',
+              deps: [],
+              policy: { async: 'NOWAIT' },
+              resolveFn: loadFeed,
+            },
+          ]
+        : [],
+  };
+
+  router.stateRegistry.register(declaration);
+  router.stateRegistry.register({ name: 'inbox.message' });
+
+  if (kind === 'an Effect resolve') {
+    await reg.run(
+      resolve(
+        router,
+        'inbox',
+        'feed',
+        () =>
+          Effect.promise(loadFeed).pipe(
+            Effect.onInterrupt(() =>
+              Effect.sync(() => {
+                interrupts += 1;
+              }),
+            ),
+          ),
+        { policy: { async: 'NOWAIT' } },
+      ),
+    );
+  }
+
+  router.transitionService.onBefore({ to: guarded }, (transition) =>
+    guard(() =>
+      // SAFETY: a `ResolveRouter`'s transitions carry `injector`.
+      (transition as ResolveTransition)
+        .injector(undefined, guarded === 'login' ? 'from' : 'to')
+        .getAsync<string>('feed'),
+    ),
+  );
+
+  await router.stateService.go('home');
+  await router.stateService.go('inbox');
+  await settle();
+
+  return { feed, interrupts: () => interrupts, close: reg.close };
+}
+
+/** Starts a navigation by `caller`, and reads how it stands. */
+function follow(router: TestRouter, to: string, caller: Caller) {
+  let outcome: string | number | undefined = 'pending';
+
+  void (
+    caller === 'go' ? outcomeOfGo(router, to) : outcomeOfPlainGo(router, to)
+  ).then((ended) => {
+    outcome = ended;
+  });
+
+  return () => outcome;
+}
+
+for (const [name, createRouter] of resolveRouters) {
+  describe(`a guard reading the still loading NOWAIT feed of the page being left (${name})`, () => {
+    it.each(['go', 'stateService.go'] as const)(
+      'lands when the feed loads, as with a plain resolve, although a newer navigation left the page: by %s',
+      async (caller) => {
+        const run = async (kind: Kind) => {
+          const router = createRouter();
+
+          const app = await leftInboxApp(router, kind, async (read) => {
+            await read();
+          });
+
+          const message = follow(router, 'inbox.message', caller);
+          await settle();
+          const second = await outcomeOfGo(router, 'b');
+          await settle();
+          const before = message();
+          app.feed.open();
+          await settle();
+
+          const report = {
+            before,
+            second,
+            message: message(),
+            at: router.globals.current?.name,
+          };
+
+          await app.close();
+
+          return report;
+        };
+
+        const [effect, plain] = [
+          await run('an Effect resolve'),
+          await run('a plain resolve'),
+        ];
+
+        expect(effect).toEqual(plain);
+        expect(effect).toEqual({
+          before: 'pending',
+          second: 'at b',
+          message: caller === 'go' ? 'at inbox.message' : 'resolved',
+          at: 'inbox.message',
+        });
+      },
+    );
+
+    it.each(['go', 'stateService.go'] as const)(
+      "does not run the guard's catch, so a third navigation in flight lands: by %s",
+      async (caller) => {
+        const run = async (kind: Kind) => {
+          const router = createRouter();
+          const cached = makeGate();
+          const lastReady = makeGate();
+          let caught = false;
+
+          const app = await leftInboxApp(router, kind, async (read) => {
+            try {
+              await read();
+            } catch {
+              caught = true;
+              await cached.opened;
+            }
+          });
+
+          router.transitionService.onStart(
+            { to: 'login' },
+            () => lastReady.opened,
+          );
+
+          const message = follow(router, 'inbox.message', caller);
+          await settle();
+          const second = await outcomeOfGo(router, 'b');
+          const last = outcomeOfGo(router, 'login');
+          await settle();
+          cached.open();
+          await settle();
+          lastReady.open();
+
+          const report = {
+            second,
+            last: await last,
+            message: message(),
+            caught,
+            at: router.globals.current?.name,
+          };
+
+          await app.close();
+
+          return report;
+        };
+
+        const [effect, plain] = [
+          await run('an Effect resolve'),
+          await run('a plain resolve'),
+        ];
+
+        expect(effect).toEqual(plain);
+        expect(effect).toEqual({
+          second: 'at b',
+          last: 'at login',
+          message: 'pending',
+          caught: false,
+          at: 'login',
+        });
+      },
+    );
+
+    it('lands a navigation that leaves the page and reads the feed of the page it leaves', async () => {
+      const run = async (kind: Kind) => {
+        const router = createRouter();
+
+        const app = await leftInboxApp(
+          router,
+          kind,
+          async (read) => {
+            await read();
+          },
+          'login',
+        );
+
+        const leaving = follow(router, 'login', 'go');
+        await settle();
+        const second = await outcomeOfGo(router, 'b');
+        await settle();
+        const before = leaving();
+        app.feed.open();
+        await settle();
+
+        const report = {
+          before,
+          second,
+          leaving: leaving(),
+          at: router.globals.current?.name,
+        };
+
+        await app.close();
+
+        return report;
+      };
+
+      const [effect, plain] = [
+        await run('an Effect resolve'),
+        await run('a plain resolve'),
+      ];
+
+      expect(effect).toEqual(plain);
+      expect(effect).toEqual({
+        before: 'pending',
+        second: 'at b',
+        leaving: 'at login',
+        at: 'login',
+      });
+    });
+
+    it('interrupts the feed once the navigation reading it has ended', async () => {
+      const router = createRouter();
+      const held = makeGate();
+
+      const app = await leftInboxApp(
+        router,
+        'an Effect resolve',
+        async (read) => {
+          read().catch(() => {});
+          await held.opened;
+
+          return false;
+        },
+      );
+
+      const message = outcomeOfGo(router, 'inbox.message');
+      await settle();
+
+      expect(await outcomeOfGo(router, 'b')).toBe('at b');
+      await settle();
+      expect(app.interrupts()).toBe(0);
+
+      held.open();
+
+      expect(await message).toBe('TransitionAborted');
+      await settle();
+      expect(app.interrupts()).toBe(1);
+
+      await app.close();
+    });
+  });
+
+  describe(`an Effect guard that redirects to a state sharing a resolve it started (${name})`, () => {
+    it.each(['WAIT', 'NOWAIT'] as const)(
+      'carries the %s resolve over to the redirect, still loading',
+      async (wait) => {
+        const router = createRouter();
+        const reg = openScope();
+        const feed = makeGate();
+        const session = makeGate();
+        let loads = 0;
+        let last: HookTransition | undefined;
+
+        router.stateRegistry.register({ name: 'inbox' });
+        router.stateRegistry.register({ name: 'inbox.list' });
+        await router.stateService.go('home');
+
+        await reg.run(
+          resolve(
+            router,
+            'inbox',
+            'feed',
+            () =>
+              Effect.promise(() => {
+                loads += 1;
+
+                return feed.opened.then(() => 'feed');
+              }),
+            { policy: { async: wait } },
+          ),
+        );
+        await reg.run(
+          onBefore(router, { to: 'inbox' }, (transition) =>
+            Effect.promise(async () => {
+              // SAFETY: a `ResolveRouter`'s transitions carry `injector`.
+              const injector = (transition as ResolveTransition).injector();
+              injector.getAsync('feed').catch(() => {});
+              await session.opened;
+            }).pipe(Effect.as(redirect('inbox.list'))),
+          ),
+        );
+        router.transitionService.onSuccess({}, (transition) => {
+          last = transition;
+        });
+
+        const outcome = outcomeOfGo(router, 'inbox');
+        await settle();
+        session.open();
+        await settle();
+        feed.open();
+
+        expect(await outcome).toBe('at inbox.list');
+        // SAFETY: a `ResolveRouter`'s transitions carry `injector`.
+        const view = (last as ResolveTransition).injector();
+        expect(await view.getAsync('feed')).toBe('feed');
+        expect(loads).toBe(1);
+
+        await reg.close();
       },
     );
   });

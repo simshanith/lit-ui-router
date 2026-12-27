@@ -247,10 +247,12 @@ function cancelEntry(entry: TransitionEntry, reason: CancelReason): void {
   }
 }
 
-function reusedResolvables(transition: HookTransition): Set<ResolveResolvable> {
-  const set = new Set<ResolveResolvable>();
-
-  for (const node of transition.treeChanges('to')) {
+function reusedResolvables(
+  transition: HookTransition,
+  set = new Set<ResolveResolvable>(),
+  path: 'to' | 'exiting' = 'to',
+): Set<ResolveResolvable> {
+  for (const node of transition.treeChanges(path)) {
     for (const resolvable of node.resolvables!) {
       set.add(resolvable);
     }
@@ -295,7 +297,9 @@ function attachTransitionPromise(
 ): void {
   if (entry.promiseAttached) return;
   entry.promiseAttached = true;
-  transition.promise.then(undefined, () => {
+  transition.promise.then(undefined, async () => {
+    // A microtask later: an Effect hook attaches this ahead of the router's own handler, which creates the redirect.
+    await Promise.resolve();
     onTransitionRejected(tracker, transition, entry, transition.error()!);
   });
 }
@@ -345,6 +349,32 @@ function ensureTransitionEntry(
   return entry;
 }
 
+/** Cancels the committed resolves that neither the navigation that `landed` nor an unsettled one has on its path. */
+function cancelExited(
+  committedResolvables: Map<ResolveResolvable, RunningTask>,
+  landed: HookTransition,
+  unsettled: Set<HookTransition>,
+): void {
+  if (committedResolvables.size === 0) return;
+
+  const kept = reusedResolvables(landed);
+
+  // A navigation still in its hooks can be reading a resolve of a state it retains or leaves.
+  for (const other of unsettled) {
+    reusedResolvables(other, kept);
+    reusedResolvables(other, kept, 'exiting');
+  }
+
+  for (const [resolvable, task] of [...committedResolvables]) {
+    if (kept.has(resolvable)) continue;
+
+    committedResolvables.delete(resolvable);
+    task.cancel(
+      CancelReason.StateExited({ state: committedStates.get(resolvable)! }),
+    );
+  }
+}
+
 function teardownTracker(router: HookRouter, tracker: RouterTracker): void {
   if (routerTrackers.get(router) !== tracker) return;
   routerTrackers.delete(router);
@@ -365,6 +395,8 @@ function acquireTracker(
     const transitions = new Map<HookTransition, TransitionEntry>();
     const startedTransitions = new WeakSet<HookTransition>();
     const committedResolvables = new Map<ResolveResolvable, RunningTask>();
+    const unsettled = new Set<HookTransition>();
+    let landed: HookTransition | undefined;
 
     // SAFETY: core hook registrations return their deregister fn, typed `Function`.
     const deregisterStart = router.transitionService.onStart(
@@ -387,6 +419,16 @@ function acquireTracker(
     const deregisterCreate = router.transitionService.onCreate(
       {},
       (createdTransition) => {
+        unsettled.add(createdTransition);
+
+        const settle = (): void => {
+          unsettled.delete(createdTransition);
+
+          if (landed) cancelExited(committedResolvables, landed, unsettled);
+        };
+
+        createdTransition.promise.then(settle, settle);
+
         const from = createdTransition.redirectedFrom();
         const entry = from ? transitions.get(from) : undefined;
 
@@ -413,14 +455,10 @@ function acquireTracker(
           cleanupTransitionEntry(created, succeeded, entry);
         }
 
-        if (committedResolvables.size === 0) return;
-
-        const kept = new Set<ResolveResolvable>();
+        landed = succeeded;
 
         for (const node of succeeded.treeChanges('to')) {
           for (const resolvable of node.resolvables!) {
-            kept.add(resolvable);
-
             if (committedResolvables.has(resolvable)) {
               committedStates.set(resolvable, node.state.name);
             }
@@ -428,16 +466,7 @@ function acquireTracker(
         }
 
         // Not the `exiting` list: a navigation that began before the one that committed the resolve never had its state to exit.
-        for (const [resolvable, task] of [...committedResolvables]) {
-          if (kept.has(resolvable)) continue;
-
-          committedResolvables.delete(resolvable);
-          task.cancel(
-            CancelReason.StateExited({
-              state: committedStates.get(resolvable)!,
-            }),
-          );
-        }
+        cancelExited(committedResolvables, succeeded, unsettled);
       },
       { priority: TRACKER_PRIORITY },
     ) as Deregister;
