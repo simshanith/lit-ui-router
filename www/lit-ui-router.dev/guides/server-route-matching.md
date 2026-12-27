@@ -724,18 +724,31 @@ status detection; the 403 is HTTP semantics.
 | `/full-stack-app`                       | 302 to `/full-stack-app/welcome` | 302 to `/full-stack-app/welcome` |
 
 The apps keep sign-in in `sessionStorage`, which a GET never carries. The
-`/full-stack-app` build (`vite build --mode full-stack-app`) turns on the
-vanilla `AuthService`'s mirror of it into a `sample-app-auth=1` cookie, scoped to
-`Path=/full-stack-app`, `SameSite=Lax`, and `Secure` on https. It's set on
-sign-in and cleared on sign-out. At boot the app agrees with what the server
-saw: a stored sign-in without the cookie is signed out. A new tab shares the
-cookie but not `sessionStorage`, so there a protected url answers 200 and the
-client still shows the login view until you sign in. The worker reads the
-cookie into the request's `locals`:
+`/full-stack-app` build (`vite build --mode full-stack-app`) keeps its own
+sign-in, under a separate key, and mirrors it into a `sample-app-auth=1`
+cookie, scoped to `Path=/full-stack-app`, `SameSite=Lax`, and `Secure` on
+https. Signing in or out at `/full-stack-app` sets or clears the cookie;
+signing in or out at another mount changes neither. At boot the app agrees
+with what the server saw: a stored sign-in without the cookie is signed out.
+The reverse can still happen, because the cookie outlives `sessionStorage`: in
+a new tab, or after "Reset All Data" in Preferences, a protected url answers
+200 and the client shows the login view until you sign in. The worker reads
+the cookie into the request's `locals`:
 
 ```ts
 createFetchHandler(router, {
   // …
+  serveShell: async (mount, shellRequest) => {
+    const shell = await env.ASSETS.fetch(shellRequest);
+
+    // The mounts with `setup`; the others keep the asset's own headers.
+    if (!GUARDED_MOUNTS.has(mount)) return shell;
+
+    const headers = new Headers(shell.headers);
+    headers.set('Cache-Control', 'private, max-age=0, must-revalidate');
+
+    return new Response(shell.body, { status: shell.status, headers });
+  },
   locals: (req) => ({
     authenticated: hasAuthCookie(req.headers.get('Cookie')),
   }),
@@ -744,8 +757,14 @@ createFetchHandler(router, {
 ```
 
 `locals` runs only for this mount, the one with `setup`, and `vary` puts
-`Vary: Cookie` on each of its answers; its shell also goes out as
-`Cache-Control: private`.
+`Vary: Cookie` on each of its answers. The adapter sets no `Cache-Control`:
+the site's own `serveShell` marks the shell `private`, and yours has to as well.
+
+The guard fails open: if `setup` throws, or the hook throws, rejects, returns
+`false` or outlasts the settle timeout, a signed-out request gets the shell at
+200, so a real session lookup belongs in `locals`, with its own timeout and
+error handling that decides what a failed lookup answers
+([Guards on simulate mounts](/packages/ui-router-server#guards-on-simulate-mounts)).
 
 The guard is honest HTTP status, not a security boundary. The cookie is a
 flag, not a credential: page script writes it, so it can't be `HttpOnly`, and
@@ -753,8 +772,7 @@ anyone can set it by hand and get the 200. What that unlocks is the same
 public shell. An app with real data has to check auth in its data APIs, with
 a credential the server issued. A session tier, where the worker
 issues an `HttpOnly` cookie from a login endpoint, is the next step.
-[Guards on simulate mounts](/packages/ui-router-server#guards-on-simulate-mounts)
-covers the API, including the 302-to-login alternative to `denied`.
+The package page also covers the 302-to-login alternative to `denied`.
 
 ## Real 404s, per mount
 
