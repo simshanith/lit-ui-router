@@ -286,7 +286,7 @@ Views activate before any `onSuccess` hook of the same priority, as core's built
 
 - A builder reads the declaration's properties off the state, as core's state inherits its declaration, but the runtime copies them when the state registers, so a later change to the declaration doesn't reach the state. A router with one of compat's location plugins reads the declaration itself, [as core's does](#core-members-on-compat).
 - The function `decorator()` returns removes the builder it registered. Core's removes the last one registered when it is called for the first.
-- `ViewService#active()` checks `config` and returns the `fqn` of each `ui-view` holding one, matching `available()`. Core 6.1.x checked the legacy `$config` property instead.
+- `ViewService#active()` returns the `fqn` of each `ui-view` holding a `config`, as `available()` returns `fqn`s. Core's checks the legacy `$config` property and returns each view's `name`.
 
 On a router with `urlRulesPlugin`, a `'url'` builder returns the state's url, as on core. The builders run in place of url compilation's own builder, which the last of them reaches through `parent(state)`, and the state's url params are the ones the returned matcher holds. A builder that returns nothing leaves the state without a url. A state's `url` can also be a matcher itself, such as one `urlMatcherFactory.compile()` returned: it appends to the parent state's url, as a string url without `^` does.
 
