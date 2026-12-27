@@ -1426,3 +1426,121 @@ describe('serverRouterPlugin prerender, with Vite plugins and config', () => {
     assert.equal(printed.length, 1);
   });
 });
+
+describe('serverRouterPlugin prerender, after a failed build', () => {
+  const missingExport = /"nope" is not exported by/;
+
+  // Rewrites the client entry to import a name its dependency lacks, while `broken()` holds.
+  const breaks = (name: string, broken = () => true): Plugin => ({
+    name: 'fixture-breaks',
+    applyToEnvironment: (environment) => environment.name === name,
+    transform(_code, id) {
+      if (broken() && id.endsWith('/src/main.ts'))
+        return `import { nope } from './element.ts';\nexport const booted = nope;`;
+
+      return undefined;
+    },
+  });
+
+  const buildInto = (outDir: string, plugins: PluginOption[]) =>
+    build({
+      root,
+      configFile: false,
+      logLevel: 'silent',
+      build: { outDir, emptyOutDir: true },
+      plugins,
+    });
+
+  const buildAppInto = async (
+    outDir: string,
+    ssrOutDir: string,
+    plugins: PluginOption[],
+  ) => {
+    const builder = await createBuilder({
+      root,
+      configFile: false,
+      logLevel: 'silent',
+      builder: {},
+      environments: {
+        client: { build: { outDir, emptyOutDir: true } },
+        ssr: {
+          build: {
+            outDir: ssrOutDir,
+            emptyOutDir: true,
+            ssr: path.join(root, 'src/main.ts'),
+          },
+        },
+      },
+      plugins,
+    });
+
+    await builder.buildApp();
+  };
+
+  it("reports the bundler's error when the client build fails", async (t) => {
+    const outDir = await tempDir(t);
+
+    await assert.rejects(
+      buildInto(outDir, [breaks('client'), plugin()]),
+      missingExport,
+    );
+    assert.deepEqual(await readdir(outDir), []);
+  });
+
+  it("reports a plugin's error from generateBundle, which reaches no error hook", async (t) => {
+    const throws: Plugin = {
+      name: 'fixture-throws',
+      generateBundle() {
+        throw new Error('no bundle');
+      },
+    };
+
+    await assert.rejects(
+      buildInto(await tempDir(t), [throws, plugin()]),
+      /no bundle/,
+    );
+  });
+
+  it("reports the bundler's error when the client build fails under buildApp", async (t) => {
+    const [outDir, ssrOutDir] = await Promise.all([tempDir(t), tempDir(t)]);
+
+    await assert.rejects(
+      buildAppInto(outDir, ssrOutDir, [breaks('client'), plugin()]),
+      missingExport,
+    );
+    assert.deepEqual(await readdir(outDir), []);
+  });
+
+  it('keeps the prerendered pages when the ssr build fails under buildApp', async (t) => {
+    const [outDir, ssrOutDir] = await Promise.all([tempDir(t), tempDir(t)]);
+
+    await assert.rejects(
+      buildAppInto(outDir, ssrOutDir, [breaks('ssr'), plugin()]),
+      missingExport,
+    );
+
+    const about = await readFile(path.join(outDir, 'about/index.html'), 'utf8');
+    assert.ok(paragraph(about, '/about 200'));
+  });
+
+  it('follows each build of one plugin instance, failed or not', async (t) => {
+    let broken = true;
+    const plugins = [breaks('client', () => broken), plugin()];
+    const outDirs = await Promise.all([tempDir(t), tempDir(t), tempDir(t)]);
+
+    await assert.rejects(buildInto(outDirs[0], plugins), missingExport);
+
+    broken = false;
+    await buildInto(outDirs[1], plugins);
+
+    const about = await readFile(
+      path.join(outDirs[1], 'about/index.html'),
+      'utf8',
+    );
+
+    assert.ok(paragraph(about, '/about 200'));
+
+    broken = true;
+    await assert.rejects(buildInto(outDirs[2], plugins), missingExport);
+  });
+});

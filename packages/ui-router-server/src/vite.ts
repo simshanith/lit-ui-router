@@ -268,6 +268,10 @@ export interface ServerRouterPlugin {
   configureServer(server: ViteMiddlewareServer): void;
   /** Installs the same middleware into `vite preview`, serving the prerendered pages when there are any. */
   configurePreviewServer(server: ViteMiddlewareServer): void;
+  /** Starts a client build as one that has written nothing yet. */
+  buildStart(this: ViteBuildContext): void;
+  /** Records that the client build wrote its output; a failed build never gets here. */
+  writeBundle(this: ViteBuildContext): void;
   /** Runs the prerender entry once the client build has written its output. */
   closeBundle: {
     /** After every other plugin's `closeBundle`. */
@@ -280,6 +284,9 @@ export interface ServerRouterPlugin {
 }
 
 const LOADERS: readonly PrerenderLoader[] = ['runner', 'isolated'];
+
+const isClient = ({ environment }: ViteBuildContext): boolean =>
+  environment === undefined || environment.name === 'client';
 
 type ShellVerdict = Extract<Verdict, { kind: 'shell' }>;
 
@@ -768,10 +775,17 @@ const runPrerender = async (
   const outDir = path.resolve(config.root, config.build.outDir);
   const entryPath = path.resolve(config.root, entry);
 
-  const shellHtml = await fs.readFile(
-    path.resolve(outDir, 'index.html'),
-    'utf8',
-  );
+  const shell = path.resolve(outDir, 'index.html');
+
+  const shellHtml = await fs.readFile(shell, 'utf8').catch((cause: unknown) => {
+    if (cause instanceof Error && 'code' in cause && cause.code === 'ENOENT')
+      throw new Error(
+        `serverRouterPlugin: prerender: the client build wrote no index.html at ${shell}; the prerender reads it as shellHtml`,
+        { cause },
+      );
+
+    throw cause;
+  });
 
   const local = (id: string): string =>
     id.startsWith('.') || path.isAbsolute(id)
@@ -862,6 +876,8 @@ export function serverRouterPlugin(
   createConnectMiddleware(router, adapter);
   let resolved: ViteResolvedConfig | undefined;
   let configured: PluginOption[] | undefined;
+  // Vite calls `closeBundle` after a failed build too, and not always with the error.
+  let clientWritten = false;
 
   const siteBase = (): string =>
     normalizeBase(resolved?.base ?? router.base, 'serverRouterPlugin');
@@ -927,13 +943,19 @@ export function serverRouterPlugin(
     configurePreviewServer(server) {
       server.middlewares.use(preview());
     },
+    buildStart() {
+      if (isClient(this)) clientWritten = false;
+    },
+    writeBundle() {
+      if (isClient(this)) clientWritten = true;
+    },
     closeBundle: {
       order: 'post',
       sequential: true,
       async handler(error) {
         const environment = this.environment;
 
-        if (environment && environment.name !== 'client') return;
+        if (!isClient(this) || !clientWritten) return;
         // Under `buildApp`, `configResolved` last saw another environment's config.
         const config = environment?.config ?? resolved;
 

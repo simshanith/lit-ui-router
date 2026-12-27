@@ -279,6 +279,8 @@ const runHook = async (
   });
 
   plugin.configResolved(config);
+  plugin.buildStart.call(context);
+  plugin.writeBundle.call(context);
   await plugin.closeBundle.handler.call(context, error);
 };
 
@@ -457,6 +459,47 @@ describe('serverRouterPlugin prerender build step', () => {
     await assert.rejects(runHook(configOf(root)), /loaded/);
   });
 
+  it("skips a client build that wrote nothing, whichever environment's bundle was written", async (t) => {
+    const root = await buildRoot(t, 'throw new Error("loaded");');
+    const config = configOf(root);
+    const client = clientOf(config);
+
+    const plugin = serverRouterPlugin(routerOf({ kind: 'notFound' }), {
+      prerender: './entry.mjs',
+    });
+
+    plugin.configResolved(config);
+    plugin.buildStart.call(client);
+    plugin.writeBundle.call({
+      environment: { name: 'ssr', config, getTopLevelConfig: () => config },
+    });
+    await plugin.closeBundle.handler.call(client);
+
+    plugin.writeBundle.call(client);
+    plugin.buildStart.call(client);
+    await plugin.closeBundle.handler.call(client);
+
+    plugin.writeBundle.call(client);
+    await assert.rejects(plugin.closeBundle.handler.call(client), /loaded/);
+  });
+
+  it('names the missing index.html when the client build wrote none', async (t) => {
+    const root = await buildRoot(t, `export default () => ({ ${RESULT} });`);
+    const shell = path.join(root, 'dist/index.html');
+    await rm(shell);
+
+    await assert.rejects(runHook(configOf(root)), (error: Error) => {
+      assert.equal(
+        error.message,
+        `serverRouterPlugin: prerender: the client build wrote no index.html at ${shell}; the prerender reads it as shellHtml`,
+      );
+      assert.ok(error.cause instanceof Error);
+      assert.match(error.cause.message, /ENOENT/);
+
+      return true;
+    });
+  });
+
   it("reads the client environment's config, not the last one resolved", async (t) => {
     const root = await buildRoot(
       t,
@@ -472,6 +515,7 @@ describe('serverRouterPlugin prerender build step', () => {
     plugin.configResolved(
       configOf('/nonexistent', { build: { outDir: 'ssr', ssr: true } }),
     );
+    plugin.writeBundle.call(clientOf(config));
     await plugin.closeBundle.handler.call(clientOf(config));
     assert.match(config.logged[0] ?? '', /prerendered 0 files and 0 rules/);
   });
