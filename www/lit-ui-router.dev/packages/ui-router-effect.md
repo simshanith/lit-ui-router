@@ -534,9 +534,9 @@ parent span, and deregisters the hook when the caller's `Scope` closes.
     starts supersedes it: its Effect hooks and resolves are interrupted, and
     its `go` fails with `TransitionSuperseded`.
 - **Stopping held work**: closing the registration `Scope`, disposing the
-  router, or interrupting the `go` that started the navigation interrupts the
-  hook or resolve. Nothing else does before the navigation starts; the guard
-  below shows what that costs.
+  router, interrupting the `go` that started the navigation, or calling
+  `transition.abort()` interrupts the hook or resolve. A newer navigation does
+  not, before the older one starts; the guard below shows what that costs.
 - **The same as plain hooks, and easy to trip over**: an older navigation whose
   hook finishes while the newer one is still in flight starts last, so the
   router supersedes the newer one; a `go` to the current state that finishes
@@ -672,11 +672,13 @@ hooks run.
   parameter changes that re-enter `state` re-run fresh; redirects reuse resolved
   values on matching entering nodes. A committed `NOWAIT` resolve stays alive
   across later transitions that retain `state` and is cancelled — rejecting its
-  promise so awaiting views never hang — when a successful transition exits
+  promise so awaiting views never hang — once a successful transition has left
   `state`, on `router.dispose()`, or when the registration `Scope` closes. A
-  successful transition that ends off `state` cancels it too when its own list
-  of exited states never had `state`, as one that began before the resolve was
-  committed. A cancelled `NOWAIT` promise nobody consumes stays quiet; one that failed is
+  successful transition that ends off `state` counts as leaving it even when
+  its own list of exited states never had `state`, as one that began before the
+  resolve was committed. While a navigation still in its hooks has `state` on
+  its path, retaining or exiting it, the resolve is kept for it to
+  read, and is cancelled when the last such navigation ends. A cancelled `NOWAIT` promise nobody consumes stays quiet; one that failed is
   left to the host's unhandled-rejection reporting.
 - **Interruption and errors**: in-flight resolve fibers start interrupting and
   settle promptly on supersede, `transition.abort()`, a hook returning `false`
@@ -687,8 +689,8 @@ hooks run.
   rejection for the reason (superseded, aborted), so resolves depending on it
   do not run and a navigation waiting on it stays a cancellation rather than
   an error. An exited state and a closed `Scope` reject with the aborted
-  rejection, so a navigation that reads the resolve can then fail with
-  `TransitionAborted`. A resolve read by an `onBefore` hook is not cancelled
+  rejection, so a navigation that reads a resolve whose `Scope` closed can
+  then fail with `TransitionAborted`. A resolve read by an `onBefore` hook is not cancelled
   by a newer navigation: [Transition hooks](#transition-hooks) says how to
   stop it.
   Failures and defects reject as [Failures](#failures) describes.

@@ -270,8 +270,8 @@ export function redirect(
  * `onBefore` hooks, as it does not with plain hooks: the hook runs to its end
  * and its answer counts, so the older navigation can land after the newer
  * one, and a state asked for twice can be entered twice. To stop the hook,
- * close the registration `Scope`, dispose the router, or interrupt the
- * {@link go} that started the navigation.
+ * close the registration `Scope`, dispose the router, interrupt the
+ * {@link go} that started the navigation, or call `transition.abort()`.
  *
  * A {@link go} run inside the hook does not stop the outer navigation, which
  * goes on when the hook finishes. Return {@link redirect} to send the
