@@ -2,6 +2,16 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-server/).
 
+## 0.17.1 (2026-12-27)
+
+<!-- notes-through: ff3ec521730658fe9538dd55993a48dcd2139842 -->
+
+### Documentation
+
+* **ui-router-server:** note what a reused router keeps, and drop a runtime version ([#3135](https://github.com/simshanith/lit-ui-router/issues/3135)) ([9420357](https://github.com/simshanith/lit-ui-router/commit/9420357c2ac8d82de43e5ab3e573a32a4809c066))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-server/0.17.1/) · [Diff from 0.17.0](https://lit-ui-router.dev/releases/ui-router-server/diff/0.17.0...0.17.1/)
+
 ## 0.17.0 (2026-12-27)
 
 <!-- notes-through: d44cfdae057924c7d008cf96522ac488cd1dc84f -->
