@@ -222,6 +222,71 @@ describe.each(providers)('on %s', (_provider, own) => {
   });
 });
 
+/** An app's root element, whose hook makes its own router lead back to it. */
+class AppRoot extends LitElement {
+  readonly router = createTestRouter(states());
+
+  constructor() {
+    super();
+    this.router.transitionService.onSuccess({}, () => {
+      this.requestUpdate();
+    });
+  }
+
+  override render(): TemplateResult {
+    return html`<ui-router .uiRouter=${this.router}>${link()}</ui-router>`;
+  }
+}
+
+customElements.define('app-root', AppRoot);
+
+/** The same app without a root element: `render()` into a box its router's hook leads back to. */
+const openBoxedApp = (): [HTMLElement, UIRouterLit] => {
+  const app = document.createElement('div');
+  const own = createTestRouter(states());
+  own.transitionService.onSuccess({}, () => {
+    app.title = 'arrived';
+  });
+  root.append(app);
+  render(html`<ui-router .uiRouter=${own}>${link()}</ui-router>`, app);
+
+  return [app, own];
+};
+
+const openAppRoot = (): [HTMLElement, UIRouterLit] => {
+  const app = new AppRoot();
+  root.append(app);
+
+  return [app, app.router];
+};
+
+const apps: [string, boolean, () => [HTMLElement, UIRouterLit]][] = [
+  ['with the hydrate support', lit3, openAppRoot],
+  ["rendered by lit's standalone render()", true, openBoxedApp],
+];
+
+describe.each(apps)(
+  'whole apps removed without router.dispose(), %s',
+  (_how, runs, open) => {
+    it.runIf(runs).each([noLink, ...links])(
+      'are not kept in memory by %s',
+      async (_name, rendered) => {
+        link = rendered;
+
+        for (let visit = 0; visit < VISITS; visit++) {
+          const [app, own] = open();
+          opened.push(new WeakRef(app));
+          await tick();
+          await routerGo(own, 'away');
+          app.remove();
+        }
+
+        expect(await survivors()).toBeLessThanOrEqual(STRAY);
+      },
+    );
+  },
+);
+
 /** Expects the link to follow its router: `late`, which an href names, to be registered, and `away`, which a class names, to be entered. */
 const expectFollows = async (anchor: HTMLElement): Promise<void> => {
   const followed = (): boolean =>

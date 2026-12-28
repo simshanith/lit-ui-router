@@ -1,8 +1,15 @@
 import { describe, expect, it, vi } from 'vitest';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
+import { html, nothing, render } from 'lit';
+import { cache } from 'lit/directives/cache.js';
 
+import { srefActiveClass } from '../sref-active.js';
+import { srefHref } from '../sref-href.js';
+import { uiSref } from '../ui-sref.js';
+import { uiSrefActive } from '../ui-sref-active.js';
 import { subscribeWeakly } from '../weak-subscription.js';
+import { createTestRouter, tick } from './test-utils.js';
 
 const macrotask = (): Promise<void> =>
   new Promise((resolve) => {
@@ -28,6 +35,9 @@ class Source {
   readonly listeners: ((value: string) => void)[] = [];
 
   readonly dropped = vi.fn<() => void>();
+
+  /** What an app's own hook on its router reaches. */
+  page: Link | undefined;
 
   /** As core does, returns an unsubscribe that closes over the listener. */
   readonly on = (listener: (value: string) => void): (() => void) => {
@@ -137,6 +147,22 @@ describe('subscribeWeakly', () => {
     expect(unsubscribes).toHaveLength(1);
   });
 
+  // The registry lives as long as the module: holding the unsubscribe held the router, and through its hook the page.
+  it('has no retention cycle through its source: a source that leads back to the link is collected with it', async () => {
+    const open = (): WeakRef<Source> => {
+      const source = new Source();
+      source.page = new Link(source);
+
+      return new WeakRef(source);
+    };
+
+    const sources = Array.from({ length: 10 }, open);
+
+    await collect();
+
+    expect(sources.filter((ref) => ref.deref())).toEqual([]);
+  });
+
   it('loads where FinalizationRegistry is missing, as on some server runtimes', async () => {
     vi.stubGlobal('FinalizationRegistry', undefined);
     vi.resetModules();
@@ -148,3 +174,60 @@ describe('subscribeWeakly', () => {
     }
   });
 });
+
+describe.each([
+  ["the app's router", false],
+  ["<ui-router>'s own router", true],
+])(
+  'the registry entries of a link that cache() puts away and brings back, on %s',
+  (_provider, own) => {
+    it.each([
+      ['srefHref', html`<a href=${srefHref('b')}>b</a>`],
+      ['uiSref', html`<a ${uiSref('b')}>b</a>`],
+      [
+        'srefActiveClass',
+        html`<a class=${srefActiveClass({ state: 'b' })}>b</a>`,
+      ],
+      ['uiSrefActive', html`<a ${uiSrefActive({ state: 'b' })}>b</a>`],
+    ])('do not add up for %s', async (_name, link) => {
+      const register = vi.spyOn(FinalizationRegistry.prototype, 'register');
+      const unregister = vi.spyOn(FinalizationRegistry.prototype, 'unregister');
+
+      const entries = (): number =>
+        register.mock.calls.length -
+        unregister.mock.results.filter(({ value }) => value === true).length;
+
+      const router = createTestRouter([{ name: 'b', url: '/b' }]);
+      const root = document.body.appendChild(document.createElement('div'));
+
+      const show = async (shown: boolean): Promise<void> => {
+        render(
+          html`<ui-router .uiRouter=${own ? undefined : router}
+            >${cache(shown ? link : html`${nothing}`)}</ui-router
+          >`,
+          root,
+        );
+        await tick();
+        await tick();
+      };
+
+      try {
+        await show(true);
+        const first = entries();
+        expect(first).toBeGreaterThan(0);
+
+        for (let round = 0; round < 10; round++) {
+          await show(false);
+          expect(entries()).toBe(0);
+          await show(true);
+        }
+
+        expect(entries()).toBe(first);
+      } finally {
+        vi.restoreAllMocks();
+        root.remove();
+        router.dispose();
+      }
+    });
+  },
+);

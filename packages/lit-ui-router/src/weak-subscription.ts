@@ -4,17 +4,29 @@ import { noUnsubscribe } from './no-unsubscribe.js';
 import { subscribeRouter } from './router-subscription.js';
 import type { RouterSubscription } from './router-subscription.js';
 
-/** Runs a subscription's unsubscribe once its callback is collected. Made on first use: some server runtimes lack the global, and a server render subscribes to nothing. */
-let dropped: FinalizationRegistry<() => void> | undefined;
+/** What a source holds for a link: the call through to it, and the way to unsubscribe that call. */
+interface Stub<Args extends unknown[]> {
+  (...args: Args): void;
+  drop?: () => void;
+}
+
+/**
+ * Drops a stub once its callback is collected. It holds the stub weakly: the
+ * unsubscribe reaches the source, and a router may lead back to the page.
+ * Made on first use: some server runtimes lack the global, and a server render
+ * subscribes to nothing.
+ */
+let collected:
+  | FinalizationRegistry<WeakRef<Pick<Stub<never>, 'drop'>>>
+  | undefined;
 
 /**
  * Subscribes a stub that calls `callback` for as long as it is reachable from
- * elsewhere, and unsubscribes once it is collected.
+ * elsewhere, and unsubscribes once it is collected. The source alone keeps the
+ * stub, so nothing here outlives the source.
  *
- * Whatever `register` returns or keeps must not lead back to `callback`: the
- * registry holds it until `callback` is collected, which would then never be.
- *
- * @param register - subscribes the stub, and returns the unsubscribe
+ * @param register - subscribes the stub, and returns the unsubscribe, or
+ *   {@link noUnsubscribe} when the source kept nothing
  * @returns the unsubscribe
  * @internal
  */
@@ -24,17 +36,22 @@ export const subscribeWeakly = <Args extends unknown[]>(
 ): (() => void) => {
   const ref = new WeakRef(callback);
 
-  const unsubscribe = register((...args) => {
+  const stub: Stub<Args> = (...args) => {
     ref.deref()?.(...args);
-  });
+  };
 
-  dropped ??= new FinalizationRegistry((drop) => {
-    drop();
+  const unsubscribe = register(stub);
+
+  if (unsubscribe === noUnsubscribe) return noUnsubscribe;
+
+  stub.drop = unsubscribe;
+  collected ??= new FinalizationRegistry((held) => {
+    held.deref()?.drop?.();
   });
-  dropped.register(callback, unsubscribe, ref);
+  collected.register(callback, new WeakRef(stub), ref);
 
   return () => {
-    dropped?.unregister(ref);
+    collected?.unregister(ref);
     unsubscribe();
   };
 };
