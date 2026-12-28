@@ -14,7 +14,7 @@ that appears after login. Lit doesn't know these components care about the
 router, so by default they render once and go stale.
 
 [`TransitionController`](/reference/lit-ui-router/controllers/TransitionController) is
-the core package's answer: a zero-dependency Lit
+`lit-ui-router`'s built-in answer: a zero-dependency Lit
 [ReactiveController](https://lit.dev/docs/composition/controllers/) that
 calls `host.requestUpdate()` whenever a matching transition event fires.
 
@@ -83,8 +83,8 @@ one call and a no-op unsubscribe.
 
 `<ui-router>` also answers the house `ui-router-context` event, which
 [`UIRouterLitElement.seekRouter(element)`](/reference/lit-ui-router/components/UIRouterLitElement)
-dispatches, and core's controllers and directives fall back to it when no
-`context-request` provider answers. Both are deprecated in favor of
+dispatches, and `lit-ui-router`'s controllers and directives fall back to it
+when no `context-request` provider answers. Both are deprecated in favor of
 `context-request`.
 
 `<ui-view>` answers the same way for its own key,
@@ -146,8 +146,10 @@ class UserDetail extends LitElement {
   [HookMatchCriteria](https://ui-router.github.io/core/docs/latest/interfaces/_transition_interface_.hookmatchcriteria.html)
   limiting which transitions notify the host (`to`, `from`, glob patterns,
   predicate functions)
-- `callback` — invoked before `requestUpdate()` with the transition and the
-  reason (`'onSuccess'`, `'hostConnected'`, …)
+- `callback` — invoked before `requestUpdate()` with `(transition, reason)`
+  (`'onSuccess'`, `'hostConnected'`, …). The `'hostConnected'` sync runs
+  unconditionally on connect, ignoring `criteria`, and passes `undefined` for
+  `transition` if none has succeeded yet.
 - `events` — which lifecycle events to observe; defaults to `['onSuccess']`,
   and accepts any of `'onBefore' | 'onStart' | 'onSuccess' | 'onError'`
 - `router` — an explicit router instance, skipping context discovery
@@ -196,14 +198,14 @@ class NavLink extends LitElement {
 ```
 
 This is the composition path [`srefActiveClass`](/reference/lit-ui-router/directives/srefActiveClass)
-cannot offer: a `class` attribute holds one toggling directive, so the
-directive and `classMap` cannot share it. Reach for the directive when the
+cannot offer: `srefActiveClass` must be the only expression in a `class`
+attribute, so it and `classMap` cannot share one. Reach for the directive when the
 link's classes are all the component needs; reach for the controller when the
 status is one input among several.
 
 The controller takes the same target as the directives — `state`, `params`,
-`options`, or no `state` at all to watch the `srefHref` links the host
-renders — plus:
+`options`, or no `state` at all to watch the `srefHref` or `uiSref` links the
+host renders — plus:
 
 - `retarget({ state, params, options })` — point it at another state, for a
   host that takes the state as a property
@@ -213,8 +215,8 @@ renders — plus:
   it also computes the status in the constructor, so it is there for the very
   first render and needs no DOM at all.
 
-Only a change in one of the four flags requests a host update, so transitions
-that leave the link alone cost nothing.
+Only a change in one of the four flags or the watched targets requests a host
+update, so transitions that leave the link alone cost no render.
 
 The directives themselves are compared with `uiSref`/`uiSrefActive` in
 [Design System Links](./design-system-links#element-part-or-attribute-part),

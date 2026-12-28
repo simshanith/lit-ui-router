@@ -46,8 +46,9 @@ has no way to tell a `<sp-link href>` that means it from a `<div>` that does
 not. `true` is the escape hatch for the elements that do mean it, which is why
 it survives the 2.0 default flip.
 
-The example above stages all three `assignHref` cases side by side and prints
-each element's live `href` attribute:
+The example above stages `assignHref: true` and `assignHref: 'auto'` across
+three `uiSref` rows side by side and prints each element's live `href`
+attribute:
 
 - `<sp-link>` with `assignHref: true` — carries `href="#/components"`
 - `<sp-link>` with `assignHref: 'auto'` — no `href` attribute at all
@@ -63,14 +64,20 @@ The `href` is not decoration on a link-shaped custom element. It is what makes
 the component behave like the link it renders:
 
 - The browser shows the target URL in the status bar on hover
-- Middle-click and <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>-click open a new tab
+- Middle-click opens a new tab because browsers dispatch `auxclick` rather than
+  `click`. A <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>-click on a custom-element host such
+  as `<sp-link>` is still intercepted by `uiSref` and `srefHref`, which navigate
+  in place instead of opening a new tab.
 - "Copy link address" produces a working URL
-- Assistive technology announces a link, and
-  [`uiSrefActive`](/reference/lit-ui-router/directives/uiSrefActive) can mark it with
-  `aria-current`
+- Assistive technology announces a link.
+  [`uiSrefActive`](/reference/lit-ui-router/directives/uiSrefActive) defaults
+  `aria-current` only on `<a>`, `<area>`, and `[role~="link"]`, so pass an
+  explicit `ariaCurrentValue` or bind `srefAriaCurrent` when the custom-element
+  host has no `role="link"`.
 
 Most design-system link components forward `href` to their internal anchor, so
-writing the attribute on the host is enough for all of it.
+writing the attribute on the host gives it the hover URL, middle-click, "Copy
+link address", and the link announcement.
 
 ## Choosing the option
 
@@ -118,7 +125,7 @@ say so.
 | your case                                                      | form                              |
 | -------------------------------------------------------------- | --------------------------------- |
 | the element takes an `href` you can bind in the template       | `href=${srefHref(...)}`           |
-| the `href` goes somewhere else — a property, a nested slot     | `uiSref` with `assignHref`        |
+| the `href` goes somewhere else — a property, a nested slot     | `uiSref` with `assignHref: false` |
 | a reader outside the browser must see the link (SSR, a linter) | `href=${srefHref(...)}`           |
 | you are already on `uiSref` and it works                       | leave it — the two are equivalent |
 
@@ -128,14 +135,15 @@ options. Use one or the other on an element, never both. The server-side
 reasons are in
 [Server-Side Routing](./server-route-matching#links-a-server-renderer-can-read).
 
-The active-status pair splits the same way.
-[`srefActiveClass`](/reference/lit-ui-router/directives/srefActiveClass) follows lit's
-[`classMap`](https://lit.dev/docs/templates/directives/#classmap) contract —
-bound in `class`, toggling only the classes it names — and
-[`srefAriaCurrent`](/reference/lit-ui-router/directives/srefAriaCurrent) covers the
-`aria-current` a `class` binding cannot reach. A `class` attribute holds one
-toggling directive, so `srefActiveClass` cannot share it with `classMap`:
-pass what `classMap` would have taken as `classes` instead.
+The active-status pair splits the same way:
+[`srefActiveClass`](/reference/lit-ui-router/directives/srefActiveClass) is
+bound in `class` and toggles only the classes it names, and
+[`srefAriaCurrent`](/reference/lit-ui-router/directives/srefAriaCurrent) binds
+`aria-current` directly. Because `srefActiveClass` must be the only expression
+in `class`, pass extra conditional classes through its `classes` option instead
+of combining it with
+[`classMap`](https://lit.dev/docs/templates/directives/#classmap) or another
+expression.
 
 ```ts
 html`<sp-link
