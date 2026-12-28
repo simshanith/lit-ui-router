@@ -16,9 +16,16 @@
       // task-logs-upload.test.ts holds the task-log uploads to the workspace globs,
       // and release-ledger-claim.test.ts holds publish-npm's claim step to its
       // mise task and the ledger's OIDC pins.
+      // gate-task.test.ts plans `gate` with turbo, which reads every turbo.json
+      // and manifest.
       "inputs": [
         "$TURBO_DEFAULT$",
-        "$TURBO_ROOT$/package.json",
+        "$TURBO_ROOT$/**/turbo.json",
+        "$TURBO_ROOT$/**/package.json",
+        "!$TURBO_ROOT$/**/node_modules/**",
+        "!$TURBO_ROOT$/**/client_modules/**",
+        "!$TURBO_ROOT$/**/.vitepress/cache/**",
+        "!$TURBO_ROOT$/.claude/**",
         "$TURBO_ROOT$/pnpm-workspace.yaml",
         "$TURBO_ROOT$/pnpm-lock.yaml",
         "$TURBO_ROOT$/.config/mise/config.toml",
