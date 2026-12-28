@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { commands } from 'vitest/browser';
+import { commands, server } from 'vitest/browser';
 import { html, LitElement, nothing, render } from 'lit';
 import type { TemplateResult } from 'lit';
 
@@ -32,8 +32,8 @@ const lit3 = import.meta.env.VITE_EXPECT_LIT_MAJOR !== '2';
 /** Pages opened and left in each case. */
 const VISITS = 10;
 
-/** An engine may still hold the last page or two; a router that keeps them holds all {@link VISITS}. */
-const STRAY = 2;
+/** WebKit may still hold the last page, with no link in it too; a router that keeps them holds all {@link VISITS}. */
+const STRAY = server.browser === 'webkit' ? 1 : 0;
 
 type Rendered = TemplateResult | typeof nothing;
 
@@ -265,6 +265,17 @@ const apps: [string, boolean, () => [HTMLElement, UIRouterLit]][] = [
   ["rendered by lit's standalone render()", true, openBoxedApp],
 ];
 
+/** A function of its own: a loop's suspended frame would still hold the last app. */
+const visitApp = async (
+  open: () => [HTMLElement, UIRouterLit],
+): Promise<void> => {
+  const [app, own] = open();
+  opened.push(new WeakRef(app));
+  await tick();
+  await routerGo(own, 'away');
+  app.remove();
+};
+
 describe.each(apps)(
   'whole apps removed without router.dispose(), %s',
   (_how, runs, open) => {
@@ -273,13 +284,7 @@ describe.each(apps)(
       async (_name, rendered) => {
         link = rendered;
 
-        for (let visit = 0; visit < VISITS; visit++) {
-          const [app, own] = open();
-          opened.push(new WeakRef(app));
-          await tick();
-          await routerGo(own, 'away');
-          app.remove();
-        }
+        for (let visit = 0; visit < VISITS; visit++) await visitApp(open);
 
         expect(await survivors()).toBeLessThanOrEqual(STRAY);
       },

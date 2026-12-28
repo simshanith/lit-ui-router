@@ -163,6 +163,32 @@ describe('subscribeWeakly', () => {
     expect(sources.filter((ref) => ref.deref())).toEqual([]);
   });
 
+  // The first call makes the registry: a cleanup function made there too kept that call's scope, and so its router.
+  it('does not keep the source of the first subscription the module makes', async () => {
+    vi.resetModules();
+    const register = vi.spyOn(FinalizationRegistry.prototype, 'register');
+    const fresh = await import('../weak-subscription.js');
+
+    const sources = Array.from({ length: 3 }, () => {
+      const source = new Source();
+      fresh.subscribeWeakly(() => source.dropped(), source.on);
+
+      return new WeakRef(source);
+    });
+
+    const registries = new Set(register.mock.contexts);
+    register.mockRestore();
+    expect(registries.size).toBe(1);
+    registries.clear();
+    await collect();
+
+    expect(sources.map((ref) => ref.deref())).toEqual([
+      undefined,
+      undefined,
+      undefined,
+    ]);
+  });
+
   it('loads where FinalizationRegistry is missing, as on some server runtimes', async () => {
     vi.stubGlobal('FinalizationRegistry', undefined);
     vi.resetModules();

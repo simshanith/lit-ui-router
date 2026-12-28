@@ -10,6 +10,11 @@ interface Stub<Args extends unknown[]> {
   drop?: () => void;
 }
 
+/** At module scope: made in {@link subscribeWeakly}, it would keep that call's scope, and so the first router, for good. */
+const dropStub = (held: WeakRef<Pick<Stub<never>, 'drop'>>): void => {
+  held.deref()?.drop?.();
+};
+
 /**
  * Drops a stub once its callback is collected. It holds the stub weakly: the
  * unsubscribe reaches the source, and a router may lead back to the page.
@@ -45,9 +50,7 @@ export const subscribeWeakly = <Args extends unknown[]>(
   if (unsubscribe === noUnsubscribe) return noUnsubscribe;
 
   stub.drop = unsubscribe;
-  collected ??= new FinalizationRegistry((held) => {
-    held.deref()?.drop?.();
-  });
+  collected ??= new FinalizationRegistry(dropStub);
   collected.register(callback, new WeakRef(stub), ref);
 
   return () => {
