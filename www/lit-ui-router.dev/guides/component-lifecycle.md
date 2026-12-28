@@ -101,15 +101,15 @@ needs the new DOM — a View Transition, a scroll restore, a focus move, a
 measurement — and reads it on the promise alone finds the outgoing view.
 
 [`viewRendered(router, transition)`](/reference/lit-ui-router/core/viewRendered)
-resolves once the views have rendered the transition: every `<ui-view>` and
-[`UiViewController`](./ui-view-controller) the
-router knows (nested views each swap in their own update), then each view's
-[`routedElement`](./routed-components#the-routed-element), whose own update
-lands one step later, then the view update that drops an element the routed
-one replaced. It waits on `updateComplete`, never on a frame:
+resolves once the views have rendered the transition. It waits for every
+`<ui-view>` and [`UiViewController`](./ui-view-controller) the router knows
+(nested views each swap in their own update), then for each view's
+[`routedElement`](./routed-components#the-routed-element) to complete its own
+update, and finally for the view update that removes any outgoing class element
+the incoming one replaced. It waits on `updateComplete`, never on a frame:
 `requestAnimationFrame` does not fire while a View Transition snapshot is held,
-so a release that waits a frame hangs until the browser's own timeout ends the
-transition.
+so a View Transition update callback that waits for a frame hangs until the
+browser's own timeout ends the transition.
 
 ```ts
 import { viewRendered } from 'lit-ui-router';
