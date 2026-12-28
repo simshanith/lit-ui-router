@@ -203,7 +203,7 @@ function attachResolvable<A, E, R>(
  * finalizers). A committed `NOWAIT` resolve stays alive across later
  * transitions that retain `state` and is cancelled — rejecting its promise so
  * awaiting views never hang — once a successful transition has left `state`
- * and no navigation still in its hooks has `state` on its path, on
+ * and no navigation still in its hooks is retaining or exiting `state`, on
  * `router.dispose()`, or when the registration `Scope` closes.
  *
  * A failure in `E` rejects the resolve with the value the Effect failed with,

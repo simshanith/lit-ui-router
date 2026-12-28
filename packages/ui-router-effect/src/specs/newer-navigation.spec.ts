@@ -15,6 +15,7 @@ import {
 } from '../index.js';
 import {
   hookRouters,
+  lateResolvesRouter,
   makeSignal,
   openScope,
   outcomeOfGo,
@@ -153,6 +154,49 @@ for (const [name, createRouter] of hookRouters) {
     });
   });
 }
+
+describe('a resolvesPlugin installed while a navigation is held (ui-router-runtime)', () => {
+  it("reports nothing to the router's error handler as later navigations land", async () => {
+    const { router, installResolves } = lateResolvesRouter();
+    const reg = openScope();
+    const held = makeGate();
+    let unhandled = 0;
+
+    const note = (): void => {
+      unhandled += 1;
+    };
+
+    process.on('unhandledRejection', note);
+    await reg.run(
+      onBefore(router, { to: 'login' }, () =>
+        Effect.promise(() => held.opened),
+      ),
+    );
+    await router.stateService.go('home');
+    const older = outcomeOfGo(router, 'login');
+    await tick();
+    installResolves();
+    await reg.run(
+      resolve(router, 'a', 'feed', () => Effect.never, {
+        policy: { async: 'NOWAIT' },
+      }),
+    );
+
+    expect(await outcomeOfGo(router, 'a')).toBe('at a');
+    expect(await outcomeOfGo(router, 'b')).toBe('at b');
+    await settle();
+    const whileHeld = reportsOf(router);
+    held.open();
+
+    expect(await older).toBe('at login');
+    await settle();
+    process.off('unhandledRejection', note);
+
+    expect([whileHeld, reportsOf(router), unhandled]).toEqual([0, 0, 0]);
+
+    await reg.close();
+  });
+});
 
 for (const [name, createRouter] of hookRouters) {
   describe(`an older go that an onBefore hook holds as a newer navigation runs (${name})`, () => {

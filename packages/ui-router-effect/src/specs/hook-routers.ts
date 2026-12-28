@@ -93,6 +93,18 @@ function runtimeRouter(withResolves: boolean): RuntimeRouter {
   return router;
 }
 
+/** A `ui-router-runtime` router, and the late install of its `resolvesPlugin`. */
+export function lateResolvesRouter() {
+  const router = runtimeRouter(false);
+
+  return {
+    router,
+    installResolves: () => {
+      router.plugin(resolvesPlugin);
+    },
+  };
+}
+
 /** Every router setup the hooks run on. */
 export const hookRouters: readonly (readonly [string, () => TestRouter])[] = [
   ['@uirouter/core', coreRouter],

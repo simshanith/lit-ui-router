@@ -253,7 +253,8 @@ function reusedResolvables(
   path: 'to' | 'exiting' = 'to',
 ): Set<ResolveResolvable> {
   for (const node of transition.treeChanges(path)) {
-    for (const resolvable of node.resolvables!) {
+    // None on a node made before a late `resolvesPlugin`.
+    for (const resolvable of node.resolvables ?? []) {
       set.add(resolvable);
     }
   }
@@ -463,7 +464,7 @@ function acquireTracker(
         if (committedResolvables.size === 0) return;
 
         for (const node of succeeded.treeChanges('to')) {
-          for (const resolvable of node.resolvables!) {
+          for (const resolvable of node.resolvables ?? []) {
             if (committedResolvables.has(resolvable)) {
               committedStates.set(resolvable, node.state.name);
             }
