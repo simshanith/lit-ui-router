@@ -5,7 +5,7 @@ import { playwright } from '@vitest/browser-playwright';
 
 // Playwright forces the collection: a page has no way to, in any engine.
 const requestGC: BrowserCommand = async ({ page }) => {
-  // WebKit's collector scans the call stack too, where a stale value can keep a page: overwrite it first
+  // WebKit's collector scans the call stack too, where a stale value can keep a page: overwrite it first, with a new function each time, as a reused one stops working
   await page.evaluate(() => {
     const overwrite = (depth: number, a = 0, b = 0, c = 0, d = 0): number =>
       depth ? overwrite(depth - 1, b, c, d, a) + 1 : a;
