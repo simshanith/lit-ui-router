@@ -92,8 +92,9 @@ While `mail.folder.message` is active, its `MessageView` replaces the
 the `folders` and `list` views.
 
 The part after `@` is a state reference, so it can be relative: `^` is the
-declaring state's parent, and `^.^` its grandparent. `'$default@^.^'` is the
-same target as `'$default@mail'` here. A bare `list` is shorthand for
+declaring state's parent, and `^.^` its grandparent. `'$default@^.^'` targets
+the same view as `'$default@mail'` here. You can also write a relative target
+with the anchor first, as `'^.^.$default'`. A bare `list` is shorthand for
 `list@^`.
 
 ### Absolute view paths
@@ -113,7 +114,7 @@ const composeState = {
 ```
 
 Each `<ui-view>` finds its enclosing view by walking up the DOM, shadow roots
-included, so nesting is the DOM's nesting, not the order the states declare.
+included, so nesting follows the DOM tree, not the state hierarchy.
 
 ## Top-level named views
 

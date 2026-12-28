@@ -30,8 +30,8 @@ or want an elements-free bundle, and move views to `<ui-view>` if you later need
 multiple named viewports on one host, built-in fallback content, class-swap
 holds, or server rendering.
 
-`lit-ui-router/runtime` and `lit-ui-router/runtime/pure` export `UiViewController`
-too, typed for a `ui-router-runtime` router.
+The experimental `lit-ui-router/runtime` and `lit-ui-router/runtime/pure`
+entries export `UiViewController` too, typed for a `ui-router-runtime` router.
 
 ## Basic usage
 
@@ -213,7 +213,7 @@ but deliberately does not duplicate several `<ui-view>` features:
 
 | Feature                  | `<ui-view>`                                                               | `UiViewController`                                                                         | What to do instead                                                                                              |
 | ------------------------ | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------ | --------------------------------------------------------------------------------------------------------------- |
-| Class-to-class swap hold | Keeps the outgoing class element on screen until the incoming one updates | Replaces the element directly in the same Lit update; no swap hold is planned              | Use `<ui-view>` if layout continuity during class-to-class swaps matters                                        |
+| Class-to-class swap hold | Keeps the outgoing class element on screen until the incoming one updates | Replaces the element directly in the same Lit update, with no swap hold                    | Use `<ui-view>` if layout continuity during class-to-class swaps matters                                        |
 | Fallback content         | Captures light-DOM children and shows them when unfilled                  | None; `outlet()` renders Lit's `nothing` when unfilled                                     | Render fallback conditionally in the host template (for example via `TransitionController`), or use `<ui-view>` |
 | `routed` attribute       | Marks `routedElement` with `routed` for `ui-view > [routed]` CSS          | None                                                                                       | Style a wrapper around `${this.view.outlet()}` or read `this.view.routedElement`                                |
 | SSR and hydration        | Prerendered and hydrated by `lit-ui-router-ssr`                           | Client-only; `lit-ui-router-ssr` neither prerenders nor hydrates outlets                   | Move views to `<ui-view>` when adopting `lit-ui-router-ssr`                                                     |
@@ -277,9 +277,11 @@ class AppShell extends LitElement {
 ```
 
 If you later adopt named views, fallback content, or `lit-ui-router-ssr`,
-replace `new UiViewController(this)` and `${this.view.outlet()}` with
-`<ui-view>` and register `<ui-router>`/`<ui-view>` via the root `lit-ui-router`
-entry; state declarations, resolves, hooks, and `uiSref` links stay unchanged.
+replace `new UiViewController(this, { router })` and `${this.view.outlet()}`
+with `<ui-view>`, pass `.uiRouter=${router}` or wrap the tree in
+`<ui-router .uiRouter=${router}>`, and register `<ui-router>`/`<ui-view>` via
+the root `lit-ui-router` entry. State declarations, resolves, hooks, and
+`uiSref` links stay unchanged.
 
 ## Further reading
 

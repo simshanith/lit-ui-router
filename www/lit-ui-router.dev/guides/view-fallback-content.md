@@ -49,8 +49,8 @@ Three consequences are worth knowing:
   stands beside routed content that is showing, and if it lands after a
   trailing `${...}` part, that part's next re-render removes it. Write the
   fallback into the markup or template that declares the view. A prerendered
-  view, which the document parser can fill after connecting it, captures at
-  its wake instead — see below.
+  view, which the document parser can fill after connecting it, captures when
+  client hydration wakes it instead; see below.
 - **The same nodes every time.** The fallback is moved, never copied, so the
   nodes on screen are the authored ones and they keep their identity across
   any number of round trips through a routed component. A reference you hold
@@ -148,19 +148,20 @@ that `lit-ui-router-ssr/register` defines, arrives asleep, holding that markup
 until the client's hydrate wakes it. Three things follow for fallback content:
 
 - **Authored content in a served view is that view's fallback set.** It is
-  emitted as written and shows while the document loads. At the wake the view
-  takes the children standing around the render it holds, before or after
-  `uiViewSlot()`, exactly as a cold view takes its authored children, and parks
-  them when a component occupies the view. A served `<ui-view>`
-  parks fallback written after `uiViewSlot()`, or drawn by a template
-  expression, from `lit-ui-router` 1.26.
+  emitted as written and shows while the document loads. When hydration wakes
+  the view, it takes the children standing around the render it holds, before
+  or after `lit-ui-router-ssr`'s `uiViewSlot()` directive, just as a
+  client-created view takes its authored children. It then parks them when a
+  component occupies the view. A served `<ui-view>` parks fallback written
+  after `uiViewSlot()`, or drawn by a template expression, from
+  `lit-ui-router` 1.26.
 - **The server's own render is never captured.** Everything between the view's
   render markers belongs to the render the client adopts, so a view the server
   filled and nothing else has no fallback set.
-- **A view the server drew empty is nothing to adopt.** An address no state
-  routes is served as an empty pair of render markers, which is exactly what
-  the client's own first render of that view produces, so the view renders
-  after them, cold and silent.
+- **A view the server drew empty is nothing to adopt.** An address that no
+  state routes is served as an empty pair of render markers, which matches
+  what the client's own first render of that view produces, so the view
+  renders fresh after them without a hydration mismatch warning.
 
 Fallback content reads the same on both sides, then: the nodes an author wrote
 inside a `<ui-view>` are that view's fallback set whether the client created it
@@ -173,8 +174,10 @@ attribute directive `srefHref` writes a real `href` into the served markup.
 [Design System Links](./design-system-links#element-part-or-attribute-part)
 covers the choice.
 
-Rendering is a separate axis from routing verdicts. See the closing section
-of [Server-Side Routing](./server-route-matching) for where that axis stands.
+Server rendering is separate from choosing the HTTP status, redirect, or 404
+for a URL. See the closing section of
+[Server-Side Routing](./server-route-matching) for how those two layers fit
+together.
 
 ## Related
 
