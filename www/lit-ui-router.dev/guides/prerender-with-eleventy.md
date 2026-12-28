@@ -31,8 +31,8 @@ The example is the Hello Solar System tutorial app, built this way. Its files:
 - [`src/bodies.ts`](https://github.com/simshanith/lit-ui-router/blob/main/examples/hellosolarsystem-eleventy/src/bodies.ts)
   holds the solar-system data.
 - [`src/prerender.ts`](https://github.com/simshanith/lit-ui-router/blob/main/examples/hellosolarsystem-eleventy/src/prerender.ts)
-  runs one `prerender()` over a path per body, plus `/` and `/legacy`, and
-  returns the pages and rules.
+  runs one `prerender()` over a named and a numbered path per body, plus `/`
+  and `/legacy`, and returns the pages, redirect pages, and `_redirects` rules.
 - [`site/`](https://github.com/simshanith/lit-ui-router/tree/main/examples/hellosolarsystem-eleventy/site)
   is Eleventy's input: a template per output kind, and the layout.
 - [`src/client.ts`](https://github.com/simshanith/lit-ui-router/blob/main/examples/hellosolarsystem-eleventy/src/client.ts)
@@ -43,7 +43,7 @@ The example is the Hello Solar System tutorial app, built this way. Its files:
   [`render.js`](https://github.com/simshanith/lit-ui-router/blob/main/examples/hellosolarsystem-eleventy/render.js),
   which calls `src/prerender.ts`, before each Eleventy build.
   [`build.js`](https://github.com/simshanith/lit-ui-router/blob/main/examples/hellosolarsystem-eleventy/build.js)
-  starts Eleventy with `--base=` as its
+  takes `--base=` and passes it to Eleventy as `--pathprefix`, Eleventy's
   [path prefix](https://www.11ty.dev/docs/config/#deploy-to-a-subdirectory-with-a-path-prefix).
 
 ## Who writes what: the SSG and the router
