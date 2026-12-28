@@ -15,7 +15,7 @@ answers a deep link, a redirect, and a typo the way the
 [server](/guides/server-route-matching) would.
 
 The example below is the Hello Solar System rung built this way: its pages,
-404 page, and redirect come from `vite build`, and the client adopts the
+404 page, and redirects come from `vite build`, and the client adopts the
 served page on boot.
 
 <LiveExample name="hellosolarsystem-ssr" />
@@ -152,16 +152,16 @@ already, as they are.
 Every hook that returns HTML takes the same values. Only the body hooks also take
 a Lit template:
 
-| You return                                               | `template` or `renderShell()`        | `document()` or `head`              |
-| -------------------------------------------------------- | ------------------------------------ | ----------------------------------- |
-| A Lit template                                           | rendered, with a hydration signature | fails, naming the hook and the page |
-| A string                                                 | written as it is                     | written as it is                    |
-| An `html` or `raw(…)` result from `hono/html`            | its text is written                  | its text is written                 |
-| An element from `hono/jsx`                               | stringified and written              | stringified and written             |
-| An `html` result or an element with unresolved content   | fails, naming the hook and the page  | fails, naming the hook and the page |
-| An element from `hono/jsx/dom`                           | fails, naming the hook and the page  | fails, naming the hook and the page |
-| An array that holds elements, `html` results or promises | fails, naming the hook and the page  | fails, naming the hook and the page |
-| A web `ReadableStream`                                   | fails, naming the hook and the page  | fails, naming the hook and the page |
+| You return                                                     | `template` or `renderShell()`        | `document()` or `head`              |
+| -------------------------------------------------------------- | ------------------------------------ | ----------------------------------- |
+| A Lit template                                                 | rendered, with a hydration signature | fails, naming the hook and the page |
+| A string                                                       | written as it is                     | written as it is                    |
+| An `html` or `raw(…)` result from `hono/html`                  | its text is written                  | its text is written                 |
+| An element from `hono/jsx`                                     | stringified and written              | stringified and written             |
+| An `html` result or an element with unresolved content         | fails, naming the hook and the page  | fails, naming the hook and the page |
+| An element from `hono/jsx/dom`                                 | fails, naming the hook and the page  | fails, naming the hook and the page |
+| An array that holds Hono elements, `html` results, or promises | fails, naming the hook and the page  | fails, naming the hook and the page |
+| A web `ReadableStream`                                         | fails, naming the hook and the page  | fails, naming the hook and the page |
 
 Any of them may be promised. Unresolved content is a `Suspense`, a `hono/css` style,
 or a `<title>`, `<meta>`, `<link>`, or `<script async src>` element in or beside an
@@ -291,10 +291,14 @@ The head of `dist/404.html` has a title and no canonical link:
 - **Leave the canonical link out of `404.html`.** The hook runs for that page too,
   and its `path` is a probe path no route claims. `404.html` is the default file
   name; a script that sets `notFound.file` compares against its own.
-- **Return a string, or what `hono` makes.** Vite doesn't type-check the script, so
-  any other value fails the build with an error that names the page. Return `''` for a
-  page that needs no tags. An error the hook throws fails the build with its own message,
-  which doesn't name the page, and the pages already written stay in `dist/`.
+- **Return a string or resolved Hono HTML.** `head` accepts a string, an `html`
+  or `raw(…)` result from `hono/html`, or an element from `hono/jsx`, with no
+  unresolved content. Any of them may be promised. Vite doesn't type-check the
+  script, so any other value fails the build with an error that names the page.
+  A `hono/jsx/dom` element, an array, and a web `ReadableStream` all fail the
+  same way. Return `''` for a page that needs no tags. An error the hook throws
+  fails the build with its own message, which doesn't name the page, and the
+  pages already written stay in `dist/`.
 - **The shell needs the marker.** With `head` and no `<!--head-->`, the build
   fails at the first page. Without `head`, the marker stays as a comment.
 - **Use `head` or `document`, not both.** A `document` hook builds the whole page,
