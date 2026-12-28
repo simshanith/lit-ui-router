@@ -7,7 +7,6 @@ import { AsyncDirective } from 'lit/async-directive.js';
 import { getScopedRouter } from './context.js';
 import type { UIRouterLit } from './core.js';
 import { warnMissingRouter } from './dev-warn.js';
-import { subscribeRouter } from './router-subscription.js';
 import { servedViewContext } from './scoped-view-context.js';
 import {
   clickBelongsToBrowser,
@@ -20,6 +19,10 @@ import {
 import { seekParentView } from './events.js';
 import type { ParentView } from './events.js';
 import { ViewBase } from './view-state.js';
+import {
+  onStatesChangedWeakly,
+  subscribeRouterWeakly,
+} from './weak-subscription.js';
 
 /**
  * The attribute-part sibling of {@link UiSrefDirective}: the same link, bound
@@ -203,7 +206,7 @@ export class SrefHrefDirective extends AsyncDirective {
 
     this._unsubscribeRouter?.();
 
-    const { router, unsubscribe } = subscribeRouter(
+    const { router, unsubscribe } = subscribeRouterWeakly(
       element,
       this.onRouterReplaced,
     );
@@ -217,9 +220,7 @@ export class SrefHrefDirective extends AsyncDirective {
     element.addEventListener('click', this.onClick as EventListener);
 
     if (this.uiRouter) {
-      this.unsubscribe = this.uiRouter.stateRegistry.onStatesChanged(
-        this.doRender,
-      );
+      this.unsubscribe = onStatesChangedWeakly(this.uiRouter, this.doRender);
     }
 
     // the update that scheduled this rendered before the seek: push the value
@@ -233,7 +234,7 @@ export class SrefHrefDirective extends AsyncDirective {
   private readonly onRouterReplaced = (router: UIRouterLit): void => {
     this.unsubscribe?.();
     this.uiRouter = router;
-    this.unsubscribe = router.stateRegistry.onStatesChanged(this.doRender);
+    this.unsubscribe = onStatesChangedWeakly(router, this.doRender);
     this.doRender();
     this.awaitView();
   };

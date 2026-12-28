@@ -126,6 +126,7 @@
   "devDependencies": {
     "@custom-elements-manifest/analyzer": "catalog:",
     "@lit-labs/ssr": "catalog:",
+    "@lit-labs/ssr-client": "catalog:",
     "@lit/context": "catalog:",
     "@oxc-project/runtime-floor": "catalog:oxc-compat",
     "@release-it/conventional-changelog": "catalog:",

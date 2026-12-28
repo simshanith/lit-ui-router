@@ -13,7 +13,6 @@ import { AsyncDirective } from 'lit/async-directive.js';
 import { getScopedRouter } from './context.js';
 import type { UIRouterLit } from './core.js';
 import { warnMissingRouter } from './dev-warn.js';
-import { subscribeRouter } from './router-subscription.js';
 import { resolveAriaCurrent, SrefTargets } from './sref-status.js';
 import {
   followInFlight,
@@ -29,6 +28,11 @@ import {
 } from './ui-sref-active.js';
 import { seekParentView } from './events.js';
 import type { ParentView } from './events.js';
+import {
+  onStatesChangedWeakly,
+  subscribeRouterWeakly,
+  subscribeWeakly,
+} from './weak-subscription.js';
 
 /**
  * Which state an attribute-part active directive watches. Name a state, or
@@ -178,7 +182,7 @@ export abstract class SrefStatusDirective<
 
     const element = this.element!;
 
-    const { router, unsubscribe } = subscribeRouter(
+    const { router, unsubscribe } = subscribeRouterWeakly(
       element,
       this.onRouterReplaced,
     );
@@ -237,12 +241,16 @@ export abstract class SrefStatusDirective<
   }
 
   private watch(router: UIRouterLit): void {
-    // SAFETY: hook registration returns its deregistration function
     this._routerDeregister.push(
-      router.transitionService.onStart({}, this.onTransitionStart, {
-        priority: -Infinity,
-      }) as deregisterFn,
-      router.stateRegistry.onStatesChanged(this.onStatesChanged),
+      subscribeWeakly(
+        this.onTransitionStart,
+        // SAFETY: hook registration returns its deregistration function
+        (stub) =>
+          router.transitionService.onStart({}, stub, {
+            priority: -Infinity,
+          }) as deregisterFn,
+      ),
+      onStatesChangedWeakly(router, this.onStatesChanged),
     );
   }
 
