@@ -122,11 +122,10 @@ router.plugin(OtelPlugin, {
 
 ## Active spans and context propagation
 
-By default, `OtelPlugin` emits only transition and phase spans without making
-them the active OpenTelemetry span. That default avoids wrapping
-`@uirouter/core` callbacks and state objects. Setting `timeResolves: true` adds
-passive resolve timing spans by wrapping each resolve function without
-activating its span.
+By default, `OtelPlugin` emits transition and phase spans without making them
+the active OpenTelemetry span. That default avoids wrapping `@uirouter/core`
+callbacks and state objects. Setting `timeResolves: true` adds passive resolve
+timing spans by wrapping each resolve function without activating its span.
 
 When you want spans started by your own code — such as an instrumented `fetch()`
 or a manual `tracer.startActiveSpan(...)` — to become children of the router
@@ -353,10 +352,10 @@ table, see [`ui-router-otel` — Spans](/packages/ui-router-otel#spans) and the
 
 ## Current scope
 
-`ui-router-otel` traces client and headless transitions on `@uirouter/core` and
-`ui-router-runtime` routers; it does not trace server-side transitions, SSR
-rendering, or trace continuity from a server-rendered response into the first
-client transition
+`ui-router-otel` traces transitions on any `@uirouter/core` or
+`ui-router-runtime` router, headless ones included. It does not trace the
+transitions `ui-router-server` runs for a request, SSR rendering, or trace
+continuity from a server-rendered response into the first client transition
 ([issue #2098](https://github.com/simshanith/lit-ui-router/issues/2098)). See
 [Not covered](/packages/ui-router-otel#not-covered) for the remaining
 boundaries.

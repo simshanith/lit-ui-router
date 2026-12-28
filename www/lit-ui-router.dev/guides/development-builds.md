@@ -134,10 +134,10 @@ zero drawn views). See
 
 Server runtimes pick a build by their own export conditions.
 `lit-ui-router-ssr`, `ui-router-server`, and `ui-router-runtime` map `node` to
-their development builds too, so a prerender script or a Node server reports
-what it skipped and throws full messages. A `production` condition ahead of
+their development builds too, so a prerender script or a Node server gets their
+development warnings and full error messages. A `production` condition ahead of
 `node` takes the production build back, so a production server bundle carries
-no warnings or long error strings. In `lit-ui-router-ssr` and
+no warnings, and `ui-router-runtime` throws short codes there. In `lit-ui-router-ssr` and
 `ui-router-server`, each warning in the development build also asks the
 package's `#dev-gate` import from `imports` in its `package.json`. Under
 `node`, `#dev-gate` reads `process.env.NODE_ENV` when the warning would fire
