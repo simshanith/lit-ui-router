@@ -678,7 +678,9 @@ hooks run.
   its own list of exited states never had `state`, as one that began before the
   resolve was committed. While a navigation still in its hooks has `state` on
   its path, retaining or exiting it, the resolve is kept for it to
-  read, and is cancelled when the last such navigation ends. A cancelled `NOWAIT` promise nobody consumes stays quiet; one that failed is
+  read. It is cancelled when the last such navigation ends, unless that one
+  lands on a page that retains `state`; the resolve then lives until `state`
+  is left again. A cancelled `NOWAIT` promise nobody consumes stays quiet; one that failed is
   left to the host's unhandled-rejection reporting.
 - **Interruption and errors**: in-flight resolve fibers start interrupting and
   settle promptly on supersede, `transition.abort()`, a hook returning `false`
