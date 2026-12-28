@@ -1086,16 +1086,11 @@ export class UiView extends LitElement {
   /** @internal */
   disconnectedCallback(): void {
     super.disconnectedCallback();
-    this.removeEventListener(
-      this.constructor.uiViewContextEventName,
-      // SAFETY: only `UiViewContextEvent`s are dispatched under this name
-      this.onUiViewContextEvent as EventListener,
-    );
+    // the enclosing-view and view-state listeners stay, as the router's do: a link may look them up after the page is removed
     this.removeEventListener(
       contextRequestEventName,
       this.onParentViewContextRequest,
     );
-    this.removeEventListener(contextRequestEventName, this.onViewStateRequest);
 
     this.setupCount++;
     this.attached = false;

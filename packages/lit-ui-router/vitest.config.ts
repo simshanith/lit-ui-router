@@ -25,6 +25,8 @@ const browserOnlySpecs = [
   'src/specs/scoped-registry.browser.spec.ts',
   // real engines' click listener bookkeeping when a template component is dropped
   'src/specs/ui-view-template-teardown.browser.spec.ts',
+  // a removed page coming back, whose views happy-dom connects child-first
+  'src/specs/detached-relative-sref.browser.spec.ts',
   // elements in the page before the entry defines them, upgraded in place
   'src/specs/late-router.browser.spec.ts',
   'src/specs/late-router-register.browser.spec.ts',
