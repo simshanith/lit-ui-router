@@ -80,8 +80,9 @@ export function trackPending(router: UIRouterLit, region: HTMLElement): void {
 ```
 
 `region` is the element around the `<ui-view>`, such as `<main>`. The delay
-keeps a fast transition from flashing the indicator, and the minimum keeps a
-slow one from flickering it off as the view lands. `aria-busy` marks the
+keeps a fast transition from flashing the indicator, and the minimum keeps one
+that settles right after the delay from flickering the indicator off as the
+view lands. `aria-busy` marks the
 region as updating for assistive technology from the moment the transition
 starts. The promise is handled on both sides because a failed transition
 rejects it, and the error is the `onError` hook's to report.
@@ -205,10 +206,10 @@ listening to it see the failure too.
 
 [`onError`](https://ui-router.github.io/core/docs/latest/classes/_transition_transitionservice_.transitionservice.html#onerror)
 runs for every transition that does not succeed, including one superseded by a
-newer transition, one redirected by a hook, and one a guard canceled. A real
-failure, a resolve that rejected or a hook that threw, is the transition's
+newer transition, one redirected by a hook, and one a guard canceled. For a
+real failure, a resolve that rejected or a hook that threw, the transition's
 [`error()`](https://ui-router.github.io/core/docs/latest/classes/_transition_transition_.transition.html#error)
-with the
+has `type` equal to
 [`RejectType`](https://ui-router.github.io/core/docs/latest/enums/_transition_rejectfactory_.rejecttype.html)
 `ERROR`.
 
@@ -250,8 +251,12 @@ router.transitionService.onError({}, (trans) => {
 });
 ```
 
-`{ location: false }` leaves the address bar alone, so a reload retries the
-page that failed rather than the error view. Entering `contacts.error`
+`{ location: false }` leaves the address bar alone instead of writing the
+error state's or an ancestor's URL, so on a direct visit a reload retries the
+page that failed rather than the error view. On an in-app navigation, the
+failed transition never wrote its URL, so the address bar stays on the
+previous page while the error view offers a Retry button. Entering
+`contacts.error`
 re-enters `contacts` if it is not already active, so a failure in `contacts`'
 own resolves needs an error state outside the subtree: give `contacts` a
 `data.errorState` that points elsewhere and its children their own.
