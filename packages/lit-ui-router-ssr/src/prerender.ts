@@ -30,6 +30,7 @@ import type {
   TransitionOf,
 } from 'ui-router-server/ssr';
 
+import { hookHtml, isRedirect, notHtml } from './hook-html.js';
 import {
   defaultElementRenderers,
   renderDrawn,
@@ -37,7 +38,6 @@ import {
 } from './render.js';
 import type { PagePayload } from './render.js';
 import { responder } from './respond.js';
-import { stringOf } from './predicates.js';
 import { tracerFor } from './trace-categories.js';
 import type { BoundResponses } from './respond.js';
 
@@ -198,20 +198,23 @@ const settledTemplate =
     return template(router);
   };
 
-/** What `document` returned, a `String` object as its text: the server's loop takes any object for a redirect. */
-export const documentText = (
+/** The hook that returns a page's body, as an error names it. */
+const bodyHookOf = ({ template }: PrerenderOptions): string =>
+  `prerender: \`${template ? 'template' : 'renderShell'}\``;
+
+/** What `document` returned, as the page's html; an untyped script's redirect is left to the server. */
+const documentHtml = async (
   returned: string,
-  { path, file }: RenderContext,
-): string => {
-  try {
-    return stringOf(returned) ?? returned;
-  } catch (error) {
-    // SAFETY: `stringOf` throws nothing but its own `Error`.
-    throw new Error(
-      `prerender: \`document\` returned unresolved content for '${path}' (${file}): ${(error as Error).message}`,
-      { cause: error },
-    );
-  }
+  context: RenderContext,
+): Promise<string> => {
+  const hook = 'prerender: `document`';
+  const html = await hookHtml(hook, returned, context);
+
+  if (html !== undefined) return html;
+
+  if (isRedirect(returned)) return returned;
+
+  throw notHtml(hook, context, "the page's html as a string");
 };
 
 /** What a render hook is handed besides the verdict. */
@@ -243,11 +246,12 @@ export interface PrerenderOptions extends Omit<
    * page's body as html, not a whole page: it is neither rendered nor escaped,
    * gets no hydration signature, and goes through
    * {@link PrerenderOptions.document | document} as a rendered template does.
-   * A promise of either is awaited, so `html` from `hono/html` is returned as
-   * it is, and a rejection rejects the run. Pass this or `renderShell`, not
-   * both. The 404 document's probe path is settled too, so a mount that
-   * projects an `otherwise` needs the router to declare an `otherwise` rule of
-   * its own, or the render rejects.
+   * A `String` object, such as `html` from `hono/html` returns, and a
+   * `hono/jsx` element count as a string, unless they still hold content to
+   * resolve. A promise of any of these is awaited, and a rejection rejects the
+   * run. Pass this or `renderShell`, not both. The 404 document's probe path is
+   * settled too, so a mount that projects an `otherwise` needs the router to
+   * declare an `otherwise` rule of its own, or the render rejects.
    */
   template?: (
     router: ContextRouter,
@@ -257,8 +261,9 @@ export interface PrerenderOptions extends Omit<
    * {@link PrerenderOptions.template | template}, for a page that needs the
    * verdict or more than a settle. Return a template and this package renders it,
    * behind the hydration signature; return a string and it is the page's
-   * body as html, neither rendered nor escaped, and given no signature. Either
-   * goes through {@link PrerenderOptions.document | document}.
+   * body as html, neither rendered nor escaped, and given no signature. A
+   * `String` object and a `hono/jsx` element count as a string, as they do for
+   * `template`. Either goes through {@link PrerenderOptions.document | document}.
    * Async, so a hook may drive {@link PrerenderOptions.router | router} to the
    * path before it returns. When the transition the router lands on during
    * the hook was redirected, by a `redirectTo` function for one, the path
@@ -273,9 +278,9 @@ export interface PrerenderOptions extends Omit<
   /**
    * Wraps a page's body, a rendered template or a returned string, in the page
    * document — the shell html, its `<title>`, its head. Defaults to the body
-   * unchanged. A `String` object, such as `hono/html` returns, counts as a
-   * string, unless its `callbacks` still hold content to resolve. This package
-   * never parses or rewrites html.
+   * unchanged. A `String` object, such as `hono/html` returns, and a `hono/jsx`
+   * element count as a string, unless they still hold content to resolve. This
+   * package never parses or rewrites html.
    */
   document?: (body: string, context: RenderContext) => string | Promise<string>;
   /**
@@ -442,8 +447,8 @@ export interface PrerenderResult extends Omit<SitePrerenderResult, 'pages'> {
  * @throws an `Error` when the 404 document needs a default probe and only a `resolver` is supplied
  * @throws an `Error` when both `dehydrate` and `payload` are supplied
  * @throws an `Error` when both `template` and `renderShell` are supplied, or neither
- * @throws an `Error` when `template` or `renderShell` returns a `String` object with unresolved content in its `callbacks`
- * @throws an `Error` naming the page, that error its `cause`, when `document` returns such an object
+ * @throws an `Error` naming the hook and the page when `template`, `renderShell` or `document` returns a `String` object or a `hono/jsx` element with unresolved content in its `callbacks`, a `hono/jsx/dom` element, an array that holds hono html, or a stream
+ * @throws an `Error` naming the page when `document` returns anything else that is not html
  * @throws an `Error` when a render lands a router that has no url service
  * @throws an `Error` when a render settles the router where its links don't spell the page's served path: `baseHref()` plus its url, against `base` plus the path
  *
@@ -504,6 +509,8 @@ export async function prerender(
 
   if (!renderShell)
     throw new Error('prerender: pass `template` or `renderShell`');
+
+  const bodyHook = bodyHookOf(options);
 
   warnUnregistered();
 
@@ -581,12 +588,13 @@ export async function prerender(
       checkSettled(router, base, context.path);
     }
 
-    // SAFETY: what `stringOf` finds no text in is the hook's other return type.
+    // SAFETY: what `hookHtml` finds no html in is the hook's other return type.
     const markup =
-      stringOf(body) ?? renderTemplate(body as TemplateResult, context);
+      (await hookHtml(bodyHook, body, context)) ??
+      renderTemplate(body as TemplateResult, context);
 
     return document
-      ? documentText(await document(markup, context), context)
+      ? documentHtml(await document(markup, context), context)
       : markup;
   };
 

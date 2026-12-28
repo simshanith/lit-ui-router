@@ -10,6 +10,9 @@
     // Import attributes, for the manifest's JSON import.
     "module": "esnext",
     "resolveJsonModule": true,
+    // the hono elements in src/specs/vite-build
+    "jsx": "react-jsx",
+    "jsxImportSource": "hono/jsx",
     "types": ["node", "vitest/globals"]
   },
   "include": [

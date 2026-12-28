@@ -43,6 +43,7 @@ const coexistSpecs = [
 const viteSpecs = [
   'src/specs/define-prerender.spec.ts',
   'src/specs/development-build.spec.ts',
+  'src/specs/hook-forms.spec.ts',
   'src/specs/vite-build.spec.ts',
 ];
 

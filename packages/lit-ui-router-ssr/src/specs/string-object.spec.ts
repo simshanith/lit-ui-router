@@ -5,15 +5,21 @@ import { jsx } from 'hono/jsx';
 import { Suspense } from 'hono/jsx/streaming';
 import { HtmlEscapedCallbackPhase, resolveCallback } from 'hono/utils/html';
 import type { HtmlEscapedString } from 'hono/utils/html';
+import { html as serverHtml } from '@lit-labs/ssr';
+import { html as litHtml, nothing, svg } from 'lit';
+import { repeat } from 'lit/directives/repeat.js';
+import { unsafeHTML } from 'lit/directives/unsafe-html.js';
 import { UIRouterLit } from 'lit-ui-router';
 import { installServerLocation } from 'ui-router-server/location';
 import { describe, expect, it } from 'vitest';
 
+import { hookHtml } from '../hook-html.js';
 import { isString, stringOf } from '../predicates.js';
-import { documentText, prerender } from '../prerender.js';
-import type { PrerenderOptions, RenderContext } from '../prerender.js';
+import { prerender } from '../prerender.js';
+import type { PrerenderOptions } from '../prerender.js';
+import { withoutSignature } from './markup.js';
 
-type Hook = Pick<PrerenderOptions, 'template' | 'renderShell'>;
+type Hook = Pick<PrerenderOptions, 'template' | 'renderShell' | 'document'>;
 
 /** Prerenders `/` through `hook` and returns the page written. */
 const pageFrom = async (hook: Hook): Promise<string | undefined> => {
@@ -356,39 +362,18 @@ describe('a String object from `document`', () => {
   });
 });
 
-// The workspace server may take a `String` object itself; the published floor does not.
-describe('documentText', () => {
-  const context: RenderContext = {
-    path: '/',
-    subpath: '',
-    file: 'index.html',
-    root: new EventTarget(),
-  };
+describe('a redirect from `document` whose location is a String object', () => {
+  it('is left to the server', async () => {
+    const redirect = { location: raw('/elsewhere'), status: 302 };
 
-  class Tagged extends String {}
+    const { files } = await siteFrom(
+      // @ts-expect-error not in the hook's type, but the server takes it for a redirect
+      (body, { path }) => (path === '/about' ? redirect : body),
+    );
 
-  it.each([
-    ['a result', () => html`<p>${unsafe}</p>`, '<p>a &amp; &lt;b&gt;</p>'],
-    [
-      'an awaited promised result',
-      () => html`<p>${Promise.resolve(unsafe)}</p>`,
-      '<p>a &amp; &lt;b&gt;</p>',
-    ],
-    ['an empty String object', () => raw(''), ''],
-    [
-      'a String subclass',
-      // SAFETY: a wrapper object, as an untyped caller may return.
-      () => new Tagged('page') as string,
-      'page',
-    ],
-  ])('returns a primitive for %s', async (_label, make, expected) => {
-    const returned = await make();
-
-    expect(isString(returned)).toBe(false);
-
-    // `toBe` tells a primitive from a String object of the same text.
-    expect(documentText(returned, context)).toBe(expected);
-    expect(isString(documentText(returned, context))).toBe(true);
+    expect(files.get('dist/_redirects')).toBe(
+      '/about /elsewhere 302\n/about/ /elsewhere 302\n',
+    );
   });
 });
 
@@ -418,6 +403,153 @@ describe('stringOf', () => {
     expect(stringOf(settled)).toBe('<p>x</p>');
     expect(() => stringOf(raw('x', [() => Promise.resolve('late')]))).toThrow(
       UNRESOLVED,
+    );
+  });
+});
+
+describe('hookHtml', () => {
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a hook's return, which no type checks in a prerender script
+  const read = (value: unknown) =>
+    hookHtml('hook', value, { path: '/', file: 'index.html' });
+
+  // The workspace server may take a `String` object itself; the published floor does not.
+  class Tagged extends String {}
+
+  it.each([
+    ['a result', () => html`<p>${unsafe}</p>`, '<p>a &amp; &lt;b&gt;</p>'],
+    [
+      'an awaited promised result',
+      () => html`<p>${Promise.resolve(unsafe)}</p>`,
+      '<p>a &amp; &lt;b&gt;</p>',
+    ],
+    ['an empty String object', () => raw(''), ''],
+    ['a String subclass', () => new Tagged('page'), 'page'],
+  ])('returns a primitive for %s', async (_label, make, expected) => {
+    const returned = await make();
+
+    expect(isString(returned)).toBe(false);
+
+    // `toBe` tells a primitive from a String object of the same text.
+    expect(await read(returned)).toBe(expected);
+    expect(isString(await read(returned))).toBe(true);
+  });
+
+  it('stringifies a hono/jsx element, its callbacks still checked', async () => {
+    expect(await read(jsx('p', {}, unsafe))).toBe('<p>a &amp; &lt;b&gt;</p>');
+    expect(await read(jsx(Late, {}))).toBe('<b>late</b>');
+    await expect(
+      read(jsx(Suspense, { fallback: 'loading' }, jsx(Late, {}))),
+    ).rejects.toThrow(UNRESOLVED);
+  });
+
+  it.each([
+    ['no tag or props', { isEscaped: true, toString: (): string => 'text' }],
+    [
+      'no isEscaped',
+      { tag: 'p', props: {}, key: undefined, toString: (): string => 'text' },
+    ],
+    ['a tag and props, and no key', { tag: 'p', props: {} }],
+    ['a redirect', { location: '/elsewhere', status: 301 }],
+    ['a Lit template', litHtml`<p>x</p>`],
+    ['null', null],
+  ])('leaves an object with %s to its caller', async (_label, value) => {
+    expect(await read(value)).toBeUndefined();
+  });
+});
+
+describe('an object with some of the members of a hono/jsx element', () => {
+  const fields = { tag: 'p', props: {}, isEscaped: true };
+
+  it.each([
+    [
+      'a `toStringToBuffer` that is no method',
+      { ...fields, toStringToBuffer: true, toString: (): string => '<i>' },
+    ],
+    [
+      'no `toString` of its own',
+      { ...fields, toStringToBuffer: (): void => {} },
+    ],
+  ])('is refused with %s', async (_label, value) => {
+    await expect(
+      hookHtml('hook', value, { path: '/', file: 'index.html' }),
+    ).rejects.toThrow(
+      'hook returned an object that looks like a `hono/jsx` element',
+    );
+  });
+});
+
+describe('a value that holds no html', () => {
+  // Each output as it was before arrays of hono html were refused.
+  it.each<[string, unknown, string]>([
+    [
+      'an array of templates',
+      [litHtml`<i>a</i>`, [litHtml`<b>b</b>`]],
+      '<!--lit-part--><!--lit-part 0qRVfBzxcXw=--><i>a</i><!--/lit-part--><!--lit-part--><!--lit-part 2aRVfLQwcHw=--><b>b</b><!--/lit-part--><!--/lit-part--><!--/lit-part-->',
+    ],
+    [
+      'an array of strings',
+      ['<', 'b'],
+      '<!--lit-part--><!--lit-part-->&lt;<!--/lit-part--><!--lit-part-->b<!--/lit-part--><!--/lit-part-->',
+    ],
+    [
+      'an array holding a bare String object',
+      [Object('<')],
+      '<!--lit-part--><!--lit-part--><!--lit-part-->&lt;<!--/lit-part--><!--/lit-part--><!--/lit-part-->',
+    ],
+    ['an empty array', [], '<!--lit-part--><!--/lit-part-->'],
+    [
+      'unsafeHTML()',
+      unsafeHTML('<b>x</b>'),
+      '<!--lit-part 2aRVfK6ccHw=--><b>x</b><!--/lit-part-->',
+    ],
+    [
+      'repeat()',
+      repeat(['a'], (letter) => litHtml`<i>${letter}</i>`),
+      '<!--lit-part--><!--lit-part 0qRVfP1bhws=--><i><!--lit-part-->a<!--/lit-part--></i><!--/lit-part--><!--/lit-part-->',
+    ],
+    ['nothing', nothing, '<!--lit-part--><!--/lit-part-->'],
+    ['null', null, '<!--lit-part--><!--/lit-part-->'],
+    ['undefined', undefined, '<!--lit-part--><!--/lit-part-->'],
+    [
+      'an svg template',
+      svg`<circle r="1"></circle>`,
+      '<!--lit-part G5rCeCoXYAg=--><circle r="1"></circle><!--/lit-part-->',
+    ],
+    [
+      'a server-only template',
+      serverHtml`<p>${unsafe}</p>`,
+      '<p>a &amp; &lt;b&gt;</p>',
+    ],
+    ['7', 7, '<!--lit-part-->7<!--/lit-part-->'],
+  ])('still renders %s from a body hook', async (_label, value, expected) => {
+    for (const hook of ['template', 'renderShell'] as const) {
+      const page = await pageFrom({
+        document: undefined,
+        // SAFETY: the values the types refuse, as an untyped caller may return.
+        [hook]: () => value as string,
+      });
+
+      expect(withoutSignature(page!)).toBe(expected);
+    }
+  });
+
+  it.each<[string, unknown]>([
+    ['a Lit template', litHtml`<p>x</p>`],
+    ['null', null],
+    ['undefined', undefined],
+    ['7', 7],
+    ['an array of strings', ['x']],
+    ['a location that is no string', { location: 7 }],
+    [
+      'a `URL` location',
+      { location: new URL('https://example.com/x'), status: 302 },
+    ],
+  ])('names the page for %s from `document`', async (_label, value) => {
+    await expect(
+      // SAFETY: as above.
+      siteFrom(() => value as string, ['/about']),
+    ).rejects.toThrow(
+      "prerender: `document` returned something other than a string for '/about' (about/index.html); return the page's html as a string",
     );
   });
 });
