@@ -2,6 +2,22 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router/).
 
+## 1.29.1 (2026-12-28)
+
+<!-- notes-through: 5b81e83c32ee6c0501ed27f71c58a7af31d7287d -->
+
+### Bug Fixes
+
+* **lit-ui-router:** release a removed page whose links lit never disconnected ([#3175](https://github.com/simshanith/lit-ui-router/issues/3175)) ([fea43a5](https://github.com/simshanith/lit-ui-router/commit/fea43a594c292d8d2658266537432fe62a82a0a7)), closes [#3152](https://github.com/simshanith/lit-ui-router/issues/3152)
+* **lit-ui-router:** resolve a relative link whose page was removed before its lookup ran ([#3150](https://github.com/simshanith/lit-ui-router/issues/3150)) ([f0e30fa](https://github.com/simshanith/lit-ui-router/commit/f0e30fac0bef5d571fc21b3049848f01c8d84bbd)), closes [#3147](https://github.com/simshanith/lit-ui-router/issues/3147)
+
+### Documentation
+
+* **lit-ui-router:** present the runtime entry beside core in Installation and Quick Start ([#3153](https://github.com/simshanith/lit-ui-router/issues/3153)) ([fb4a58d](https://github.com/simshanith/lit-ui-router/commit/fb4a58d9ad87ce96cb1f785995370630671eb861))
+* **lit-ui-router:** tighten README copy ([#3161](https://github.com/simshanith/lit-ui-router/issues/3161)) ([a5aafd1](https://github.com/simshanith/lit-ui-router/commit/a5aafd1cf4f75b2a72f201269bcff5028b2421c6))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.29.1/) · [Diff from 1.29.0](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.29.0...1.29.1/)
+
 ## 1.29.0 (2026-12-27)
 
 <!-- notes-through: 357b7499f18d034e2df88ce9e4fbd4f1dd74009d -->
