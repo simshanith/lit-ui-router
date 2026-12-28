@@ -188,21 +188,37 @@ describe('lit-ui-router-ssr/vite serverRouterPlugin', () => {
     expect(outline(await routedView(outDir, 'index.html'))).toEqual([]);
   });
 
-  it('writes the text of a String object `template` returns at each shell marker', async () => {
-    const outDir = await buildSite('./prerender-hono.ts');
+  it.each([
+    ['returns', './prerender-hono.ts'],
+    ['promises', './prerender-hono-promise.ts'],
+  ])(
+    'writes the text of a String object `template` %s at each shell marker',
+    async (_label, script) => {
+      const outDir = await buildSite(script);
 
-    for (const [file, state] of [
-      ['index.html', 'home'],
-      ['about/index.html', 'about'],
-      ['404.html', 'notFound'],
-    ] as const) {
-      const shell = element(parseMarkup(await page(outDir, file)), 'div', {
-        id: 'app',
-      });
+      for (const [file, state] of [
+        ['index.html', 'home'],
+        ['about/index.html', 'about'],
+        ['404.html', 'notFound'],
+      ] as const) {
+        const shell = element(parseMarkup(await page(outDir, file)), 'div', {
+          id: 'app',
+        });
 
-      expect(outline(shell)).toEqual(['<p>']);
-      expect(outline(element(shell, 'p'))).toEqual([`${state}: a & <b>`]);
-    }
+        expect(outline(shell)).toEqual(['<p>']);
+        expect(outline(element(shell, 'p'))).toEqual([`${state}: a & <b>`]);
+      }
+    },
+  );
+
+  it.each([
+    ['throws', './prerender-hono-throws.ts'],
+    ['rejects with', './prerender-hono-rejects.ts'],
+  ])('fails the build with the error `template` %s', async (_label, script) => {
+    await expect(buildSite(script)).rejects.toMatchObject({
+      message: 'serverRouterPlugin: prerender failed: no copy',
+      cause: { message: 'no copy' },
+    });
   });
 
   it('prerenders a Lit component that imports a virtual:* module from another Vite plugin', async () => {

@@ -173,7 +173,7 @@ const settledPath = ({ path, subpath }: SiteRenderContext): string =>
 const settledTemplate =
   (
     router: ContextRouter,
-    template: (router: ContextRouter) => TemplateResult | string,
+    template: NonNullable<PrerenderOptions['template']>,
   ) =>
   async (
     verdict: ShellVerdict,
@@ -227,11 +227,15 @@ export interface PrerenderOptions extends Omit<
    * page's body as html, not a whole page: it is neither rendered nor escaped,
    * gets no hydration signature, and goes through
    * {@link PrerenderOptions.document | document} as a rendered template does.
-   * Pass this or `renderShell`, not both. The 404 document's probe path is
-   * settled too, so a mount that projects an `otherwise` needs the router to
-   * declare an `otherwise` rule of its own, or the render rejects.
+   * A promise of either is awaited, so `html` from `hono/html` is returned as
+   * it is, and a rejection rejects the run. Pass this or `renderShell`, not
+   * both. The 404 document's probe path is settled too, so a mount that
+   * projects an `otherwise` needs the router to declare an `otherwise` rule of
+   * its own, or the render rejects.
    */
-  template?: (router: ContextRouter) => TemplateResult | string;
+  template?: (
+    router: ContextRouter,
+  ) => TemplateResult | string | Promise<TemplateResult | string>;
   /**
    * Renders one shell verdict, in place of
    * {@link PrerenderOptions.template | template}, for a page that needs the
@@ -306,10 +310,11 @@ export interface PrerenderOptions extends Omit<
   /**
    * Draws each rendered page's resolve payload with `dehydrate` from
    * `ui-router-server/ssr`, called with these options on the transition the
-   * router last landed, once `template` or `renderShell` has returned a
-   * template. The payload's `resolves` go into the page's hydration signature, beside the
-   * state and parameters the router stands on, and the client adopts them on
-   * boot in place of running those resolve functions. Pass `{}` to draw every
+   * router last landed, once what `template` or `renderShell` returned has
+   * resolved to a template. The payload's `resolves` go into the page's
+   * hydration signature, beside the state and parameters the router stands on,
+   * and the client adopts them on boot in place of running those resolve
+   * functions. Pass `{}` to draw every
    * resolve `dehydrate` draws by default. Without this option or
    * {@link PrerenderOptions.payload | `payload`}, no page carries resolves.
    *
@@ -330,9 +335,9 @@ export interface PrerenderOptions extends Omit<
   /**
    * Draws the resolve payload for a rendered page by hand, in place of
    * {@link PrerenderOptions.dehydrate | `dehydrate`}: handed the transition the
-   * router last landed, once `template` or `renderShell` has returned a
-   * template, it returns the payload the page's signature carries, or
-   * `undefined` to write none.
+   * router last landed, once what `template` or `renderShell` returned has
+   * resolved to a template, it returns the payload the page's signature
+   * carries, or `undefined` to write none.
    * Passing both this and `dehydrate` throws.
    *
    * @example

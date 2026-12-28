@@ -59,8 +59,16 @@ const styled = async (): Promise<HtmlEscapedString> => {
 };
 
 /** The call the docs name. */
-const resolved = (result: HtmlEscapedString): Promise<string> =>
-  resolveCallback(result, HtmlEscapedCallbackPhase.Stringify, false, {});
+const resolved = async (result: HtmlEscapedString): Promise<string> =>
+  // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- typed as a string, but may be a `String` object
+  String(
+    await resolveCallback(
+      result,
+      HtmlEscapedCallbackPhase.Stringify,
+      false,
+      {},
+    ),
+  );
 
 const UNRESOLVED =
   'lit-ui-router-ssr: a `String` object has unresolved content in its `callbacks`; resolve it before returning it';
@@ -77,13 +85,26 @@ describe('a String object as a page body', () => {
     );
   });
 
-  it('is written from the promise `renderShell` returns', async () => {
-    const page = await pageFrom({
-      renderShell: () => html`<p>${Promise.resolve(unsafe)}</p>`,
-    });
+  it.each(['template', 'renderShell'] as const)(
+    'is written from the promise `%s` returns',
+    async (hook) => {
+      const page = () => html`<p>${Promise.resolve(unsafe)}</p>`;
 
-    expect(page).toBe('<main><p>a &amp; &lt;b&gt;</p></main>');
-  });
+      expect(page()).toBeInstanceOf(Promise);
+      expect(await pageFrom({ [hook]: page })).toBe(
+        '<main><p>a &amp; &lt;b&gt;</p></main>',
+      );
+    },
+  );
+
+  it.each(['template', 'renderShell'] as const)(
+    'rejects with the error the promise `%s` returns rejects with',
+    async (hook) => {
+      const page = () => html`<p>${Promise.reject(new Error('no copy'))}</p>`;
+
+      await expect(pageFrom({ [hook]: page })).rejects.toThrow('no copy');
+    },
+  );
 
   it.each([
     ['raw', () => raw('<i>&amp;</i>'), '<i>&amp;</i>'],
@@ -127,6 +148,7 @@ describe('a String object as a page body', () => {
     await expect(pageFrom({ template: () => body })).rejects.toThrow(
       UNRESOLVED,
     );
+    await expect(pageFrom({ template: suspended })).rejects.toThrow(UNRESOLVED);
     await expect(pageFrom({ renderShell: suspended })).rejects.toThrow(
       UNRESOLVED,
     );
@@ -155,6 +177,36 @@ describe('a String object as a page body', () => {
       /^<main><style id="hono-css">\.(css-\d+)\{color:red\}<\/style>\s*<p class="\1">styled<\/p><\/main>$/,
     );
   });
+
+  // hono hands these back as `String` objects that still have callbacks.
+  it.each([
+    [
+      'a Style with no class',
+      () => html`${Style({})}<b>x</b>`,
+      '<style id="hono-css"></style><b>x</b>',
+    ],
+    [
+      'a title beside an async component',
+      () => html`${jsx('div', {}, jsx('title', {}, 'T'), jsx(Late, {}))}`,
+      '<div><title>T</title><b>late</b></div>',
+    ],
+  ])(
+    'needs String() around resolveCallback for %s',
+    async (_label, make, expected) => {
+      const bare = async () =>
+        resolveCallback(
+          await make(),
+          HtmlEscapedCallbackPhase.Stringify,
+          false,
+          {},
+        );
+
+      await expect(pageFrom({ template: bare })).rejects.toThrow(UNRESOLVED);
+      expect(
+        await pageFrom({ template: async () => resolved(await make()) }),
+      ).toBe(`<main>${expected}</main>`);
+    },
+  );
 
   it('rejects an unresolved one nested in another html', async () => {
     const body = await html`<p>${await suspended()}</p>`;
