@@ -1,5 +1,5 @@
 import { afterEach, beforeAll, beforeEach, describe, expect, it } from 'vitest';
-import { commands, server } from 'vitest/browser';
+import { commands } from 'vitest/browser';
 import { html, LitElement, nothing, render } from 'lit';
 import type { TemplateResult } from 'lit';
 
@@ -31,9 +31,6 @@ const lit3 = import.meta.env.VITE_EXPECT_LIT_MAJOR !== '2';
 
 /** Pages opened and left in each case. */
 const VISITS = 10;
-
-/** WebKit may still hold the last page, with no link in it too; a router that keeps them holds all {@link VISITS}. */
-const STRAY = server.browser === 'webkit' ? 1 : 0;
 
 type Rendered = TemplateResult | typeof nothing;
 
@@ -128,7 +125,7 @@ const hooks = (): number =>
   router.transitionService.getHooks('onStart').length +
   router.stateRegistry.listeners.length;
 
-/** Expects no more than {@link STRAY} links' registrations, two each, on top of `before`. */
+/** Expects no registration on top of `before`. */
 const expectHooksDropped = (before: number): Promise<void> =>
   expect
     .poll(async () => {
@@ -137,7 +134,7 @@ const expectHooksDropped = (before: number): Promise<void> =>
 
       return hooks();
     })
-    .toBeLessThanOrEqual(before + 2 * STRAY);
+    .toBeLessThanOrEqual(before);
 
 /** Gives a `<ui-router>` on its own router the app's, as an app that has one late does. */
 const upgrade = async (): Promise<void> => {
@@ -215,7 +212,7 @@ describe.each(providers)('on %s', (_provider, own) => {
         await visit();
         expect(opened).toHaveLength(VISITS);
 
-        expect(await survivors()).toBeLessThanOrEqual(STRAY);
+        expect(await survivors()).toBe(0);
         await expectHooksDropped(before);
       },
     );
@@ -286,7 +283,7 @@ describe.each(apps)(
 
         for (let visit = 0; visit < VISITS; visit++) await visitApp(open);
 
-        expect(await survivors()).toBeLessThanOrEqual(STRAY);
+        expect(await survivors()).toBe(0);
       },
     );
   },
@@ -361,7 +358,7 @@ describe.each(links)(
       expect(held).toBeGreaterThanOrEqual(VISITS);
       root.querySelector('main')!.replaceChildren();
 
-      expect(await survivors()).toBeLessThanOrEqual(STRAY);
+      expect(await survivors()).toBe(0);
       await expectHooksDropped(held - VISITS);
     });
 
