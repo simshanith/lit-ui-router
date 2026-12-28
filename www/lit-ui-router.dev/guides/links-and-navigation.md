@@ -144,8 +144,9 @@ template that wrote it, as it would just outside that `<ui-view>`:
 | `'^.sibling'` | Sibling state (up one level, then down to `sibling`) |
 | `'^.^.other'` | Two levels up, then `other`                          |
 
-Outside any `<ui-view>`, such as an app shell's nav, there is no base state for
-a relative name — calling `uiSref('.edit')` there throws
+Outside any `<ui-view>`, such as an app shell's nav, there is no default base
+state for a relative name — resolving `uiSref('.edit')` there without an
+explicit `relative` option throws
 `Error: No reference point given for path '.edit'` — so use full state names
 there.
 
@@ -188,11 +189,13 @@ const navLink = (locked: boolean) => html`
 ```
 
 Use either `uiSref` or `href=${srefHref(...)}` on a given element, never both.
-Because a `class` attribute holds only one toggling directive, pass any
-conditional classes through `srefActiveClass`'s `classes` option rather than
-combining it with `classMap`; static classes can stay in the template.
+Because `srefActiveClass` must be the only expression in a `class` attribute,
+pass any conditional classes through its `classes` option rather than combining
+it with `classMap` or another expression; static classes can stay in the
+template.
 
-See [Attribute-part forms](/packages/lit-ui-router#attribute-part-forms) and
+See [Attribute-part forms](/packages/lit-ui-router#attribute-part-forms) for
+each directive's options, and
 [Links a server renderer can read](./server-route-matching#links-a-server-renderer-can-read)
 for how these serialize during SSR and prerendering.
 
@@ -246,8 +249,10 @@ finish: a hook aborted it, a newer navigation superseded it, or the target
 state does not exist. Catch the rejection where the next step depends on
 arriving. A `redirectTo` resolves with the state it ended on.
 
-Inside a routed component, read the router from `this.uiViewProps?.router`
-(see [Reading params](./routed-components#reading-params)). A component outside
+Inside a routed component, read the router from `this.uiViewProps?.router`, or
+`props.router` in a template function (see
+[Reading params](./routed-components#reading-params) for how `uiViewProps` is
+declared). A component outside
 `<ui-view>` gets it from a `TransitionController`'s `router`, or from
 `requestRouter(this)`, which is exported from `lit-ui-router/context` rather
 than the package root; see [Router discovery](./reactive-components#router-discovery).
