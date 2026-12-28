@@ -129,9 +129,34 @@ stringifies a fragment: of two metas with one `name`, such as a light and a dark
 first is written, and of two identical tags neither. A plain string keeps both, and so does each element
 in its own `${…}` of `html`.
 
-A Lit template does not take hono's html inside it: it writes a `hono/jsx` element or an `html` result as
-escaped text, a promised one as `[object Promise]` and a `hono/jsx/dom` element as `[object Object]`, and
-fails on an async element.
+Hono values go in a hook's return, not inside a Lit template. There, a `hono/jsx` element or an `html`
+result is written as escaped text, a promised one as `[object Promise]` and a `hono/jsx/dom` element as
+`[object Object]`, and an async element fails. Compose the page in hono and return one hono value, or,
+where you need the Lit template, turn the hono value into a string for `unsafeHTML`, which writes it as
+it is:
+
+```ts check
+import { HtmlEscapedCallbackPhase, resolveCallback } from 'hono/utils/html';
+import type { HtmlEscapedString } from 'hono/utils/html';
+
+/** The html of a hono element or `html` result, with its unresolved content filled in. */
+export const textOf = async (
+  value: HtmlEscapedString | Promise<HtmlEscapedString>,
+) =>
+  String(
+    await resolveCallback(
+      await value,
+      HtmlEscapedCallbackPhase.Stringify,
+      false,
+      {},
+    ),
+  );
+```
+
+An async hook writes it with `unsafeHTML(await textOf(value))` in the template. A routed view renders
+synchronously, so call `textOf` in the state's `resolve` and pass the resolved string to `unsafeHTML`.
+Nothing checks that string for unresolved content: without `resolveCallback`, a `Suspense` writes its
+fallback and a `hono/css` style is empty, with no error. The hook does check a hono value it returns.
 
 Some values the types refuse are not checked. `document` and `head` fail on them, but a body hook writes
 them wrong with no error: a `Set`, a generator, or a Lit `map()` or `repeat()` of elements, a node

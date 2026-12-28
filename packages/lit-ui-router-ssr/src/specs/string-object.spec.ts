@@ -458,6 +458,41 @@ describe('hookHtml', () => {
   });
 });
 
+describe('a hono value inside a lit template, as an unsafeHTML string', () => {
+  /** Runs `make`'s value through `textOf` into a template; returns what its `<main>` holds. */
+  const inside = async (
+    textOf: (value: HtmlEscapedString) => Promise<string>,
+    make: () => HtmlEscapedString | Promise<HtmlEscapedString>,
+  ): Promise<string> => {
+    const page = await pageFrom({
+      document: undefined,
+      template: async () =>
+        litHtml`<main>${unsafeHTML(await textOf(await make()))}</main>`,
+    });
+
+    return withoutSignature(page!).replace(/<!--.*?-->/g, '');
+  };
+
+  const content = '<main><div><b>late</b></div></main>';
+
+  it('is written once, with its late content, by the call the docs name', async () => {
+    expect(await inside(resolved, suspended)).toBe(content);
+    expect(await inside(resolved, () => html`<p>${unsafe}</p>`)).toBe(
+      '<main><p>a &amp; &lt;b&gt;</p></main>',
+    );
+  });
+
+  it('is written with its fallback, and no error, without that call', async () => {
+    const page = await inside(
+      (value) => Promise.resolve(value.toString()),
+      suspended,
+    );
+
+    expect(page).toContain('loading');
+    expect(page).not.toContain('<b>late</b>');
+  });
+});
+
 describe('an object with some of the members of a hono/jsx element', () => {
   const fields = { tag: 'p', props: {}, isEscaped: true };
 

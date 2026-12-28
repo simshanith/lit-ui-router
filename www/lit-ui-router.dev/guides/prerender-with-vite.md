@@ -173,6 +173,11 @@ the call shown there: it is needed at run time although hono types the call as
 `Promise<string>`, so a lint rule such as `no-unnecessary-type-conversion` may call
 it redundant.
 
+Hono values go in a hook's return, not inside a Lit template, where they are written
+as escaped text. The
+[same section](/packages/lit-ui-router-ssr#what-a-hook-may-return) shows how to put
+one there.
+
 The shim must finish installing before anything defines an element, which
 is why the plugin preloads it rather than the script importing it:
 [`lit-ui-router-ssr`](/packages/lit-ui-router-ssr#a-prerendered-app) explains the order a
