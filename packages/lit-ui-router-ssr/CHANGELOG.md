@@ -11,9 +11,10 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
 * **lit-ui-router-ssr:** `renderToString()` throws when its template is a string, a `String` object, a
   promise or a `hono/jsx` element, each of which it used to write as text. Pass a lit template; a string
   or a hono element is already html and needs no render.
-* **lit-ui-router-ssr:** `prerender()` fails the build, naming the hook and the page, when a hook returns an array that
-  holds a promise or hono html, or a web `ReadableStream`. These used to be written wrong with no error. Await each item, and return one
-  element, fragment or `html` result around the items.
+* **lit-ui-router-ssr:** `prerender()` fails the build, naming the hook and the page, when a hook
+  returns an array that holds a promise or hono html, or a web `ReadableStream`. These used to be
+  written wrong with no error. Await each item, and return one element, fragment or `html` result
+  around the items.
 
 ### Features
 
