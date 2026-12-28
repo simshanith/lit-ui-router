@@ -2,6 +2,16 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-effect/).
 
+## 0.7.0 (2026-12-28)
+
+<!-- notes-through: 3647e094e79c62490b3e36ab11f9a843f7bb850b -->
+
+### Features
+
+* **ui-router-effect:** run transition hooks and resolves as Effects ([#2517](https://github.com/simshanith/lit-ui-router/issues/2517)) ([a181038](https://github.com/simshanith/lit-ui-router/commit/a181038ef3370c7b253aad4bd6ef197a6583651d))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-effect/0.7.0/) · [Diff from 0.6.0](https://lit-ui-router.dev/releases/ui-router-effect/diff/0.6.0...0.7.0/)
+
 ## 0.6.0 (2026-12-27)
 
 <!-- notes-through: 26da562fec8f263cf3483cc7f620a5e261a46958 -->
