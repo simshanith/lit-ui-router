@@ -2,6 +2,28 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router-ssr/).
 
+## 0.18.0 (2026-12-28)
+
+<!-- notes-through: 5b81e83c32ee6c0501ed27f71c58a7af31d7287d -->
+
+### Features
+
+* **lit-ui-router-ssr:** accept a hono JSX element from template, renderShell, head and document ([#3177](https://github.com/simshanith/lit-ui-router/issues/3177)) ([ae41184](https://github.com/simshanith/lit-ui-router/commit/ae411841a1f1344250ea43f4de55039f75c2b685)), closes [#3167](https://github.com/simshanith/lit-ui-router/issues/3167)
+* **lit-ui-router-ssr:** fill each prerendered page's head from the default Vite document ([#3149](https://github.com/simshanith/lit-ui-router/issues/3149)) ([181ae76](https://github.com/simshanith/lit-ui-router/commit/181ae7671f45f6554ac46674ecea2390df36b3f2)), closes [#2134](https://github.com/simshanith/lit-ui-router/issues/2134), references [#3157](https://github.com/simshanith/lit-ui-router/issues/3157)
+* **lit-ui-router-ssr:** let prerender's template return a string ([#3148](https://github.com/simshanith/lit-ui-router/issues/3148)) ([b0f34ce](https://github.com/simshanith/lit-ui-router/commit/b0f34ce116b2098301d95e9f5ed531cf50392882)), closes [#2133](https://github.com/simshanith/lit-ui-router/issues/2133)
+* **lit-ui-router-ssr:** let template return a promise ([#3164](https://github.com/simshanith/lit-ui-router/issues/3164)) ([4fd2b28](https://github.com/simshanith/lit-ui-router/commit/4fd2b28a39f71c3e7ed698c41ec726aca2475c44))
+
+### Bug Fixes
+
+* **lit-ui-router-ssr:** accept a String object returned by document ([#3168](https://github.com/simshanith/lit-ui-router/issues/3168)) ([7b4ee9c](https://github.com/simshanith/lit-ui-router/commit/7b4ee9c48f2bbf6b3c39b23f42c7856163ed3e91)), references [#3163](https://github.com/simshanith/lit-ui-router/issues/3163)
+* **lit-ui-router-ssr:** accept a String object returned by template ([#3157](https://github.com/simshanith/lit-ui-router/issues/3157)) ([4992e34](https://github.com/simshanith/lit-ui-router/commit/4992e344954549f71d6ebcdccabfacfc06c72243))
+
+### Documentation
+
+* **lit-ui-router-ssr:** recommend the tags file and warn about multi-page builds ([#3145](https://github.com/simshanith/lit-ui-router/issues/3145)) ([5fe33ad](https://github.com/simshanith/lit-ui-router/commit/5fe33ad0b647ad388fbb7675ce38c8e71fa9281d)), references [#3144](https://github.com/simshanith/lit-ui-router/issues/3144)
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-ssr/0.18.0/) · [Diff from 0.17.0](https://lit-ui-router.dev/releases/lit-ui-router-ssr/diff/0.17.0...0.18.0/)
+
 ## 0.17.0 (2026-12-27)
 
 <!-- notes-through: d6e02eff54de56620c295758a44d36aefe9a6099 -->
