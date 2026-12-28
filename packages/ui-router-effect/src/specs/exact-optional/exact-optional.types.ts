@@ -3,7 +3,26 @@ import type { UIRouter as FloorRouter } from '@uirouter/core-floor';
 import { Effect } from 'effect';
 import type { UIRouter as RuntimeRouter } from 'ui-router-runtime';
 
-import { errorRef, go, pendingRef, routeRef, stateScope } from '../../index.js';
+import type { StateDeclaration as CoreStateDeclaration } from '@uirouter/core';
+import type { StateDeclaration as RuntimeStateDeclaration } from 'ui-router-runtime';
+// The runtime's `Transition` gains `injector` and `addResolvable` from this entry.
+import type {} from 'ui-router-runtime/resolves';
+
+import {
+  abort,
+  declaredResolves,
+  effectResolve,
+  errorRef,
+  go,
+  onBefore,
+  onEnter,
+  onSuccess,
+  pendingRef,
+  redirect,
+  resolve,
+  routeRef,
+  stateScope,
+} from '../../index.js';
 
 declare const coreRouter: CoreRouter;
 
@@ -37,3 +56,45 @@ export const runtimeBindings = [
   errorRef(runtimeRouter),
   stateScope(runtimeRouter, 'a', Effect.void),
 ];
+
+export const coreHooks = [
+  onBefore(coreRouter, { to: 'a' }, () => Effect.succeed(redirect('b'))),
+  onEnter(coreRouter, { entering: 'a' }, () => Effect.succeed(abort()), {
+    priority: 1,
+  }),
+  onSuccess(coreRouter, {}, () => Effect.void),
+  resolve(coreRouter, 'a', 'data', () => Effect.succeed(1), {
+    policy: { async: 'NOWAIT' },
+  }),
+  declaredResolves(coreRouter),
+];
+
+export const floorHooks = [
+  onBefore(floorRouter, { to: 'a' }, () => Effect.void),
+  resolve(floorRouter, 'a', 'data', () => Effect.succeed(1)),
+  declaredResolves(floorRouter),
+];
+
+export const runtimeHooks = [
+  onBefore(runtimeRouter, { to: 'a' }, () => Effect.succeed(redirect('b'))),
+  onEnter(runtimeRouter, { entering: 'a' }, () => Effect.succeed(abort())),
+  onSuccess(runtimeRouter, {}, () => Effect.void),
+  resolve(runtimeRouter, 'a', 'data', () => Effect.succeed(1), {
+    deps: ['other'],
+  }),
+  declaredResolves(runtimeRouter),
+];
+
+export const coreDeclared: CoreStateDeclaration = {
+  name: 'a',
+  resolve: [
+    effectResolve('data', () => Effect.succeed(1), {
+      policy: { when: 'EAGER' },
+    }),
+  ],
+};
+
+export const runtimeDeclared: RuntimeStateDeclaration = {
+  name: 'a',
+  resolve: [effectResolve('data', () => Effect.succeed(1), { deps: ['x'] })],
+};

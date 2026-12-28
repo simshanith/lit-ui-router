@@ -6,6 +6,8 @@ import type {
   RouterStateOrName,
 } from '@repo/router-types';
 
+import { onRouterDispose } from './router-dispose.js';
+
 /** The router surface {@link stateScope} reads; both cores' `UIRouter` satisfies it. */
 export interface StateScopeRouter {
   /** Registers an object whose `dispose` runs when the router is disposed. */
@@ -52,38 +54,6 @@ interface Activation {
 }
 
 const deferTurn: Effect.Effect<void> = Effect.promise(() => Promise.resolve());
-
-const routerDisposers = new WeakMap<StateScopeRouter, Set<() => void>>();
-
-function onRouterDispose(
-  router: StateScopeRouter,
-  cleanup: () => void,
-): () => void {
-  let set = routerDisposers.get(router);
-
-  if (!set) {
-    const callbacks = new Set<() => void>();
-    set = callbacks;
-    routerDisposers.set(router, callbacks);
-    router.disposable({
-      dispose() {
-        routerDisposers.delete(router);
-
-        for (const fn of [...callbacks]) {
-          fn();
-        }
-
-        callbacks.clear();
-      },
-    });
-  }
-
-  set.add(cleanup);
-
-  return () => {
-    set.delete(cleanup);
-  };
-}
 
 function isActive(router: StateScopeRouter, state: string): boolean {
   const decl = router.stateRegistry.get(state);

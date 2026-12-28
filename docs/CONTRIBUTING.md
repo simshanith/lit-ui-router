@@ -297,8 +297,8 @@ Under `node --test --experimental-test-coverage`, a `node:module` load hook
 append to it, never prepend: V8 records coverage as offsets into the loaded
 text and node maps them onto the file on disk, so a prefix moves every hit,
 miss and branch to a neighbouring line in each module it rewrites.
-`lit-ui-router-effect` also uploads `coverage-effect3/` from
-`test:effect3-compat`, where its effect 3 branches run; Codecov merges the two.
+`lit-ui-router-effect` and `ui-router-effect` also upload `coverage-effect3/` from
+`test:effect3-compat`, where their effect 3 branches run; Codecov merges the two.
 
 To list only the files the branch touched (per file, not per line):
 

@@ -1,3 +1,53 @@
+export {
+  abort,
+  type HookOutcome,
+  onBefore,
+  onEnter,
+  onError,
+  onExit,
+  onFinish,
+  onRetain,
+  onStart,
+  onSuccess,
+  redirect,
+  type SettledEffectHook,
+  type StateEffectHook,
+  type TransitionAbort,
+  type TransitionEffectHook,
+  type TransitionRedirect,
+} from './hooks.js';
+
+export type {
+  EffectResolvePolicy,
+  HookCriteria,
+  HookCriterion,
+  HookMatchStateFn,
+  HookPathNode,
+  HookRegistrationOptions,
+  HookRouter,
+  HookTargetState,
+  HookTransition,
+  HookTransitionOf,
+  HookTransitionOptions,
+  InjectorOf,
+  ResolveInjector,
+  ResolveLiteral,
+  ResolveResolvable,
+  ResolveRouter,
+  ResolveTransition,
+  ResolveTransitionOf,
+} from './hook-types.js';
+
+export {
+  declaredResolves,
+  effectResolve,
+  type EffectResolveFn,
+  resolve,
+  type ResolveOptions,
+} from './resolve.js';
+
+export { causeOf } from './cause.js';
+
 export { errorRef, pendingRef } from './transition-refs.js';
 
 export {

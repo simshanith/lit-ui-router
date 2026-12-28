@@ -21,6 +21,7 @@ import type {
 } from '@repo/router-types';
 import * as RejectType from '@repo/transition-status/transition-reject-type';
 
+import { causeOf } from './cause.js';
 import type { TypedRouteSnapshot } from './route-types.js';
 
 /**
@@ -845,7 +846,13 @@ function runTrackedTransition(
 
         const rejection = rejectionOf(error);
 
-        throw (rejection && invalidOf(last, rejection)) ?? error;
+        // A value with a Cause is what an Effect hook failed with, never the router's own invalid-target error.
+        const invalid =
+          rejection && !causeOf(rejection.detail)
+            ? invalidOf(last, rejection)
+            : null;
+
+        throw invalid ?? error;
       },
     );
 }
