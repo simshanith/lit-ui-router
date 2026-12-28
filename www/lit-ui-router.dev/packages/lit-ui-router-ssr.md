@@ -236,11 +236,18 @@ export const textOf = async (
   );
 ```
 
-An async hook writes it with `unsafeHTML(await textOf(value))` in the template. A
-routed view renders synchronously, so call `textOf` in the state's `resolve` and pass
-the resolved string to `unsafeHTML`. Nothing checks that string for unresolved
-content: without `resolveCallback`, a `Suspense` writes its fallback and a `hono/css`
-style is empty, with no error. The hook does check a hono value it returns.
+An async hook writes it with `unsafeHTML(await textOf(value))` in the template. On a
+page the client boots, make the same string there too: await `textOf` before
+`bootstrap()` and give it to the page's template. If the client's string differs, or
+is empty, the page boots cold and shows the client's version.
+
+A routed view renders synchronously, so call `textOf` in the state's `resolve` and
+pass the resolved string to `unsafeHTML`. The client needs nothing more: the
+`resolve` runs there too, or the view takes the drawn value under `dehydrate`.
+
+Nothing checks that string for unresolved content: without `resolveCallback`, a
+`Suspense` writes its fallback and a `hono/css` style is empty, with no error. The
+hook does check a hono value it returns.
 
 Some values the types refuse are not checked. `document` and `head` fail on them, but
 a body hook writes them wrong with no error: a `Set`, a generator, or a Lit `map()`

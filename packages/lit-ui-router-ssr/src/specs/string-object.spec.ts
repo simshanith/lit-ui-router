@@ -300,6 +300,15 @@ describe('a String object from `document`', () => {
     },
   );
 
+  it.each([
+    ['string', ''],
+    ['result', raw('')],
+  ])('writes an empty page for an empty %s', async (_label, empty) => {
+    const { files } = await siteFrom(() => empty, ['/']);
+
+    expect(files.get('dist/index.html')).toBe('');
+  });
+
   it('is written as a page even with the fields of a redirect', async () => {
     const page = Object.assign(raw('page'), {
       location: '/elsewhere',

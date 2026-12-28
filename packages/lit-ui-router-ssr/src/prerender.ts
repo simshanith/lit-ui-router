@@ -447,7 +447,7 @@ export interface PrerenderResult extends Omit<SitePrerenderResult, 'pages'> {
  * @throws an `Error` when the 404 document needs a default probe and only a `resolver` is supplied
  * @throws an `Error` when both `dehydrate` and `payload` are supplied
  * @throws an `Error` when both `template` and `renderShell` are supplied, or neither
- * @throws an `Error` naming the hook and the page when `template`, `renderShell` or `document` returns a `String` object or a `hono/jsx` element with unresolved content in its `callbacks`, a `hono/jsx/dom` element, an array that holds hono html, or a stream
+ * @throws an `Error` naming the hook and the page when `template`, `renderShell` or `document` returns a `String` object or a `hono/jsx` element with unresolved content in its `callbacks`, a `hono/jsx/dom` element, an array that holds any of these, hono html or a promise, or a web `ReadableStream`
  * @throws an `Error` naming the page when `document` returns anything else that is not html
  * @throws an `Error` when a render lands a router that has no url service
  * @throws an `Error` when a render settles the router where its links don't spell the page's served path: `baseHref()` plus its url, against `base` plus the path
