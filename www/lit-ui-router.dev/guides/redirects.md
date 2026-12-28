@@ -114,8 +114,10 @@ router.transitionService.onBefore(
 
 Returning a `TargetState` ends the original transition as superseded and runs
 the target in its place; a `stateService.go()` that started it resolves with
-the redirect's result. `{ location: false }` keeps the attempted URL in the
-address bar. [Route Guards](./route-guards) builds this guard step by step,
+the redirect's result. `{ location: false }` leaves the address bar and
+history unchanged instead of writing `/login`. That keeps the attempted URL
+on a deep link, or the current URL on an in-app navigation.
+[Route Guards](./route-guards) builds this guard step by step,
 return-after-login included; upstream's
 [Redirecting a transition](https://ui-router.github.io/guide/transitionhooks#redirecting-a-transition)
 covers hook return values.
@@ -169,9 +171,10 @@ router.urlService.rules.when(/^\/?$/, () => ({
   `location: 'replace'` instead so navigating Back to `/` does not fall through
   to 404 — see [Unmatched URLs (404)](./unmatched-urls#caveat-the-app-root) and
   [Location Plugins](./location-plugins#the-initial-rule).
-- `urlService.rules.when(pattern, handler)` is matched on every URL sync; its
-  handler returns a replacement URL string, a `{ state, params, options }`
-  object, or a `TargetState`.
+- `urlService.rules.when(pattern, handler)` is matched on every URL sync;
+  `handler` can be a replacement URL string, or a function that returns a
+  replacement URL string, a `{ state, params, options }` object, or a
+  `TargetState`.
 
 ## On a server
 
