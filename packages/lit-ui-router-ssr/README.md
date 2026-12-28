@@ -90,16 +90,16 @@ to put the other pages' bodies into `site.shellHtml`.
 
 Every hook that returns html takes the same values. Only the body hooks also take a Lit template:
 
-| You return or pass                                     | `template` or `renderShell()`        | `document()` or `head`              | `renderToString()`                   |
-| ------------------------------------------------------ | ------------------------------------ | ----------------------------------- | ------------------------------------ |
-| A Lit template                                         | rendered, with a hydration signature | fails, naming the hook and the page | rendered, with a hydration signature |
-| A string                                               | written as it is                     | written as it is                    | throws                               |
-| An `html` or `raw(…)` result from `hono/html`          | its text is written                  | its text is written                 | throws                               |
-| An element from `hono/jsx`                             | stringified and written              | stringified and written             | throws                               |
-| An `html` result or an element with unresolved content | fails, naming the hook and the page  | fails, naming the hook and the page | throws                               |
-| An element from `hono/jsx/dom`                         | fails, naming the hook and the page  | fails, naming the hook and the page | throws                               |
-| An array that holds elements or `html` results         | fails, naming the hook and the page  | fails, naming the hook and the page | written wrong, with no error         |
-| A web `ReadableStream`                                 | fails, naming the hook and the page  | fails, naming the hook and the page | written wrong, with no error         |
+| You return or pass                                       | `template` or `renderShell()`        | `document()` or `head`              | `renderToString()`                   |
+| -------------------------------------------------------- | ------------------------------------ | ----------------------------------- | ------------------------------------ |
+| A Lit template                                           | rendered, with a hydration signature | fails, naming the hook and the page | rendered, with a hydration signature |
+| A string                                                 | written as it is                     | written as it is                    | throws                               |
+| An `html` or `raw(…)` result from `hono/html`            | its text is written                  | its text is written                 | throws                               |
+| An element from `hono/jsx`                               | stringified and written              | stringified and written             | throws                               |
+| An `html` result or an element with unresolved content   | fails, naming the hook and the page  | fails, naming the hook and the page | throws                               |
+| An element from `hono/jsx/dom`                           | fails, naming the hook and the page  | fails, naming the hook and the page | throws                               |
+| An array that holds elements, `html` results or promises | fails, naming the hook and the page  | fails, naming the hook and the page | written wrong, with no error         |
+| A web `ReadableStream`                                   | fails, naming the hook and the page  | fails, naming the hook and the page | written wrong, with no error         |
 
 A hook may promise any of them, and the 404 document follows the same rules. `renderToString()` is not a
 hook: it takes a Lit template only, since html you already have needs no render, and it throws for a
@@ -134,9 +134,9 @@ escaped text, a promised one as `[object Promise]` and a `hono/jsx/dom` element 
 fails on an async element.
 
 Some values the types refuse are not checked. `document` and `head` fail on them, but a body hook writes
-them wrong with no error: an array that holds a promise, a `Set`, a generator, or a Lit `map()` or
-`repeat()` of elements, a node `Readable`, a `Response`, a component you did not call, and an element of
-another framework such as React.
+them wrong with no error: a `Set`, a generator, or a Lit `map()` or `repeat()` of elements, a node
+`Readable`, a `Response`, a component you did not call, and an element of another framework such as
+React.
 
 The hooks check what you return, not what is inside a hono element or an `html` result, which hono writes
 itself. An object in there that only looks like an element, with `isEscaped: true` and a `toString` of its

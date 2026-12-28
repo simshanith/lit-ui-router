@@ -152,16 +152,16 @@ already, as they are.
 Every hook that returns HTML takes the same values. Only the body hooks also take
 a Lit template:
 
-| You return                                             | `template` or `renderShell()`        | `document()` or `head`              |
-| ------------------------------------------------------ | ------------------------------------ | ----------------------------------- |
-| A Lit template                                         | rendered, with a hydration signature | fails, naming the hook and the page |
-| A string                                               | written as it is                     | written as it is                    |
-| An `html` or `raw(…)` result from `hono/html`          | its text is written                  | its text is written                 |
-| An element from `hono/jsx`                             | stringified and written              | stringified and written             |
-| An `html` result or an element with unresolved content | fails, naming the hook and the page  | fails, naming the hook and the page |
-| An element from `hono/jsx/dom`                         | fails, naming the hook and the page  | fails, naming the hook and the page |
-| An array that holds elements or `html` results         | fails, naming the hook and the page  | fails, naming the hook and the page |
-| A web `ReadableStream`                                 | fails, naming the hook and the page  | fails, naming the hook and the page |
+| You return                                               | `template` or `renderShell()`        | `document()` or `head`              |
+| -------------------------------------------------------- | ------------------------------------ | ----------------------------------- |
+| A Lit template                                           | rendered, with a hydration signature | fails, naming the hook and the page |
+| A string                                                 | written as it is                     | written as it is                    |
+| An `html` or `raw(…)` result from `hono/html`            | its text is written                  | its text is written                 |
+| An element from `hono/jsx`                               | stringified and written              | stringified and written             |
+| An `html` result or an element with unresolved content   | fails, naming the hook and the page  | fails, naming the hook and the page |
+| An element from `hono/jsx/dom`                           | fails, naming the hook and the page  | fails, naming the hook and the page |
+| An array that holds elements, `html` results or promises | fails, naming the hook and the page  | fails, naming the hook and the page |
+| A web `ReadableStream`                                   | fails, naming the hook and the page  | fails, naming the hook and the page |
 
 Any of them may be promised. Unresolved content is a `Suspense`, a `hono/css` style,
 or a `<title>`, `<meta>`, `<link>`, or `<script async src>` element in or beside an

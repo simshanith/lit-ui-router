@@ -9,6 +9,7 @@ import { html as serverHtml } from '@lit-labs/ssr';
 import { html as litHtml, nothing, svg } from 'lit';
 import { repeat } from 'lit/directives/repeat.js';
 import { unsafeHTML } from 'lit/directives/unsafe-html.js';
+import { until } from 'lit/directives/until.js';
 import { UIRouterLit } from 'lit-ui-router';
 import { installServerLocation } from 'ui-router-server/location';
 import { describe, expect, it } from 'vitest';
@@ -495,6 +496,21 @@ describe('a value that holds no html', () => {
       'an array holding a bare String object',
       [Object('<')],
       '<!--lit-part--><!--lit-part--><!--lit-part-->&lt;<!--/lit-part--><!--/lit-part--><!--/lit-part-->',
+    ],
+    [
+      'an array holding until(promise, text)',
+      [until(Promise.resolve('late'), 'now')],
+      '<!--lit-part--><!--lit-part-->now<!--/lit-part--><!--/lit-part-->',
+    ],
+    [
+      'an array holding until(promise)',
+      [until(Promise.resolve('late'))],
+      '<!--lit-part--><!--lit-part--><!--/lit-part--><!--/lit-part-->',
+    ],
+    [
+      'an array holding nothing and null',
+      [nothing, null],
+      '<!--lit-part--><!--lit-part--><!--/lit-part--><!--lit-part--><!--/lit-part--><!--/lit-part-->',
     ],
     ['an empty array', [], '<!--lit-part--><!--/lit-part-->'],
     [

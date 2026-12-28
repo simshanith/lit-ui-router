@@ -136,6 +136,12 @@ export const forms = {
 
     return untyped([<p>{unsafe}</p>]);
   },
+  'an array of promised elements': () =>
+    untyped([Promise.resolve(<p>{unsafe}</p>)]),
+  'an array of promised lit templates': () =>
+    untyped([Promise.resolve(litHtml`<p>x</p>`)]),
+  'an array of an element and a promise': () =>
+    untyped([<p>{unsafe}</p>, [Promise.resolve('x')]]),
   'a stream': () => untyped(renderToReadableStream(<p>{unsafe}</p>)),
 
   'a component that throws': () => <Broken />,

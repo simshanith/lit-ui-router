@@ -204,6 +204,11 @@ const unjoined = refused(
   'lit-ui-router-ssr: an array of elements or `html` results is not joined; return one element, fragment or `html` result around the items, none of them a lit template',
 );
 
+const unawaited = refused(
+  'an array that holds a promise',
+  'lit-ui-router-ssr: a promise in an array is not awaited; await each item before you return the array',
+);
+
 const unread = refused(
   'a web `ReadableStream`',
   'lit-ui-router-ssr: a web `ReadableStream` is not read; return an element or an awaited string',
@@ -254,6 +259,9 @@ const OUTCOMES = {
   'an array of hono/jsx/dom elements': holdsNoHtml,
   'an element deep in an array': unjoined,
   'a promised array of elements': unjoined,
+  'an array of promised elements': unawaited,
+  'an array of promised lit templates': unawaited,
+  'an array of an element and a promise': unawaited,
   'a stream': unread,
 
   'a component that throws': ownError,

@@ -1,5 +1,11 @@
 // The html a prerender hook returned: one check for every hook, so none takes a value another refuses.
-import { isFunction, isObject, isString, stringOf } from './predicates.js';
+import {
+  isFunction,
+  isObject,
+  isPromise,
+  isString,
+  stringOf,
+} from './predicates.js';
 
 /** The page a hook was called for, as its context names it. */
 interface HookPage {
@@ -65,7 +71,7 @@ const mistaken = (
   return undefined;
 };
 
-/** The same for an array with hono's html in it, which lit would write as text. */
+/** The same for an array that holds hono's html or a promise, which lit would write as text. */
 const unjoined = (
   items: unknown[],
 ): [what: string, why: string] | undefined => {
@@ -73,6 +79,12 @@ const unjoined = (
   const held = items.map(mistaken).find((found) => found !== undefined);
 
   if (held) return [`an array that holds ${held[0]}`, held[1]];
+
+  if (items.some(isPromise))
+    return [
+      'an array that holds a promise',
+      'a promise in an array is not awaited; await each item before you return the array',
+    ];
 
   if (items.some((item) => isEscapedString(item) || isServerElement(item)))
     return [
@@ -136,7 +148,7 @@ export const isRedirect = (value: unknown): boolean =>
  * `hono/jsx` element stringified. `undefined` for anything else.
  *
  * @param hook - the hook as an error names it, such as ``prerender: `template` ``
- * @throws an `Error` naming the hook and the page, its `cause` the reason, for unresolved content, a `hono/jsx/dom` element, an object that looks like a `hono/jsx` element, an array that holds any of these or hono html, or a web `ReadableStream`
+ * @throws an `Error` naming the hook and the page, its `cause` the reason, for unresolved content, a `hono/jsx/dom` element, an object that looks like a `hono/jsx` element, an array that holds any of these, hono html or a promise, or a web `ReadableStream`
  */
 export const hookHtml = async (
   hook: string,
