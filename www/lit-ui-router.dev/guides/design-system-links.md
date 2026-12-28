@@ -65,9 +65,9 @@ the component behave like the link it renders:
 
 - The browser shows the target URL in the status bar on hover
 - Middle-click opens a new tab because browsers dispatch `auxclick` rather than
-  `click`. A <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>-click on a host that is not an
-  `<a>` is still intercepted by `uiSref` and `srefHref`, which navigate in place
-  instead of opening a new tab.
+  `click`. A <kbd>Cmd</kbd>/<kbd>Ctrl</kbd>-click on a custom-element host such
+  as `<sp-link>` is still intercepted by `uiSref` and `srefHref`, which navigate
+  in place instead of opening a new tab.
 - "Copy link address" produces a working URL
 - Assistive technology announces a link.
   [`uiSrefActive`](/reference/lit-ui-router/directives/uiSrefActive) defaults
@@ -76,8 +76,8 @@ the component behave like the link it renders:
   host has no `role="link"`.
 
 Most design-system link components forward `href` to their internal anchor, so
-writing the attribute on the host covers the link's own browser and
-assistive-technology behavior.
+writing the attribute on the host gives it the hover URL, middle-click, "Copy
+link address", and the link announcement.
 
 ## Choosing the option
 
@@ -136,8 +136,8 @@ reasons are in
 [Server-Side Routing](./server-route-matching#links-a-server-renderer-can-read).
 
 The active-status pair splits the same way:
-[`srefActiveClass`](/reference/lit-ui-router/directives/srefActiveClass) takes
-over the `class` attribute, and
+[`srefActiveClass`](/reference/lit-ui-router/directives/srefActiveClass) is
+bound in `class` and toggles only the classes it names, and
 [`srefAriaCurrent`](/reference/lit-ui-router/directives/srefAriaCurrent) binds
 `aria-current` directly. Because `srefActiveClass` must be the only expression
 in `class`, pass extra conditional classes through its `classes` option instead
