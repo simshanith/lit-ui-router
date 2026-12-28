@@ -44,7 +44,7 @@ adapter's source at 22.0.0 and 1.0.8; the `lit-ui-router` column is 1.20.
 Everything owned by `@uirouter/core` works the same way with the same types:
 
 - **State declarations**: `name`, `parent`, `url`, `params`, `data`, `resolve`,
-  `resolvePolicy`, `redirectTo`, `lazyLoad` and `.**` future states. The keys
+  `resolvePolicy`, `redirectTo`, `lazyLoad`, and `.**` future states. The keys
   of `views` (`name@state` targeting) are core too; each view's value is the
   adapter's own component type.
 - **Services**: `router.stateRegistry`, `router.stateService`,
@@ -58,7 +58,7 @@ Everything owned by `@uirouter/core` works the same way with the same types:
 ### 1. Pick a location plugin yourself
 
 `UIRouterLit` installs no location plugin. Coming from `@uirouter/react`, pass
-the same `hashLocationPlugin`, `pushStateLocationPlugin` or
+the same `hashLocationPlugin`, `pushStateLocationPlugin`, or
 `memoryLocationPlugin` to `router.plugin()`. Coming from `@uirouter/angular`,
 this step is new: that adapter takes its URL handling from Angular's
 `LocationStrategy` and the `useHash` option. See
@@ -129,7 +129,7 @@ for the low-level request helper and
 [`parentUiViewContext`](/reference/lit-ui-router/core/parentUiViewContext) for
 reaching the enclosing `<ui-view>`.
 
-A resolve's `deps` can name other resolve tokens, `Transition` and `UIRouter`.
+A resolve's `deps` can name other resolve tokens, `Transition`, and `UIRouter`.
 `@uirouter/angular` also lets `deps` name an Angular service; here no injector
 stands behind the router, so that resolve fails with
 `Could not find Dependency Injection token`. Import the service in the module
@@ -196,7 +196,7 @@ element) with `ui-view > [routed]` or `view.routedElement` — see
 
 `@uirouter/angular` installs the
 [`@uirouter/rx`](https://npmx.dev/package/@uirouter/rx) plugin, which adds
-`params$`, `success$`, `start$` and `states$` to `router.globals`;
+`params$`, `success$`, `start$`, and `states$` to `router.globals`;
 `UIRouterLit` does not depend on or install it. Because `UIRouterLit` is a
 `@uirouter/core` router, you can still install the separate `@uirouter/rx`
 package (with `rxjs` as a peer) and register its `UIRouterRx` plugin directly

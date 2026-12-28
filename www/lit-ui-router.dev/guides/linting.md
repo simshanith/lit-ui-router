@@ -228,12 +228,11 @@ autofixes as you edit.
 ## Gaps in today's Lit tooling
 
 Several parts of the Lit ecosystem sit at an awkward seam as older tools age out
-and faster native tools take shape. Two small internal wrappers under `tools/`
-close the gaps for our own workspace; neither is published to npm, and both are
-short enough to read or copy if you need the same coverage:
+and faster native tools take shape. Two internal packages under `tools/` close
+the gaps for our own workspace; neither is published to npm, though their source
+is in the repository if you want to inspect or adapt them:
 
-- **Template type-checking.** `lit-analyzer` is unmaintained (`2.0.3` from
-  January 2024 is still `latest`).
+- **Template type-checking.**
   [`tools/lit-template-lint`](https://github.com/simshanith/lit-ui-router/tree/main/tools/lit-template-lint)
   parses `html` templates with `parse5`, lowers them to TypeScript using element
   and attribute data from `@webref/elements`, `@webref/idl`, and
@@ -242,16 +241,15 @@ short enough to read or copy if you need the same coverage:
   API, such as [`tsrs`](https://github.com/oxc-project/tsrs) (a Rust port of
   TypeScript 7 exposing `./sync`, untested here), show where fast template
   checking is heading.
-- **`<style>` in templates.** `postcss-lit` parses `css` tagged templates only.
+- **`<style>` in templates.**
   [`tools/postcss-lit-html`](https://github.com/simshanith/lit-ui-router/blob/main/tools/postcss-lit-html/README.md)
   wraps `postcss-lit` as one stylelint `customSyntax` that locates `html` and
   `svg` templates with `@babel/parser`, extracts `<style>` elements with
   `parse5`, maps findings back to source positions, and writes `stylelint --fix`
   changes back in place.
-- **Faster linting with oxlint.** Because `eslint-plugin-lit-ui-router` is
-  syntax-only, it loads into [oxlint](https://oxc.rs) through `jsPlugins`
-  (alpha) alongside oxlint's native rules, as in
-  [`.oxlintrc.json`](https://github.com/simshanith/lit-ui-router/blob/main/.oxlintrc.json);
-  see the plugin README's
+- **Faster linting with oxlint.** See
+  [`.oxlintrc.json`](https://github.com/simshanith/lit-ui-router/blob/main/.oxlintrc.json)
+  for how this workspace loads `eslint-plugin-lit-ui-router` through `jsPlugins`
+  (alpha) alongside [oxlint](https://oxc.rs)'s native rules, and
   [`#oxlint-alpha`](https://github.com/simshanith/lit-ui-router/blob/main/packages/eslint-plugin-lit-ui-router/README.md#oxlint-alpha)
-  section for the config.
+  in the plugin README for the config.

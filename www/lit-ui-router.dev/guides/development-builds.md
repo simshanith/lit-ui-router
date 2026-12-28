@@ -7,7 +7,7 @@ topic: builds
 
 # Development and Production Builds
 
-The packages in the table below each publish two builds of the same code.
+The packages marked **yes** in the table below each publish two builds of the same code.
 Your bundler picks one automatically through the `development` export
 condition: a dev server or a development build resolves
 `dist/development/index.js`, a production build resolves `dist/index.js`.
@@ -24,30 +24,31 @@ bundle cannot be made to print them.
 
 ## Which packages ship it
 
-| Package                                | Two builds | Why                                                    |
-| -------------------------------------- | ---------- | ------------------------------------------------------ |
-| `lit-ui-router`                        | yes        | seven development warnings                             |
-| `lit-ui-router-effect`                 | yes        | one development warning                                |
-| `lit-ui-router-mobx`                   | yes        | one development warning                                |
-| `lit-ui-router-signals`                | yes        | one development warning                                |
-| `lit-ui-router-ssr`                    | yes        | thirteen development warnings; also gated under `node` |
-| `ui-router-server`                     | yes        | four development warnings; also gated under `node`     |
-| `ui-router-runtime`                    | yes        | full error messages; production throws short codes     |
-| `ui-router-effect`                     | no         | no runtime warnings to fold out                        |
-| `ui-router-mobx`                       | no         | no runtime warnings to fold out                        |
-| `ui-router-signals`                    | no         | no runtime warnings to fold out                        |
-| `ui-router-navigation-location-plugin` | no         | no runtime warnings to fold out                        |
-| `ui-router-registry`                   | no         | types only — emits no JavaScript                       |
-| `ui-router-devtools`                   | no         | no runtime warnings to fold out                        |
-| `eslint-plugin-lit-ui-router`          | no         | a lint plugin — it never runs in your app bundle       |
-| `ui-router-otel`                       | no         | no runtime warnings to fold out                        |
+| Package                                | Two builds | Why                                                                               |
+| -------------------------------------- | ---------- | --------------------------------------------------------------------------------- |
+| `lit-ui-router`                        | yes        | seven development warnings                                                        |
+| `lit-ui-router-effect`                 | yes        | one development warning                                                           |
+| `lit-ui-router-mobx`                   | yes        | one development warning                                                           |
+| `lit-ui-router-signals`                | yes        | one development warning                                                           |
+| `lit-ui-router-ssr`                    | yes        | thirteen development warnings; also gated under `node`                            |
+| `ui-router-server`                     | yes        | four development warnings; also gated under `node`                                |
+| `ui-router-runtime`                    | yes        | full error messages and three development warnings; production throws short codes |
+| `ui-router-effect`                     | no         | no runtime warnings to fold out                                                   |
+| `ui-router-mobx`                       | no         | no runtime warnings to fold out                                                   |
+| `ui-router-signals`                    | no         | no runtime warnings to fold out                                                   |
+| `ui-router-navigation-location-plugin` | no         | no runtime warnings to fold out                                                   |
+| `ui-router-registry`                   | no         | types only — emits no JavaScript                                                  |
+| `ui-router-devtools`                   | no         | no runtime warnings to fold out                                                   |
+| `eslint-plugin-lit-ui-router`          | no         | a lint plugin — it never runs in your app bundle                                  |
+| `ui-router-otel`                       | no         | no runtime warnings to fold out                                                   |
 
 The split exists where there is something to strip. A package with a single
 build is not missing a feature.
 
 Every entry point of `lit-ui-router` is covered, not just the root: `pure`,
-`register`, `ui-router.register`, `ui-view.register`, `context`, and `view` each
-carry their own `development` condition.
+`register`, `ui-router.register`, `ui-view.register`, `context`, `view`,
+`runtime`, `runtime/pure`, and `runtime/tag-map` each carry their own
+`development` condition.
 
 ## The second gate: lit's own build
 
@@ -75,10 +76,10 @@ router, which a server render can trip too.
 | ------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------- |
 | `uiSref` wrote an inert `href`                    | `assignHref: true` (the default) writes `href` to an element with no `href` in HTML                                                                                                                                                                                                    | Pass `assignHref: 'auto'` to scope it to real links — see [Design System Links](./design-system-links)                           |
 | `uiSrefActive` took over an `aria-current`        | the directive finds an `aria-current` it did not set, and will remove it when the state goes inactive                                                                                                                                                                                  | Pass `ariaCurrentValue: false` to keep the attribute yours                                                                       |
-| no `<ui-router>` ancestor                         | a `<ui-view>`, `UiViewController`, `uiSref`, `uiSrefActive`, or `sref*` binding finds no router after its seek has actually run                                                                                                                                                        | Wrap the subtree in `<ui-router>`, or pass a router explicitly                                                                   |
+| no `<ui-router>` ancestor                         | a `<ui-view>`, `UiViewController`, `SrefStatusController`, `uiSref`, `uiSrefActive`, or `sref*` binding finds no router after its seek has actually run                                                                                                                                | Wrap the subtree in `<ui-router>`, or pass a router explicitly                                                                   |
 | `<ui-router>` given a different `uiRouter`        | `uiRouter` is replaced on `<ui-router>` after its first update, leaving existing views on the old one                                                                                                                                                                                  | Set `uiRouter` before the element first updates, or replace the `<ui-router>` element                                            |
 | view component class does not extend `LitElement` | a routed component class fails `instanceof LitElement`, usually because two copies of `lit` are bundled                                                                                                                                                                                | Deduplicate `lit` so the app and `lit-ui-router` share one copy                                                                  |
-| no params compare registered                      | `uiSref` compares its target before any `lit-ui-router` entry with a router is loaded, as when it is imported from a `dist/` module                                                                                                                                                    | Import from `lit-ui-router`, `lit-ui-router/pure` or `lit-ui-router/runtime`                                                     |
+| no params compare registered                      | `uiSref` compares its target before any `lit-ui-router` entry with a router is loaded, as when it is imported from a `dist/` module                                                                                                                                                    | Import from `lit-ui-router`, `lit-ui-router/pure`, `lit-ui-router/runtime`, or `lit-ui-router/runtime/pure`                      |
 | no resolve contexts for a router                  | a hand-wired `@uirouter/core` router renders a view, and neither `lit-ui-router` nor `lit-ui-router/pure` is loaded (`lit-ui-router/runtime` registers no builder for core routers); or a live `ui-router-runtime` router renders a view from before its `resolvesPlugin` was disposed | Core: import `UIRouterLit`, or load `lit-ui-router/pure`, from the copy that renders the view. Runtime: install `resolvesPlugin` |
 
 The missing-router warning fires once per element across all of those sites, not
@@ -132,15 +133,18 @@ zero drawn views). See
 ## Server runtimes
 
 Server runtimes pick a build by their own export conditions.
-`lit-ui-router-ssr` and `ui-router-server` map `node` to their development
-builds too, so a prerender script or a Node server reports what it skipped. A
-`production` condition ahead of `node` takes the production build back, so a
-production server bundle carries no warnings. Each warning in the development
-build also asks the package's `#dev-gate` import (`imports` in its
-`package.json`): under `node` it reads `process.env.NODE_ENV` when the warning
-would fire and stays silent for `production`; under every other condition it
-always answers yes. `deno` keeps the production build, because reading
-`NODE_ENV` there needs `--allow-env`.
+`lit-ui-router-ssr`, `ui-router-server`, and `ui-router-runtime` map `node` to
+their development builds too, so a prerender script or a Node server reports
+what it skipped and throws full messages. A `production` condition ahead of
+`node` takes the production build back, so a production server bundle carries
+no warnings or long error strings. In `lit-ui-router-ssr` and
+`ui-router-server`, each warning in the development build also asks the
+package's `#dev-gate` import from `imports` in its `package.json`. Under
+`node`, `#dev-gate` reads `process.env.NODE_ENV` when the warning would fire
+and stays silent for `production`; under every other condition it always
+answers yes. `ui-router-runtime` has no `#dev-gate`, so `NODE_ENV` does not
+change its warnings or error messages. `deno` keeps the production build,
+because reading `NODE_ENV` there needs `--allow-env`.
 
 ### Recommended server workflow
 
@@ -187,12 +191,14 @@ base, as Express and React warn in the same case.
 Only the `node` side of `#dev-gate` mentions `process`, so a Worker or browser
 bundle never contains it.
 
-`ui-router-runtime` has no warnings, but the same column decides its error text:
-wherever the table resolves the production build, such as Workers, browsers,
-and Deno, it throws short codes, which
+`ui-router-runtime` has no `#dev-gate`, so the `Build it resolves` column
+alone decides both its error text and its three development warnings in
+`navigationPrecommit` and `tracePlugin`. Wherever the table resolves the
+production build, such as Workers, browsers, and Deno, it omits those warnings
+and throws short codes, which
 [its page](/packages/ui-router-runtime#development-and-production-builds) lists
-with their messages. `ui-router-server` throws its full messages in both
-builds.
+with their messages. Setting `NODE_ENV=production` under plain `node` does not
+switch it. `ui-router-server` throws its full messages in both builds.
 
 ### What to set
 
@@ -225,7 +231,7 @@ than an authoring mistake.
 Two of the warnings above have static counterparts in
 [`eslint-plugin-lit-ui-router`](/packages/eslint-plugin-lit-ui-router) — the inert `href` and
 the silent `aria-current` takeover — alongside a rule for the directives'
-element-part-only constructor throw, which is unconditional and fires in both
+part-position constructor throws, which are unconditional and fire in both
 builds. Lint reports all three across the whole codebase at author time,
 including for code paths a production build will never warn about and a
 development run may never reach.

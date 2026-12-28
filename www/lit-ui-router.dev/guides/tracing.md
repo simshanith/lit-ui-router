@@ -122,10 +122,11 @@ router.plugin(OtelPlugin, {
 
 ## Active spans and context propagation
 
-By default, `OtelPlugin` emits transition and phase spans (and, with
-`timeResolves: true`, passive resolve timing spans) without making them the
-active OpenTelemetry span. That default avoids wrapping `@uirouter/core`
-callbacks and state objects.
+By default, `OtelPlugin` emits only transition and phase spans without making
+them the active OpenTelemetry span. That default avoids wrapping
+`@uirouter/core` callbacks and state objects. Setting `timeResolves: true` adds
+passive resolve timing spans by wrapping each resolve function without
+activating its span.
 
 When you want spans started by your own code — such as an instrumented `fetch()`
 or a manual `tracer.startActiveSpan(...)` — to become children of the router
@@ -135,15 +136,16 @@ options:
 - **`activateResolveSpans`** runs each resolve function with its
   `resolve <token>` span active. It spans resolves itself, so `timeResolves` is
   redundant alongside it (and enabling both never double-spans).
-- **`activateHookSpans`** runs each app-registered transition hook (on
-  `transitionService`, on individual transitions, and state `onEnter`, `onExit`,
-  and `onRetain` callbacks) with its phase span active — for example `before` or
-  `enter users`. Core's own internal hooks (including state `redirectTo`),
-  `onCreate` hooks, and instrumentation hooks at `±Number.MAX_SAFE_INTEGER` are
-  left untouched. Because an `onBefore` hook runs before core checks whether a
-  transition is a no-op, a transition whose `onBefore` hook ran with an active
-  span is still reported with outcome `ignored` so child spans keep their
-  parent.
+- **`activateHookSpans`** runs each app-registered transition hook on a
+  `@uirouter/core` router (on `transitionService`, on individual transitions,
+  and state `onEnter`, `onExit`, and `onRetain` callbacks) with its phase span
+  active — for example `before` or `enter users`. On `ui-router-runtime`,
+  `activateHookSpans` is a no-op. Core's own internal hooks (including state
+  `redirectTo`), `onCreate` hooks, and instrumentation hooks at
+  `±Number.MAX_SAFE_INTEGER` are left untouched. Because an `onBefore` hook runs
+  before core checks whether a transition is a no-op, a transition whose
+  `onBefore` hook ran with an active span is still reported with outcome
+  `ignored` so child spans keep their parent.
 - **`activateLazyLoadSpans`** runs each state's `lazyLoad` callback with a
   `lazy load <state>` span active.
 
@@ -342,7 +344,8 @@ A transition trace is structured for filtering in any OpenTelemetry backend:
 - **Consistent transition attributes.** Attributes describing the transition sit
   under the `uirouter.transition.*` prefix — including on `invalid target`
   spans, so querying by destination state also catches typos in
-  `stateService.go()`.
+  `stateService.go()`. On `ui-router-runtime`, install `onInvalidPlugin` before
+  `OtelPlugin` so `invalid target` spans are emitted.
 
 For the full span hierarchy, `uirouter.*` attribute list, and outcome status
 table, see [`ui-router-otel` — Spans](/packages/ui-router-otel#spans) and the
@@ -350,10 +353,10 @@ table, see [`ui-router-otel` — Spans](/packages/ui-router-otel#spans) and the
 
 ## Current scope
 
-`ui-router-otel` traces transitions on any `@uirouter/core` or
-`ui-router-runtime` router today, including headless ones, but server-side
-transitions, SSR rendering, and trace continuity from a server-rendered response
-into the first client transition are tracked in
-[issue #2098](https://github.com/simshanith/lit-ui-router/issues/2098). See
+`ui-router-otel` traces client and headless transitions on `@uirouter/core` and
+`ui-router-runtime` routers; it does not trace server-side transitions, SSR
+rendering, or trace continuity from a server-rendered response into the first
+client transition
+([issue #2098](https://github.com/simshanith/lit-ui-router/issues/2098)). See
 [Not covered](/packages/ui-router-otel#not-covered) for the remaining
 boundaries.
