@@ -278,10 +278,9 @@ class AppShell extends LitElement {
 
 If you later adopt named views, fallback content, or `lit-ui-router-ssr`,
 replace `new UiViewController(this, { router })` and `${this.view.outlet()}`
-with `<ui-view>`, pass `.uiRouter=${router}` or wrap the tree in
-`<ui-router .uiRouter=${router}>`, and register `<ui-router>`/`<ui-view>` via
-the root `lit-ui-router` entry. State declarations, resolves, hooks, and
-`uiSref` links stay unchanged.
+with `<ui-view>`, wrap the tree in `<ui-router .uiRouter=${router}>`, and
+register `<ui-router>`/`<ui-view>` via the root `lit-ui-router` entry. State
+declarations, resolves, hooks, and `uiSref` links stay unchanged.
 
 ## Further reading
 
