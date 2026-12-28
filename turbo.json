@@ -535,6 +535,11 @@
     "test:ci": {
       "dependsOn": ["test"]
     },
+    // The scoped local gate, `turbo run gate --filter=<pkg>`. In no ci:* graph:
+    // ci runs `test:ci`, and `test` beside it would run coverage suites twice.
+    "gate": {
+      "dependsOn": ["build", "typecheck", "lint", "test", "format:check"]
+    },
     "ci:pull_request": {
       "dependsOn": [
         "build",
