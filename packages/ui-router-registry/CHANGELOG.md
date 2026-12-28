@@ -2,6 +2,20 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-registry/).
 
+## 0.11.0 (2026-12-28)
+
+<!-- notes-through: 9a05b37db306ce2b511c8bdbaf3c605c1da24b59 -->
+
+### ⚠ BREAKING CHANGES
+
+* **ui-router-registry:** the ui-router-effect peer narrows from ^0.6.0 to ^0.7.0.
+
+### Build System
+
+* **lit-ui-router-effect:** narrow the ui-router-effect peer to ^0.7.0 ([#3195](https://github.com/simshanith/lit-ui-router/issues/3195)) ([5030d33](https://github.com/simshanith/lit-ui-router/commit/5030d3313b3254f81b8e6a407495669c1d07bf62))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-registry/0.11.0/) · [Diff from 0.10.0](https://lit-ui-router.dev/releases/ui-router-registry/diff/0.10.0...0.11.0/)
+
 ## 0.10.0 (2026-12-27)
 
 <!-- notes-through: 357b7499f18d034e2df88ce9e4fbd4f1dd74009d -->
