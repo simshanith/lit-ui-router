@@ -94,6 +94,9 @@ To write a string that is a whole page, pass a `document()` that returns its bod
 path. Under `definePrerender`, a `document()` replaces the default one for every page, so it also has
 to put the other pages' bodies into `site.shellHtml`.
 
+`document()` may return a `String` object too, such as a `hono/html` result, or a promise of one.
+One with unresolved content throws, with an error that names the page.
+
 ## Installation
 
 ```bash

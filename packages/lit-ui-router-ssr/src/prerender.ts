@@ -198,6 +198,22 @@ const settledTemplate =
     return template(router);
   };
 
+/** What `document` returned, a `String` object as its text: the server's loop takes any object for a redirect. */
+export const documentText = (
+  returned: string,
+  { path, file }: RenderContext,
+): string => {
+  try {
+    return stringOf(returned) ?? returned;
+  } catch (error) {
+    // SAFETY: `stringOf` throws nothing but its own `Error`.
+    throw new Error(
+      `prerender: \`document\` returned unresolved content for '${path}' (${file}): ${(error as Error).message}`,
+      { cause: error },
+    );
+  }
+};
+
 /** What a render hook is handed besides the verdict. */
 export interface RenderContext extends SiteRenderContext {
   /** The render's root event target — the one the router was provided on. */
@@ -257,7 +273,9 @@ export interface PrerenderOptions extends Omit<
   /**
    * Wraps a page's body, a rendered template or a returned string, in the page
    * document — the shell html, its `<title>`, its head. Defaults to the body
-   * unchanged. This package never parses or rewrites html.
+   * unchanged. A `String` object, such as `hono/html` returns, counts as a
+   * string, unless its `callbacks` still hold content to resolve. This package
+   * never parses or rewrites html.
    */
   document?: (body: string, context: RenderContext) => string | Promise<string>;
   /**
@@ -425,6 +443,7 @@ export interface PrerenderResult extends Omit<SitePrerenderResult, 'pages'> {
  * @throws an `Error` when both `dehydrate` and `payload` are supplied
  * @throws an `Error` when both `template` and `renderShell` are supplied, or neither
  * @throws an `Error` when `template` or `renderShell` returns a `String` object with unresolved content in its `callbacks`
+ * @throws an `Error` naming the page, that error its `cause`, when `document` returns such an object
  * @throws an `Error` when a render lands a router that has no url service
  * @throws an `Error` when a render settles the router where its links don't spell the page's served path: `baseHref()` plus its url, against `base` plus the path
  *
@@ -566,7 +585,9 @@ export async function prerender(
     const markup =
       stringOf(body) ?? renderTemplate(body as TemplateResult, context);
 
-    return document ? document(markup, context) : markup;
+    return document
+      ? documentText(await document(markup, context), context)
+      : markup;
   };
 
   const uninstall = provideRouter(root, router);

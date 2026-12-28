@@ -10,8 +10,8 @@ import { installServerLocation } from 'ui-router-server/location';
 import { describe, expect, it } from 'vitest';
 
 import { isString, stringOf } from '../predicates.js';
-import { prerender } from '../prerender.js';
-import type { PrerenderOptions } from '../prerender.js';
+import { documentText, prerender } from '../prerender.js';
+import type { PrerenderOptions, RenderContext } from '../prerender.js';
 
 type Hook = Pick<PrerenderOptions, 'template' | 'renderShell'>;
 
@@ -235,6 +235,160 @@ describe('a String object as a page body', () => {
     });
 
     expect(page).toContain('data-lit-ui-router-ssr');
+  });
+});
+
+/** Prerenders `/`, `/about` and the 404 document through `document`; returns the files written and the server's result. */
+const siteFrom = async (
+  document: PrerenderOptions['document'],
+  paths = ['/', '/about'],
+) => {
+  const files = new Map<string, string>();
+  const router = new UIRouterLit();
+  installServerLocation(router);
+
+  const routes = [
+    { name: 'home', url: '/' },
+    { name: 'about', url: '/about' },
+    { name: 'notFound' },
+  ];
+
+  for (const route of routes) router.stateRegistry.register(route);
+  router.urlService.rules.otherwise({ state: 'notFound' });
+
+  const result = await prerender({
+    mounts: { '/': { routes, otherwise: { state: 'notFound' } } },
+    router,
+    outDir: 'dist',
+    paths,
+    template: ({ globals }) => `<h1>${globals.current.name}</h1>`,
+    document,
+    write: (file, body) => void files.set(file, body),
+  });
+
+  return { files, result };
+};
+
+describe('a String object from `document`', () => {
+  const written = new Map([
+    ['dist/index.html', '<main><h1>home</h1>a &amp; &lt;b&gt;</main>'],
+    ['dist/about/index.html', '<main><h1>about</h1>a &amp; &lt;b&gt;</main>'],
+    ['dist/404.html', '<main><h1>notFound</h1>a &amp; &lt;b&gt;</main>'],
+  ]);
+
+  it.each<[string, PrerenderOptions['document']]>([
+    ['a result', (body) => html`<main>${raw(body)}${unsafe}</main>`],
+    [
+      'a promised result',
+      (body) => html`<main>${raw(body)}${Promise.resolve(unsafe)}</main>`,
+    ],
+  ])(
+    'is written as its text on each page and the 404 document: %s',
+    async (_label, document) => {
+      const { files, result } = await siteFrom(document);
+
+      expect(files).toEqual(written);
+      expect([...files.values()].every(isString)).toBe(true);
+      expect(result.rules).toEqual([]);
+    },
+  );
+
+  it('is written as a page even with the fields of a redirect', async () => {
+    const page = Object.assign(raw('page'), {
+      location: '/elsewhere',
+      status: 301,
+    });
+
+    const { files, result } = await siteFrom(() => page, ['/']);
+
+    expect(files.get('dist/index.html')).toBe('page');
+    expect(result.rules).toEqual([]);
+  });
+
+  it.each([
+    ['Suspense content', suspended],
+    ['hono/css styles', styled],
+  ])(
+    'rejects one with unresolved %s, naming the hook and the page',
+    async (_label, unresolved) => {
+      await expect(siteFrom(unresolved, ['/about'])).rejects.toMatchObject({
+        message: `prerender: \`document\` returned unresolved content for '/about' (about/index.html): ${UNRESOLVED}`,
+        cause: { message: UNRESOLVED },
+      });
+    },
+  );
+
+  it('rejects an unresolved one from the 404 document, naming its file', async () => {
+    await expect(
+      siteFrom((body, { file }) => (file === '404.html' ? suspended() : body)),
+    ).rejects.toThrow(
+      /^prerender: `document` returned unresolved content for '\/.+' \(404\.html\): /,
+    );
+  });
+
+  it.each([
+    ['raw', async () => raw(await suspended())],
+    ['a JSX element', async () => html`${jsx('p', {}, await suspended())}`],
+  ])('writes the fallback of one hidden in %s', async (_label, document) => {
+    const { files } = await siteFrom(document, ['/']);
+
+    expect(files.get('dist/index.html')).toContain('loading');
+    expect(files.get('dist/index.html')).not.toContain('<b>late</b>');
+  });
+
+  it('leaves a redirect object to the server', async () => {
+    const redirect = { location: '/elsewhere', status: 301 };
+
+    const { files, result } = await siteFrom(
+      // @ts-expect-error not in the hook's type, but the server takes it for a redirect
+      (body, { path }) => (path === '/about' ? redirect : body),
+    );
+
+    expect([...files.keys()]).toEqual([
+      'dist/index.html',
+      'dist/404.html',
+      'dist/_redirects',
+    ]);
+    expect(result.rules).toEqual([
+      { from: '/about', to: '/elsewhere', status: 301 },
+      { from: '/about/', to: '/elsewhere', status: 301 },
+    ]);
+  });
+});
+
+// The workspace server may take a `String` object itself; the published floor does not.
+describe('documentText', () => {
+  const context: RenderContext = {
+    path: '/',
+    subpath: '',
+    file: 'index.html',
+    root: new EventTarget(),
+  };
+
+  class Tagged extends String {}
+
+  it.each([
+    ['a result', () => html`<p>${unsafe}</p>`, '<p>a &amp; &lt;b&gt;</p>'],
+    [
+      'an awaited promised result',
+      () => html`<p>${Promise.resolve(unsafe)}</p>`,
+      '<p>a &amp; &lt;b&gt;</p>',
+    ],
+    ['an empty String object', () => raw(''), ''],
+    [
+      'a String subclass',
+      // SAFETY: a wrapper object, as an untyped caller may return.
+      () => new Tagged('page') as string,
+      'page',
+    ],
+  ])('returns a primitive for %s', async (_label, make, expected) => {
+    const returned = await make();
+
+    expect(isString(returned)).toBe(false);
+
+    // `toBe` tells a primitive from a String object of the same text.
+    expect(documentText(returned, context)).toBe(expected);
+    expect(isString(documentText(returned, context))).toBe(true);
   });
 });
 

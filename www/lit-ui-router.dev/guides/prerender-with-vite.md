@@ -122,6 +122,39 @@ A shell without the marker fails the build with an error that names it. To
 fill another marker, or to build the page some other way, return a `document`
 hook built from `site.shellHtml`; it wins over the default.
 
+The hook may return an `html` result from
+[`hono/html`](https://hono.dev/docs/helpers/html) as it is. This one also fills a
+`<!--footer-->` marker placed after the app's container:
+
+```ts check
+import { html, raw } from 'hono/html';
+import type { PrerenderScriptOptions } from 'lit-ui-router-ssr/vite';
+
+/** A `document` hook that fills both markers in `shellHtml`. */
+export const documentWith =
+  (shellHtml: string, footer: string): PrerenderScriptOptions['document'] =>
+  (body) => {
+    const [start, middle, end] = shellHtml.split(/<!--(?:app|footer)-->/);
+
+    if (end === undefined) throw new Error('index.html lacks a marker');
+
+    return html`${raw(start)}${raw(body)}${raw(middle)}
+      <footer>${footer}</footer>
+      ${raw(end)}`;
+  };
+```
+
+In a script that calls `definePrerender((site) => …)`, the option is
+`document: documentWith(site.shellHtml, 'Moons & more')`.
+`html` escapes the footer; `raw` keeps the shell and the body, which are HTML
+already, as they are.
+
+A result with unresolved content, such as one that holds a `Suspense` or a
+`hono/css` style, fails the build with an error that names the page, unless it is
+wrapped in `raw(…)` or, once awaited, in a JSX element. Either hides it, so the page
+gets the fallback, or an empty `<style>`, with no error.
+[Resolve it first](/packages/lit-ui-router-ssr#a-page-from-a-string).
+
 The shim must finish installing before anything defines an element, which
 is why the plugin preloads it rather than the script importing it:
 [`lit-ui-router-ssr`](/packages/lit-ui-router-ssr#a-prerendered-app) explains the order a
