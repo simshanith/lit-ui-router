@@ -43,8 +43,9 @@ const itemState = {
 Child states inherit their parent's URL and parameters automatically — a child
 `user.post` with `url: '/posts/:postId'` matches `/users/42/posts/7` and
 receives both `userId` and `postId`. A URL whose segment does not match a typed
-parameter (such as `/items/abc` for `{itemId:int}`) does not match the state;
-the router treats it as an [unmatched URL](./unmatched-urls).
+parameter (such as `/items/abc` for `{itemId:int}`) does not match that state;
+if no other state matches it, the router treats it as an
+[unmatched URL](./unmatched-urls).
 
 List query parameter names after `?` separated by `&`, and configure defaults
 in `params`:
@@ -67,10 +68,11 @@ const searchState = {
 } satisfies LitStateDeclaration;
 ```
 
-A query parameter is always optional and is `undefined` when absent. Setting
-`value` in `params` gives a parameter a default, and makes a path parameter
-optional. As with typed path segments, an invalid typed query value (such as
-`/search?page=abc`) does not match the state; the router treats it as an
+A query parameter is always optional and defaults to `undefined` when absent
+unless you set a `value` in `params`. Setting `value` gives any parameter a
+default and makes a path parameter optional. As with typed path segments, an
+invalid typed query value (such as `/search?page=abc`) does not match that
+state; if no other state matches it, the router treats it as an
 [unmatched URL](./unmatched-urls).
 
 ## Parameter options

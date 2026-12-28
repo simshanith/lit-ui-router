@@ -16,6 +16,7 @@ redirect back home.
 The [sample app](/app) implements the 404-state approach; this page walks
 through that implementation
 ([`router.config.ts`](https://github.com/simshanith/lit-ui-router/blob/main/apps/sample-app-shared/src/router.config.ts),
+which wires `addAppRules` from `router.setup.ts`, and
 [`states.ts`](https://github.com/simshanith/lit-ui-router/blob/main/apps/sample-app-shared/src/app/main/states.ts)).
 
 ## The rule
@@ -180,8 +181,8 @@ export default (props: UIViewInjectedProps<NotFoundResolves>) =>
 
 `<button>` has no `href` in HTML, so `assignHref: 'auto'` keeps the attribute
 off it. Clicking still navigates — the option governs the attribute only, never
-the click handler. The 1.x default is `true` (write it anywhere, with a console
-warning on a non-link); `'auto'` becomes the default in 2.0.
+the click handler. By default, `assignHref` is `true` (writing `href` to any
+element, with a console warning on a non-link in development builds).
 
 ## Caveat: lazy-loaded future states
 

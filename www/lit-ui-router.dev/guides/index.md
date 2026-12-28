@@ -9,8 +9,8 @@ type: index
 New to the router? Start with [What is Lit UI Router?](/introduction), then
 the [tutorial](/tutorial/helloworld).
 
-Task-oriented pages for the concepts real apps hit after the tutorial. Each
-guide is grounded in the
+Task-oriented pages for the concepts real apps hit after the tutorial. Many of
+the guides are grounded in the
 [sample app](/sample-app)'s working implementation — a webmail + contacts
 client deployed across every point on the server-support spectrum.
 
@@ -46,7 +46,7 @@ client deployed across every point on the server-support spectrum.
   or a `lazyLoad` future state, and reaching the element a view rendered
 - [Named Views](./named-views) — fill several `<ui-view name="…">` viewports
   from one state with `views`, and target a view another state created with
-  `name@state`, relative `^` anchors and absolute `!` paths
+  `name@state`, relative `^` anchors, and absolute `!` paths
 - [View Fallback Content](./view-fallback-content) — what a `<ui-view>`
   renders when no routed component is active: the capture rules, the
   list/detail idiom, and what a prerendered shell emits
@@ -73,7 +73,7 @@ client deployed across every point on the server-support spectrum.
 
 ## Server-side
 
-The [server-side overview](/guides/server) maps the verdict, render and host
+The [server-side overview](/guides/server) maps the verdict, render, and host
 choices to the pages below.
 
 - [Server-Side Routing](./server-route-matching) — serve routing verdicts
@@ -84,10 +84,10 @@ choices to the pages below.
   static html at build time
 - [Prerender with Vite](./prerender-with-vite) — one `serverRouterPlugin`
   option and a prerender script turn `vite build` into one HTML page per
-  route, a `404.html` and a `_redirects` file, decided by the app's own route
+  route, a `404.html`, and a `_redirects` file, decided by the app's own route
   table
 - [Prerender with Eleventy](./prerender-with-eleventy) — Eleventy writes the
-  pages, the layout and the host rules; `prerender()` decides what each path
+  pages, the layout, and the host rules; `prerender()` decides what each path
   is and renders it, and the client adopts the served page
 
 ## Builds & Diagnostics
@@ -100,7 +100,7 @@ choices to the pages below.
   development warnings, and pointers for the rest of your Lit code
 - [Tracing Transitions](./tracing) — instrument transitions in production with
   `ui-router-otel` and OpenTelemetry: param allowlists and message redaction,
-  active spans across resolves, hooks and lazy loads, and shipping to an OTLP
+  active spans across resolves, hooks, and lazy loads, and shipping to an OTLP
   backend or the devtools Timeline
 
 ## Coming from Another Router
@@ -115,7 +115,8 @@ choices to the pages below.
 
 ## Companion Packages
 
-The [companion packages](/packages/) — Effect, MobX and Signals bindings, the
+The [companion packages](/packages/) — Effect, MobX, and Signals bindings, the
 Navigation API location plugin, typed state names, server-side routing
-verdicts, static prerendering, development tooling, ESLint rules and OpenTelemetry spans — are optional and
-independently versioned, each with its own guide and API reference.
+verdicts, static prerendering, development tooling, ESLint rules, and
+OpenTelemetry spans — are optional and independently versioned, each with its
+own package page and reference docs.
