@@ -2,6 +2,20 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-server/).
 
+## 0.17.2 (2026-12-28)
+
+<!-- notes-through: 7b4ee9c48f2bbf6b3c39b23f42c7856163ed3e91 -->
+
+### Bug Fixes
+
+* **ui-router-server:** accept a String object returned by render ([#3165](https://github.com/simshanith/lit-ui-router/issues/3165)) ([c56f443](https://github.com/simshanith/lit-ui-router/commit/c56f4435feaed7ed2c755cfeaec5d62596cc97d1))
+
+### Documentation
+
+* **ui-router-server:** tighten README copy ([#3159](https://github.com/simshanith/lit-ui-router/issues/3159)) ([fa65ae8](https://github.com/simshanith/lit-ui-router/commit/fa65ae8e386f6486b3ab2cabf152e95631551d67))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-server/0.17.2/) · [Diff from 0.17.1](https://lit-ui-router.dev/releases/ui-router-server/diff/0.17.1...0.17.2/)
+
 ## 0.17.1 (2026-12-27)
 
 <!-- notes-through: ff3ec521730658fe9538dd55993a48dcd2139842 -->
