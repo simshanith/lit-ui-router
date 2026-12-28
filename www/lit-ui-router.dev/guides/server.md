@@ -21,8 +21,10 @@ or a delegated handler), how much of the page the server **renders**, and the
 
 ## Verdict
 
-What the router decides for a request from its URL alone, before any of the
-app's code runs. [The verdict](/packages/ui-router-server#the-verdict) lists
+On a matcher mount, the router decides what a request earns from its URL alone,
+before any of the app's code runs. A simulate mount replays the URL through a
+headless router, so it can also run `setup` hooks with request `locals` and
+apply the `denied` projection. [The verdict](/packages/ui-router-server#the-verdict) lists
 the shapes; [which decides when](/packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when)
 covers the answers a transition changes later.
 
@@ -45,9 +47,9 @@ What the server sends for a page verdict.
   and the host's redirect rules, and the client adopts the served page:
   [Prerender with Vite](./prerender-with-vite),
   [Prerender with Eleventy](./prerender-with-eleventy).
-- **Server render with hydration.** A host renders each request's page with
-  [`renderToString`](/packages/lit-ui-router-ssr#rendering-one-page-per-request),
-  and the client wakes it under
+- **Server render.** A host renders each request's page with
+  [`renderToString`](/packages/lit-ui-router-ssr#rendering-one-page-per-request).
+  If the page boots a client router, the client wakes it under
   [the hydration model](/packages/lit-ui-router-ssr#the-hydration-model).
 
 ## Host
@@ -65,14 +67,14 @@ of `ui-router-server`.
 
 ## Find your combination
 
-| Render           | Host                       | Start with                                                                                   | Working code                                                                                                                                                                                       |
-| ---------------- | -------------------------- | -------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| None             | Workers                    | [Server-Side Routing](./server-route-matching)                                               | This site's [docs worker](https://github.com/simshanith/lit-ui-router/blob/main/www/lit-ui-router.dev/worker/index.ts), serving the [sample app mounts](./server-route-matching#live-on-this-site) |
-| None             | `vite dev`, `vite preview` | [vite](/packages/ui-router-server#vite-—-dev-prod-parity)                                    | This site's [`vite.config.ts`](https://github.com/simshanith/lit-ui-router/blob/main/www/lit-ui-router.dev/.vitepress/vite.config.ts)                                                              |
-| None             | Hono, Connect              | [Adapters](/packages/ui-router-server#adapters)                                              |                                                                                                                                                                                                    |
-| Static prerender | Vite build                 | [Prerender with Vite](./prerender-with-vite)                                                 | [`hellosolarsystem-ssr`](https://github.com/simshanith/lit-ui-router/tree/main/examples/hellosolarsystem-ssr); [The Altitude Atlas](https://atlas.lit-ui-router.dev), prerendered and hydrated     |
-| Static prerender | Eleventy                   | [Prerender with Eleventy](./prerender-with-eleventy)                                         | [`hellosolarsystem-eleventy`](https://github.com/simshanith/lit-ui-router/tree/main/examples/hellosolarsystem-eleventy)                                                                            |
-| Server render    | Workers                    | [Rendering one page per request](/packages/lit-ui-router-ssr#rendering-one-page-per-request) | This site's [release pages](https://github.com/simshanith/lit-ui-router/blob/main/www/lit-ui-router.dev/worker/releases/serve.ts), rendered per request without hydration                          |
+| Render           | Host                       | Start with                                                                                   | Working code                                                                                                                                                                                                     |
+| ---------------- | -------------------------- | -------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| None             | Workers                    | [Server-Side Routing](./server-route-matching)                                               | This site's [docs worker](https://github.com/simshanith/lit-ui-router/blob/main/www/lit-ui-router.dev/worker/index.ts), serving the [sample app mounts](./server-route-matching#live-on-this-site)               |
+| None             | `vite dev`, `vite preview` | [vite](/packages/ui-router-server#vite-—-dev-prod-parity)                                    | This site's [`vite.config.ts`](https://github.com/simshanith/lit-ui-router/blob/main/www/lit-ui-router.dev/.vitepress/vite.config.ts)                                                                            |
+| None             | Hono, Connect              | [Adapters](/packages/ui-router-server#adapters)                                              |                                                                                                                                                                                                                  |
+| Static prerender | Vite build                 | [Prerender with Vite](./prerender-with-vite)                                                 | [`hellosolarsystem-ssr`](https://github.com/simshanith/lit-ui-router/tree/main/examples/hellosolarsystem-ssr); [The Altitude Atlas](https://atlas.lit-ui-router.dev), prerendered and hydrated                   |
+| Static prerender | Eleventy                   | [Prerender with Eleventy](./prerender-with-eleventy)                                         | [`hellosolarsystem-eleventy`](https://github.com/simshanith/lit-ui-router/tree/main/examples/hellosolarsystem-eleventy)                                                                                          |
+| Server render    | Workers                    | [Rendering one page per request](/packages/lit-ui-router-ssr#rendering-one-page-per-request) | This site's [release pages](https://github.com/simshanith/lit-ui-router/blob/main/www/lit-ui-router.dev/worker/releases/serve.ts), rendered per request through a one-path `prerender()` call, without hydration |
 
 This site is the working code for the Workers rows; [How this site runs](/site/)
 describes its worker, the release ledger, and the release pages. To declare
