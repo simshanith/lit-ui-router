@@ -39,13 +39,23 @@ const stateNames = ['home', 'a', 'b', 'login'] as const;
 
 const routers: TestRouter[] = [];
 
+const reports = new WeakMap<TestRouter, number>();
+
+function report(router: TestRouter): void {
+  reports.set(router, (reports.get(router) ?? 0) + 1);
+}
+
+/** How many errors `router` handed its default error handler, which these routers keep off the console. */
+export const reportsOf = (router: TestRouter): number =>
+  reports.get(router) ?? 0;
+
 afterEach(() => routers.splice(0).forEach((router) => router.dispose()));
 
 function coreRouter(): CoreRouter {
   const router = new CoreRouter();
   router.plugin(coreServicesPlugin);
   router.plugin(coreMemoryLocationPlugin);
-  router.stateService.defaultErrorHandler(() => {});
+  router.stateService.defaultErrorHandler(() => report(router));
   stateNames.forEach((name) =>
     router.stateRegistry.register({ name, url: `/${name}` }),
   );
@@ -58,7 +68,7 @@ function floorRouter(): FloorRouter {
   const router = new FloorRouter();
   router.plugin(floorServicesPlugin);
   router.plugin(floorMemoryLocationPlugin);
-  router.stateService.defaultErrorHandler(() => {});
+  router.stateService.defaultErrorHandler(() => report(router));
   stateNames.forEach((name) =>
     router.stateRegistry.register({ name, url: `/${name}` }),
   );
@@ -74,7 +84,7 @@ function runtimeRouter(withResolves: boolean): RuntimeRouter {
 
   if (withResolves) router.plugin(resolvesPlugin);
 
-  router.stateService.defaultErrorHandler(() => {});
+  router.stateService.defaultErrorHandler(() => report(router));
   stateNames.forEach((name) =>
     router.stateRegistry.register({ name, url: `/${name}` }),
   );

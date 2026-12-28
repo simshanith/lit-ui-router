@@ -459,6 +459,9 @@ function acquireTracker(
 
         landed = succeeded;
 
+        // Also a router without resolves, whose path nodes carry none.
+        if (committedResolvables.size === 0) return;
+
         for (const node of succeeded.treeChanges('to')) {
           for (const resolvable of node.resolvables!) {
             if (committedResolvables.has(resolvable)) {

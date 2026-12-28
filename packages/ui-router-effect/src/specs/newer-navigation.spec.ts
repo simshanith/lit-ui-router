@@ -19,6 +19,7 @@ import {
   openScope,
   outcomeOfGo,
   outcomeOfPlainGo,
+  reportsOf,
   resolveRouters,
   type TestRouter,
 } from './hook-routers.js';
@@ -134,6 +135,24 @@ const fates: readonly (readonly [Fate, string])[] = [
   // The older one starts last, so the router supersedes the newer one.
   ['is still in flight as the hook finishes', 'TransitionSuperseded'],
 ];
+
+for (const [name, createRouter] of hookRouters) {
+  describe(`navigations that land with an Effect hook registered (${name})`, () => {
+    it("report nothing to the router's error handler", async () => {
+      const router = createRouter();
+      const reg = openScope();
+      await reg.run(onBefore(router, {}, () => Effect.void));
+
+      expect(await outcomeOfGo(router, 'home')).toBe('at home');
+      expect(await outcomeOfGo(router, 'a')).toBe('at a');
+      await tick();
+
+      expect(reportsOf(router)).toBe(0);
+
+      await reg.close();
+    });
+  });
+}
 
 for (const [name, createRouter] of hookRouters) {
   describe(`an older go that an onBefore hook holds as a newer navigation runs (${name})`, () => {
