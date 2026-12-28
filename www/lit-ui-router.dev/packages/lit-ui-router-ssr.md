@@ -122,9 +122,9 @@ string that already holds a signature, such as the `html` from
 [`renderToString`](#rendering-one-page-per-request), keeps it, and the client
 adopts the page.
 
-Either hook may also return a promise, and a `String` object counts as a string,
-so `template` can return a `hono/html` result directly. Its `html` escapes the
-strings you put in it:
+Either hook may also return a promise, and may return
+[what hono makes](#what-a-hook-may-return). The `html` from `hono/html` escapes
+the strings you put in it:
 
 ```ts check
 import { html } from 'hono/html';
@@ -144,15 +144,6 @@ export default definePrerender(() => ({
 }));
 ```
 
-A `String` object with unresolved content, from hono's `Suspense` or `hono/css`, throws.
-Resolve it before you return it, with
-`String(await resolveCallback(result, HtmlEscapedCallbackPhase.Stringify, false, {}))`
-from `hono/utils/html`, which is hono's API and may change with hono's major.
-Without `String(…)`, some results still throw, such as one with a `<Style />` and no
-css class. Once awaited, an unresolved result wrapped in `raw(…)` or a JSX element
-is hidden from the check, so the page gets the fallback, or an empty `<style>`,
-with no error.
-
 One `template` can return a string for some pages and a Lit template for the rest:
 
 ```ts
@@ -171,9 +162,101 @@ unchanged for that path. Under `definePrerender`, a `document()` replaces the
 default one for every page, so it also has to put the other pages' bodies into
 `site.shellHtml`.
 
-`document()` may return a `String` object too, such as a `hono/html` result, or a
-promise of one. One with unresolved content throws, with an error that names the
-page.
+### What a hook may return
+
+Every hook that returns html takes the same values. Only the body hooks also take
+a Lit template:
+
+| You return or pass                                       | `template` or `renderShell()`        | `document()` or `head`              | `renderToString()`                   |
+| -------------------------------------------------------- | ------------------------------------ | ----------------------------------- | ------------------------------------ |
+| A Lit template                                           | rendered, with a hydration signature | fails, naming the hook and the page | rendered, with a hydration signature |
+| A string                                                 | written as it is                     | written as it is                    | throws                               |
+| An `html` or `raw(…)` result from `hono/html`            | its text is written                  | its text is written                 | throws                               |
+| An element from `hono/jsx`                               | stringified and written              | stringified and written             | throws                               |
+| An `html` result or an element with unresolved content   | fails, naming the hook and the page  | fails, naming the hook and the page | throws                               |
+| An element from `hono/jsx/dom`                           | fails, naming the hook and the page  | fails, naming the hook and the page | throws                               |
+| An array that holds elements, `html` results or promises | fails, naming the hook and the page  | fails, naming the hook and the page | written wrong, with no error         |
+| A web `ReadableStream`                                   | fails, naming the hook and the page  | fails, naming the hook and the page | written wrong, with no error         |
+
+A hook may promise any of them, and the 404 document follows the same rules.
+`renderToString()` is not a hook: it takes a Lit template only, since html you
+already have needs no render, and it throws for a promise, which you await first.
+`head` is an option of `definePrerender` only. An error a component throws is the
+hook's own.
+
+An object with the fields of a `hono/jsx` element that hono did not make, such as a
+spread copy of one, fails as a `hono/jsx/dom` element does.
+
+Unresolved content is what hono fills in after the first render: a `Suspense`, a
+`hono/css` style, or a `<title>`, `<meta>`, `<link>` or `<script async src>` element
+in or beside an async component or a promise (a stylesheet `<link>` only with
+`precedence`). Resolve the result, or from hono 4.6.0 the element, before you return
+it, with
+`String(await resolveCallback(result, HtmlEscapedCallbackPhase.Stringify, false, {}))`
+from `hono/utils/html`, which is hono's API and may change with hono's major. The
+`String(…)` is needed at run time although hono types the call as `Promise<string>`,
+so a lint rule such as `no-unnecessary-type-conversion` may call it redundant: a
+result with no `</head>` that holds one of those tags, or a `<Style />` with no
+`hono/css` class, stays a `String` object with its callbacks.
+
+Two values can hide unresolved content, so the page gets the fallback, or an empty
+`<style>`, with no error: `raw(…)` around an unresolved result, and an element
+around one you have already awaited, unless the element has an async child too. A
+promised result needs an `await` before `raw(…)`, which would otherwise write the text
+`[object Promise]`.
+
+From 4.5.0, hono drops a repeated `<meta>` with a `name`, or a repeated
+`<script async src>`, when it stringifies a fragment: of two metas with one `name`,
+such as a light and a dark `theme-color`, only the first is written, and of two
+identical tags neither. A plain string keeps both, and so does each element in its
+own `${…}` of `html`.
+
+Hono values go in a hook's return, not inside a Lit template. There, a `hono/jsx`
+element or an `html` result is written as escaped text, a promised one as
+`[object Promise]` and a `hono/jsx/dom` element as `[object Object]`, and an async
+element fails. Compose the page in hono and return one hono value, or, where you need
+the Lit template, turn the hono value into a string for `unsafeHTML`, which writes it
+as it is:
+
+```ts check
+import { HtmlEscapedCallbackPhase, resolveCallback } from 'hono/utils/html';
+import type { HtmlEscapedString } from 'hono/utils/html';
+
+/** The html of a hono element or `html` result, with its unresolved content filled in. */
+export const textOf = async (
+  value: HtmlEscapedString | Promise<HtmlEscapedString>,
+) =>
+  String(
+    await resolveCallback(
+      await value,
+      HtmlEscapedCallbackPhase.Stringify,
+      false,
+      {},
+    ),
+  );
+```
+
+An async hook writes it with `unsafeHTML(await textOf(value))` in the template. On a
+page the client boots, make the same string there too: await `textOf` before
+`bootstrap()` and give it to the page's template. If the client's string differs, or
+is empty, the page boots cold and shows the client's version.
+
+A routed view renders synchronously, so call `textOf` in the state's `resolve` and
+pass the resolved string to `unsafeHTML`. The client needs nothing more: the
+`resolve` runs there too, or the view takes the drawn value under `dehydrate`.
+
+Nothing checks that string for unresolved content: without `resolveCallback`, a
+`Suspense` writes its fallback and a `hono/css` style is empty, with no error. The
+hook does check a hono value it returns.
+
+Some values the types refuse are not checked. `document` and `head` fail on them, but
+a body hook writes them wrong with no error: a `Set`, a generator, or a Lit `map()`
+or `repeat()` of elements, a node `Readable`, a `Response`, a component you did not
+call, and an element of another framework such as React.
+
+The hooks check what you return, not what is inside a hono element or an `html`
+result, which hono writes itself. An object in there that only looks like an element,
+with `isEscaped: true` and a `toString` of its own, is written unescaped.
 
 ## Settling the router on each path
 
@@ -862,8 +945,8 @@ export default definePrerender(() => ({
 
 The hook gets the page's `context` and the router, still settled on the page. Its
 html is written as returned, so escape every title, and return `''` for a page
-that needs none; anything but a string fails the build. An `html` result from
-`hono/html` counts as a string. Leave out of the shell any tag the hook returns,
+that needs none; anything but
+[html](#what-a-hook-may-return) fails the build. Leave out of the shell any tag the hook returns,
 or the page carries both. A shell with no `<!--head-->` marker fails the build
 when `head` is given.
 

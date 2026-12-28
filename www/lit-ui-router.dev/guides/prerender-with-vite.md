@@ -149,11 +149,34 @@ In a script that calls `definePrerender((site) => …)`, the option is
 `html` escapes the footer; `raw` keeps the shell and the body, which are HTML
 already, as they are.
 
-A result with unresolved content, such as one that holds a `Suspense` or a
-`hono/css` style, fails the build with an error that names the page, unless it is
-wrapped in `raw(…)` or, once awaited, in a JSX element. Either hides it, so the page
-gets the fallback, or an empty `<style>`, with no error.
-[Resolve it first](/packages/lit-ui-router-ssr#a-page-from-a-string).
+Every hook that returns HTML takes the same values. Only the body hooks also take
+a Lit template:
+
+| You return                                               | `template` or `renderShell()`        | `document()` or `head`              |
+| -------------------------------------------------------- | ------------------------------------ | ----------------------------------- |
+| A Lit template                                           | rendered, with a hydration signature | fails, naming the hook and the page |
+| A string                                                 | written as it is                     | written as it is                    |
+| An `html` or `raw(…)` result from `hono/html`            | its text is written                  | its text is written                 |
+| An element from `hono/jsx`                               | stringified and written              | stringified and written             |
+| An `html` result or an element with unresolved content   | fails, naming the hook and the page  | fails, naming the hook and the page |
+| An element from `hono/jsx/dom`                           | fails, naming the hook and the page  | fails, naming the hook and the page |
+| An array that holds elements, `html` results or promises | fails, naming the hook and the page  | fails, naming the hook and the page |
+| A web `ReadableStream`                                   | fails, naming the hook and the page  | fails, naming the hook and the page |
+
+Any of them may be promised. Unresolved content is a `Suspense`, a `hono/css` style,
+or a `<title>`, `<meta>`, `<link>`, or `<script async src>` element in or beside an
+async component.
+[What a hook may return](/packages/lit-ui-router-ssr#what-a-hook-may-return) shows
+how to resolve it first. It names the two values that can hide it from the check, and
+the values that a body hook writes wrong with no error. Keep the `String(…)` in
+the call shown there: it is needed at run time although hono types the call as
+`Promise<string>`, so a lint rule such as `no-unnecessary-type-conversion` may call
+it redundant.
+
+Hono values go in a hook's return, not inside a Lit template, where they are written
+as escaped text. The
+[same section](/packages/lit-ui-router-ssr#what-a-hook-may-return) shows how to put
+one there.
 
 The shim must finish installing before anything defines an element, which
 is why the plugin preloads it rather than the script importing it:
@@ -268,10 +291,10 @@ The head of `dist/404.html` has a title and no canonical link:
 - **Leave the canonical link out of `404.html`.** The hook runs for that page too,
   and its `path` is a probe path no route claims. `404.html` is the default file
   name; a script that sets `notFound.file` compares against its own.
-- **Return a string.** Vite doesn't type-check the script, so any other value fails
-  the build with an error that names the page. Return `''` for a page that needs
-  no tags. An error the hook throws fails the build with its own message, which
-  doesn't name the page, and the pages already written stay in `dist/`.
+- **Return a string, or what `hono` makes.** Vite doesn't type-check the script, so
+  any other value fails the build with an error that names the page. Return `''` for a
+  page that needs no tags. An error the hook throws fails the build with its own message,
+  which doesn't name the page, and the pages already written stay in `dist/`.
 - **The shell needs the marker.** With `head` and no `<!--head-->`, the build
   fails at the first page. Without `head`, the marker stays as a comment.
 - **Use `head` or `document`, not both.** A `document` hook builds the whole page,
@@ -343,10 +366,10 @@ and around other tags it leaves the comments hydration reads. `renderToString`
 from `lit-ui-router-ssr` is for a page's body: it puts the page's hydration
 signature in front.
 
-#### Write the head with `hono/html`
+#### Write the head with Hono
 
 If your site already uses [Hono](https://hono.dev/docs/helpers/html), its `html`
-fits too. It escapes the values you put in and adds no comments. This `headHtml`
+fits too. It escapes the strings you put in and adds no comments. This `headHtml`
 replaces the one above, and the hook stays the same:
 
 ```ts check
@@ -362,14 +385,29 @@ export const headHtml = (title: string, canonical?: string) => {
 
 Keep the quotes around a value in an attribute.
 
-A result with unresolved content, such as one that holds a `Suspense` or a
-`hono/css` style, fails the build, unless it is wrapped in `raw(…)` or, once
-awaited, in a JSX element, which hides it.
-[Resolve it first](/packages/lit-ui-router-ssr#a-page-from-a-string). A resolved
-result needs `raw(…)` inside another `html`, which would escape it again.
+An element from `hono/jsx` works as well, from a `.tsx` file:
 
-Return `html` or a stringified element, `await element.toString()`, not a bare JSX
-element. `head` refuses one, and `template` writes its tags as text.
+```tsx
+/** @jsxImportSource hono/jsx */
+
+/** A page's head tags, with no canonical link when `canonical` is left out. */
+export const headHtml = (title: string, canonical?: string) => (
+  <>
+    <title>{title}</title>
+    {canonical && <link rel="canonical" href={canonical} />}
+  </>
+);
+```
+
+From 4.5.0, hono drops a repeated `<meta>` with a `name`, or a repeated
+`<script async src>`, when it stringifies a fragment: of a light and a dark
+`theme-color`, only the first is written, and of two identical tags neither. To keep
+both, write a plain string, or put each element in its own `${…}` of `html`.
+
+An element from `hono/jsx/dom` is for the browser and fails the build. A result with
+unresolved content fails it too, so
+[resolve it first](/packages/lit-ui-router-ssr#what-a-hook-may-return). A resolved
+result needs `raw(…)` inside another `html`, which would escape it again.
 
 #### Render the whole document with Lit
 

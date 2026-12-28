@@ -10,8 +10,11 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"],
     "types": ["dom-navigation"],
     "strict": true,
+    // the hono elements in fixtures/*.tsx
+    "jsx": "react-jsx",
+    "jsxImportSource": "hono/jsx",
     "skipLibCheck": false,
     "noEmit": true
   },
-  "include": ["fixtures/**/*.ts"]
+  "include": ["fixtures/**/*.ts", "fixtures/**/*.tsx"]
 }

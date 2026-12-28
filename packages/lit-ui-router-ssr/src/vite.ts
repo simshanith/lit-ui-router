@@ -21,12 +21,12 @@ import type {
 import type { ContextRouter } from 'lit-ui-router/context';
 import type { ServerRouter } from 'ui-router-server';
 
+import { hookHtml, notHtml } from './hook-html.js';
 import type {
   PrerenderOptions,
   PrerenderResult,
   RenderContext,
 } from './prerender.js';
-import { stringOf } from './predicates.js';
 import { DOM_SHIM, litPreload } from './vite-preload.js';
 
 export type { PrerenderBuild, ServerRouterPlugin } from 'ui-router-server/vite';
@@ -71,10 +71,10 @@ export type PrerenderScriptOptions = Omit<
      *
      * The html is written as returned, so escape any text you put in it, and
      * return `''` for a page that needs none. A `String` object, such as
-     * `hono/html` returns, counts as a string, unless its `callbacks` still hold
-     * content to resolve. Anything else fails the build. Nothing else in the
-     * shell changes: leave out of the shell's own `<head>` any tag this
-     * returns, or the page carries both.
+     * `hono/html` returns, and a `hono/jsx` element count as a string, unless
+     * they still hold content to resolve. Anything else fails the build.
+     * Nothing else in the shell changes: leave out of the shell's own `<head>`
+     * any tag this returns, or the page carries both.
      *
      * Passing both this and `document` throws, since a `document` builds the
      * whole page, its head included.
@@ -149,24 +149,11 @@ const headHtml = async (
   context: RenderContext,
   router: ContextRouter,
 ): Promise<string> => {
-  const returned = await head(context, router);
-  const page = `'${context.path}' (${context.file})`;
-  let html: string | undefined;
-
-  try {
-    html = stringOf(returned);
-  } catch (error) {
-    // SAFETY: `stringOf` throws nothing but its own `Error`.
-    throw new Error(
-      `definePrerender: \`head\` returned unresolved content for ${page}: ${(error as Error).message}`,
-      { cause: error },
-    );
-  }
+  const hook = 'definePrerender: `head`';
+  const html = await hookHtml(hook, await head(context, router), context);
 
   if (html === undefined)
-    throw new Error(
-      `definePrerender: \`head\` returned something other than a string for ${page}; return the page's head html, or '' for none`,
-    );
+    throw notHtml(hook, context, "the page's head html, or '' for none");
 
   return html;
 };

@@ -14,7 +14,9 @@ import type {
 } from 'ui-router-server/ssr';
 import { devGate } from '#dev-gate';
 
+import { isDomElement, isLookalike, isServerElement } from './hook-html.js';
 import { LightElementRenderer } from './light-element-renderer.js';
+import { isPromise, isString } from './predicates.js';
 import { withShadowFallback } from './shadow-fallback-renderer.js';
 import { packageVersion, routeOf, signatureAttribute } from './signature.js';
 import { collectDrawnViews, UiViewRenderer } from './ui-view-renderer.js';
@@ -283,6 +285,33 @@ export const warnUnregistered = (): void => {
 // A host renders once per request; the registry check needs to speak once per process.
 let registryChecked = false;
 
+const NEEDS_NO_RENDER = 'html you already have needs no render';
+
+/** What `value` is, and what to do instead, when lit would write it wrong with no error. */
+const foreignMarkup = (
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- as an untyped caller may pass it
+  value: unknown,
+): [what: string, remedy: string] | undefined => {
+  if (isString(value)) return ['a string', NEEDS_NO_RENDER];
+
+  if (value instanceof String) return ['a `String` object', NEEDS_NO_RENDER];
+
+  if (isServerElement(value)) return ['a `hono/jsx` element', NEEDS_NO_RENDER];
+
+  if (isLookalike(value))
+    return [
+      'an object that looks like a `hono/jsx` element',
+      'lit would write it as text',
+    ];
+
+  if (isDomElement(value))
+    return ['a `hono/jsx/dom` element', 'it has no html to write'];
+
+  return isPromise(value)
+    ? ['a promise', 'await it and pass the template']
+    : undefined;
+};
+
 const drawnBy = (
   router: ContextRouter,
   options: Pick<RenderToStringOptions, 'dehydrate' | 'payload'>,
@@ -323,9 +352,14 @@ const drawnBy = (
  * router is scoped to it through a module slot, so renders on one thread never
  * interleave.
  *
+ * It takes a lit template only. Html you already have, as a string, a `String`
+ * object such as `hono/html` returns, or a `hono/jsx` element, needs no render:
+ * write it into the document yourself. Await a promised template first.
+ *
  * @param template - the page, rendered with the router in scope
  * @param options - the router, and the renderers and resolve payload to draw with
  * @returns the page's markup, and what its signature carries of the resolve payload
+ * @throws an `Error` when `template` is a string, a `String` object, an element from `hono/jsx` or `hono/jsx/dom`, an object that looks like one, or a promise
  * @throws an `Error` when both `dehydrate` and `payload` are supplied
  *
  * @example
@@ -359,6 +393,16 @@ export const renderToString = (
   template: TemplateResult,
   options: RenderToStringOptions,
 ): RenderedPage => {
+  const foreign = foreignMarkup(template);
+
+  if (foreign) {
+    const [what, remedy] = foreign;
+
+    throw new Error(
+      `renderToString: pass a lit template, not ${what}; ${remedy}`,
+    );
+  }
+
   const {
     router,
     root = new EventTarget(),

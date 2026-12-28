@@ -147,7 +147,7 @@ const workspaces = {
   },
   'tools/dts-backtest': {
     entry: [
-      'fixtures/*.ts',
+      'fixtures/*.{ts,tsx}',
       'registered/*.ts',
       'registry-runtime/*.ts',
       'compat/*.ts',

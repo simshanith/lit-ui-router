@@ -33,3 +33,7 @@ export const stringOf = (value: unknown): string | undefined => {
 /** Core's `isObject`: anything `typeof` calls an object, but null. */
 export const isObject = (value: unknown): value is object =>
   value !== null && typeof value === 'object';
+
+/** Core's `isPromise`: anything with a `then` to call. */
+export const isPromise = (value: unknown): value is PromiseLike<unknown> =>
+  isObject(value) && 'then' in value && isFunction(value.then);
