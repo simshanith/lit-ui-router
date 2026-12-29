@@ -1282,6 +1282,9 @@ importers:
         specifier: 'catalog:'
         version: 10.1.0
     devDependencies:
+      '@tools/cli':
+        specifier: catalog:workspace
+        version: link:../../tools/cli
       '@tools/lit-test-env':
         specifier: catalog:workspace
         version: link:../../tools/lit-test-env

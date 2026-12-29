@@ -66,7 +66,7 @@ const stopOtlpCollector: BrowserCommand = async ({ project }) => {
 export default defineConfig({
   cacheDir: `node_modules/.vite-${process.env.VITEST_BROWSER_API_PORT ?? 'default'}`,
   test: {
-    include: ['src/**/*.spec.ts'],
+    include: ['src/**/*.spec.ts', 'tooling/**/*.spec.ts'],
     setupFiles: ['./vitest.setup.ts'],
     // github-actions precedes the failure banner; hanging-process logs open handles in CI
     reporters: [

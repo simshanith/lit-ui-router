@@ -50,6 +50,26 @@ the two routers share. This package's own `tsconfig.json` excludes `router.confi
 program, with its aliases, compiles it. Code here compiles against both routers, so where the runtime types a member as
 possibly absent, such as `urlService` or `redirectedFrom()`, it handles the absent case.
 
+## Route sizes
+
+`tooling/route-sizes.ts` reports what a first visit to each route downloads, per app, in gzip and brotli KiB. It reads
+each build's vite manifest, so it needs no browser:
+
+```bash
+turbo run check:bundle --filter=sample-app-shared
+```
+
+- **shell** is every eager route, such as `/welcome` and `/login`.
+- **contacts**, **prefs** and **mymessages** are the shell plus that lazy module. They come from the state table's
+  `<name>.**` rows, so a new lazy module at `src/app/<name>/states.ts` gets a row without an edit here.
+- **every module** is the whole app after visiting each route.
+- **devtools** is what the devtools and telemetry add to any route. Both flags default to on; the other rows leave them out.
+
+`tooling/route-sizes.config.ts` lists each app's build, which dynamic imports load when, and its ceilings. A dynamic
+import the config doesn't name fails the check, and so does a rule that no longer matches a chunk. A route over its
+ceiling fails too: raise the ceiling with the reason in the commit, or lower it when a trim earns it. `--json` prints
+exact bytes.
+
 ## The state tables
 
 The states' names, urls, params, parents, resolve tokens and `requiresAuth`

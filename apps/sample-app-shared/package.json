@@ -9,6 +9,7 @@
     "./tooling/*.js": "./tooling/*.ts"
   },
   "scripts": {
+    "check:bundle": "node tooling/route-sizes.ts --check",
     "format:check:oxfmt": "oxfmt --check \"**/*.{js,ts,json,md,css}\"",
     "format:oxfmt": "oxfmt \"**/*.{js,ts,json,md,css}\"",
     "lint:oxlint": "oxlint .",
@@ -40,6 +41,7 @@
     "urlpattern-polyfill": "catalog:"
   },
   "devDependencies": {
+    "@tools/cli": "catalog:workspace",
     "@tools/lit-test-env": "catalog:workspace",
     "@types/dom-navigation": "catalog:",
     "@types/lodash-es": "catalog:",
