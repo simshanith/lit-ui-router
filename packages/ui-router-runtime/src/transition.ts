@@ -137,6 +137,12 @@ export class Transition extends TransitionHookRegistry<Transition> {
   }
 
   /** The param values along the `to` path (or another path), frozen. */
+  params(pathname?: PathTypeName): Readonly<RawParams>;
+  /** The same values as `T`, which the caller asserts; nothing checks it. */
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- core's overload
+  params<T>(pathname?: PathTypeName): T;
+  /** Restated last, so `ReturnType<params>` reads the param values. */
+  params(pathname?: PathTypeName): Readonly<RawParams>;
   params(pathname: PathTypeName = 'to'): Readonly<RawParams> {
     return Object.freeze(paramValues(this.#treeChanges[pathname]));
   }

@@ -150,6 +150,11 @@ declare module './transition.js' {
     is(compare: Transition | TransitionCompare): boolean;
     /** Core's `paramsChanged()`: the `to` values of the params whose values change. */
     paramsChanged(): RawParams;
+    /** The same values as `T`, which the caller asserts; nothing checks it. */
+    // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- core's overload
+    paramsChanged<T>(): T;
+    /** Restated last, so `ReturnType<paramsChanged>` reads the param values. */
+    paramsChanged(): RawParams;
     /** Core's `dynamic()`: whether only dynamic params change, so no state enters or exits. */
     dynamic(): boolean;
     /** Core's `originalTransition()`: the first transition of this one's redirect chain. */
