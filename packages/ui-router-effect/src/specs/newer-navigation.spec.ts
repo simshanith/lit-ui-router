@@ -249,6 +249,20 @@ async function endOfPlainGo(
   }
 }
 
+/** The types of the rejections `router` hands its default error handler from here on. */
+function reportedTypes(router: TestRouter): (number | undefined)[] {
+  const types: (number | undefined)[] = [];
+
+  // SAFETY: every router setup has `defaultErrorHandler`, which `TestRouter` leaves out.
+  const stateService = router.stateService as TestRouter['stateService'] & {
+    defaultErrorHandler(handler: (error: { type?: number }) => void): void;
+  };
+
+  stateService.defaultErrorHandler((error) => types.push(error.type));
+
+  return types;
+}
+
 type Progress = 'has landed' | 'is held in its onStart';
 
 /** A held guard's late answer, then how the older and the newer `go` end, where the router is, and the errors it reports. */
@@ -259,20 +273,24 @@ const lateAnswers: readonly (readonly [
     readonly older: string | number;
     readonly newer: string | number;
     readonly at: string;
-    readonly reports: number;
+    readonly reports: readonly number[];
   },
 ])[] = [
   [
     'login',
     'has landed',
-    { older: 'at login', newer: 'at b', at: 'login', reports: 0 },
+    { older: 'at login', newer: 'at b', at: 'login', reports: [] },
   ],
   // The redirect goes from `home` to `home`, so the router ignores it.
-  ['home', 'has landed', { older: 'at b', newer: 'at b', at: 'b', reports: 0 }],
+  [
+    'home',
+    'has landed',
+    { older: 'at b', newer: 'at b', at: 'b', reports: [] },
+  ],
   [
     'refuse',
     'has landed',
-    { older: RejectType.ABORTED, newer: 'at b', at: 'b', reports: 0 },
+    { older: RejectType.ABORTED, newer: 'at b', at: 'b', reports: [] },
   ],
   [
     'login',
@@ -281,18 +299,18 @@ const lateAnswers: readonly (readonly [
       older: 'at login',
       newer: RejectType.SUPERSEDED,
       at: 'login',
-      reports: 1,
+      reports: [RejectType.SUPERSEDED],
     },
   ],
   [
     'home',
     'is held in its onStart',
-    { older: 'at home', newer: RejectType.ABORTED, at: 'home', reports: 0 },
+    { older: 'at home', newer: RejectType.ABORTED, at: 'home', reports: [] },
   ],
   [
     'refuse',
     'is held in its onStart',
-    { older: RejectType.ABORTED, newer: 'at b', at: 'b', reports: 0 },
+    { older: RejectType.ABORTED, newer: 'at b', at: 'b', reports: [] },
   ],
 ];
 
@@ -306,6 +324,7 @@ for (const [name, createRouter] of hookRouters) {
           const reg = openScope();
           const starting = makeSignal();
           const landing = makeSignal();
+          const reports = reportedTypes(router);
           await router.stateService.go('home');
           const held = await hold(router, reg, holder, 'a', {}, answer);
 
@@ -333,7 +352,7 @@ for (const [name, createRouter] of hookRouters) {
             older: olderEnd,
             newer: newerEnd,
             at: router.globals.current?.name,
-            reports: reportsOf(router),
+            reports,
             interrupted: held.isInterrupted(),
           };
 
