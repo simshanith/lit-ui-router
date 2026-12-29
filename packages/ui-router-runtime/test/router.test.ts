@@ -420,6 +420,35 @@ describe('runtime router', () => {
     }
   });
 
+  it('takes a falsy definition function as none, from either type() entry point', () => {
+    const router = new UIRouter();
+    router.plugin(memoryLocationPlugin, { html5Mode: false });
+    router.plugin(urlRulesPlugin);
+
+    const entryPoints = {
+      factory: router.urlMatcherFactory!,
+      config: router.urlService!.config,
+    };
+
+    for (const [entryPoint, target] of Object.entries(entryPoints))
+      for (const falsy of [null, false]) {
+        const name = `${entryPoint}-${falsy}`;
+
+        // SAFETY: an untyped caller may pass any third argument.
+        (target.type as (...args: unknown[]) => void)(
+          name,
+          { encode: (value: string) => `v${value}` },
+          falsy,
+        );
+
+        router.stateRegistry.register({ name, url: `/${name}/{id:${name}}` });
+        assert.equal(
+          router.stateService.href(name, { id: '1' }),
+          `#/${name}/v1`,
+        );
+      }
+  });
+
   it('wires url compilation, href and location updates in either plugin install order', async () => {
     // Location first, states registered before urlRulesPlugin installs.
     const locationFirst = new UIRouter();
