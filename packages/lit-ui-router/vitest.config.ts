@@ -1,6 +1,19 @@
 import { configDefaults, defineConfig } from 'vitest/config';
 import { GithubActionsReporter } from 'vitest/node';
+import type { BrowserCommand } from 'vitest/node';
 import { playwright } from '@vitest/browser-playwright';
+
+// Playwright forces the collection: a page has no way to, in any engine.
+const requestGC: BrowserCommand = async ({ page }) => {
+  // WebKit's collector scans the call stack too, where a stale value can keep a page: overwrite it first, with a new function each time, as a reused one stops working
+  await page.evaluate(() => {
+    const overwrite = (depth: number, a = 0, b = 0, c = 0, d = 0): number =>
+      depth ? overwrite(depth - 1, b, c, d, a) + 1 : a;
+
+    overwrite(400);
+  });
+  await page.requestGC();
+};
 
 // partition: every spec runs in exactly one project
 const allSpecs = ['src/specs/**/*.spec.ts'];
@@ -25,6 +38,10 @@ const browserOnlySpecs = [
   'src/specs/scoped-registry.browser.spec.ts',
   // real engines' click listener bookkeeping when a template component is dropped
   'src/specs/ui-view-template-teardown.browser.spec.ts',
+  // a removed page coming back, whose views happy-dom connects child-first
+  'src/specs/detached-relative-sref.browser.spec.ts',
+  // a forced collection in real engines, whose DOM decides what a removed page still holds
+  'src/specs/removed-link-retention.browser.spec.ts',
   // elements in the page before the entry defines them, upgraded in place
   'src/specs/late-router.browser.spec.ts',
   'src/specs/late-router-register.browser.spec.ts',
@@ -116,6 +133,10 @@ export default defineConfig({
       },
       {
         cacheDir: `node_modules/.vite-${cacheKey}-browser`,
+        // Imported by one spec at run time; a dependency found only then would make Vite reload the test.
+        optimizeDeps: {
+          include: ['@lit-labs/ssr-client/lit-element-hydrate-support.js'],
+        },
         test: {
           name: 'browser',
           globals: true,
@@ -128,6 +149,7 @@ export default defineConfig({
             enabled: true,
             headless: true,
             provider: playwright({}),
+            commands: { requestGC },
             instances: [
               {
                 name: 'chrome',

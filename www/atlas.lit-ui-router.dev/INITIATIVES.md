@@ -1,8 +1,8 @@
 # Census pipeline rework — design record
 
 **COMPLETE.** Initiatives I1–I8 all landed 2026-09-02/03; the cabinet has since been
-refreshed thirty-five times and stands at `origin/main` @ **5fe33ad0** (commit
-2026-12-27T08:43:02Z), 25 census plates all pinned to the same ref.
+refreshed thirty-six times and stands at `origin/main` @ **8d9ea0c6** (commit
+2026-12-29T05:34:39Z), 25 census plates all pinned to the same ref.
 
 The architecture that came out of it: `generator/basis.mjs` materializes any ref once (`git
 archive` → tmpdir), one `scc --by-file` pass over that archive is the master per-file
@@ -537,6 +537,24 @@ sitting); order is dependency order.
   gz; nm 173,820 lines / 41,155 d.ts; mass3b 13,307 hashes over 235 real tasks and 3,029 command
   sloc; the ci graph 864 / 235 / 3,024 edges; steam 643 commits; weather 448 dated files; 7A 11,937
   of 19,307 metered sloc lit over 25 members.
+- 2026-12-28 — THE THIRTY-SIXTH REFRESH, at `origin/main` @ 8d9ea0c6 (commit 2026-12-29T05:34:39Z), the
+  census plates re-run at the one ref after lit-ui-router 1.29.1, lit-ui-router-ssr 0.18.0, ui-router-server
+  0.17.2, ui-router-effect 0.7.0, lit-ui-router-effect 0.11.0, and ui-router-registry 0.11.0. NO MEMBER,
+  DOOR, BUILD, CONSUMER, OR SHELL WAS BORN. ONE PACKAGE GREW PAST ITS LOT ON SIX SHEETS: ui-router-effect
+  runs transition hooks and resolves as Effects (#2517) and stands at 12 files / 2,335 sloc under an annex
+  of 21 files / 11,529. The atlas's own app pins the latest of every family part it carries.
+  What the refresh taught: ONE GROWN MEMBER MOVES EVERY SHEET THAT MASSES IT: the brick, the shelf seat,
+  the tower, the quarter, the bay column, and the city lot each had a guard, and each guard named its
+  own overrun. A CITED LINE THAT IS REWRITTEN WANTS A NEW ANCHOR, NOT A NEW NUMBER: fourteen citations
+  re-anchored by content and one, the perch's registration, changed its text. A PROBE THAT READS A README
+  SENTENCE BREAKS WHEN THE SENTENCE IS REWORDED: the bridge reader follows the runtime README's
+  "counterpart" sentence. A DISTRICT THAT MOVES TAKES ITS LETTERING: the yard's hand-set lines stood on
+  its masses on three sheets when the yard stepped south. THE COUNT DAY IS UTC: plates filed after
+  21:00 Pacific letter "2026-12-29" beside a commit dated 2026-12-28.
+  THE NUMBERS: city 71 members, 880 src files / 100,483 sloc and 745 spec / 162,715; 15 published
+  packages; doors 78 at 1,464,078 min / 510,276 gz; the bundle 239,821 gz in 37 chunks; the deploy
+  5,441 files / 16,357,549 gz; the ci graph 1,840 nodes / 8,479 edges; mass3b 422 tasks; upstream 48
+  yards, 117 consignments; pins 73, 27 trailing; city.glb 359,844 bytes, plant.glb 731,700.
 - 2026-12-27 — THE THIRTY-FIFTH REFRESH, at `origin/main` @ 5fe33ad0 (commit 2026-12-27T08:43:02Z), the
   census plates re-run at the one ref after lit-ui-router 1.29.0, ui-router-runtime 0.8.0, ui-router-server
   0.17.1, and lit-ui-router-ssr 0.17.0. ONE MEMBER WAS BORN, `@repo/state-params`, №72; two doors opened,

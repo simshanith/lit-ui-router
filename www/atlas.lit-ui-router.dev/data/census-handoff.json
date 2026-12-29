@@ -1,10 +1,10 @@
 {
   "ref": "origin/main",
-  "sha": "5fe33ad0",
-  "commitDate": "2026-12-27T00:43:02-08:00",
-  "generatedAtTime": "2026-12-27T19:56:16.982Z",
+  "sha": "8d9ea0c6",
+  "commitDate": "2026-12-28T21:34:39-08:00",
+  "generatedAtTime": "2026-12-29T05:42:35.961Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/census-handoff.mjs",
-  "used": "git archive origin/main @ 5fe33ad0",
+  "used": "git archive origin/main @ 8d9ea0c6",
   "wasAssociatedWith": [
     "git"
   ],
@@ -26,9 +26,9 @@
   },
   "turbo": {
     "files": 45,
-    "distinctNames": 108,
-    "definitions": 216,
-    "rootDefinitions": 58,
+    "distinctNames": 109,
+    "definitions": 217,
+    "rootDefinitions": 59,
     "memberDefinitions": 158,
     "cacheFalse": 16,
     "rootCacheFalse": 8,
@@ -167,7 +167,7 @@
     {"file":"tools/shared/turbo.json","root":false,"definitions":1,"cacheFalse":0},
     {"file":"tools/turbo-summary/turbo.json","root":false,"definitions":1,"cacheFalse":0},
     {"file":"tools/workers-builds/turbo.json","root":false,"definitions":3,"cacheFalse":1},
-    {"file":"turbo.json","root":true,"ciLanes":["build","test:ci","test:lit2-compat","test:mobx6-compat","test:effect3-compat","test:vite7-compat","lint","typecheck","format:check","check:bundle","check:dev-split","@tools/release#check:exports"],"lintLanes":["lint:oxlint","//#lint:root","//#lint:complexity","//#lint:package-json","//#lint:markdown","//#lint:workflows","//#lint:templates","//#lint:doc-examples","//#lint:md-examples","//#lint:css","@tools/repo-checks#check:patches","@tools/repo-checks#check:shared-source","@tools/repo-checks#check:dedupe","@tools/repo-checks#check:single-version","@tools/repo-checks#check:package-coverage","@tools/repo-checks#check:graph-edges","@tools/repo-checks#check:task-inputs","@tools/repo-checks#check:knip","@tools/release#check:release-closure"],"definitions":58,"cacheFalse":8},
+    {"file":"turbo.json","root":true,"ciLanes":["build","test:ci","test:lit2-compat","test:mobx6-compat","test:effect3-compat","test:vite7-compat","lint","typecheck","format:check","check:bundle","check:dev-split","@tools/release#check:exports"],"lintLanes":["lint:oxlint","//#lint:root","//#lint:complexity","//#lint:package-json","//#lint:markdown","//#lint:workflows","//#lint:templates","//#lint:doc-examples","//#lint:md-examples","//#lint:css","@tools/repo-checks#check:patches","@tools/repo-checks#check:shared-source","@tools/repo-checks#check:dedupe","@tools/repo-checks#check:single-version","@tools/repo-checks#check:package-coverage","@tools/repo-checks#check:graph-edges","@tools/repo-checks#check:task-inputs","@tools/repo-checks#check:knip","@tools/release#check:release-closure"],"definitions":59,"cacheFalse":8},
     {"file":"www/lit-ui-router.dev/turbo.json","root":false,"definitions":17,"cacheFalse":4},
     {"file":"www/release-diffs.lit-ui-router.dev/turbo.json","root":false,"definitions":6,"cacheFalse":1},
     {"file":"www/release-ledger.lit-ui-router.dev/turbo.json","root":false,"definitions":6,"cacheFalse":0},

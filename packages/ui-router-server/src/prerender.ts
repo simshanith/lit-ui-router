@@ -192,7 +192,9 @@ export interface PrerenderOptions {
    * answers a {@link RenderedRedirect} for a page whose render found it
    * redirects, such as a `redirectTo` function `settle` followed: the path
    * gets a rules line and no page. Renders run one at a time, in enumeration
-   * order, then the 404 document, which must render a page.
+   * order, then the 404 document, which must render a page. A `String` object,
+   * such as `hono/html` returns, counts as a string, unless its `callbacks`
+   * still hold unresolved content, which throws.
    */
   render: (
     verdict: Extract<Verdict, { kind: 'shell' }>,
@@ -295,8 +297,43 @@ type Outcome = Pick<PathReport, 'page' | 'redirect'>;
 
 const DEFAULT_NOT_FOUND_FILE = '404.html';
 
-const isPage = (rendered: string | RenderedRedirect): rendered is string =>
-  typeof rendered === 'string';
+const isString = (value: string | RenderedRedirect): value is string =>
+  typeof value === 'string';
+
+// The text of a string or a `String` object, such as `hono/html` returns; undefined for anything else.
+const stringOf = (value: string | RenderedRedirect): string | undefined => {
+  if (isString(value)) return value;
+
+  if (!(value instanceof String)) return undefined;
+
+  if (
+    'callbacks' in value &&
+    Array.isArray(value.callbacks) &&
+    value.callbacks.length > 0
+  )
+    throw new Error(
+      'ui-router-server: a `String` object has unresolved content in its `callbacks`; resolve it before returning it',
+    );
+
+  return value.toString();
+};
+
+// The page a render answered, or undefined for a redirect.
+const pageText = (
+  rendered: string | RenderedRedirect,
+  path: string,
+  file: string,
+): string | undefined => {
+  try {
+    return stringOf(rendered);
+  } catch (error) {
+    // SAFETY: `stringOf` throws nothing but its own `Error`.
+    throw new Error(
+      `prerender: the render returned unresolved content for '${path}' (${file}): ${(error as Error).message}`,
+      { cause: error },
+    );
+  }
+};
 
 // A path no route claims, appended to a mount base for the otherwise probe.
 const PROBE_SEGMENT = '__ui-router-server-probe__';
@@ -526,6 +563,7 @@ const resolverOf = (
  * @throws an `Error` when a 'simulate' mount's setup hook decides a path: a redirect its data alone does not give, or the `denied` shell
  * @throws an `Error` named `MalformedUrlError`, its message naming the listed path, when a path holds a malformed percent-escape its route cannot decode; its `cause` is the `URIError`
  * @throws an `Error` when the 404 document's render answers a redirect
+ * @throws an `Error`, its message naming the path and file, when `render` returns a `String` object with unresolved content in its `callbacks`
  * @throws an `Error` when a path matches a response state and no `respond` is supplied, or its answer is neither a 2xx nor a 3xx with a `Location`
  *
  * @example
@@ -626,12 +664,15 @@ export async function prerender(
     file: string,
     listed = path,
   ): Promise<Outcome> => {
-    const html = await render(verdict, { path, subpath, file });
+    const rendered = await render(verdict, { path, subpath, file });
+    const html = pageText(rendered, listed, file);
 
-    if (!isPage(html)) {
-      generated.push(...redirectLines(path, html));
+    if (html === undefined) {
+      // SAFETY: what holds no page text is the hook's other return type.
+      const redirect = rendered as RenderedRedirect;
+      generated.push(...redirectLines(path, redirect));
 
-      return { redirect: html };
+      return { redirect };
     }
 
     return emitPage(verdict, listed, file, verdict.status ?? 200, html);

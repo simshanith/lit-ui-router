@@ -3,6 +3,7 @@ import { mkdtemp, readFile, readdir, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { afterAll, describe, expect, it } from 'vitest';
+import { parseHtml } from '@tools/lit-test-env/parse-html.ts';
 import {
   element,
   outline,
@@ -30,12 +31,14 @@ afterAll(() =>
 const buildSite = async (
   prerender: string | PrerenderOptions,
   extraPlugins: Plugin[] = [],
+  base = '/',
 ): Promise<string> => {
   const outDir = await mkdtemp(path.join(tmpdir(), 'lit-ui-router-ssr-vite-'));
   outDirs.push(outDir);
 
   await build({
     root,
+    base,
     configFile: false,
     logLevel: 'silent',
     build: { outDir, emptyOutDir: true },
@@ -123,10 +126,120 @@ describe('lit-ui-router-ssr/vite serverRouterPlugin', () => {
     expect('customElements' in globalThis).toBe(false);
   });
 
+  it('fills each page’s <!--head--> marker from the script’s head hook', async () => {
+    const outDir = await buildSite('./prerender-head.ts');
+
+    const titles = await Promise.all(
+      ['index.html', 'about/index.html', '404.html'].map(
+        async (file) =>
+          parseHtml(await page(outDir, file)).head.querySelector('title')
+            ?.textContent,
+      ),
+    );
+
+    expect(titles).toEqual(['home', 'about', 'notFound']);
+  });
+
+  it('writes the text of a hono/html result, or of a promise of one, that head returns', async () => {
+    const outDir = await buildSite('./prerender-head-hono.ts');
+
+    const titles = await Promise.all(
+      ['index.html', 'about/index.html', '404.html'].map(
+        async (file) =>
+          parseHtml(await page(outDir, file)).head.querySelector('title')
+            ?.innerHTML,
+      ),
+    );
+
+    expect(titles).toEqual([
+      'home: a &amp; &lt;b&gt;',
+      'about: a &amp; &lt;b&gt;',
+      'notFound: a &amp; &lt;b&gt;',
+    ]);
+  });
+
+  it('fails the build, naming the page, when head returns a hono/html result with a Suspense to resolve', async () => {
+    await expect(buildSite('./prerender-head-suspense.ts')).rejects.toThrow(
+      "definePrerender: `head` returned unresolved content for '/' (index.html): lit-ui-router-ssr: a `String` object has unresolved content in its `callbacks`",
+    );
+  });
+
+  it('hands head a path without the base, and site.base to put in front of it', async () => {
+    const outDir = await buildSite('./prerender-canonical.ts', [], '/solar/');
+
+    const canonicals = await Promise.all(
+      ['index.html', 'about/index.html', '404.html'].map(async (file) =>
+        parseHtml(await page(outDir, file))
+          .head.querySelector('link[rel="canonical"]')
+          ?.getAttribute('href'),
+      ),
+    );
+
+    expect(canonicals).toEqual([
+      'https://example.com/solar/',
+      'https://example.com/solar/about',
+      undefined,
+    ]);
+  });
+
   it('renders an empty <ui-view> when the page leaves out uiViewSlot()', async () => {
     const outDir = await buildSite('./prerender-slotless.ts');
 
     expect(outline(await routedView(outDir, 'index.html'))).toEqual([]);
+  });
+
+  it.each([
+    ['returns', './prerender-hono.ts'],
+    ['promises', './prerender-hono-promise.ts'],
+  ])(
+    'writes the text of a String object `template` %s at each shell marker',
+    async (_label, script) => {
+      const outDir = await buildSite(script);
+
+      for (const [file, state] of [
+        ['index.html', 'home'],
+        ['about/index.html', 'about'],
+        ['404.html', 'notFound'],
+      ] as const) {
+        const shell = element(parseMarkup(await page(outDir, file)), 'div', {
+          id: 'app',
+        });
+
+        expect(outline(shell)).toEqual(['<p>']);
+        expect(outline(element(shell, 'p'))).toEqual([`${state}: a & <b>`]);
+      }
+    },
+  );
+
+  it.each([
+    ['throws', './prerender-hono-throws.ts'],
+    ['rejects with', './prerender-hono-rejects.ts'],
+  ])('fails the build with the error `template` %s', async (_label, script) => {
+    await expect(buildSite(script)).rejects.toMatchObject({
+      message: 'serverRouterPlugin: prerender failed: no copy',
+      cause: { message: 'no copy' },
+    });
+  });
+
+  it('writes the text of a String object, or of a promise of one, that `document` returns', async () => {
+    const outDir = await buildSite('./prerender-document-hono.ts');
+
+    for (const [file, state] of [
+      ['index.html', 'Home'],
+      ['about/index.html', 'About'],
+      ['404.html', 'Not found'],
+    ] as const) {
+      const markup = parseMarkup(await page(outDir, file));
+
+      expect(outline(element(markup, 'h1'))).toEqual([state]);
+      expect(outline(element(markup, 'footer'))).toEqual([`${file}: a & <b>`]);
+    }
+  });
+
+  it('fails the build, naming the page, when `document` returns a Suspense to resolve', async () => {
+    await expect(buildSite('./prerender-document-suspense.ts')).rejects.toThrow(
+      "prerender: `document` returned unresolved content for '/' (index.html): lit-ui-router-ssr: a `String` object has unresolved content in its `callbacks`",
+    );
   });
 
   it('prerenders a Lit component that imports a virtual:* module from another Vite plugin', async () => {

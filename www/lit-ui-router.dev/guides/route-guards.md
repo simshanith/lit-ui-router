@@ -38,9 +38,9 @@ const contactsState: LitStateDeclaration = {
 ## Write the guard
 
 A hook has two parts: **criteria** choosing which transitions it applies to,
-and a **callback** that decides what happens. Returning a `TargetState`
-redirects the transition; returning `false` cancels it; returning nothing
-lets it proceed.
+and a **callback** that decides what happens. Returning a `TargetState` (built
+with `stateService.target(...)`) redirects the transition; returning `false`
+cancels it; returning nothing lets it proceed.
 
 ```ts
 import { StateObject, Transition } from '@uirouter/core';
@@ -61,8 +61,11 @@ const requiresAuthHook = {
 };
 ```
 
-`{ location: false }` keeps the attempted URL in the address bar during the
-redirect, so logging in can return the user to where they were headed.
+`{ location: false }` leaves the address bar and history unchanged instead of
+writing `/login`. On a deep link, that keeps the attempted URL in the address
+bar; on an in-app navigation, it leaves the current URL in place. Returning
+after login doesn't rely on the address bar: the sample app's `login` state
+resolves `returnTo` from `transition.redirectedFrom().targetState()`.
 
 ## Register it
 
@@ -77,9 +80,10 @@ router.transitionService.onBefore(
 `onBefore` runs before the transition starts any work (before resolves
 fetch). Higher `priority` hooks run first. The
 [TransitionService](https://ui-router.github.io/core/docs/latest/classes/_transition_transitionservice_.transitionservice.html)
-offers the full lifecycle — `onBefore`, `onStart`, `onEnter`, `onRetain`,
-`onExit`, `onFinish`, `onSuccess`, `onError` — and all of them accept the
-same criteria/callback shape.
+offers the full lifecycle — `onBefore`, `onStart`, `onExit`, `onRetain`,
+`onEnter`, `onFinish`, `onSuccess`, `onError` — and all of them accept the
+same criteria/callback shape. `onExit`, `onRetain`, and `onEnter` also pass
+the matched state declaration as a second callback argument.
 
 <DiagramEmbed src="/diagrams/route-guards-transition-lifecycle.svg">
 

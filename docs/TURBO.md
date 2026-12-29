@@ -153,6 +153,7 @@ parallel, and a leaf's failure fails the run.
 | `typecheck`    | `typecheck:tsc`           | `//#typecheck:root`, `typecheck:src`, `typecheck:lit2`, `typecheck:mobx6`, `typecheck:effect3`, `typecheck:vite7` |
 | `format`       | `format:oxfmt`            | `//#format:root`, `//#format:toml`                                                                                |
 | `format:check` | `format:check:oxfmt`      | `//#format:check:root`, `//#format:check:toml`                                                                    |
+| `gate`         | —                         | none of its own: the package's `build`, `typecheck`, `lint`, `test` and `format:check`                            |
 
 Packages add their own leaves by overriding the umbrella: every package with a
 `test:coverage` script overrides `test:ci` to depend on `test:coverage` instead

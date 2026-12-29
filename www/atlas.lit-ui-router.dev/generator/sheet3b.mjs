@@ -166,9 +166,9 @@ const M = [
   // born 2026-09-14 (#806)
   [21, 'lit-ui-router-ssr',     485, 30, 'lit-ui-router-ssr', 'the seventh quarter — the prerender bridge'],
   // born 2026-10-12/13 (#1185): the row's east end, west of the release road's x 560 leg
-  [30, 'lit-ui-router-signals', 529.5, 30, 'lit-ui-router-signals', 'the eighth quarter — the signals bindings'],
-  [31, 'ui-router-signals',     555, 30, 'ui-router-signals', 'the ninth quarter — the framework-agnostic signal mirror'],
-  [32, 'ui-router-effect',      573.5,   30, 'ui-router-effect', 'the tenth quarter — the framework-agnostic SubscriptionRef'],
+  [30, 'lit-ui-router-signals', 532.2, 30, 'lit-ui-router-signals', 'the eighth quarter — the signals bindings'],
+  [31, 'ui-router-signals',     557.3, 30, 'ui-router-signals', 'the ninth quarter — the framework-agnostic signal mirror'],
+  [32, 'ui-router-effect',      575.7,   30, 'ui-router-effect', 'the tenth quarter — the framework-agnostic route ref and Effect hooks'],
   [33, '@repo/route-snapshot',   440,   78, '@repo/route-snapshot', `the eleventh quarter — private, ${numw(SNAP.length)} one-line lanes, nothing to build`],
   [34, 'ui-router-mobx',        504, 78, 'ui-router-mobx', 'the twelfth quarter — the framework-agnostic MobX store'],
   // the private and the small quarters stand in a second row south of the arteries, their badges south of them
@@ -189,7 +189,7 @@ const M = [
   [39, '//#lint:doc-examples',  COL(3),    0, '//#lint:doc-examples', `${cite('//#lint:doc-examples')} type-checks the @example blocks`],
   [40, '//#lint:md-examples',   COL(2),    0, '//#lint:md-examples', `${cite('//#lint:md-examples')} type-checks the Markdown ts fences`],
   // --- the instrument end of town -------------------------------------------------
-  [22, '@tools/release',        600,   15, '@tools/release', `${cite('@tools/release#pack:all')} + ${cite('@tools/release#check:exports')} live here`],
+  [22, '@tools/release',        606,   15, '@tools/release', `${cite('@tools/release#pack:all')} + ${cite('@tools/release#check:exports')} live here`],
   [23, '@tools/dts-backtest',   700,   40, '@tools/dts-backtest', `${cite('@tools/dts-backtest#test')} on a ${TOWER}-file footprint — the TS 5.0 floor`],
   [24, '@tools/shared',         600,   90, '@tools/shared', 'the library under the instruments — all one-liners'],
   [25, 'typedoc-plugin',        634,   96, '@tools/typedoc-plugin-lit-ui-router', `oxc-emit both passes — ${deg('@tools/typedoc-plugin-lit-ui-router#build:types', 'dependents')} nodes wait on build:types`],
@@ -406,7 +406,7 @@ ${txt(560, 740, `the harbor (${NO('www — the harbor')}): the site's build wait
 </svg>`;
 
 export const sheet3b = {
-  num: '3B', id: 'graphcity', rev: 'T',
+  num: '3B', id: 'graphcity', rev: 'U',
   title: 'THE WATCHED CITY',
   sub: `ALTITUDE 3 · ALTERNATE PLATE B — PR ci graph as a city · ${CI.real} real tasks in ${M.length} massed structures · ${fmt(TOT_I)} task-file hashes (footprint) · ${fmt(TOT_M)} command sloc (height) · ${fmt(PHANTOM)} phantom plots · ${BASIS} (census-mass3b.json)`,
   scale: 'THE CI TASK GRAPH',

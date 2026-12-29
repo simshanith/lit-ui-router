@@ -406,7 +406,7 @@ const NOTE = {
   'lit-ui-router-signals|.': 'Lit binding over the signals layer',
   'ui-router-signals|.': 'route signals, no renderer',
   'ui-router-mobx|.': 'observable store, no renderer',
-  'ui-router-effect|.': 'single route ref, no renderer',
+  'ui-router-effect|.': 'route ref, Effect hooks, no renderer',
   'lit-ui-router-ssr|.': 'prerender bridge',
   'lit-ui-router-ssr|./client': 'browser half—hydrateRoot',
   'lit-ui-router-ssr|./register': 'served <ui-view>, registered',
@@ -547,7 +547,7 @@ ${PLATE.used.split(' + ').map((stage, i) => txt(1120, 40 + i * 14, i ? `+ ${stag
 </svg>`;
 
 export const sheet11 = {
-  num: 11, id: 'entries', rev: 'U',
+  num: 11, id: 'entries', rev: 'V',
   title: 'THE ENTRY QUARTERS',
   sub: `ALTITUDE 2⅞ — the same wire, cut by published package · every exported entry priced alone · ${DOOR_N} doors in ${PKG_N} package quarters, footprint from minified bytes and height from gzipped, dependencies external — ${BASIS}`,
   scale: `${word(PKG_N).toUpperCase()} PACKAGES`,

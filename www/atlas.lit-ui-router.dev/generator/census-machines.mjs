@@ -196,9 +196,9 @@ const exportsIn = (file) => {
 const bridge = (() => {
   const dirOf = (name) => join(basis.dir, members.find((m) => m.name === name)?.dir ?? fail(`the runtime's README takes a location from ${name}, which is not published`));
   const file = `${members.find((m) => m.name === RUNTIME).dir}/README.md`, readme = readFileSync(join(basis.dir, file), 'utf8');
-  const says = [...readme.matchAll(/^`(\w+)` is core (\d+)'s [^.`]*, from `([\w-]+)`\./gm)];
+  const says = [...readme.matchAll(/^`(\w+)` is the runtime's counterpart to `([\w-]+)` \([^.`()]* for `@uirouter\/core` (\d+)\)\./gm)];
   if (says.length !== 1) fail(`${file} says ${says.length} times that a location is core's, from a package; the bridge reads one`);
-  const [sentence, name, major, from] = says[0];
+  const [sentence, name, from, major] = says[0];
   const doorOf = (pkgName) => {
     const dir = dirOf(pkgName), pkg = JSON.parse(readFileSync(join(dir, 'package.json'), 'utf8'));
     const open = Object.entries(pkg.publishConfig?.exports ?? pkg.exports).filter(([d, v]) => d !== './compat' && targetOf(v, 'types')?.endsWith('.d.ts') && exportsIn(join(dir, targetOf(v, 'types'))).includes(name)).map(([d]) => d);

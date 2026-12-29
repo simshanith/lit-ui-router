@@ -17,7 +17,7 @@ and what your server must do.
 | `hash`                      | `/#/path`  | All browsers                                 | None                         |
 | `pushState`                 | `/path`    | Modern browsers                              | Rewrite URLs to `index.html` |
 | `navigation`                | `/path`    | Chrome/Edge 102+, Firefox 147+, Safari 26.2+ | Rewrite URLs to `index.html` |
-| `hash-history` (runtime)    | `/#/path`  | All browsers                                 | None                         |
+| `hash-history` (runtime)    | `/#/path`  | Modern browsers                              | None                         |
 | `hash-navigation` (runtime) | `/#/path`  | Chrome/Edge 102+, Firefox 147+, Safari 26.2+ | None                         |
 
 ## Which to choose
@@ -96,28 +96,28 @@ router.plugin(navigationLocationPlugin, {
 } satisfies NavigationLocationPluginOptions);
 ```
 
-`fallback` is the location plugin to install in its place where the API is
-missing. It has none of the plugin's other options, so
-[`precommit`](/packages/ui-router-navigation-location-plugin#cancelling-rejected-navigations-before-they-commit)
-does nothing there: `uiSref` and `srefHref` links still navigate in place, but a
-plain `<a href>` to a router URL, such as one in rendered Markdown, loads a new
-document. `router.plugin()` returns the plugin it installed, so its `name` tells
-which one you got. Versions before 1.6 ignore `fallback` and throw there.
+`fallback` installs the given location plugin when the Navigation API is
+missing, without the plugin's extra options such as
+[`precommit`](/packages/ui-router-navigation-location-plugin#cancelling-rejected-navigations-before-they-commit).
+Versions before 1.6 ignore `fallback` and throw where the API is missing. See
+the package page for how fallback handles plain links and how to check which
+plugin was installed.
 
-The <a href="/app" target="_self">sample app</a> ships all three strategies —
-its Preferences → Feature Flags panel switches between them and shows browser
-compatibility for each. It defaults to the Navigation API, falling back to
-pushState only where the browser lacks it.
+The <a href="/app" target="_self">sample app</a> ships the hash, pushState, and
+Navigation API strategies. Its Preferences → Feature Flags panel lets you switch
+between them and shows whether your browser supports the Navigation API.
 
 ## Hash URLs on the History and Navigation APIs
 
-[`ui-router-runtime`](/packages/ui-router-runtime#browser-locations) has two
-more hash locations, which core lacks. `hashHistoryLocationPlugin` keeps
+The experimental
+[`ui-router-runtime`](/packages/ui-router-runtime#browser-locations) package has
+two more hash locations, which core lacks. `hashHistoryLocationPlugin` keeps
 `#/path` URLs but writes them with `pushState` and `replaceState`, so writes
-carry history `state`, a `<base href>` can't turn a write into a page load,
-and a Back a guard rejects keeps its history entry.
-`hashNavigationLocationPlugin` writes them with the Navigation API and falls
-back to the History form:
+carry history `state`, a `<base href>` can't turn a write into a page load, and
+a Back navigation rejected by a guard keeps its history entry.
+`hashNavigationLocationPlugin` writes them with the Navigation API and accepts
+`hashHistoryLocationPlugin` as its `fallback` where the Navigation API is
+missing:
 
 ```ts
 import { hashHistoryLocationPlugin } from 'ui-router-runtime/location/hash-history';

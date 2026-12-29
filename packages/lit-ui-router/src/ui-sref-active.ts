@@ -11,7 +11,6 @@ import { AsyncDirective } from 'lit/async-directive.js';
 
 import type { UIRouterLit } from './core.js';
 import { inLitDevMode, warnMissingRouter } from './dev-warn.js';
-import { subscribeRouter } from './router-subscription.js';
 import {
   followInFlight,
   isNativeLink,
@@ -32,6 +31,11 @@ import {
 import { seekParentView } from './events.js';
 import type { ParentView } from './events.js';
 import { ViewBase } from './view-state.js';
+import {
+  onStatesChangedWeakly,
+  subscribeRouterWeakly,
+  subscribeWeakly,
+} from './weak-subscription.js';
 
 export {
   /**
@@ -215,7 +219,7 @@ export class UiSrefActiveDirective extends AsyncDirective {
   seekRouter(): void {
     this._unsubscribeRouter?.();
 
-    const { router, unsubscribe } = subscribeRouter(
+    const { router, unsubscribe } = subscribeRouterWeakly(
       this.element!,
       this.onRouterReplaced,
     );
@@ -637,12 +641,13 @@ export class UiSrefActiveDirective extends AsyncDirective {
   }
 
   private watch(router: UIRouterLit): void {
-    // SAFETY: hook registration returns its deregistration function
-    this._deregisterOnStart = router.transitionService.onStart(
-      {},
+    this._deregisterOnStart = subscribeWeakly(
       this.onTransitionStart,
-    ) as deregisterFn;
-    this._deregisterOnStatesChanged = router.stateRegistry.onStatesChanged(
+      // SAFETY: hook registration returns its deregistration function
+      (stub) => router.transitionService.onStart({}, stub) as deregisterFn,
+    );
+    this._deregisterOnStatesChanged = onStatesChangedWeakly(
+      router,
       this.onStatesChanged,
     );
   }

@@ -361,12 +361,12 @@ ${bodies}
 <!-- west of the north row's plants, east of the flagship's callout -->
 ${txt(430, 74, 'packages/ — THE PRODUCT LINE', 'lblb')}
 ${txt(430, 87, `all metered lamps lit (90–100% light) · ${dsteam('pkg')} commits/90d`, 'lblf')}
-${txt(430, 99, `the lint plugin stands at rust ${RUST_T[g(31).rust]}, fully metered — ${g(31).lamps} lamps (${g(31).eff}% lit)`, 'lblf')}
+${txt(430, 100, `the lint plugin stands at rust ${RUST_T[g(31).rust]}, fully metered — ${g(31).lamps} lamps (${g(31).eff}% lit)`, 'lblf')}
 ${lead(640, 70, DISTRICT_BOUNDS.pkg[0], DISTRICT_BOUNDS.pkg[1])}
 
 ${txt(VB_W - 20, 388 + DY, 'apps/ — THE PROVING GROUND', 'lblb', 'end')}
 ${txt(VB_W - 20, 401 + DY, `${dsteam('app')} commits/90d · accent lamps: real e2e light,`, 'lblf', 'end')}
-${txt(VB_W - 20, 413 + DY, `no meter reads it · rust: vanilla ${RUST_T[g(6).rust]}, mobx ${RUST_T[g(7).rust]}`, 'lblf', 'end')}
+${txt(VB_W - 20, 414 + DY, `no meter reads it · rust: vanilla ${RUST_T[g(6).rust]}, mobx ${RUST_T[g(7).rust]}`, 'lblf', 'end')}
 ${lead(VB_W - 268, 420 + DY, DISTRICT_BOUNDS.app[2], DISTRICT_BOUNDS.app[1])}
 
 ${txt(VB_W - 20, SITE_NE[1] + 18, 'www/ + examples/ — THE SHOPFRONT', 'lblb', 'end')}
@@ -375,29 +375,29 @@ ${txt(VB_W - 20, SITE_NE[1] + 45, `examples: ${PUFFS(g(11).steam)} puffs (${g(11
 ${txt(VB_W - 20, SITE_NE[1] + 58, `rust ${RUST_T[g(11).rust]} — ${PUFFS(g(11).steam) === 3 ? 'at full steam' : 'steaming'}, ${g(11).lamps ? 'barely lit' : 'unlit'}`, 'lblf', 'end')}
 ${lead(SITE_NE[0] + 78, SITE_NE[1] + 12, DISTRICT_BOUNDS.site[2], DISTRICT_BOUNDS.site[1])}
 
-${txt(46 + DX, 576 + DY, 'tools/ — THE INSTRUMENT YARD', 'lblb')}
-${txt(46 + DX, 589 + DY, `${dsteam('tool')} commits/90d across ${TOOLN} machines,`, 'lblf')}
-${txt(46 + DX, 601 + DY, 'every pipe connects', 'lblf')}
-${txt(46 + DX, 613 + DY, `rust: ${TOOLRUST} of the ${TOOLN} carry any at all, the rest stand at ${RUST_T[0]}`, 'lblf')}
-${leader(288 + DX, 575 + DY, 318 + DX, 545 + DY)}
+${txt(4 + DX, 600 + DY, 'tools/ — THE INSTRUMENT YARD', 'lblb')}
+${txt(4 + DX, 613 + DY, `${dsteam('tool')} commits/90d across ${TOOLN} machines,`, 'lblf')}
+${txt(4 + DX, 626 + DY, 'every pipe connects', 'lblf')}
+${txt(4 + DX, 639 + DY, `rust: ${TOOLRUST} of the ${TOOLN} carry any at all, the rest stand at ${RUST_T[0]}`, 'lblf')}
+${leader(246 + DX, 599 + DY, 276 + DX, 569 + DY)}
 
 <!-- callouts -->
 ${FLAG_LINES.map(([y, s, cls]) => txt(FLAG_X, y, s, cls)).join('\n')}
 ${leader(388, FLAG_Y + 9, 526 + DX, 132 + DY)}
 
 <!-- under the yard's south edge, below the plugin's plant -->
-${txt(483 + DX, 732 + DY, `@tools/typedoc-plugin — rust ${RUST_T[g(13).rust]}, ${PUFFS(g(13).steam)} puff${PUFFS(g(13).steam) === 1 ? "" : "s"}:`, 'lblr', 'end')}
-${txt(483 + DX, 744 + DY, TDP_SPLIT ? `${TDP.files} files: index.ts live, ${TDP.idlestFile.split('/').pop()} idle ${TDP.idlestDays}d` : `${TDP.files} files, each touched within ${TDP.idlestDays}d`, 'lblf', 'end')}
-${leader(478 + DX, 720 + DY, ...pt(g(13).x + g(13).s / 2, g(13).y + g(13).s + 3))}
+${txt(441 + DX, 756 + DY, `@tools/typedoc-plugin — rust ${RUST_T[g(13).rust]}, ${PUFFS(g(13).steam)} puff${PUFFS(g(13).steam) === 1 ? "" : "s"}:`, 'lblr', 'end')}
+${txt(441 + DX, 768 + DY, TDP_SPLIT ? `${TDP.files} files: index.ts live, ${TDP.idlestFile.split('/').pop()} idle ${TDP.idlestDays}d` : `${TDP.files} files, each touched within ${TDP.idlestDays}d`, 'lblf', 'end')}
+${leader(436 + DX, 744 + DY, ...pt(g(13).x + g(13).s / 2, g(13).y + g(13).s + 3))}
 
-${txt(20 + DX, 638 + DY, '@tools/happy-dom — a spec annex lit by its own canary:', 'lbls')}
-${txt(20 + DX, 651 + DY, `it lights the workaround it guards, ${g(26).eff}% of its ${g(26).sl} lines`, 'lblf')}
-${leader(20 + DX, 624 + DY, 146 + DX, 418 + DY)}
+${txt(-22 + DX, 662 + DY, '@tools/happy-dom — a spec annex lit by its own canary:', 'lbls')}
+${txt(-22 + DX, 675 + DY, `it lights the workaround it guards, ${g(26).eff}% of its ${g(26).sl} lines`, 'lblf')}
+${leader(-22 + DX, 648 + DY, 104 + DX, 442 + DY)}
 
 </svg>`;
 
 export const sheet7b = {
-  num: '7B', id: 'working', rev: 'S',
+  num: '7B', id: 'working', rev: 'T',
   title: 'THE WORKING CITY',
   sub: `ALTITUDE 3½ — SYNTHESIS PLATE TO SHEET 7: the census city as a working plant · weathering (13) × test light (7A) × gates (7) × live build, one sprite per member · steam window ${WINDOW} · ${BASIS}`,
   scale: 'WHOLE WORKSPACE',

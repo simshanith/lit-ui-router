@@ -72,12 +72,12 @@ const SEATS = {
   'lit-ui-router-mobx': { stand: 'types', x: 9, y: -6 },
   'ui-router-navigation-location-plugin': { stand: 'types', x: 3, y: -3, turn: true },
   'ui-router-registry': { stand: 'types', x: 7, y: -3, turn: true },
-  'ui-router-devtools': { stand: 'either', x: 17, y: -10.6 },
-  'lit-ui-router-ssr': { stand: 'either', x: 17, y: -6.2 },
-  'ui-router-otel': { stand: 'either', x: 17, y: -1.8 },
-  'ui-router-mobx': { stand: 'either', x: 17.5, y: 1.6 },
-  'ui-router-signals': { stand: 'either', x: 17.5, y: 4 },
-  'ui-router-effect': { stand: 'either', x: 17, y: 6.4 },
+  'ui-router-devtools': { stand: 'either', x: 17, y: -10.75 },
+  'lit-ui-router-ssr': { stand: 'either', x: 17, y: -6.45 },
+  'ui-router-otel': { stand: 'either', x: 17, y: -2.15 },
+  'ui-router-mobx': { stand: 'either', x: 17.5, y: 1.15 },
+  'ui-router-signals': { stand: 'either', x: 17.5, y: 3.45 },
+  'ui-router-effect': { stand: 'either', x: 17, y: 5.75 },
   'eslint-plugin-lit-ui-router': { stand: 'none', x: 17, y: 13 },
 };
 const SEATED = FAMILY.filter((m) => m !== KIT).map((m) => {
@@ -293,7 +293,7 @@ export const SHEET2G_SCALE = `${word(N).toUpperCase()} PACKAGES, TWO MACHINES`;
 export const SHEET2G_VERDICT = `the ground under the bricks: ${T.loadCore} of ${N} published packages load core in their emitted files, ${ACROSS.name} alone lies across onto ui-router-runtime, and ${by('either').length} name neither and run on both`;
 
 export const sheet2g = {
-  num: '2G', id: 'companions-machines', rev: 'E',
+  num: '2G', id: 'companions-machines', rev: 'F',
   title: 'THE SHIFT',
   sub: `ALTITUDE 2 — SIBLING PLATE, THE GROUND: ${N} published packages stood on the router machine their emitted files load, ${CORE.name} ${CORE.version} or ${RUNTIME.name} ${RUNTIME.version} · census-machines.json, ${COUNTED} · tracker read ${READ}`,
   scale: SHEET2G_SCALE,
@@ -306,7 +306,7 @@ export const sheet2g = {
 <p><strong>The peer range outlasts the import.</strong> ${T.coreRequired} manifests require ${npmLink(CORE.name)}, and ${T.loadCore} packages load it. ${Cap(oxford(by('either').map((m) => npmLink(m.name))))} type their router structurally, so nothing they ship names core, and each has a spec that runs it on a <code>${RUNTIME.name}</code> router. The dashed line from the shelf is the range all ${word(by('either').length)} still declare, ${word(SHELF_OPT)} of them optionally.</p>
 <p><strong>One brick lies across the channel.</strong> ${npmLink(ACROSS.name)} opens ${ACROSS.doors.length} doors: ${reaches(ACROSS, 'core').length} load core, ${oxford(reaches(ACROSS, 'runtime').map((d) => `<code>${d.door}</code>`))} load the runtime, and the other ${reaches(ACROSS).length} name a machine in their types alone, ${oxford(TYPED.map(([d, name]) => `<code>${d}</code> naming ${name}`))}. Its range on the runtime is optional, at <code>${ACROSS.peer.runtime.range}</code>, and ${npmLink(REG.name)} holds the one other, optional at the same range. Sheet 1 letters the same doors under the render loop, and sheet 11 prices them.</p>
 <p><strong>Seated bricks lean on core unequally.</strong> ${oxford(HEAVY.map((m) => `${npmLink(m.name)} takes ${m.js.core.names.length} names from core through ${reaches(m, 'core').length} of its ${m.doors.length} doors`))}, and the server is the one package that loads core and takes it as an optional peer. The ${word(by('types').length)} dashed bricks load nothing: ${oxford(LIT_TYPED.map((m) => npmLink(m.name)))} each name core in one declaration file, ${npmLink(NAV.name)} types its service with core's types, and ${npmLink(REG.name)} extends them, naming the runtime's as well at ${oxford(REG_RT.map((d) => `<code>${d}</code>`))}.</p>
-<p><strong>Brick ${NAV.n} bridges one location back to core ${BRIDGE.core}.</strong> ${npmLink(RUNTIME.name)} opens its Navigation API location at <code>${BRIDGE.door}</code>, and <a href="${BRIDGE.readme}">its README</a> says that location is core ${BRIDGE.core}'s, from ${npmLink(NAV.name)}. The plugin holds it on core: its manifest requires <code>${CORE.name}</code>, and its declarations name core. Neither package loads the other; the dashed line across the channel marks one location on two machines. ${Cap(word(BRIDGE.specs))} of the plugin's spec files run on a runtime router.</p>
+<p><strong>Brick ${NAV.n} bridges one location back to core ${BRIDGE.core}.</strong> ${npmLink(RUNTIME.name)} opens its Navigation API location at <code>${BRIDGE.door}</code>, and <a href="${BRIDGE.readme}">its README</a> names it the counterpart to ${npmLink(NAV.name)}, the same location for core ${BRIDGE.core}. The plugin holds it on core: its manifest requires <code>${CORE.name}</code>, and its declarations name core. Neither package loads the other; the dashed line across the channel marks one location on two machines. ${Cap(word(BRIDGE.specs))} of the plugin's spec files run on a runtime router.</p>
 <p><strong>A build takes the doors it names.</strong> The runtime's plate is cut into ${word(PRICED.length)} lots, one per door, and its ${FREE.length} open studs are shared among them by gzip price, about ${STUD_BYTES} bytes a stud. The filled lots are the ${word(SUBSET.opens.length)} doors <code>${SUBSET.name}</code> opens: ${oxford(SUBSET.opens.map((d) => `<code>${d}</code>`))}. ${Cap(oxford(TAKERS.filter((c) => c !== SUBSET).map((c) => `<code>${c.name}</code> opens ${word(c.opens.length)}`)))}. A door counts when the consumer's own source names it, or when a <code>${ACROSS.name}</code> door it names loads it; the door schedule lists each one.</p>
 <p><strong>The consumers stand mostly on core.</strong> Of the ${T.consumers} consumers sheet 2E masses, ${carries('core')} declare core alone, ${carries('both')} declare both machines, ${carries('runtime')} ${carries('runtime') === 1 ? 'declares' : 'declare'} the runtime alone, and ${carries('none')} declare neither. <code>${HELLO[0].name}</code> is counted under both although its source imports only the runtime, because <code>${ACROSS.name}</code> requires the core peer.</p>
 <p><strong>The tracker is counted in the schedule and not drawn.</strong> ${issue(rollout.number)} holds ${rollout.total} sub-issues, ${rollout.closed} of them closed; ${FILED}, so its count measures a young board. ${issue(groundwork.number)}, the groundwork for running the agnostic packages on either machine, holds ${groundwork.total}, all closed, ${filed(groundwork)}. The schedule gives each package the open issue that names it and the milestone that issue is filed on.</p>

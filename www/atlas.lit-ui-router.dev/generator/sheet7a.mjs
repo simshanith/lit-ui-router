@@ -292,7 +292,7 @@ const NOTE = {
   40: 'vendored rules with no suite of their own',
   41: barrelOnly(41, 'the bindings'),
   42: barrelAndTypes(42, 'the signal mirror'),
-  43: barrelAndTypes(43, 'the SubscriptionRef'),
+  43: SH.get(43).shadow?.join() === 'src/hook-types.ts,src/index.ts,src/route-types.ts' ? 'the SubscriptionRef and the hooks lit; barrel and two type modules in shadow' : guardFail(43, 'only the barrel, the hook types, and the route types are in shadow'),
   44: SH.get(44).shadow?.length === 0 ? 'private · the inlined snapshot, lit wall to wall' : guardFail(44, 'lit wall to wall'),
   45: SH.get(45).cat === 'n' ? 'the signals demo — no test script' : guardFail(45, 'no test script'),
   46: `${SH.get(46).shadow.map((f) => f.replace(/^src\//, '')).join(' + ')} in shadow · the rest lit`,
@@ -446,7 +446,7 @@ ${leader(594, YARD_Y - 4, X(g(16).x + g(16).s / 2), +Y(g(16).y + g(16).s) + 2)}
 </svg>`;
 
 export const sheet7a = {
-  num: '7A', id: 'shadow', rev: 'R',
+  num: '7A', id: 'shadow', rev: 'S',
   title: 'THE SHADOW SURVEY',
   sub: `ALTITUDE 3½ — ALTERNATE PLATE TO SHEET 7: the measured city under its own test light · same city as sheet 7, ${M.length} members · reach = the source each suite loads, brightness = line coverage of what it loads · ${BASIS}`,
   scale: 'WHOLE WORKSPACE',

@@ -30,6 +30,7 @@ import type {
   TransitionOf,
 } from 'ui-router-server/ssr';
 
+import { hookHtml, isRedirect, notHtml } from './hook-html.js';
 import {
   defaultElementRenderers,
   renderDrawn,
@@ -37,7 +38,6 @@ import {
 } from './render.js';
 import type { PagePayload } from './render.js';
 import { responder } from './respond.js';
-import { isString } from './predicates.js';
 import { tracerFor } from './trace-categories.js';
 import type { BoundResponses } from './respond.js';
 
@@ -173,12 +173,12 @@ const settledPath = ({ path, subpath }: SiteRenderContext): string =>
 const settledTemplate =
   (
     router: ContextRouter,
-    template: (router: ContextRouter) => TemplateResult,
+    template: NonNullable<PrerenderOptions['template']>,
   ) =>
   async (
     verdict: ShellVerdict,
     context: SiteRenderContext,
-  ): Promise<TemplateResult> => {
+  ): Promise<TemplateResult | string> => {
     const { path } = context;
 
     try {
@@ -197,6 +197,25 @@ const settledTemplate =
 
     return template(router);
   };
+
+/** The hook that returns a page's body, as an error names it. */
+const bodyHookOf = ({ template }: PrerenderOptions): string =>
+  `prerender: \`${template ? 'template' : 'renderShell'}\``;
+
+/** What `document` returned, as the page's html; an untyped script's redirect is left to the server. */
+const documentHtml = async (
+  returned: string,
+  context: RenderContext,
+): Promise<string> => {
+  const hook = 'prerender: `document`';
+  const html = await hookHtml(hook, returned, context);
+
+  if (html !== undefined) return html;
+
+  if (isRedirect(returned)) return returned;
+
+  throw notHtml(hook, context, "the page's html as a string");
+};
 
 /** What a render hook is handed besides the verdict. */
 export interface RenderContext extends SiteRenderContext {
@@ -219,21 +238,32 @@ export interface PrerenderOptions extends Omit<
    */
   router: ContextRouter;
   /**
-   * The page's template, read from {@link PrerenderOptions.router | router}
+   * The page's body, read from {@link PrerenderOptions.router | router}
    * once it stands on the path: for each shell verdict, `router` is settled
    * on the path within its mount, trailing slash kept, with `settle` from `ui-router-server/ssr` and the template
    * this returns is rendered, as a {@link PrerenderOptions.renderShell | renderShell}
-   * hook that settles and returns `template(router)` would. Pass this or
-   * `renderShell`, not both. The 404 document's probe path is settled too, so
-   * a mount that projects an `otherwise` needs the router to declare an
-   * `otherwise` rule of its own, or the render rejects.
+   * hook that settles and returns `template(router)` would. A string is the
+   * page's body as html, not a whole page: it is neither rendered nor escaped,
+   * gets no hydration signature, and goes through
+   * {@link PrerenderOptions.document | document} as a rendered template does.
+   * A `String` object, such as `html` from `hono/html` returns, and a
+   * `hono/jsx` element count as a string, unless they still hold content to
+   * resolve. A promise of any of these is awaited, and a rejection rejects the
+   * run. Pass this or `renderShell`, not both. The 404 document's probe path is
+   * settled too, so a mount that projects an `otherwise` needs the router to
+   * declare an `otherwise` rule of its own, or the render rejects.
    */
-  template?: (router: ContextRouter) => TemplateResult;
+  template?: (
+    router: ContextRouter,
+  ) => TemplateResult | string | Promise<TemplateResult | string>;
   /**
    * Renders one shell verdict, in place of
    * {@link PrerenderOptions.template | template}, for a page that needs the
    * verdict or more than a settle. Return a template and this package renders it,
-   * behind the hydration signature; return a string and it is written as-is.
+   * behind the hydration signature; return a string and it is the page's
+   * body as html, neither rendered nor escaped, and given no signature. A
+   * `String` object and a `hono/jsx` element count as a string, as they do for
+   * `template`. Either goes through {@link PrerenderOptions.document | document}.
    * Async, so a hook may drive {@link PrerenderOptions.router | router} to the
    * path before it returns. When the transition the router lands on during
    * the hook was redirected, by a `redirectTo` function for one, the path
@@ -246,9 +276,11 @@ export interface PrerenderOptions extends Omit<
     context: RenderContext,
   ) => TemplateResult | string | Promise<TemplateResult | string>;
   /**
-   * Wraps a rendered body in the page document — the shell html, its `<title>`,
-   * its head. Defaults to the body unchanged. This package never parses or
-   * rewrites html.
+   * Wraps a page's body, a rendered template or a returned string, in the page
+   * document — the shell html, its `<title>`, its head. Defaults to the body
+   * unchanged. A `String` object, such as `hono/html` returns, and a `hono/jsx`
+   * element count as a string, unless they still hold content to resolve. This
+   * package never parses or rewrites html.
    */
   document?: (body: string, context: RenderContext) => string | Promise<string>;
   /**
@@ -301,10 +333,11 @@ export interface PrerenderOptions extends Omit<
   /**
    * Draws each rendered page's resolve payload with `dehydrate` from
    * `ui-router-server/ssr`, called with these options on the transition the
-   * router last landed, once `template` or `renderShell` has returned a
-   * template. The payload's `resolves` go into the page's hydration signature, beside the
-   * state and parameters the router stands on, and the client adopts them on
-   * boot in place of running those resolve functions. Pass `{}` to draw every
+   * router last landed, once what `template` or `renderShell` returned has
+   * resolved to a template. The payload's `resolves` go into the page's
+   * hydration signature, beside the state and parameters the router stands on,
+   * and the client adopts them on boot in place of running those resolve
+   * functions. Pass `{}` to draw every
    * resolve `dehydrate` draws by default. Without this option or
    * {@link PrerenderOptions.payload | `payload`}, no page carries resolves.
    *
@@ -325,9 +358,9 @@ export interface PrerenderOptions extends Omit<
   /**
    * Draws the resolve payload for a rendered page by hand, in place of
    * {@link PrerenderOptions.dehydrate | `dehydrate`}: handed the transition the
-   * router last landed, once `template` or `renderShell` has returned a
-   * template, it returns the payload the page's signature carries, or
-   * `undefined` to write none.
+   * router last landed, once what `template` or `renderShell` returned has
+   * resolved to a template, it returns the payload the page's signature
+   * carries, or `undefined` to write none.
    * Passing both this and `dehydrate` throws.
    *
    * @example
@@ -351,8 +384,9 @@ export interface PrerenderOptions extends Omit<
 export interface PrerenderedPage extends EmittedPage {
   /**
    * What the page's signature carries of its resolve payload. Absent on a page
-   * that carries none: one drawn with no payload, one `renderShell` returned
-   * as a string, and a response state's body.
+   * that carries none: one drawn with no payload, one `template` or
+   * `renderShell` returned as a string, whatever signature the string holds,
+   * and a response state's body.
    */
   payload?: PagePayload;
 }
@@ -395,9 +429,11 @@ export interface PrerenderResult extends Omit<SitePrerenderResult, 'pages'> {
  * {@link PrerenderOptions.payload | `payload`} hook, adds the resolved values
  * the page was drawn with, which `bootstrap()` adopts; the page's entry in
  * the result's `pages` reports the bytes they add and, from `dehydrate`, the
- * resolves left to re-run on the client. A `renderShell`
- * that returns a string is written as-is, with no signature, so the client
- * renders it cold.
+ * resolves left to re-run on the client. A string `template` or `renderShell`
+ * returns is a page body that goes through
+ * {@link PrerenderOptions.document | `document`} with no signature added, so
+ * the client renders it cold unless the string holds one already, as
+ * `renderToString`'s `html` does.
  *
  * Pages are rendered with `deferHydration`, so every custom element one holds
  * carries `defer-hydration` and renders nothing until `hydrateRoot()`'s walk
@@ -411,6 +447,8 @@ export interface PrerenderResult extends Omit<SitePrerenderResult, 'pages'> {
  * @throws an `Error` when the 404 document needs a default probe and only a `resolver` is supplied
  * @throws an `Error` when both `dehydrate` and `payload` are supplied
  * @throws an `Error` when both `template` and `renderShell` are supplied, or neither
+ * @throws an `Error` naming the hook and the page when `template`, `renderShell` or `document` returns a `String` object or a `hono/jsx` element with unresolved content in its `callbacks`, a `hono/jsx/dom` element, an array that holds any of these, hono html or a promise, or a web `ReadableStream`
+ * @throws an `Error` naming the page when `document` returns anything else that is not html
  * @throws an `Error` when a render lands a router that has no url service
  * @throws an `Error` when a render settles the router where its links don't spell the page's served path: `baseHref()` plus its url, against `base` plus the path
  *
@@ -471,6 +509,8 @@ export async function prerender(
 
   if (!renderShell)
     throw new Error('prerender: pass `template` or `renderShell`');
+
+  const bodyHook = bodyHookOf(options);
 
   warnUnregistered();
 
@@ -548,9 +588,14 @@ export async function prerender(
       checkSettled(router, base, context.path);
     }
 
-    const markup = isString(body) ? body : renderTemplate(body, context);
+    // SAFETY: what `hookHtml` finds no html in is the hook's other return type.
+    const markup =
+      (await hookHtml(bodyHook, body, context)) ??
+      renderTemplate(body as TemplateResult, context);
 
-    return document ? document(markup, context) : markup;
+    return document
+      ? documentHtml(await document(markup, context), context)
+      : markup;
   };
 
   const uninstall = provideRouter(root, router);

@@ -14,20 +14,19 @@ import {
 } from 'effect';
 import { FetchHttpClient, HttpClient } from 'effect/http';
 import {
-  type DefaultResolvesType,
+  type LitStateDeclaration,
   UIRouterLit,
   uiSref,
   uiSrefActive,
   type UIViewInjectedProps,
 } from 'lit-ui-router';
-
 import {
-  CurrentTransition,
-  EffectPlugin,
-  type EffectStateDeclaration,
-  effectPlugin,
-  provide,
-} from './effect-plugin.js';
+  declaredResolves,
+  effectResolve,
+  onBefore,
+  redirect,
+  stateScope,
+} from 'ui-router-effect';
 import { RefController, RouterRefController } from 'lit-ui-router-effect';
 import type { TypedStateService } from 'ui-router-registry';
 // Carries the registry into ui-router-effect's route ref.
@@ -155,9 +154,9 @@ class StarsApi extends Context.Service<StarsApi, StarsApiService>()(
 ) {}
 
 const StarsApiLive = Layer.succeed(StarsApi, {
-  // An Effect, not a plain array: swapping this Layer for one that talks to a
-  // real API is the only change the states would need. Resolves must settle
-  // before the state activates either way.
+  // An Effect, not a plain array, so the resolves would read a real API the same
+  // way. The `onBefore` guard asks too, and a guard held by a slow answer is not
+  // interrupted by a newer navigation: it can bring the visitor back.
   fetchAll: Effect.succeed(stars),
 });
 
@@ -166,8 +165,9 @@ const AppLayer = Layer.mergeAll(StarsApiLive, FetchHttpClient.layer);
 
 type AppServices = Layer.Success<typeof AppLayer>;
 
-// A typed failure, so an unknown :starId is a value the caller must handle
-// rather than an exception nobody declared.
+// A typed failure: an unknown :starId shows in the Effect's type, where
+// `catchTag` can handle it. Nothing requires that; left uncaught in a hook or a
+// resolve, it fails the transition.
 class StarNotFound extends Data.TaggedError('StarNotFound')<{
   starId: string;
 }> {}
@@ -176,16 +176,12 @@ class ModelDownloadFailed extends Data.TaggedError('ModelDownloadFailed')<{
   cause: unknown;
 }> {}
 
-// The route-lifetime service: published by galaxy.stars' resolve, consumed by
-// galaxy.stars.star's resolve with no `deps` array in between.
-interface StarCatalogService {
+// The route-lifetime value: galaxy.stars resolves it, and the resolve of
+// galaxy.stars.star depends on it.
+interface StarCatalog {
   readonly all: readonly Star[];
   readonly find: (id: string) => Effect.Effect<Star, StarNotFound>;
 }
-
-class StarCatalog extends Context.Service<StarCatalog, StarCatalogService>()(
-  'StarCatalog',
-) {}
 
 // Approximate real star colors by spectral class letter (O hottest, M coolest)
 const spectralColors = new Map([
@@ -379,12 +375,12 @@ class StarsContainerComponent extends LitElement {
   `;
 
   @property({ attribute: false })
-  uiViewProps?: UIViewInjectedProps<{ StarCatalog: StarCatalogService }>;
+  uiViewProps?: UIViewInjectedProps<{ catalog: StarCatalog }>;
 
-  // The service resolve lands in `resolves` under the tag's key, so a view
-  // reads it exactly like any other resolve.
+  // An Effect resolve lands in `resolves` under its token, so a view reads it
+  // exactly like any other resolve.
   get stars(): readonly Star[] {
-    return this.uiViewProps?.resolves.StarCatalog.all ?? [];
+    return this.uiViewProps?.resolves.catalog.all ?? [];
   }
 
   render() {
@@ -649,7 +645,7 @@ export class FiberLogComponent extends LitElement {
 
   private readonly lines = new RefController(
     this,
-    [effect.log],
+    [fiberLog],
     (lines) => lines,
     { runtime },
   );
@@ -728,9 +724,7 @@ export class AppRoot extends LitElement {
   }
 }
 
-// Router setup — the plugin has to exist before states are registered, since
-// it installs the resolve policy through a `resolvables` state-builder
-// decorator, which only sees states registered after it.
+// Router setup
 const router = new UIRouterLit();
 
 router.plugin(hashLocationPlugin);
@@ -751,17 +745,23 @@ if (new URLSearchParams(location.search).has('devtools')) {
   );
 }
 
-const runtime = ManagedRuntime.make(AppLayer);
+// Timestamped lines, rendered by <fiber-log>.
+const fiberLog = Effect.runSync(SubscriptionRef.make<readonly string[]>([]));
 
-const effect = router.plugin<EffectPlugin<AppServices>>(effectPlugin(runtime));
+const say = (line: string) =>
+  Effect.suspend(() => {
+    const at = new Date().toLocaleTimeString('en-US', { hour12: false });
 
-const say = (line: string) => effect.append(line);
+    return SubscriptionRef.update(fiberLog, (lines) =>
+      [...lines, `${at}  ${line}`].slice(-60),
+    );
+  });
 
 // Written by the star state's scoped ticker, read by <star-detail>.
-const observingRef = runtime.runSync(SubscriptionRef.make(''));
+const observingRef = Effect.runSync(SubscriptionRef.make(''));
 
 // Written by the astronaut resolve, revoked by that state's scope.
-const modelObjectUrl = runtime.runSync(
+const modelObjectUrl = Effect.runSync(
   SubscriptionRef.make<string | undefined>(undefined),
 );
 
@@ -780,24 +780,18 @@ const galaxyState = {
   component: GalaxyShellComponent,
   // Visiting the bare parent forwards to the star list
   redirectTo: 'galaxy.stars',
-  // Opened when galaxy is entered, released when it is exited — and nothing
-  // in between, however many stars the visitor walks through.
-  scoped: () =>
-    Effect.acquireRelease(say('observatory session opened'), () =>
-      say('observatory session closed'),
-    ),
-} as const satisfies EffectStateDeclaration<DefaultResolvesType, AppServices>;
+} as const satisfies LitStateDeclaration;
 
 // Child state (nested via dot notation) renders inside galaxy's <ui-view>
 const starsState = {
   name: 'galaxy.stars',
   url: '/stars',
   component: StarsContainerComponent,
-  // `provide` publishes a service to this state and its descendants; the token
-  // is the tag's key, so views still find it in `resolves`.
+  // `effectResolve` declares a resolve whose function returns an Effect; the
+  // `declaredResolves` registration below runs it on the app's runtime, which
+  // is where `StarsApi` comes from.
   resolve: [
-    provide(
-      StarCatalog,
+    effectResolve('catalog', () =>
       Effect.gen(function* () {
         yield* say('catalog: loading');
         const api = yield* StarsApi;
@@ -813,61 +807,31 @@ const starsState = {
               ? Effect.succeed(star)
               : Effect.fail(new StarNotFound({ starId: id }));
           },
-        };
+        } satisfies StarCatalog;
       }).pipe(Effect.onInterrupt(() => say('catalog: interrupted'))),
     ),
   ],
-} as const satisfies EffectStateDeclaration<
-  { StarCatalog: StarCatalogService },
-  AppServices
->;
+} as const satisfies LitStateDeclaration<{ catalog: StarCatalog }>;
 
 // Grandchild state with a URL param, rendered inside galaxy.stars's <ui-view>
 const starState = {
   name: 'galaxy.stars.star',
   url: '/:starId',
   component: StarDetailComponent,
+  // Resolve inheritance: `deps` makes the router settle the parent's catalog
+  // first, and the injector hands it over. The injector is untyped, so nothing
+  // checks `<StarCatalog>` against what the parent resolved.
   resolve: [
-    {
-      token: 'star',
-      // Typed resolve inheritance: no `deps` array. The parent's service and
-      // the running transition arrive as Effect requirements.
-      resolveFn: () =>
-        Effect.gen(function* () {
-          const transition = yield* CurrentTransition;
-          const catalog = yield* StarCatalog;
-          const { starId } = transition.params<{ starId: string }>();
-
-          return yield* catalog.find(starId);
-        }),
-    },
+    effectResolve(
+      'star',
+      (transition, injector) =>
+        injector
+          .get<StarCatalog>('catalog')
+          .find(String(transition.params().starId)),
+      { deps: ['catalog'] },
+    ),
   ],
-  // A ticker that lives exactly as long as this state: star-to-star navigation
-  // closes and reopens it while the observatory session above survives.
-  scoped: (params) => {
-    const starId = String(params.starId);
-    let seconds = 0;
-
-    return Effect.gen(function* () {
-      yield* say(`star scope opened: ${starId}`);
-      yield* Effect.repeat(
-        Effect.suspend(() =>
-          SubscriptionRef.set(
-            observingRef,
-            `observing ${starId} for ${++seconds}s`,
-          ),
-        ),
-        Schedule.spaced(Duration.seconds(1)),
-      );
-    }).pipe(
-      Effect.ensuring(
-        say(`star scope closed: ${starId}`).pipe(
-          Effect.andThen(SubscriptionRef.set(observingRef, '')),
-        ),
-      ),
-    );
-  },
-} as const satisfies EffectStateDeclaration<{ star: Star }, AppServices>;
+} as const satisfies LitStateDeclaration<{ star: Star }>;
 
 // Sibling of galaxy.stars; swaps into the same nested <ui-view>
 const astronautState = {
@@ -875,66 +839,52 @@ const astronautState = {
   url: '/astronaut',
   component: AstronautDetailComponent,
   resolve: [
-    {
-      // Resolves can await code and bytes, not just data: model-viewer loads
-      // on state activation (its own bundler chunk), and the model itself is
-      // downloaded once, here, instead of by the element. As an Effect the
-      // whole thing is interruptible — click Astronaut then Stars while the
-      // ~9 MB model is in flight and watch the fiber, and the request, die.
-      token: 'modelViewer',
-      resolveFn: () =>
-        Effect.gen(function* () {
-          yield* say('astronaut: fiber started');
+    // Resolves can await code and bytes, not just data: model-viewer loads
+    // on state activation (its own bundler chunk), and the model itself is
+    // downloaded once, here, instead of by the element. As an Effect the
+    // whole thing is interruptible — click Astronaut then Stars while the
+    // ~9 MB model is in flight and watch the fiber, and the request, die.
+    effectResolve('modelViewer', () =>
+      Effect.gen(function* () {
+        yield* say('astronaut: fiber started');
 
-          const module = yield* Effect.promise(
-            () => import('@google/model-viewer'),
-          );
+        const module = yield* Effect.promise(
+          () => import('@google/model-viewer'),
+        );
 
-          const bytes = yield* HttpClient.get(MODEL_URL).pipe(
-            Effect.flatMap((response) => response.arrayBuffer),
-            // The model is served from a static host that answers OPTIONS with
-            // a 405, so the request has to stay preflight-free: no traceparent.
-            Effect.provideService(HttpClient.TracerPropagationEnabled, false),
-            Effect.timeout(Duration.seconds(30)),
-            Effect.retry(Schedule.recurs(2)),
-            Effect.catch((cause) =>
-              Effect.fail(new ModelDownloadFailed({ cause })),
-            ),
-          );
+        const bytes = yield* HttpClient.get(MODEL_URL).pipe(
+          Effect.flatMap((response) => response.arrayBuffer),
+          // The model is served from a static host that answers OPTIONS with
+          // a 405, so the request has to stay preflight-free: no traceparent.
+          Effect.provideService(HttpClient.TracerPropagationEnabled, false),
+          Effect.timeout(Duration.seconds(30)),
+          Effect.retry(Schedule.recurs(2)),
+          Effect.catch((cause) =>
+            Effect.fail(new ModelDownloadFailed({ cause })),
+          ),
+        );
 
-          const src = URL.createObjectURL(
-            new Blob([bytes], { type: 'model/gltf-binary' }),
-          );
+        const src = URL.createObjectURL(
+          new Blob([bytes], { type: 'model/gltf-binary' }),
+        );
 
-          // Uninterruptible, and it releases whatever the ref already held: a
-          // transition superseded between here and its scope opening must not
-          // orphan nine megabytes.
-          yield* Effect.uninterruptible(
-            SubscriptionRef.getAndSet(modelObjectUrl, src).pipe(
-              Effect.flatMap(releaseModel),
-            ),
-          );
-          yield* say(
-            `astronaut: model downloaded (${Math.round(bytes.byteLength / 1024 / 1024)} MB)`,
-          );
+        // Uninterruptible, and it releases whatever the ref already held: a
+        // transition superseded between here and its scope opening must not
+        // orphan nine megabytes.
+        yield* Effect.uninterruptible(
+          SubscriptionRef.getAndSet(modelObjectUrl, src).pipe(
+            Effect.flatMap(releaseModel),
+          ),
+        );
+        yield* say(
+          `astronaut: model downloaded (${Math.round(bytes.byteLength / 1024 / 1024)} MB)`,
+        );
 
-          return { module, src };
-        }).pipe(Effect.onInterrupt(() => say('astronaut: fiber interrupted'))),
-    },
-  ],
-  // The blob outlives the transition, so its release belongs to the state's
-  // scope rather than the resolve's fiber: it is revoked when the visitor
-  // navigates away, not when the transition settles.
-  scoped: () =>
-    Effect.acquireRelease(Effect.void, () =>
-      SubscriptionRef.getAndSet(modelObjectUrl, undefined).pipe(
-        Effect.flatMap(releaseModel),
-      ),
+        return { module, src };
+      }).pipe(Effect.onInterrupt(() => say('astronaut: fiber interrupted'))),
     ),
-} as const satisfies EffectStateDeclaration<
-  { modelViewer: { src: string } },
-  AppServices
->;
+  ],
+} as const satisfies LitStateDeclaration<{ modelViewer: { src: string } }>;
 
 // `as const` keeps the names and urls literal for the registry to read.
 declare module 'ui-router-registry' {
@@ -949,25 +899,95 @@ declare module 'ui-router-registry' {
 
 const stateService: TypedStateService = router.stateService;
 
-// The typed error path, once: a bad :starId is caught before any resolve runs
-// and turned into a redirect rather than a failed transition.
-effect.onBefore({ to: 'galaxy.stars.star' }, (transition) =>
+// Everything Effect runs for the router, registered in one scope: the runtime
+// below owns it, and each registration takes its services from that runtime.
+// The annotation keeps the runtime's type independent of the state table, whose
+// components read the runtime.
+const RouterLayer: Layer.Layer<never, never, AppServices> = Layer.effectDiscard(
   Effect.gen(function* () {
-    const api = yield* StarsApi;
-    const all = yield* api.fetchAll;
-    const { starId } = transition.params<{ starId: string }>();
+    // Runs the `effectResolve` declarations in the state table.
+    yield* declaredResolves<AppServices>(router);
 
-    if (all.some((s) => s.id === starId)) return undefined;
+    // The typed error path, once: a bad :starId is caught before any resolve
+    // runs and turned into a redirect rather than a failed transition.
+    yield* onBefore(router, { to: 'galaxy.stars.star' }, (transition) =>
+      Effect.gen(function* () {
+        const api = yield* StarsApi;
+        const all = yield* api.fetchAll;
+        const { starId } = transition.params<{ starId: string }>();
 
-    return yield* Effect.fail(new StarNotFound({ starId }));
-  }).pipe(
-    Effect.catchTag('StarNotFound', (error) =>
-      say(`unknown star "${error.starId}" — redirecting to the list`).pipe(
-        Effect.as(stateService.target('galaxy.stars')),
+        if (all.some((s) => s.id === starId)) return undefined;
+
+        return yield* Effect.fail(new StarNotFound({ starId }));
+      }).pipe(
+        Effect.catchTag('StarNotFound', (error) =>
+          say(`unknown star "${error.starId}" — redirecting to the list`).pipe(
+            Effect.as(redirect(stateService.target('galaxy.stars'))),
+          ),
+        ),
       ),
-    ),
-  ),
+    );
+
+    // Opened when galaxy is entered, released when it is exited — and nothing
+    // in between, however many stars the visitor walks through. A parent's
+    // scope is registered before its child's, so it opens first.
+    yield* stateScope(
+      router,
+      'galaxy',
+      Effect.acquireRelease(say('observatory session opened'), () =>
+        say('observatory session closed'),
+      ),
+    );
+
+    // A ticker that lives exactly as long as this state: star-to-star
+    // navigation closes and reopens it while the session above survives.
+    yield* stateScope(
+      router,
+      'galaxy.stars.star',
+      Effect.gen(function* () {
+        // The scope opens on a settled transition, so these are its params.
+        const starId = String(router.globals.params.starId);
+        let seconds = 0;
+
+        yield* Effect.acquireRelease(say(`star scope opened: ${starId}`), () =>
+          say(`star scope closed: ${starId}`).pipe(
+            Effect.andThen(SubscriptionRef.set(observingRef, '')),
+          ),
+        );
+        yield* Effect.repeat(
+          Effect.suspend(() =>
+            SubscriptionRef.set(
+              observingRef,
+              `observing ${starId} for ${++seconds}s`,
+            ),
+          ),
+          Schedule.spaced(Duration.seconds(1)),
+        );
+      }),
+    );
+
+    // The blob outlives the transition, so its release belongs to the state's
+    // scope rather than the resolve's fiber: it is revoked when the visitor
+    // navigates away, not when the transition settles.
+    yield* stateScope(
+      router,
+      'galaxy.astronaut',
+      Effect.addFinalizer(() =>
+        SubscriptionRef.getAndSet(modelObjectUrl, undefined).pipe(
+          Effect.flatMap(releaseModel),
+        ),
+      ),
+    );
+  }),
 );
+
+const runtime = ManagedRuntime.make(
+  RouterLayer.pipe(Layer.provideMerge(AppLayer)),
+);
+
+// A runtime builds its layer on first use, so use it once: the registrations
+// have to be in place before the router starts.
+runtime.runSync(Effect.void);
 
 router.stateRegistry.register(galaxyState);
 

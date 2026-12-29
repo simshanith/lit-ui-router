@@ -1,16 +1,16 @@
 {
   "ref": "origin/main",
-  "sha": "5fe33ad0",
-  "commitDate": "2026-12-27T00:43:02-08:00",
-  "generatedAtTime": "2026-12-27T19:56:14.532Z",
+  "sha": "8d9ea0c6",
+  "commitDate": "2026-12-28T21:34:39-08:00",
+  "generatedAtTime": "2026-12-29T05:42:33.356Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/census-yard.mjs",
-  "used": "www/atlas.lit-ui-router.dev/data/census-files.json @ 5fe33ad0",
+  "used": "www/atlas.lit-ui-router.dev/data/census-files.json @ 8d9ea0c6",
   "wasAssociatedWith": [],
   "orphans": [
 
   ],
   "rows": [
-    {"instrument":"src — packages/*/src","files":306,"sloc":44459},
+    {"instrument":"src — packages/*/src","files":314,"sloc":46231},
     {"instrument":"build — @tools/oxc-emit","files":7,"sloc":548},
     {"instrument":"pack — packPublishTarball","files":12,"sloc":448},
     {"instrument":"published-diff","files":6,"sloc":710},
@@ -24,20 +24,20 @@
     {"instrument":"tests — vitest harness","files":13,"sloc":1651},
     {"instrument":"anti-slop — vendored oxlint rules","files":35,"sloc":3665},
     {"instrument":"lint & probe fleet","files":65,"sloc":9471},
-    {"instrument":"repo checks — graph edges, task inputs, knip, patches","files":15,"sloc":1745},
+    {"instrument":"repo checks — graph edges, task inputs, knip, patches","files":15,"sloc":1747},
     {"instrument":"bootstrap — pre-install manifest reads","files":3,"sloc":59},
     {"instrument":"@tools/shared","files":17,"sloc":769},
     {"instrument":"typedoc plugin","files":3,"sloc":363},
     {"instrument":"e2e — playwright","files":3,"sloc":151},
-    {"instrument":"sample apps","files":96,"sloc":5002}
+    {"instrument":"sample apps","files":97,"sloc":5044}
   ],
   "packages": [
     {"member":"packages/eslint-plugin-lit-ui-router","name":"eslint-plugin-lit-ui-router","private":false,"files":16,"sloc":2556},
-    {"member":"packages/lit-ui-router","name":"lit-ui-router","private":false,"files":42,"sloc":5427},
+    {"member":"packages/lit-ui-router","name":"lit-ui-router","private":false,"files":43,"sloc":5486},
     {"member":"packages/lit-ui-router-effect","name":"lit-ui-router-effect","private":false,"files":5,"sloc":288},
     {"member":"packages/lit-ui-router-mobx","name":"lit-ui-router-mobx","private":false,"files":5,"sloc":143},
     {"member":"packages/lit-ui-router-signals","name":"lit-ui-router-signals","private":false,"files":5,"sloc":175},
-    {"member":"packages/lit-ui-router-ssr","name":"lit-ui-router-ssr","private":false,"files":28,"sloc":2711},
+    {"member":"packages/lit-ui-router-ssr","name":"lit-ui-router-ssr","private":false,"files":29,"sloc":2957},
     {"member":"packages/navigation-location-plugin","name":"ui-router-navigation-location-plugin","private":false,"files":6,"sloc":830},
     {"member":"packages/shared/dev-gate","name":"@repo/dev-gate","private":true,"files":2,"sloc":3},
     {"member":"packages/shared/route-snapshot","name":"@repo/route-snapshot","private":true,"files":1,"sloc":84},
@@ -47,12 +47,12 @@
     {"member":"packages/shared/state-params","name":"@repo/state-params","private":true,"files":1,"sloc":18},
     {"member":"packages/shared/transition-status","name":"@repo/transition-status","private":true,"files":2,"sloc":76},
     {"member":"packages/ui-router-devtools","name":"ui-router-devtools","private":false,"files":47,"sloc":12613},
-    {"member":"packages/ui-router-effect","name":"ui-router-effect","private":false,"files":6,"sloc":897},
+    {"member":"packages/ui-router-effect","name":"ui-router-effect","private":false,"files":12,"sloc":2335},
     {"member":"packages/ui-router-mobx","name":"ui-router-mobx","private":false,"files":3,"sloc":198},
     {"member":"packages/ui-router-otel","name":"ui-router-otel","private":false,"files":8,"sloc":780},
     {"member":"packages/ui-router-registry","name":"ui-router-registry","private":false,"files":7,"sloc":941},
     {"member":"packages/ui-router-runtime","name":"ui-router-runtime","private":false,"files":52,"sloc":7590},
-    {"member":"packages/ui-router-server","name":"ui-router-server","private":false,"files":51,"sloc":6852},
+    {"member":"packages/ui-router-server","name":"ui-router-server","private":false,"files":51,"sloc":6881},
     {"member":"packages/ui-router-signals","name":"ui-router-signals","private":false,"files":4,"sloc":169}
   ]
 }

@@ -6,7 +6,6 @@ import { AsyncDirective } from 'lit/async-directive.js';
 
 import type { UIRouterLit } from './core.js';
 import { inLitDevMode, warnMissingRouter } from './dev-warn.js';
-import { subscribeRouter } from './router-subscription.js';
 import { seekParentView } from './events.js';
 import type { ParentView } from './events.js';
 
@@ -21,6 +20,10 @@ import {
 } from './sref-internals.js';
 import type { UiSrefElement } from './sref-internals.js';
 import { ViewBase } from './view-state.js';
+import {
+  onStatesChangedWeakly,
+  subscribeRouterWeakly,
+} from './weak-subscription.js';
 
 export {
   /**
@@ -310,7 +313,7 @@ export class UiSrefDirective extends AsyncDirective {
   seekRouter(): void {
     this._unsubscribeRouter?.();
 
-    const { router, unsubscribe } = subscribeRouter(
+    const { router, unsubscribe } = subscribeRouterWeakly(
       this.element!,
       this.onRouterReplaced,
     );
@@ -324,7 +327,7 @@ export class UiSrefDirective extends AsyncDirective {
   private readonly onRouterReplaced = (router: UIRouterLit): void => {
     this.unsubscribe?.();
     this.uiRouter = router;
-    this.unsubscribe = router.stateRegistry.onStatesChanged(this.doRender);
+    this.unsubscribe = onStatesChangedWeakly(router, this.doRender);
     this.doRender();
     this.awaitView();
   };
@@ -513,9 +516,7 @@ export class UiSrefDirective extends AsyncDirective {
     // no router: the subscription is the only step that needs one, and
     // `doRender` still has to run for the no-op to report itself
     if (this.uiRouter) {
-      this.unsubscribe = this.uiRouter.stateRegistry.onStatesChanged(
-        this.doRender,
-      );
+      this.unsubscribe = onStatesChangedWeakly(this.uiRouter, this.doRender);
     }
 
     this.doRender();

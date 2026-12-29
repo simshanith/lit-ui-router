@@ -81,7 +81,7 @@ resolves the contact from its `contactId` param this way.
 Reading `router.globals.params` from the component instead ties it to whatever
 state is current, not the state it was rendered for, and gives it no type.
 
-A template function can read `props.transition.params()` directly for a quick
+A template function can read `props.transition?.params()` directly for a quick
 view; the [`RoutedLitTemplate`](/reference/lit-ui-router/types/RoutedLitTemplate)
 reference shows that form.
 
@@ -95,9 +95,10 @@ resolves keep the values they had when it was created. Read changed values in
 ## Typing resolves
 
 `LitStateDeclaration<T>` takes the resolves type as a generic, defaulting to
-`Record<string, any>`. A view receives `T` as an argument, so the check runs in
-reverse: a view that requires a resolve does not fit the default, and TypeScript
-reports the error at `component:` rather than at the generic.
+`Record<string, any>`. Because a view takes `UIViewInjectedProps<T>` as a
+parameter, the default `Record<string, any>` must satisfy what the view
+requires: a view that requires a resolve does not fit the default, and
+TypeScript reports the error at `component:` rather than at the generic.
 
 ```ts
 const GalleryView: RoutedLitTemplate<{ manifest: Manifest }> = (props) =>
@@ -108,14 +109,16 @@ const states: LitStateDeclaration[] = [
 ];
 ```
 
-Two shapes type-check:
+Three shapes type-check:
 
 - **Thread the generic** onto the declaration: `LitStateDeclaration<{ manifest: Manifest }>[]`.
   A bare `RoutedLitTemplate` view still fits beside the typed one.
-- **A table mixing resolve shapes** threads one type alias that covers every view,
-  such as `GalleryResolves & SheetResolves`. Each view keeps its own required
-  members. An alias with every member optional also fits, at the cost of `?.` at
-  each use inside the views.
+- **Intersect resolve shapes** for a mixed table by threading one type alias
+  that covers every view, such as `LitStateDeclaration<GalleryResolves & SheetResolves>[]`.
+  Each view keeps its own required members.
+- **Make every resolve member optional** on each view's type alias so the view
+  fits the default `LitStateDeclaration[]` without threading a generic, at the
+  cost of `?.` at each use inside the views.
 
 The names are adapted from [the Altitude Atlas](https://atlas.lit-ui-router.dev), whose
 gallery and sheet
@@ -251,9 +254,9 @@ screen.
 
 A template component can also swap its elements without the view updating,
 as `until()` does when its content replaces a placeholder. `routedElement`
-returns the new first element at once, and the `routed` attribute follows a
-microtask later, so code that reads `[routed]` in the same task as the swap
-still finds the old element.
+returns the new first element at once, while the `routed` attribute updates in
+a microtask, so code that reads `[routed]` synchronously during the swap still
+finds the old element.
 
 The attribute is set when the view renders in the browser, so a prerendered
 page carries it once its views have hydrated.

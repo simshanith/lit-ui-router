@@ -4,6 +4,10 @@
   "compilerOptions": {
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
-  "include": ["vite-prerender.test.ts", "../src/**/*.d.ts"],
+  "include": [
+    "string-object.test.ts",
+    "vite-prerender.test.ts",
+    "../src/**/*.d.ts"
+  ],
   "exclude": []
 }

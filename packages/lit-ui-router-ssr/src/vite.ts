@@ -18,9 +18,15 @@ import type {
   ServerRouterPlugin,
   ServerRouterPluginOptions as SiteRouterPluginOptions,
 } from 'ui-router-server/vite';
+import type { ContextRouter } from 'lit-ui-router/context';
 import type { ServerRouter } from 'ui-router-server';
 
-import type { PrerenderOptions, PrerenderResult } from './prerender.js';
+import { hookHtml, notHtml } from './hook-html.js';
+import type {
+  PrerenderOptions,
+  PrerenderResult,
+  RenderContext,
+} from './prerender.js';
 import { DOM_SHIM, litPreload } from './vite-preload.js';
 
 export type { PrerenderBuild, ServerRouterPlugin } from 'ui-router-server/vite';
@@ -44,13 +50,40 @@ export interface ServerRouterPluginOptions extends SiteRouterPluginOptions {
  * What a prerender script's callback returns: this package's
  * {@link PrerenderOptions}, less what the build supplies. `outDir`, `base`
  * and `write` come from the build, so a script may still pass any of them
- * to override it.
+ * to override it. `head` is this callback's own: it fills the default
+ * `document`, and `prerender()` never sees it.
  */
 export type PrerenderScriptOptions = Omit<
   PrerenderOptions,
   'outDir' | 'base' | 'write'
 > &
-  Partial<Pick<PrerenderOptions, 'outDir' | 'base' | 'write'>>;
+  Partial<Pick<PrerenderOptions, 'outDir' | 'base' | 'write'>> & {
+    /**
+     * Returns the html for one page's `<head>`, such as its `<title>`,
+     * description and canonical link, which the default `document` puts in
+     * place of the shell's first `<!--head-->` marker. It runs after the
+     * page's body is rendered, while `router` still stands on the page.
+     *
+     * `context.path` has no `base`: a canonical link is the site's origin,
+     * then the build's `base`, then the path. The 404 document runs the hook
+     * too, with a probe path no route claims, so leave the canonical link out
+     * when `context.file` is `404.html`.
+     *
+     * The html is written as returned, so escape any text you put in it, and
+     * return `''` for a page that needs none. A `String` object, such as
+     * `hono/html` returns, and a `hono/jsx` element count as a string, unless
+     * they still hold content to resolve. Anything else fails the build.
+     * Nothing else in the shell changes: leave out of the shell's own `<head>`
+     * any tag this returns, or the page carries both.
+     *
+     * Passing both this and `document` throws, since a `document` builds the
+     * whole page, its head included.
+     */
+    head?: (
+      context: RenderContext,
+      router: ContextRouter,
+    ) => string | Promise<string>;
+  };
 
 /**
  * The default export {@link definePrerender} returns: it resolves to this
@@ -71,24 +104,90 @@ export type PrerenderScript = (
   build: PrerenderBuild,
 ) => PrerenderScriptOptions | Promise<PrerenderScriptOptions>;
 
+type PrerenderHead = NonNullable<PrerenderScriptOptions['head']>;
+
 // Loaded on call, inside the worker: the plugin's process never evaluates lit.
 const loadPrerender = async () => (await import('./prerender.js')).prerender;
 
 /** The marker in the built `index.html` that the default `document` puts each page's body in place of. */
 const APP_MARKER = '<!--app-->';
 
-/** The default `document`: `shellHtml` with its first {@link APP_MARKER} replaced by the body. */
+/** The marker in the built `index.html` that the default `document` puts the `head` hook's html in place of. */
+const HEAD_MARKER = '<!--head-->';
+
+/** A marker's first place in the shell, and the html that takes it. */
+interface Fill {
+  at: number;
+  marker: string;
+  html: string;
+}
+
+const markerAt = (shellHtml: string, marker: string, fix: string): number => {
+  const at = shellHtml.indexOf(marker);
+
+  if (at === -1)
+    throw new Error(
+      `definePrerender: the built index.html has no ${marker} marker; put ${marker} where ${fix}`,
+    );
+
+  return at;
+};
+
+/** `shellHtml` with each fill's html at its place, last place first, so the html put in moves no place still to fill. */
+const fillShell = (shellHtml: string, fills: readonly Fill[]): string =>
+  [...fills]
+    .sort((a, b) => b.at - a.at)
+    .reduce(
+      (page, { at, marker, html }) =>
+        page.slice(0, at) + html + page.slice(at + marker.length),
+      shellHtml,
+    );
+
+/** What `head` returns for a page, checked, since Vite strips a script's types without reading them. */
+const headHtml = async (
+  head: PrerenderHead,
+  context: RenderContext,
+  router: ContextRouter,
+): Promise<string> => {
+  const hook = 'definePrerender: `head`';
+  const html = await hookHtml(hook, await head(context, router), context);
+
+  if (html === undefined)
+    throw notHtml(hook, context, "the page's head html, or '' for none");
+
+  return html;
+};
+
+/** The default `document`: `shellHtml` with its first {@link APP_MARKER} replaced by the body and, given `head`, its first {@link HEAD_MARKER} by what that returns. */
 const shellDocument =
-  (shellHtml: string): ((body: string) => string) =>
-  (body) => {
-    const at = shellHtml.indexOf(APP_MARKER);
+  (
+    shellHtml: string,
+    router: ContextRouter,
+    head: PrerenderHead | undefined,
+  ): NonNullable<PrerenderOptions['document']> =>
+  async (body, context) => {
+    const bodyFill: Fill = {
+      at: markerAt(
+        shellHtml,
+        APP_MARKER,
+        "each page's body goes, or return a `document` hook",
+      ),
+      marker: APP_MARKER,
+      html: body,
+    };
 
-    if (at === -1)
-      throw new Error(
-        `definePrerender: the built index.html has no ${APP_MARKER} marker; put ${APP_MARKER} where each page's body goes, or return a \`document\` hook`,
-      );
+    if (!head) return fillShell(shellHtml, [bodyFill]);
 
-    return `${shellHtml.slice(0, at)}${body}${shellHtml.slice(at + APP_MARKER.length)}`;
+    const at = markerAt(
+      shellHtml,
+      HEAD_MARKER,
+      "each page's `head` html goes, or leave out `head`",
+    );
+
+    return fillShell(shellHtml, [
+      bodyFill,
+      { at, marker: HEAD_MARKER, html: await headHtml(head, context, router) },
+    ]);
   };
 
 /**
@@ -101,13 +200,19 @@ const shellDocument =
  * `shellHtml`, the built `index.html`, in place of its first `<!--app-->`
  * marker, so the shell's `<head>` and client script carry over. A shell with
  * no marker fails the build at the first page written into it; a run that
- * writes none, such as one of redirects only, needs no marker. A `document`
- * the script returns wins, and can fill any other marker.
+ * writes none, such as one of redirects only, needs no marker. A `head` hook
+ * in the options returns the html for each page's `<title>` and other head
+ * tags, which goes in place of the shell's first `<!--head-->` marker. Both
+ * markers are found in the shell alone, so one in a page's own html is left
+ * as it is. A `document` the script returns wins, and can fill any other
+ * marker; it takes the place of `head`, so passing both throws.
  *
  * @param script - returns the prerender options; handed the build's values
  * @returns the default export for the prerender script, whose result's
  * pages carry their `payload` report
- * @throws from the build step, at the first page, when no `document` is returned and `shellHtml` has no `<!--app-->` marker
+ * @throws from the build step, at the first page, when no `document` is returned and `shellHtml` has no `<!--app-->` marker, or no `<!--head-->` marker for a `head` hook
+ * @throws from the build step, at that page, when `head` returns anything but a string
+ * @throws from the build step, before any page, when both `document` and `head` are returned
  *
  * @example
  * ```ts
@@ -127,19 +232,46 @@ const shellDocument =
  *   template: page,
  * }));
  * ```
+ *
+ * @example
+ * Give each page its own `<title>`, at a `<!--head-->` marker in `index.html`:
+ * ```ts
+ * import type { PrerenderScriptOptions } from 'lit-ui-router-ssr/vite';
+ * import { definePrerender } from 'lit-ui-router-ssr/vite';
+ *
+ * declare const options: PrerenderScriptOptions;
+ * declare const titles: Map<string | undefined, string>;
+ * declare function escapeHtml(text: string): string;
+ *
+ * export default definePrerender(() => ({
+ *   ...options,
+ *   head: (_context, router) => {
+ *     const title = titles.get(router.globals.current.name) ?? 'My site';
+ *
+ *     return `<title>${escapeHtml(title)}</title>`;
+ *   },
+ * }));
+ * ```
  */
 export function definePrerender(script: PrerenderScript): PrerenderEntry {
   return async (build) => {
-    const [options, prerender] = await Promise.all([
+    const [{ head, ...options }, prerender] = await Promise.all([
       script(build),
       loadPrerender(),
     ]);
+
+    if (head && options.document)
+      throw new Error(
+        'definePrerender: pass `document` or `head`, not both; a `document` hook writes the head itself',
+      );
 
     // `root` is an event target, which the worker can't post back.
     const { root: _root, ...result } = await prerender({
       ...build,
       ...options,
-      document: options.document ?? shellDocument(build.shellHtml),
+      document:
+        options.document ??
+        shellDocument(build.shellHtml, options.router, head),
     });
 
     return result;

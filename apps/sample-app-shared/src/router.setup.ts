@@ -150,11 +150,19 @@ export function addAppRules(rules: UrlRules, path: () => string): void {
 }
 
 /** The auth, route focus and analytics hooks. */
-export function addAppHooks(transitionService: TransitionService): void {
-  // Register the "requires auth" hook with the TransitionsService
-  transitionService.onBefore(reqAuthHook.criteria, reqAuthHook.callback, {
-    priority: 10,
-  });
+export function addAppHooks(
+  transitionService: TransitionService,
+  requireAuth?: () => void,
+): void {
+  if (requireAuth) {
+    requireAuth();
+  } else {
+    // Register the "requires auth" hook with the TransitionsService
+    transitionService.onBefore(reqAuthHook.criteria, reqAuthHook.callback, {
+      priority: 10,
+    });
+  }
+
   routeFocusHook(transitionService);
   googleAnalyticsHook(transitionService);
 }

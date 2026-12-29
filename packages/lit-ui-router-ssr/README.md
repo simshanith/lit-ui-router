@@ -29,7 +29,7 @@ imports the pre-1.0 renderer or re-derives the incantation.
   `<script type="application/json" data-lit-ui-router-ssr>`, naming this package's version, the
   state the router stood on, that state's url parameter values, the fully qualified name of each
   `<ui-view>` it drew a routed component into, and the resolved values `dehydrate` or the
-  `payload` hook draws. A page `renderShell` returns as a string is written as-is, without one.
+  `payload` hook draws. `prerender` adds none to a page from a string.
 - **The lit render inside the emit loop.** The loop itself — verdict to file name, redirect to
   rules line, the `_redirects` file, delegating states skipped, tally, warnings for paths that
   matched nothing — is
@@ -44,12 +44,135 @@ imports the pre-1.0 renderer or re-derives the incantation.
 - **`<ui-view>` on both sides.** `UiViewRenderer` fills the element's light DOM on the server;
   `lit-ui-router-ssr/client` adopts what it drew.
 
-Path enumeration, the html document, and `<title>` stay with the caller — `paths`, `document()`,
-and `template` or an async `renderShell()` are the seams for them. `template` takes the router and
-returns the page's template; `prerender` settles the router on each path within its mount with
-`settle()` before calling it. That includes the 404 document's probe path, so a mount that projects an `otherwise`
+Path enumeration, the html document, and `<title>` stay with the caller — `paths`, `document()`
+(or [`head`](#a-title-per-page) under `definePrerender`), and `template` or `renderShell()`
+are the seams for them. `template` takes the router and returns the
+page's template, or [its body as a string](#a-page-from-a-string), or a promise of either; `prerender` settles
+the router on each path within its mount with `settle()` before calling it. That includes the 404 document's probe path, so a mount that projects an `otherwise`
 needs the router to declare an `otherwise` rule of its own. A `renderShell()` hook, for a page that needs the verdict or more than a settle, calls
 `settle()` itself. Pass one or the other; passing both throws.
+
+### A page from a string
+
+A string from `template` or `renderShell()` is a page body, not a whole page. `prerender` hands it
+to `document()` as it does a rendered template, but neither renders nor escapes it, so escape any
+text you put in it. Under `definePrerender`'s default `document` it lands in the built `index.html`
+at the `<!--app-->` marker. `prerender` adds no hydration signature or resolve payload to it, so a
+client that boots on the page empties the container and renders it cold. A string that already holds
+a signature, such as the `html` from `renderToString()`, keeps it, and the client adopts the page.
+
+Either hook may also return a promise, and may return
+[what hono makes](#what-a-hook-may-return). The `html` from `hono/html` escapes the strings you put in it:
+
+```ts check
+import { html } from 'hono/html';
+import { UIRouterLit } from 'lit-ui-router/pure';
+import { definePrerender } from 'lit-ui-router-ssr/vite';
+import { installServerLocation } from 'ui-router-server/location';
+
+const routes = [{ name: 'home', url: '/' }];
+const router = installServerLocation(new UIRouterLit());
+for (const route of routes) router.stateRegistry.register(route);
+
+export default definePrerender(() => ({
+  mounts: { '/': { routes } },
+  router,
+  paths: ['/'],
+  template: ({ globals }) => html`<h1>${globals.current.name}</h1>`,
+}));
+```
+
+To write a string that is a whole page, pass a `document()` that returns its body unchanged for that
+path. Under `definePrerender`, a `document()` replaces the default one for every page, so it also has
+to put the other pages' bodies into `site.shellHtml`.
+
+### What a hook may return
+
+Every hook that returns html takes the same values. Only the body hooks also take a Lit template:
+
+| You return or pass                                       | `template` or `renderShell()`        | `document()` or `head`              | `renderToString()`                   |
+| -------------------------------------------------------- | ------------------------------------ | ----------------------------------- | ------------------------------------ |
+| A Lit template                                           | rendered, with a hydration signature | fails, naming the hook and the page | rendered, with a hydration signature |
+| A string                                                 | written as it is                     | written as it is                    | throws                               |
+| An `html` or `raw(…)` result from `hono/html`            | its text is written                  | its text is written                 | throws                               |
+| An element from `hono/jsx`                               | stringified and written              | stringified and written             | throws                               |
+| An `html` result or an element with unresolved content   | fails, naming the hook and the page  | fails, naming the hook and the page | throws                               |
+| An element from `hono/jsx/dom`                           | fails, naming the hook and the page  | fails, naming the hook and the page | throws                               |
+| An array that holds elements, `html` results or promises | fails, naming the hook and the page  | fails, naming the hook and the page | written wrong, with no error         |
+| A web `ReadableStream`                                   | fails, naming the hook and the page  | fails, naming the hook and the page | written wrong, with no error         |
+
+A hook may promise any of them, and the 404 document follows the same rules. `renderToString()` is not a
+hook: it takes a Lit template only, since html you already have needs no render, and it throws for a
+promise, which you await first. `head` is an option of `definePrerender` only. An error a component
+throws is the hook's own.
+
+An object with the fields of a `hono/jsx` element that hono did not make, such as a spread copy of one,
+fails as a `hono/jsx/dom` element does.
+
+Unresolved content is what hono fills in after the first render: a `Suspense`, a `hono/css` style, or a
+`<title>`, `<meta>`, `<link>` or `<script async src>` element in or beside an async component or a
+promise (a stylesheet `<link>` only with `precedence`). Resolve the result, or from hono 4.6.0 the
+element, before you return it, with
+`String(await resolveCallback(result, HtmlEscapedCallbackPhase.Stringify, false, {}))` from
+`hono/utils/html`, which is hono's API and may change with hono's major. The `String(…)` is needed at run
+time although hono types the call as `Promise<string>`, so a lint rule such as
+`no-unnecessary-type-conversion` may call it redundant: a result with no `</head>` that holds one of
+those tags, or a `<Style />` with no `hono/css` class, stays a `String` object with its callbacks.
+
+Two values can hide unresolved content, so the page gets the fallback, or an empty `<style>`, with no error:
+`raw(…)` around an unresolved result, and an element around one you have already awaited, unless the element
+has an async child too. A promised result needs an `await` before `raw(…)`, which would otherwise write the
+text `[object Promise]`.
+
+From 4.5.0, hono drops a repeated `<meta>` with a `name`, or a repeated `<script async src>`, when it
+stringifies a fragment: of two metas with one `name`, such as a light and a dark `theme-color`, only the
+first is written, and of two identical tags neither. A plain string keeps both, and so does each element
+in its own `${…}` of `html`.
+
+Hono values go in a hook's return, not inside a Lit template. There, a `hono/jsx` element or an `html`
+result is written as escaped text, a promised one as `[object Promise]` and a `hono/jsx/dom` element as
+`[object Object]`, and an async element fails. Compose the page in hono and return one hono value, or,
+where you need the Lit template, turn the hono value into a string for `unsafeHTML`, which writes it as
+it is:
+
+```ts check
+import { HtmlEscapedCallbackPhase, resolveCallback } from 'hono/utils/html';
+import type { HtmlEscapedString } from 'hono/utils/html';
+
+/** The html of a hono element or `html` result, with its unresolved content filled in. */
+export const textOf = async (
+  value: HtmlEscapedString | Promise<HtmlEscapedString>,
+) =>
+  String(
+    await resolveCallback(
+      await value,
+      HtmlEscapedCallbackPhase.Stringify,
+      false,
+      {},
+    ),
+  );
+```
+
+An async hook writes it with `unsafeHTML(await textOf(value))` in the template. On a page the client
+boots, make the same string there too: await `textOf` before `bootstrap()` and give it to the page's
+template. If the client's string differs, or is empty, the page boots cold and shows the client's
+version.
+
+A routed view renders synchronously, so call `textOf` in the state's `resolve` and pass the resolved
+string to `unsafeHTML`. The client needs nothing more: the `resolve` runs there too, or the view takes
+the drawn value under `dehydrate`.
+
+Nothing checks that string for unresolved content: without `resolveCallback`, a `Suspense` writes its
+fallback and a `hono/css` style is empty, with no error. The hook does check a hono value it returns.
+
+Some values the types refuse are not checked. `document` and `head` fail on them, but a body hook writes
+them wrong with no error: a `Set`, a generator, or a Lit `map()` or `repeat()` of elements, a node
+`Readable`, a `Response`, a component you did not call, and an element of another framework such as
+React.
+
+The hooks check what you return, not what is inside a hono element or an `html` result, which hono writes
+itself. An object in there that only looks like an element, with `isEscaped: true` and a `toString` of its
+own, is written unescaped.
 
 ## Installation
 
@@ -584,6 +707,51 @@ class, and a `<ui-view>` nothing defined on the server renders as an inert eleme
 part pair — no error, and every page's body missing. In development `prerender()` warns when the
 registry holds no `<ui-view>`.
 
+#### A title per page
+
+Put a `<!--head-->` marker in the `<head>` of `index.html` and return a `head` hook, whose html takes
+the marker's place on each page:
+
+```typescript
+const titles: Record<string, string> = {
+  home: 'Home',
+  about: 'About & credits',
+};
+
+const escapeHtml = (text: string): string =>
+  text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+
+export default definePrerender(() => ({
+  mounts,
+  router,
+  paths,
+  template: page,
+  head: (_context, router) => {
+    const title = titles[router.globals.current.name ?? ''] ?? 'My site';
+
+    return `<title>${escapeHtml(title)}</title>`;
+  },
+}));
+```
+
+The hook gets the page's `context` and the router, still settled on the page. Its html is written as
+returned, so escape every title, and return `''` for a page that needs none; anything but
+[html](#what-a-hook-may-return) fails the build. Leave out of the shell any tag
+the hook returns, or the page carries both. A shell with no `<!--head-->` marker fails the build when
+`head` is given.
+
+`context.path` has no `base`, so a canonical link needs the build's `base` in front of it. The 404
+document runs the hook too, with a probe path in `context.path`, so read the title from the router
+and leave the canonical link out when `context.file` is `404.html`.
+
+A `document` hook builds the whole page, its head included, so passing both throws. A script that
+passes a `document` to write [a whole page from a string](#a-page-from-a-string) therefore can't use
+`head` for its other pages.
+
+"Give each page its own title" in
+[Prerender with Vite](https://lit-ui-router.dev/guides/prerender-with-vite) works through a whole
+site: the output, the title on later navigations, and a head written with Lit.
+
 ### An app with its own registry
 
 It imports `lit-ui-router/pure`, which registers nothing, and defines the served class under a tag
@@ -771,7 +939,7 @@ const { outcome } = await bootstrap(router, root, page(router));
   returns `false`.
 - **The signature decides first.** `hydrateRoot()` reads the container's hydration signature before
   it touches the document, and returns `false` over an emptied container when there is none — a
-  cold client render, a dev server, a page from an earlier `prerender()`, a string `renderShell` —
+  cold client render, a dev server, a page from an earlier `prerender()`, a string page with none of its own —
   or when it names another release line: below 1.0 a document adopts only on the client's own minor,
   from 1.0 its own major. The development build warns on that skew, naming both versions, and on a
   block no `lit-part` marker follows, which is what a comment-stripping minifier leaves. The emptied

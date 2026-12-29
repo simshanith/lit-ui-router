@@ -20,7 +20,7 @@ hero:
       target: _self
 
 positioning: >-
-  Start minimal with simple, plain Lit templates and scale cleanly to non-trivial apps without switching routers. Built on <a href="https://npmx.dev/package/@uirouter/core" target="_blank" rel="noopener"><code>@uirouter/core</code></a>, the same engine behind UI-Router for <a href="https://npmx.dev/package/@uirouter/angular" target="_blank" rel="noopener">Angular</a> and <a href="https://npmx.dev/package/@uirouter/react" target="_blank" rel="noopener">React</a>.
+  Start minimal with simple, plain Lit templates and scale cleanly to non-trivial apps without switching routers. Built on <a href="https://npmx.dev/package/@uirouter/core" target="_blank" rel="noopener"><code>@uirouter/core</code></a>, the same engine behind UI-Router for <a href="https://npmx.dev/package/@uirouter/angular" target="_blank" rel="noopener">Angular</a> and <a href="https://npmx.dev/package/@uirouter/react" target="_blank" rel="noopener">React</a>. For tree-shaking with a modern bundler, the experimental <a href="./packages/lit-ui-router#the-experimental-runtime-entry"><code>lit-ui-router/runtime</code></a> entry runs the same elements, directives, and controllers on <code>ui-router-runtime</code>, a modular router that keeps <code>@uirouter/core</code>'s object model.
 
 features:
   - title: State-based Routing

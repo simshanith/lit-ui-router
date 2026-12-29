@@ -1,6 +1,6 @@
 {
   "name": "lit-ui-router-ssr",
-  "version": "0.17.0",
+  "version": "0.18.0",
   "description": "Static prerendering for lit-ui-router: mount verdicts in, an emitted site out",
   "homepage": "https://lit-ui-router.dev/packages/lit-ui-router-ssr",
   "bugs": {
@@ -125,6 +125,7 @@
     "@vitest/browser-playwright": "catalog:",
     "@vitest/coverage-v8": "catalog:",
     "happy-dom": "catalog:",
+    "hono": "catalog:",
     "lit": "catalog:",
     "lit-ui-router": "catalog:workspace",
     "lit-ui-router-floor": "catalog:peerFloorSsr",

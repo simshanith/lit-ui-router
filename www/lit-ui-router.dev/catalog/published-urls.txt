@@ -19,6 +19,7 @@
 /gh/releases/ui-router-navigation-location-plugin/latest ui-router-navigation-location-plugin
 /gh/releases/ui-router-otel/latest ui-router-otel
 /gh/releases/ui-router-server/latest ui-router-server
+/guides/ lit-ui-router
 /guides/design-system-links eslint-plugin-lit-ui-router
 /guides/development-builds lit-ui-router,lit-ui-router-effect,lit-ui-router-mobx
 /guides/location-plugins ui-router-navigation-location-plugin
@@ -40,7 +41,7 @@
 /packages/lit-ui-router-effect lit-ui-router-effect
 /packages/lit-ui-router-mobx lit-ui-router-mobx
 /packages/lit-ui-router-signals lit-ui-router-signals
-/packages/lit-ui-router-ssr lit-ui-router-ssr
+/packages/lit-ui-router-ssr lit-ui-router-ssr,ui-router-server
 /packages/lit-ui-router-ssr#how-this-compares lit-ui-router-ssr
 /packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when lit-ui-router-ssr,ui-router-server
 /packages/lit-ui-router-ssr#response-states lit-ui-router-ssr
@@ -96,3 +97,5 @@
 /reference/lit-ui-router/directives/uiSref eslint-plugin-lit-ui-router
 /reference/lit-ui-router/directives/uiSrefActive eslint-plugin-lit-ui-router
 /reference/ui-router-server/ssr/functions/dehydrate ui-router-server
+/sample-app lit-ui-router
+/tutorial/helloworld lit-ui-router

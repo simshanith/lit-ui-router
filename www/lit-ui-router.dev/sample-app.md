@@ -74,7 +74,7 @@ state, and it doesn't model lazy loading, sticky states, or deep state redirect.
 
 ### Devtools and visualizer
 
-The sample app includes an in-repo devtools panel showing the state tree and
+The sample app loads the `ui-router-devtools` panel, showing the state tree and
 each transition. Append `?feature-enable-visualizer=true` to any mount's URL to
 also load [`@uirouter/visualizer`](https://github.com/ui-router/visualizer) (add
 `&feature-enable-devtools=false` to run the visualizer on its own).
@@ -82,13 +82,15 @@ also load [`@uirouter/visualizer`](https://github.com/ui-router/visualizer) (add
 ### API viewer
 
 Append `?feature-enable-api-docs=true` to show an API viewer below the app. It
-reads `lit-ui-router/custom-elements.json` and lists the properties, attributes
-and events of the elements `lit-ui-router` defines. It is off by default.
+reads `lit-ui-router/custom-elements.json` and lists the properties,
+attributes, and events of the elements `lit-ui-router` defines. It is off by
+default.
 
 ## Live mounts
 
 The same routing table is deployed in four client-state variants (all behind the
-same route-aware edge worker) plus a hash-location build:
+same route-aware edge worker) plus a hash-location build; the spectrum levels
+refer to the server-support spectrum in the exhibits below:
 
 | Mount                                                    | Spectrum level | Client state & routing                                                                                                                                                                 |
 | -------------------------------------------------------- | -------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
@@ -115,13 +117,13 @@ side by side:
 ## Two axes, one app
 
 Across the routing axis — `/app`, `/app-hash`, and the four exhibits above —
-the mounts differ only in the HTTP **verdict** a URL earns (the four `/app*`
-variants share the same route table and verdicts, varying only client-state
-bindings). The [Server-Side Routing guide](./guides/server-route-matching) is
+the mounts differ only in the HTTP **verdict** a URL earns (`/app`, `/app-mobx`,
+`/app-effect`, and `/app-signals` share the same route table and verdicts,
+varying only client-state bindings). The [Server-Side Routing guide](./guides/server-route-matching) is
 the deep dive on that routing axis.
 
 How the page body is rendered is a separate choice: it does not change which
-status or redirect a URL gets. Today the sample app mounts are
+status or redirect a URL gets. The sample app mounts are
 **client-rendered** throughout; build-time prerendering
 ([Prerender with Vite](./guides/prerender-with-vite),
 [Prerender with Eleventy](./guides/prerender-with-eleventy)) and request-time

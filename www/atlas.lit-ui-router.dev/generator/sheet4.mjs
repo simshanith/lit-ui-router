@@ -123,7 +123,7 @@ if (BRIDGES.map(([a, b]) => `${a}>${b}`).join() !== 'lit-ui-router-ssr>ui-router
   throw new Error(`sheet 4: the bay draws ssr under the server and each Lit binding under its renderer-free package, but the plate peers [${BRIDGES.map(([a, b]) => `${a} → ${b}`)}]`);
 const SSR_SERVER_GATE = peerRange('lit-ui-router-ssr', 'ui-router-server');
 // what each Lit binding takes from the renderer-free package it bridges to
-const BINDS = { 'ui-router-mobx': 'the renderer-free observable store', 'ui-router-effect': 'the renderer-free route ref', 'ui-router-signals': 'the renderer-free signals' };
+const BINDS = { 'ui-router-mobx': 'the renderer-free observable store', 'ui-router-effect': 'the renderer-free route ref and hooks', 'ui-router-signals': 'the renderer-free signals' };
 const BOUND = BRIDGES.filter(([a]) => a !== 'lit-ui-router-ssr');
 if (!BOUND.every(([a, b]) => BINDS[b] && LIT_PEERS.has(a))) throw new Error(`sheet 4: the notes read every bridge but ssr's as a Lit binding over a renderer-free package, and the plate bridges [${BOUND.map(([a, b]) => `${a} → ${b}`)}]`);
 const short = (n) => n.replace(/^lit-ui-router-/, '');
@@ -176,7 +176,7 @@ const nameCls = (status) => (status === 'dormant' ? 'lbls' : status === 'this' ?
 
 // ---- column layout -------------------------------------------------------------
 // the adapters stand west of the bay: the flagship's halo ends AIR short of the tail of the bay's first arrow
-const COL_X0 = 293, BAY_X = 995, PEER_TAIL = 8, HALO = 8, AIR = 10, MIN_GAP = 72;
+const COL_X0 = 292, BAY_X = 995, PEER_TAIL = 8, HALO = 8, AIR = 10, MIN_GAP = 72;
 const COL_GAP = (BAY_X - PEER_TAIL - AIR - HALO - COL_X0 - ADAPTERS.reduce((a, m) => a + W(m[4]), 0)) / (ADAPTERS.length - 1);
 if (COL_GAP < MIN_GAP) throw new Error(`sheet 4: the adapters stand ${COL_GAP.toFixed(1)} px apart between x ${COL_X0} and the bay at ${BAY_X} — relay the spine`);
 let cursor = COL_X0;
@@ -219,8 +219,8 @@ ${txt(cx.toFixed(1), (bot + 44).toFixed(1), `quiet since ${date}`, 'lblf', 'midd
 }).join('\n');
 
 // ---- companions bay (this repo's own limbs, right of the adapters) ---------------
-// the first column is as wide as its widest block with the row's margins, the other two share the rest; a block wider than its column throws
-const BAY_R = 1545, BAY_T = 10, BAY_B = 252, BAY_CX = 1288;
+// the first column is as wide as its widest block with the row's margins, the second as its widest block or its longest name, and the third takes the rest; a block wider than its column throws
+const BAY_R = 1553, BAY_T = 10, BAY_B = 252, BAY_CX = 1288;
 // the bay deepens to its deepest column, at most BAY_DEEP_MAX px, and everything under it moves down by the same DY
 const BAY_DEEP_MAX = 80;
 const BAY_DEPTH = Math.max(...BAY_COLS.map((col) => col.reduce((y, n) => y + 26 + H(COMPANIONS[COMP_NAMES.indexOf(n)][3]), BAY_T + 34)));
@@ -228,7 +228,9 @@ const DY = Math.max(0, Math.ceil(BAY_DEPTH - BAY_B));
 if (DY > BAY_DEEP_MAX) throw new Error(`sheet 4: the bay's deepest column needs ${DY} px under its floor at ${BAY_B}, past ${BAY_DEEP_MAX} — relay the bay`);
 const BAY_FLOOR = BAY_B + DY;
 const COL1_W = Math.ceil(12 + Math.max(...BAY_COLS[0].map((n) => W(COMPANIONS[COMP_NAMES.indexOf(n)][4]))) + 24) + 1;
-const COL_X = [BAY_X, BAY_X + COL1_W, BAY_X + COL1_W + Math.floor((BAY_R - BAY_X - COL1_W) / 2)];
+const NAME_W = 128;
+const COL2_W = Math.max(NAME_W, Math.ceil(12 + Math.max(...BAY_COLS[1].map((n) => W(COMPANIONS[COMP_NAMES.indexOf(n)][4]))) + 24) + 1);
+const COL_X = [BAY_X, BAY_X + COL1_W, BAY_X + COL1_W + COL2_W];
 const colW = (c) => (COL_X[c + 1] ?? BAY_R) - COL_X[c];
 // Three columns; rows stack by their own DRAWN height: name, version line, then the
 // mass block itself, and the next name clears it by 11 px, a row's step 26 + its block's height; the bay's top rose 14 → 10 for the registry's row. The header is one line, so rows start 34 under the bay's top.
@@ -356,7 +358,7 @@ const SCHEDULE = schedule(
 const VUE_NOTE = ['no @uirouter/vue was ever published:', 'the vue seat has zero mass —', 'the one name absent from the registry plate'];
 const VH = Math.max(540 + (VUE_NOTE.length - 1) * 12, FREE_LOT[3]) + 20 + DY;
 
-const svg = `<svg viewBox="0 0 1555 ${VH}" role="group" aria-label="The ui-router family drawn as a radial spine massed from measured source: @uirouter/core sits astride a horizontal rail, 4 framework adapters stand above it, and 4 dormant upstream instruments hang below, each block sized with width proportional to √sloc and height proportional to authored file count. Core holds ${CORE[3]} files and ${fmt(CORE[4])} lines (${CORE_SHARE}% of the family's authored mass), while ${LOT_NAME} in its own instrument lot below the rail on the right is the largest single mass on the sheet at ${DEVTOOLS[3]} files and ${fmt(DEVTOOLS[4])} lines; @uirouter/visualizer is the largest upstream limb at 2,018 lines, and sticky-states is a 2-file sliver. Every limb's stem crosses a hatched gate tablet in the accent color naming the @uirouter/core version range it admits, and the gates disagree: floors of >=5.0.0, >=5.0.1, and >=6.0.1, carets on ^6.1.2 and ${CORE_GATE}, and one red gate on @uirouter/react, which pins core at 6.1.2 as a dependency instead of a peer. A dashed bay on the right holds this repo's ${word(COMPANIONS.length)} companion packages in ${word(BAY_COLS.length)} columns behind one shared ${CORE_GATE} gate; ${word(LIT_PEERS.size)} take a dashed arrow from lit-ui-router, and ${listOf(BRIDGES.map(([a, b]) => `${a} bridges to ${b}`))}. ${FREE_NAME} stands in a dashed lot under the upstream instruments with no stem and no gate, peering nothing and peered only by lit-ui-router, optionally. A structure schedule below lists every member with file counts, line counts, and core gates.">
+const svg = `<svg viewBox="0 0 1563 ${VH}" role="group" aria-label="The ui-router family drawn as a radial spine massed from measured source: @uirouter/core sits astride a horizontal rail, 4 framework adapters stand above it, and 4 dormant upstream instruments hang below, each block sized with width proportional to √sloc and height proportional to authored file count. Core holds ${CORE[3]} files and ${fmt(CORE[4])} lines (${CORE_SHARE}% of the family's authored mass), while ${LOT_NAME} in its own instrument lot below the rail on the right is the largest single mass on the sheet at ${DEVTOOLS[3]} files and ${fmt(DEVTOOLS[4])} lines; @uirouter/visualizer is the largest upstream limb at 2,018 lines, and sticky-states is a 2-file sliver. Every limb's stem crosses a hatched gate tablet in the accent color naming the @uirouter/core version range it admits, and the gates disagree: floors of >=5.0.0, >=5.0.1, and >=6.0.1, carets on ^6.1.2 and ${CORE_GATE}, and one red gate on @uirouter/react, which pins core at 6.1.2 as a dependency instead of a peer. A dashed bay on the right holds this repo's ${word(COMPANIONS.length)} companion packages in ${word(BAY_COLS.length)} columns behind one shared ${CORE_GATE} gate; ${word(LIT_PEERS.size)} take a dashed arrow from lit-ui-router, and ${listOf(BRIDGES.map(([a, b]) => `${a} bridges to ${b}`))}. ${FREE_NAME} stands in a dashed lot under the upstream instruments with no stem and no gate, peering nothing and peered only by lit-ui-router, optionally. A structure schedule below lists every member with file counts, line counts, and core gates.">
 ${defs(P)}
 
 <g transform="translate(0 ${DY})">
@@ -389,7 +391,7 @@ ${txt(1515, 546, `upstream adapters and instruments — files and sloc: no plate
 </svg>`;
 
 export const sheet4 = {
-  num: 4, id: 'family', rev: 'Q',
+  num: 4, id: 'family', rev: 'R',
   title: 'THE FAMILY SPINE',
   sub: `ALTITUDE 4 — 1 core, 4 living adapters, 4 dormant instruments, ${COMPANIONS.length} companions, 1 instrument lot, and 1 free-part lot · massed by authored source, gated on @uirouter/core range · versions ${REGISTRY} · mass ${COUNTED}`,
   scale: 'UI-ROUTER ECOSYSTEM',

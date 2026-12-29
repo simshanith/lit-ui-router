@@ -44,7 +44,7 @@ what each color means.
 
 ---
 
-## State based routing for Lit (v2+)
+## State based routing for Lit
 
 lit-ui-router is a client-side [Single Page Application](https://en.wikipedia.org/wiki/Single-page_application)
 routing framework for [Lit](https://lit.dev/).
@@ -64,6 +64,7 @@ application states in a transaction-like manner.
 - **Data Resolution** - Fetch data before rendering with built-in resolve system
 - **Navigation Directives** - `uiSref` and `uiSrefActive` for declarative navigation, with `aria-current` on active links out of the box
 - **Attribute-part forms** - `srefHref`, `srefActiveClass` and `srefAriaCurrent` bind the same links from inside the attribute, so the `href` is real markup a static analyser or server renderer can read — see [Attribute-part forms](https://lit-ui-router.dev/packages/lit-ui-router#attribute-part-forms)
+- **Experimental runtime entry** - [`lit-ui-router/runtime`](https://lit-ui-router.dev/packages/lit-ui-router#the-experimental-runtime-entry) runs the same elements, directives, and controllers on `ui-router-runtime` for tree-shaking with a modern bundler
 
 ## Get Started
 
@@ -78,7 +79,15 @@ The UI-Router package is distributed using [npm](https://www.npmjs.com/), the no
 npm install lit-ui-router lit @uirouter/core
 ```
 
-Import `UIRouterLit` into your project, register some states, and you're good to go!
+The experimental `lit-ui-router/runtime` entry runs on `ui-router-runtime`, a modular router that keeps `@uirouter/core`'s object model; pick it if you want tree-shaking with a modern bundler:
+
+```bash
+npm install lit-ui-router lit @uirouter/core ui-router-runtime
+```
+
+A runtime app installs `@uirouter/core` as a required peer but imports and bundles none of it. The [Hello World runtime example](./examples/helloworld-runtime/README.md#bundle-size) ships 26.8% less raw JavaScript and 17.9% less gzipped than the core example. The entry is experimental, so a minor release can break it; see [The experimental runtime entry](https://lit-ui-router.dev/packages/lit-ui-router#the-experimental-runtime-entry) for setup and [`ui-router-runtime`'s page](https://lit-ui-router.dev/packages/ui-router-runtime) for what differs from `@uirouter/core`.
+
+On the default path, import `UIRouterLit` into your project, register some states, and you're good to go!
 
 ```ts check
 import { render, html } from 'lit';

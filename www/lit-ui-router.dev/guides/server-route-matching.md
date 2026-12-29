@@ -21,7 +21,7 @@ redirect, and a real 404.
 packages that decision as a **routing verdict** — a pathname in, a plain
 object out; no `fetch`, no `Response`, no runtime assumptions — so the server
 itself stays a thin consumer (the [package page](/packages/ui-router-server) covers the
-tiers, adapters, and status). This site runs the pattern in production, and
+tiers and adapters). This site runs the pattern in production, and
 not just the destination: the Cloudflare Worker behind lit-ui-router.dev
 serves the whole spectrum below, live and side by side, from the
 platform-default fallback to a full headless router per request.
@@ -138,7 +138,7 @@ headless `@uirouter/core` router — redirect rules and `otherwise()` actually
 run as rules, not reimplementations — and it is where routing that data
 cannot express lives: the client's own transition hooks run there, so an
 auth guard can answer a protected deep link with an honest 403. Resolves
-don't run there yet.
+don't run there.
 
 ### Live on this site
 
@@ -202,19 +202,15 @@ package, which produces the same clean paths through the Navigation API.
 Path-addressed routes are the ones a server is asked to vouch for; that is
 what earns them routing verdicts.
 
-A [hash-location](./location-plugins#hash-urls) app needs none of this — by
-design. The hash strategy exists to avoid server-side requirements: the
-fragment never leaves the browser, so `/#/contacts/3` asks the server only
-for `/`, and a plain 200 shell is the correct, complete server story. Even
-the level-2 fallback above is a perfectly sound server for a hash-mode
-app — the soft-404 concern is about path-addressed content, and a hash app
-addresses nothing by path. If you route in the fragment, you are
-deliberately out of scope here, not at risk.
+For a [hash-location](./location-plugins#hash-urls) app, `/#/contacts/3` asks
+the server only for `/`, so even a level-2 fallback is fine. The soft-404
+concern is about path-addressed content, and a hash app addresses nothing by
+path.
 
 ## The package tiers
 
 The package prices its capabilities as separate entry points, measured
-min+gzip by its own esbuild probe:
+min+gzip by its bundle probe under esbuild and rolldown:
 
 | import                                 | needs `@uirouter/core` at runtime?    | cost                                   | what it answers                                                                        |
 | -------------------------------------- | ------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------- |
@@ -243,14 +239,9 @@ So the dependency-free tiers are a standalone _port_ of the matching subset
 output), while the simulate tier carries core whole — behind the dynamic
 import you hand `createServerRouter` as its `simulate` loader, so a config
 without the loader never bundles it, even into one file.
-That shape gives the matcher tier its contract: dependency-free, and held
-to a borrowed size discipline — AWS CloudFront Functions' 10,240-byte
-ceiling, the tightest edge-runtime budget around, which the package's
-bundle checks log the matcher against and its ~7.2 KiB minified bundle
-still clears. A discipline, not a deployment target: a working CloudFront
-function already crowds that ceiling and grows with core fidelity, so the
-plausible path there is generating a route-specific function from the same
-route data, not shipping this bundle.
+That shape gives the matcher tier its contract: `ui-router-server/url-matcher`
+bundles from zero `node_modules` inputs, asserted by the package's bundle-size
+tests.
 
 Picking a tier:
 
@@ -266,12 +257,14 @@ Picking a tier:
   `simulate` option
   ([simulate mounts](/packages/ui-router-server#simulate-mounts)): redirect rules and the `otherwise`
   projection register as real `when()`/`otherwise()` rules and a transition
-  actually runs. Both strategies consume the same declaration subset and
-  produce identical verdicts (the package tests assert parity), so
-  `strategy` stays a pure cost knob until routing that data cannot express —
-  hooks, resolves, `redirectTo` functions — arrives with a wider config.
-  Until then a page's render reaches them after `settle`
-  ([which decides when](/packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when)).
+  actually runs. Without `setup` hooks or `denied`, both strategies consume
+  the same declaration subset and produce identical verdicts, and the package
+  tests assert that parity. A `'simulate'` mount runs hooks registered in
+  `setup`, such as an auth guard or a function-form `redirectTo` written as an
+  `onStart` hook, and applies `denied`. Resolves do not run at verdict time; a
+  page rendered on the server reaches them after `settle`, as
+  [which decides when](/packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when)
+  covers.
   A simulate mount's `prewarm` count builds idle routers once core loads, so
   its first requests skip the cold build.
 - **`/headless`** — the building block the simulate strategy runs on:
@@ -292,13 +285,14 @@ A `'matcher'` mount finds its route with a linear scan by default, trying
 every pattern. `routeIndex: routeTrie` swaps in a segment trie that tries
 only the routes whose segments fit the path, with the same verdicts, so a
 path whose first segment no route declares runs no pattern at all. The trie
-can't express a case-insensitive url config or a path param whose pattern
-may match a `/` (such as `{path:.*}`). A mount that opts in with either
-throws at construction, naming the route, and a `'simulate'` mount that
-sets `routeIndex` throws too. A bundle only carries the trie if it imports
-`routeTrie`. Whether it pays depends on the table: the `acceptance (bench)`
-job summary times each of this site's mounts both ways, and the site stays
-on the scan.
+can't express a case-insensitive url config, a path param like `{path:.*}`
+whose pattern or `squash` string may match a `/`, or a `urlPattern` route whose
+literal text holds a character `URLPattern` percent-encodes. A mount that opts
+in with any of those throws at construction, naming the route, and a
+`'simulate'` mount that sets `routeIndex` throws too. A bundle only carries the
+trie if it imports `routeTrie`. Whether it pays depends on the table: the
+`acceptance (bench)` job summary times each of this site's matcher mounts both
+ways, and the site stays on the scan.
 
 ## The projection: routes as data
 
@@ -415,8 +409,8 @@ type Verdict =
 
 `shell.status` follows a documented precedence: absent means default shell
 handling, conditional 304s included; set — 404 from the `otherwise`
-projection, 400 for a url its route cannot decode, 401/403-with-shell for a
-future auth tier — it wins
+projection, 400 for a url its route cannot decode, 403 or 404 from `denied` —
+it wins
 outright, with consumer obligations covered
 [below](#shell-at-404-the-otherwise-projection). `redirect.location` is the
 mount-joined target path, and `notFound.mount` distinguishes "a mount owned
@@ -474,7 +468,8 @@ verdict. The exhibits list their bare paths for the same reason plus one more:
 no asset exists there, so the whole prefix is the demo.
 
 [How this site runs](../site/) maps the rest of lit-ui-router.dev
-around this worker: the static assets and the release-ledger worker.
+around this worker: the static assets, the release-ledger worker, and the
+release-diffs worker.
 
 The routing side stays light in production, too: the deployed worker —
 handler, fetch adapter, the `mounts` table, and the headless router behind the
@@ -582,13 +577,17 @@ The redirect table takes two kinds of entry, both pure data:
   target replaces them. Chains are followed; cycles are rejected at compile
   time.
 
-That is the boundary: redirects expressible as **data** belong in the table.
-Anything that needs **code** to decide — hooks, resolves, `redirectTo`
-functions, injected services — is out of the verdict's reach. A server render
-reaches it after `settle`: `redirectedTo` reports a `redirectTo` function's
-redirect, which the host answers as a 30x or `prerender` writes as a rules
-line ([which decides when](/packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when)). The sample apps keep those
-decisions client-side, since they render no page on the server.
+That is the boundary for the matcher tier: redirects expressible as **data**
+belong in the table. On a `'simulate'` mount, `denied` and hooks registered in
+`setup`, such as an auth guard or a function-form `redirectTo` written as an
+`onStart` hook, run at verdict time; see [Auth at the edge](#auth-at-the-edge).
+Resolves and injected services do not run at verdict time. A server render
+reaches them, along with `redirectTo` functions, after `settle`: `redirectedTo`
+reports a `redirectTo` function's redirect, which the host answers as a 30x or
+`prerender` writes as a rules line, as covered in
+[which decides when](/packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when).
+The sample apps keep those decisions client-side, since they render no page on
+the server.
 
 Contracts worth internalizing:
 
@@ -658,7 +657,7 @@ The `mounts` table in
 [`routes.ts`](https://github.com/simshanith/lit-ui-router/blob/main/apps/sample-app-routes/src/routes.ts)
 puts every level side by side: the flagship config mounted once per sample
 app, plus the demo mounts — `/not-found-spa`, `/simulated-routing`,
-`/full-stack-app`, and `/app-hash`. The hash demo is a single url-less root route (`url: ''`) with
+`/full-stack-app`, and `/app-hash`. The hash demo is a single empty-URL root route (`url: ''`) with
 `strict: false`: a hash client keeps its whole route in the fragment, so the
 server only ever sees the bare mount (with or without a trailing slash) and
 must serve the shell there at 200 with no redirect. Deep paths never occur
@@ -667,17 +666,21 @@ entry; it is the absence of routing config, served worker-side.
 
 On a simulate mount nothing is approximated: the redirect table registers as
 real `when()` rules, `otherwise` as a real `otherwise()` rule, and a
-transition actually runs against a fresh in-memory router per request —
-`/simulated-routing/` 302s because that transition redirected, and the 404
-is a transition that settled on the `notFound` state. The cost is the full
-core chunk plus per-request router construction, and it is small: measured
+transition runs against a pooled in-memory router that one request holds at a
+time and that is reset before reuse. `/simulated-routing/` 302s because that
+transition redirected, and the 404 is a transition that settled on the
+`notFound` state. The cost is the full core chunk plus building and resetting
+pooled routers, and it is small: measured
 under `wrangler dev` (workerd), the first simulate request took 12.4 ms
-total, warm ones ~5–6 ms, against ~3 ms for matcher verdicts. The level
-earns its keep the day a redirect must be decided before render by hooks,
-resolves, or a `redirectTo` function; a page rendered on the server already
-reaches them after `settle`
-([which decides when](/packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when)).
-Until then the flagships stay on the matcher tier. The switch is the mount's
+total, warm ones ~5–6 ms, against ~3 ms for matcher verdicts. The level earns
+its keep when a verdict must run transition hooks registered in `setup`, such
+as an auth guard or a function-form `redirectTo` written as an `onStart` hook,
+or apply `denied`. Resolves do not run at verdict time; a page rendered on the
+server reaches resolves and `redirectTo` functions after `settle`, as covered
+in
+[which decides when](/packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when).
+The flagships need no server hooks, so they stay on the matcher tier. The
+switch is the mount's
 `strategy` plus the `simulate` loader on `createServerRouter`, which the docs
 worker already passes for its simulate mounts.
 
@@ -687,7 +690,7 @@ The `/full-stack-app` mount is the `/simulated-routing` config plus two
 fields, `setup` and `denied`. `setup` registers the client's `requiresAuth`
 hook on each headless router the mount builds. The flag it reads,
 `data: { requiresAuth: true }`, sits on the `contacts`, `mymessages`,
-`prefs` and `messagePermalink` rows of the shared state table, so the client
+`prefs`, and `messagePermalink` rows of the shared state table, so the client
 and the server guard the same states, children included. On the server the
 hook asks the request instead of `sessionStorage`:
 
@@ -761,7 +764,7 @@ createFetchHandler(router, {
 the site's own `serveShell` marks the shell `private`, and yours has to as well.
 
 The guard fails open: if `setup` throws, or the hook throws, rejects, returns
-`false` or outlasts the settle timeout, a signed-out request gets the shell at
+`false`, or outlasts the settle timeout, a signed-out request gets the shell at
 200, so a real session lookup belongs in `locals`, with its own timeout and
 error handling that decides what a failed lookup answers
 ([Guards on simulate mounts](/packages/ui-router-server#guards-on-simulate-mounts)).
@@ -776,10 +779,11 @@ The package page also covers the 302-to-login alternative to `denied`.
 
 ## Real 404s, per mount
 
-A `notFound` verdict falls through to the assets binding, and
-`not_found_handling: "404-page"` answers with the site's `404.html` and a
-real 404 status. Try it: `/app/contacts/3/edit` is the shell,
-`/app/contacts/3/edit/extra` is this site's 404.
+A mountless `notFound` verdict, or a mount without its own `404.html`, falls
+through to the assets binding, and `not_found_handling: "404-page"` answers
+with the site's `404.html` and a real 404 status. Try it:
+`/app/contacts/3/edit` is the shell, and `/app/contacts/3/edit/extra` is
+`/app`'s own 404 page.
 
 `notFound.mount` is the hook for going further: when it is set, a mount owned
 the path, so the worker can serve that app's own 404 page —
@@ -957,8 +961,7 @@ generator_ — consume it inside `run` with `collectResultSync` and every
 directive's `render()` has already happened by the time `withRouterSync`
 returns, `getScopedRouter()` reading the router each time. Return a promise from
 `run` instead and you get a `TypeError` rather than a router that silently went
-missing; the `Sync` suffix names the constraint the guard enforces. An async
-variant is a separate export.
+missing; the `Sync` suffix names the constraint the guard enforces.
 
 `provideRouter(root, router)` is the other half: it answers the
 `context-request` protocol on any `EventTarget`, which on the server means
@@ -1037,4 +1040,5 @@ alone, `ui-router-server` sits at that axis's first setting —
 **client-rendered**, the shell hydrating in the browser, so a crawler loading
 a real route gets a correct 200 over an empty shell.
 [`lit-ui-router-ssr`](/packages/lit-ui-router-ssr) is the next setting: it consumes these
-same verdicts and renders each one to a static html file at build time.
+same verdicts to prerender static HTML files at build time or render pages per
+request.

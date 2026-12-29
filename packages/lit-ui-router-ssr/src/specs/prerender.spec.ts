@@ -32,10 +32,16 @@ import packageJson from '../../package.json' with { type: 'json' };
 import { lightSlot, uiViewSlot } from '../client.js';
 import { LightDomHydrating } from '../light-dom.js';
 import { prerender } from '../prerender.js';
+import { renderToString } from '../render.js';
 import { registerTraceCategory } from '../trace-categories.js';
+import { signatureSelector } from '../signature.js';
 import { UiViewRenderer } from '../ui-view-renderer.js';
 import type { HydrationSignature } from '../client.js';
-import type { FileWriter, RedirectLine } from '../prerender.js';
+import type {
+  FileWriter,
+  PrerenderOptions,
+  RedirectLine,
+} from '../prerender.js';
 import { signatureText, withoutSignature } from './markup.js';
 
 // --- fixtures ------------------------------------------------------------
@@ -744,7 +750,8 @@ describe('the template option', () => {
   /** Prerenders `paths` with `template` and no renderShell. */
   const templated = (
     paths: string[],
-    template: (router: UIRouterLit) => TemplateResult,
+    template: (router: UIRouterLit) => TemplateResult | string,
+    overrides: Partial<Parameters<typeof prerender>[0]> = {},
   ) => {
     const { files, write } = memoryWriter();
 
@@ -756,6 +763,7 @@ describe('the template option', () => {
       notFound: false,
       template,
       write,
+      ...overrides,
     }).then((result) => ({ files, result }));
   };
 
@@ -790,6 +798,90 @@ describe('the template option', () => {
         await settle(router, path);
 
         return sheetPage(router);
+      },
+    });
+
+    expect(files).toEqual(hooked.files);
+  });
+
+  const sheetString = (router: UIRouterLit): string =>
+    `<p>${router.globals.current.name} ${router.globals.params.num}</p>`;
+
+  it('writes a string body verbatim, read from the settled router, with no signature or payload', async () => {
+    const { files, result } = await templated(['/sheet/7B'], sheetString, {
+      dehydrate: {},
+    });
+
+    expect(files.get('dist/sheet/7B/index.html')).toBe('<p>sheet 7B</p>');
+    expect(result.pages[0]).not.toHaveProperty('payload');
+  });
+
+  it('hands a string body to `document`, beside a template on another path', async () => {
+    const { files } = await templated(
+      ['/', '/sheet/7B'],
+      (router) =>
+        router.globals.current.name === 'home'
+          ? sheetPage(router)
+          : sheetString(router),
+      {
+        document: (body, { path }) =>
+          `<!doctype html><title>${path}</title><main>${body}</main>`,
+      },
+    );
+
+    expect(files.get('dist/sheet/7B/index.html')).toBe(
+      '<!doctype html><title>/sheet/7B</title><main><p>sheet 7B</p></main>',
+    );
+
+    const home = parseHtml(files.get('dist/index.html')!);
+
+    expect(home.title).toBe('/');
+    expect(
+      getByRole(home.body, 'main').querySelector(signatureSelector),
+    ).not.toBeNull();
+  });
+
+  it('writes an empty string as an empty body, through `document`', async () => {
+    const bare = await templated(['/'], () => '');
+
+    expect(bare.files.get('dist/index.html')).toBe('');
+
+    const { files } = await templated(['/'], () => '', {
+      document: (body) => `<main>${body}</main>`,
+    });
+
+    expect(files.get('dist/index.html')).toBe('<main></main>');
+  });
+
+  it('keeps the signature a string already holds, and reports no payload for it', async () => {
+    const { files, result } = await templated(
+      ['/sheet/7B'],
+      (router) => renderToString(sheetPage(router), { router }).html,
+    );
+
+    const page = files.get('dist/sheet/7B/index.html')!;
+
+    expect(signatureIn(page)).toMatchObject({
+      state: 'sheet',
+      params: { num: '7B' },
+    });
+    expect(result.pages[0]).not.toHaveProperty('payload');
+  });
+
+  it('writes the string pages a renderShell that settles first writes', async () => {
+    const document = (body: string) => `<main>${body}</main>`;
+    const { files } = await templated(['/sheet/7B'], sheetString, { document });
+    const router = sheetRouter();
+
+    const hooked = await run({
+      router,
+      paths: ['/sheet/7B'],
+      notFound: false,
+      document,
+      renderShell: async (_verdict, { path }) => {
+        await settle(router, path);
+
+        return sheetString(router);
       },
     });
 
@@ -912,6 +1004,36 @@ describe('the template option', () => {
     expect(signatureIn(page)).toMatchObject({ state: 'notFound' });
     expect(router.globals.current.name).toBe('notFound');
     expect(result.tally.document).toBe(1);
+  });
+
+  it('renders the template a promise resolves to, signed and dehydrated, on a page and the 404 document', async () => {
+    const site = async (
+      template: PrerenderOptions['template'],
+    ): Promise<Map<string, string>> => {
+      const router = notFoundRouter();
+      router.urlService.rules.otherwise({ state: 'notFound' });
+
+      const { files } = await run({
+        router,
+        paths: ['/', '/sheet/7B'],
+        renderShell: undefined,
+        dehydrate: {},
+        template,
+      });
+
+      return files;
+    };
+
+    const promised = await site(async (router) => {
+      await Promise.resolve();
+
+      return sheetPage(router);
+    });
+
+    expect(signatureIn(promised.get('dist/404.html')!)).toMatchObject({
+      state: 'notFound',
+    });
+    expect(promised).toEqual(await site(sheetPage));
   });
 
   it('rejects the 404 document when the router declares no otherwise', async () => {

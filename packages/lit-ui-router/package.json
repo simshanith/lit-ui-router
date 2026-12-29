@@ -1,6 +1,6 @@
 {
   "name": "lit-ui-router",
-  "version": "1.29.0",
+  "version": "1.29.1",
   "description": "State-based routing for Lit",
   "homepage": "https://lit-ui-router.dev",
   "license": "MIT",
@@ -126,6 +126,7 @@
   "devDependencies": {
     "@custom-elements-manifest/analyzer": "catalog:",
     "@lit-labs/ssr": "catalog:",
+    "@lit-labs/ssr-client": "catalog:",
     "@lit/context": "catalog:",
     "@oxc-project/runtime-floor": "catalog:oxc-compat",
     "@release-it/conventional-changelog": "catalog:",

@@ -106,7 +106,9 @@ const VB_W = Math.max(1320, Math.ceil(isoPt(OX, OY, SITE_BOX[2], SITE_BOX[1])[0]
 // the role labels: the demo payload's above its north-west edge, clear of the vendored slab's cap and the examples tower's, the site's off its south corner, the apps' off their west corner
 const LABEL_DEMO = ((p) => [p[0] - 16, Math.min(p[1] - 62, isoPt(OX, OY, ...PLAN.examples, HT(row('examples').gz))[1] - 6)])(isoPt(OX, OY, 12, 230));
 const LABEL_SITE = ((p) => [p[0] + 12, p[1] + 6])(isoPt(OX, OY, SITE_BOX[2], SITE_BOX[3]));
-const LABEL_APPS = ((p) => [p[0] - 10, p[1] + 4])(isoPt(OX, OY, APPS_BOX[0], APPS_BOX[3]));
+// where the corner stands under a label's width from the frame, the label keeps 8 px of the frame and drops under the corner
+const APPS_LABEL_W = 'the routed apps'.length * 4.6;
+const LABEL_APPS = ((p) => (p[0] - 10 - APPS_LABEL_W < 8 ? [8 + APPS_LABEL_W, p[1] + 16] : [p[0] - 10, p[1] + 4]))(isoPt(OX, OY, APPS_BOX[0], APPS_BOX[3]));
 
 // The role outlines, in drawing order; appendix A4 sums the deploy by these roles, so a district no role claims is a build error.
 export const ROLES = [
@@ -268,7 +270,7 @@ ${txt(VB_W - 40, 26, `SCALE — 1 px of height = ${KB_PER_PX} KB gzipped`, 'lbls
 </svg>`;
 
 export const sheet9 = {
-  num: 9, id: 'shipped', rev: 'P',
+  num: 9, id: 'shipped', rev: 'Q',
   title: 'THE SHIPPED CITY',
   sub: `ALTITUDE 2¾ — what the browser downloads · lit-ui-router.dev, one deploy · ${fmt(PLATE.totals.files)} files in ${all.length} districts, ${MB(PLATE.totals.gzBytes)} on the wire, footprint from file count and height from gzipped bytes — ${BASIS}`,
   scale: 'ONE DEPLOY',

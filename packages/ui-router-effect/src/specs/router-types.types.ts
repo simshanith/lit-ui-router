@@ -1,29 +1,56 @@
-import type { Effect, Scope, SubscriptionRef } from 'effect';
+import { type Cause, Effect, type Scope, type SubscriptionRef } from 'effect';
 import type {
   Rejection as CoreRejection,
+  StateDeclaration as CoreStateDeclaration,
+  TargetState as CoreTargetState,
   Transition as CoreTransition,
+  UIInjector as CoreUIInjector,
   UIRouter as CoreRouter,
 } from '@uirouter/core';
 import type {
+  StateDeclaration as FloorStateDeclaration,
   Transition as FloorTransition,
   UIRouter as FloorRouter,
 } from '@uirouter/core-floor';
 import type {
   Rejection as RuntimeRejection,
+  StateDeclaration as RuntimeStateDeclaration,
+  TargetState as RuntimeTargetState,
   Transition as RuntimeTransition,
   UIRouter as RuntimeRouter,
 } from 'ui-router-runtime';
+import type { UIInjector as RuntimeUIInjector } from 'ui-router-runtime/resolves';
 
 import {
+  abort,
+  causeOf,
+  declaredResolves,
+  effectResolve,
   errorRef,
   go,
+  onBefore,
+  onEnter,
+  onError,
+  onExit,
+  onFinish,
+  onRetain,
+  onStart,
+  onSuccess,
   pendingRef,
+  redirect,
+  resolve,
   routeRef,
   snapshotRoute,
   stateScope,
   type GoRouter,
   type GoTransition,
   type GoError,
+  type HookRouter,
+  type HookTargetState,
+  type HookTransition,
+  type ResolveLiteral,
+  type ResolveRouter,
+  type ResolveTransition,
   type RouteRefRouter,
   type RouterRejection,
   type RouteSnapshot,
@@ -111,6 +138,65 @@ export const runtimeIgnoredReasonPinned: Assignable<
   IgnoredReason
 > = true;
 
+export const coreHookAssignable: Assignable<CoreRouter, HookRouter> = true;
+
+export const floorHookAssignable: Assignable<FloorRouter, HookRouter> = true;
+
+export const runtimeHookAssignable: Assignable<RuntimeRouter, HookRouter> =
+  true;
+
+export const coreResolveAssignable: Assignable<CoreRouter, ResolveRouter> =
+  true;
+
+export const floorResolveAssignable: Assignable<FloorRouter, ResolveRouter> =
+  true;
+
+// With `ui-router-runtime/resolves` imported, `Transition` carries `injector` and `addResolvable`.
+export const runtimeResolveAssignable: Assignable<
+  RuntimeRouter,
+  ResolveRouter
+> = true;
+
+export const coreTransitionAssignable: Assignable<
+  CoreTransition,
+  HookTransition
+> = true;
+
+export const floorTransitionAssignable: Assignable<
+  FloorTransition,
+  HookTransition
+> = true;
+
+export const runtimeTransitionAssignable: Assignable<
+  RuntimeTransition,
+  HookTransition
+> = true;
+
+export const coreResolveTransitionAssignable: Assignable<
+  CoreTransition,
+  ResolveTransition
+> = true;
+
+export const floorResolveTransitionAssignable: Assignable<
+  FloorTransition,
+  ResolveTransition
+> = true;
+
+export const runtimeResolveTransitionAssignable: Assignable<
+  RuntimeTransition,
+  ResolveTransition
+> = true;
+
+export const coreTargetAssignable: Assignable<
+  CoreTargetState,
+  HookTargetState
+> = true;
+
+export const runtimeTargetAssignable: Assignable<
+  RuntimeTargetState,
+  HookTargetState
+> = true;
+
 declare const coreRouter: CoreRouter;
 
 declare const floorRouter: FloorRouter;
@@ -122,6 +208,10 @@ declare const scopedEffect: Effect.Effect<
   never,
   Scope.Scope | { readonly service: string }
 >;
+
+declare const coreTarget: CoreTargetState;
+
+declare const runtimeTarget: RuntimeTargetState;
 
 export const coreRoute: SubscriptionRef.SubscriptionRef<RouteSnapshot> =
   routeRef(coreRouter);
@@ -195,3 +285,263 @@ export const navRejection: RouterRejection = navError.rejection;
 declare const transitionError: TransitionError;
 
 export const transitionErrorCause: unknown = transitionError.cause;
+
+export const coreBefore: Effect.Effect<void, never, Scope.Scope> = onBefore(
+  coreRouter,
+  { to: 'a' },
+  (t) => {
+    const exact: CoreTransition = t;
+    void exact;
+
+    return Effect.succeed(redirect(coreTarget));
+  },
+);
+
+// A criteria predicate reads the state's `data` with no cast to reach it.
+export const coreBeforeByData: Effect.Effect<void, never, Scope.Scope> =
+  onBefore(
+    coreRouter,
+    {
+      to: (state) => {
+        const data: unknown = state?.data;
+
+        return Boolean(data);
+      },
+    },
+    () => Effect.void,
+  );
+
+export const runtimeBeforeByData: Effect.Effect<void, never, Scope.Scope> =
+  onBefore(
+    runtimeRouter,
+    { to: (state) => state?.data !== undefined },
+    () => Effect.void,
+  );
+
+export const coreStart: Effect.Effect<void, never, Scope.Scope> = onStart(
+  coreRouter,
+  {},
+  (t) => {
+    const exact: CoreTransition = t;
+    void exact;
+
+    return Effect.succeed(abort());
+  },
+);
+
+export const coreEnter: Effect.Effect<void, never, Scope.Scope> = onEnter(
+  coreRouter,
+  { entering: 'a' },
+  (t) => {
+    const exact: CoreTransition = t;
+    void exact;
+
+    return Effect.void;
+  },
+);
+
+export const coreRetain: Effect.Effect<void, never, Scope.Scope> = onRetain(
+  coreRouter,
+  { retained: 'a' },
+  () => Effect.void,
+);
+
+export const coreExit: Effect.Effect<void, never, Scope.Scope> = onExit(
+  coreRouter,
+  { exiting: 'a' },
+  () => Effect.void,
+);
+
+export const coreFinish: Effect.Effect<void, never, Scope.Scope> = onFinish(
+  coreRouter,
+  {},
+  () => Effect.void,
+);
+
+export const coreSuccess: Effect.Effect<void, never, Scope.Scope> = onSuccess(
+  coreRouter,
+  {},
+  (t) => {
+    const exact: CoreTransition = t;
+    void exact;
+
+    return Effect.void;
+  },
+);
+
+export const coreOnError: Effect.Effect<void, never, Scope.Scope> = onError(
+  coreRouter,
+  {},
+  (t) => {
+    const exact: CoreTransition = t;
+    void exact;
+
+    return Effect.void;
+  },
+);
+
+export const coreResolve: Effect.Effect<void, never, Scope.Scope> = resolve(
+  coreRouter,
+  'a',
+  'data',
+  (t, injector) => {
+    const exactT: CoreTransition = t;
+    const exactI: CoreUIInjector = injector;
+    void exactT;
+    void exactI;
+
+    return Effect.succeed('ok');
+  },
+  { deps: ['other'], policy: { when: 'EAGER', async: 'NOWAIT' } },
+);
+
+export const runtimeBefore: Effect.Effect<void, never, Scope.Scope> = onBefore(
+  runtimeRouter,
+  { to: 'a' },
+  (t) => {
+    const exact: RuntimeTransition = t;
+    void exact;
+
+    return Effect.succeed(redirect(runtimeTarget));
+  },
+);
+
+export const runtimeStart: Effect.Effect<void, never, Scope.Scope> = onStart(
+  runtimeRouter,
+  {},
+  (t) => {
+    const exact: RuntimeTransition = t;
+    void exact;
+
+    return Effect.succeed(abort());
+  },
+);
+
+export const runtimeEnter: Effect.Effect<void, never, Scope.Scope> = onEnter(
+  runtimeRouter,
+  { entering: 'a' },
+  (t) => {
+    const exact: RuntimeTransition = t;
+    void exact;
+
+    return Effect.void;
+  },
+);
+
+export const runtimeRetain: Effect.Effect<void, never, Scope.Scope> = onRetain(
+  runtimeRouter,
+  { retained: 'a' },
+  () => Effect.void,
+);
+
+export const runtimeExit: Effect.Effect<void, never, Scope.Scope> = onExit(
+  runtimeRouter,
+  { exiting: 'a' },
+  () => Effect.void,
+);
+
+export const runtimeFinish: Effect.Effect<void, never, Scope.Scope> = onFinish(
+  runtimeRouter,
+  {},
+  () => Effect.void,
+);
+
+export const runtimeSuccess: Effect.Effect<void, never, Scope.Scope> =
+  onSuccess(runtimeRouter, {}, (t) => {
+    const exact: RuntimeTransition = t;
+    void exact;
+
+    return Effect.void;
+  });
+
+export const runtimeOnError: Effect.Effect<void, never, Scope.Scope> = onError(
+  runtimeRouter,
+  {},
+  (t) => {
+    const exact: RuntimeTransition = t;
+    void exact;
+
+    return Effect.void;
+  },
+);
+
+export const runtimeResolve: Effect.Effect<void, never, Scope.Scope> = resolve(
+  runtimeRouter,
+  'a',
+  'data',
+  (t, injector) => {
+    const exactT: RuntimeTransition = t;
+    const exactI: RuntimeUIInjector = injector;
+    void exactT;
+    void exactI;
+
+    return Effect.succeed('ok');
+  },
+  { deps: ['other'], policy: { when: 'EAGER', async: 'NOWAIT' } },
+);
+
+declare const coreError6: CoreRejection;
+
+export const coreCause: Cause.Cause<unknown> | undefined = causeOf(
+  coreError6.detail,
+);
+
+export const transitionErrorEffectCause: Cause.Cause<unknown> | undefined =
+  causeOf(transitionError.cause);
+
+export const declaredLiteral: ResolveLiteral = effectResolve(
+  'data',
+  (t, injector) => {
+    const structuralT: ResolveTransition = t;
+    void structuralT;
+
+    return Effect.succeed(injector.get<string>('other'));
+  },
+  { deps: ['other'], policy: { when: 'EAGER', async: 'NOWAIT' } },
+);
+
+export const coreDeclaredState: CoreStateDeclaration = {
+  name: 'a',
+  resolve: [
+    declaredLiteral,
+    effectResolve('core', (t: CoreTransition, injector) => {
+      const exactI: CoreUIInjector = injector;
+      void exactI;
+
+      return Effect.succeed(t.params());
+    }),
+  ],
+};
+
+export const floorDeclaredState: FloorStateDeclaration = {
+  name: 'a',
+  resolve: [
+    declaredLiteral,
+    effectResolve('floor', (t: FloorTransition) => Effect.succeed(t.params())),
+  ],
+};
+
+export const runtimeDeclaredState: RuntimeStateDeclaration = {
+  name: 'a',
+  resolve: [
+    declaredLiteral,
+    effectResolve('runtime', (t: RuntimeTransition, injector) => {
+      const exactI: RuntimeUIInjector = injector;
+      void exactI;
+
+      return Effect.succeed(t.params());
+    }),
+  ],
+};
+
+export const coreDeclared: Effect.Effect<void, never, Scope.Scope> =
+  declaredResolves(coreRouter);
+
+export const floorDeclared: Effect.Effect<void, never, Scope.Scope> =
+  declaredResolves(floorRouter);
+
+export const runtimeDeclared: Effect.Effect<
+  void,
+  never,
+  Scope.Scope | { readonly service: string }
+> = declaredResolves<{ readonly service: string }>(runtimeRouter);

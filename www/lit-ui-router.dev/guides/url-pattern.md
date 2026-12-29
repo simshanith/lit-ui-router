@@ -17,7 +17,7 @@ The [package reference](/packages/ui-router-server#urlpattern-urls) documents th
 ## Declaring URLPattern states
 
 Call [`urlPattern()`](/reference/ui-router-server/url-pattern/functions/urlPattern) with a pathname string or a `UrlPatternComponents` object (including a `URLPattern` instance) whose non-`pathname` components are absent or `'*'`, and pass query parameter names in `{ query }`.
-The sample apps declare a folder-independent message permalink in their shared, dependency-free state table ([`apps/sample-app-routes/src/stateTable/app.ts`](https://github.com/simshanith/lit-ui-router/blob/main/apps/sample-app-routes/src/stateTable/app.ts)):
+The sample apps declare a folder-independent message permalink in their shared, framework-free state table ([`apps/sample-app-routes/src/stateTable/app.ts`](https://github.com/simshanith/lit-ui-router/blob/main/apps/sample-app-routes/src/stateTable/app.ts)):
 
 ```ts check
 import { urlPattern } from 'ui-router-server/url-pattern';
@@ -91,8 +91,8 @@ router.stateRegistry.register({
 });
 ```
 
-`urlPatternPlugin` imports neither router, so it works on any router built on `@uirouter/core`, and on a `ui-router-runtime` router once `viewsPlugin` and `customUrlMatchersPlugin` from `ui-router-runtime/custom-url-matchers` are installed (a `lit-ui-router/runtime` router has the first; each of `ui-router-runtime/compat`'s location plugins installs the second). `customUrlMatchersPlugin` first ships in `ui-router-runtime` 0.7.0.
-The runtime sample app installs both in [`apps/sample-app-shared/src/router.config.runtime.ts`](https://github.com/simshanith/lit-ui-router/blob/main/apps/sample-app-shared/src/router.config.runtime.ts).
+`urlPatternPlugin` imports neither router, so it works on any router built on `@uirouter/core`, and on the experimental `ui-router-runtime` router once `viewsPlugin` and `customUrlMatchersPlugin` from `ui-router-runtime/custom-url-matchers` are installed (a `lit-ui-router/runtime` router has the first; each of `ui-router-runtime/compat`'s location plugins installs the second). `customUrlMatchersPlugin` first ships in `ui-router-runtime` 0.7.0.
+The runtime sample app installs `customUrlMatchersPlugin` and `urlPatternPlugin` in [`apps/sample-app-shared/src/router.config.runtime.ts`](https://github.com/simshanith/lit-ui-router/blob/main/apps/sample-app-shared/src/router.config.runtime.ts).
 Applying it more than once to the same router returns the existing plugin instance, so lazy modules that register `urlPattern()` states can safely call `router.plugin(urlPatternPlugin)`.
 When using `applyUrlConfig` for a trailing-slash policy, apply `urlPatternPlugin` first so the policy formats `urlPattern()` URLs too.
 
@@ -128,7 +128,7 @@ The same `urlPattern: urlPatternCompiler` option is accepted by every server ent
 
 A server with only `'matcher'` mounts and route tables can pass [`urlPatternMatcherCompiler`](/reference/ui-router-server/url-pattern/server/variables/urlPatternMatcherCompiler) instead.
 It compiles the same routes without the client plugin, so a bundle that imports only it leaves `ui-router-server/url-pattern/client` out.
-A `'simulate'` mount, `createHeadlessRouter` or `installServerLocation` given it throws, naming `urlPatternCompiler`.
+A `'simulate'` mount, `createHeadlessRouter`, or `installServerLocation` given it throws, naming `urlPatternCompiler`.
 
 When a `'matcher'` mount opts into `routeIndex: routeTrie`, the trie indexes `urlPattern()` routes unless a regexp group may match a `/` or literal text contains a character `URLPattern` percent-encodes.
 
@@ -145,11 +145,11 @@ Keep declarations inline or `as const` so the literals survive, and declare `par
 Most behavior matches string URLs, including parameter encoding: with `@uirouter/core`'s default path type, `/` writes as `%2F`, `~` as `~`, space as `%20`, and `é` as `%C3%A9` in both syntaxes (see the [encoding table](/packages/ui-router-server#differences-from-string-urls)).
 The differences to account for when choosing or migrating to `urlPattern()` are:
 
-- **Typed groups:** a declared `type` applies its whole pattern in both syntaxes, so an `int` group matches `/planets/3` and not `/planets/3.5`. On purpose, a `bool` group also takes `true` and `false`, which a string URL refuses. A `:v` group still captures within one segment, so `type: 'string'` does not match across a `/` as it does in a string URL; to match across one, write `:v(.*)` and declare no type, since a group takes a regexp or a type, not both. The pattern is tested on the percent-encoded text, so a custom type's pattern has to describe `%20` and not a space; the `@uirouter/angularjs` client tests decoded text, so a type it shares with the server should accept both. [Typed groups](/packages/ui-router-server#typed-groups) covers why the check is separate from the engine, and what changed from 0.16.
+- **Typed groups:** a declared `type` applies its whole pattern in both syntaxes, so an `int` group matches `/planets/3` and not `/planets/3.5`. A `bool` group also accepts `true` and `false`, unlike a string URL. A bare `:v` still captures within one segment, so `type: 'string'` does not match across `/` as it does in a string URL. To match across `/`, write `:v(.*)` with no declared type. The pattern is tested on the percent-encoded text, so a custom type's pattern has to describe `%20` and not a space. See [Typed groups](/packages/ui-router-server#typed-groups) for engine details and `@uirouter/angularjs` decoding differences.
 - **Empty segments:** a string URL's `{pkg}` matches an empty segment and `href()` builds `/releases//latest`; `:pkg` in a `urlPattern()` URL does not match an empty segment, and `href()` with an empty value returns `null`.
 - **Canonical paths and dot segments:** `URLPattern` normalizes paths before matching, so `urlPattern()` rejects non-canonical paths (dot segments, unencoded characters) at match time, and formatting a param value of `.` or `..` returns `null`.
 - **Backslashes:** `urlPattern()` throws for a literal `\` in a pattern and never matches a path containing a raw `\`. A param value containing `\` formats as `%5C`, which matches on both native engines and the polyfill.
-- **Plugin order:** `urlPatternPlugin` must be applied before any `urlPattern()` state registers, on the server as well as in the browser.
+- **Plugin order:** in the browser (or on a hand-wired server router), apply `urlPatternPlugin` before registering any `urlPattern()` state; server helpers apply it automatically when given `urlPattern: urlPatternCompiler`.
 - **`@uirouter/angularjs` path encoding:** `@uirouter/angularjs` replaces the path type so `/` writes as `~2F` and `~` as `~~` on the client, while the server's `formatRoute()` writes `%2F` and `~` until its url config's `types` takes the same `path` type (see [differences from string URLs](/packages/ui-router-server#differences-from-string-urls)).
 
 ## Runtime floor and polyfill
@@ -157,7 +157,7 @@ The differences to account for when choosing or migrating to `urlPattern()` are:
 Node 24, Deno, workerd, and current browsers ship `URLPattern` natively.
 Node 22 and older browsers need [`urlpattern-polyfill`](https://www.npmjs.com/package/urlpattern-polyfill) loaded before any `urlPattern()` state registers or compiles; without a global `URLPattern`, registration and compilation throw an error naming the polyfill.
 
-Load the polyfill conditionally so modern browsers pay zero bytes for it, as the sample apps do in [`apps/sample-app-shared/src/main.ts`](https://github.com/simshanith/lit-ui-router/blob/main/apps/sample-app-shared/src/main.ts):
+Load the polyfill conditionally so modern browsers pay zero bytes for it, as the sample apps do in [`apps/sample-app-shared/src/boot.ts`](https://github.com/simshanith/lit-ui-router/blob/main/apps/sample-app-shared/src/boot.ts):
 
 ```ts
 if (!('URLPattern' in globalThis)) await import('urlpattern-polyfill');

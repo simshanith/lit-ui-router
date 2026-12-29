@@ -15,7 +15,7 @@ answers a deep link, a redirect, and a typo the way the
 [server](/guides/server-route-matching) would.
 
 The example below is the Hello Solar System rung built this way: its pages,
-404 page, and redirect come from `vite build`, and the client adopts the
+404 page, and redirects come from `vite build`, and the client adopts the
 served page on boot.
 
 <LiveExample name="hellosolarsystem-ssr" />
@@ -122,11 +122,362 @@ A shell without the marker fails the build with an error that names it. To
 fill another marker, or to build the page some other way, return a `document`
 hook built from `site.shellHtml`; it wins over the default.
 
+The hook may return an `html` result from
+[`hono/html`](https://hono.dev/docs/helpers/html) as it is. This one also fills a
+`<!--footer-->` marker placed after the app's container:
+
+```ts check
+import { html, raw } from 'hono/html';
+import type { PrerenderScriptOptions } from 'lit-ui-router-ssr/vite';
+
+/** A `document` hook that fills both markers in `shellHtml`. */
+export const documentWith =
+  (shellHtml: string, footer: string): PrerenderScriptOptions['document'] =>
+  (body) => {
+    const [start, middle, end] = shellHtml.split(/<!--(?:app|footer)-->/);
+
+    if (end === undefined) throw new Error('index.html lacks a marker');
+
+    return html`${raw(start)}${raw(body)}${raw(middle)}
+      <footer>${footer}</footer>
+      ${raw(end)}`;
+  };
+```
+
+In a script that calls `definePrerender((site) => …)`, the option is
+`document: documentWith(site.shellHtml, 'Moons & more')`.
+`html` escapes the footer; `raw` keeps the shell and the body, which are HTML
+already, as they are.
+
+Every hook that returns HTML takes the same values. Only the body hooks also take
+a Lit template:
+
+| You return                                                     | `template` or `renderShell()`        | `document()` or `head`              |
+| -------------------------------------------------------------- | ------------------------------------ | ----------------------------------- |
+| A Lit template                                                 | rendered, with a hydration signature | fails, naming the hook and the page |
+| A string                                                       | written as it is                     | written as it is                    |
+| An `html` or `raw(…)` result from `hono/html`                  | its text is written                  | its text is written                 |
+| An element from `hono/jsx`                                     | stringified and written              | stringified and written             |
+| An `html` result or an element with unresolved content         | fails, naming the hook and the page  | fails, naming the hook and the page |
+| An element from `hono/jsx/dom`                                 | fails, naming the hook and the page  | fails, naming the hook and the page |
+| An array that holds Hono elements, `html` results, or promises | fails, naming the hook and the page  | fails, naming the hook and the page |
+| A web `ReadableStream`                                         | fails, naming the hook and the page  | fails, naming the hook and the page |
+
+Any of them may be promised. Unresolved content is a `Suspense`, a `hono/css` style,
+or a `<title>`, `<meta>`, `<link>`, or `<script async src>` element in or beside an
+async component.
+[What a hook may return](/packages/lit-ui-router-ssr#what-a-hook-may-return) shows
+how to resolve it first. It names the two values that can hide it from the check, and
+the values that a body hook writes wrong with no error. Keep the `String(…)` in
+the call shown there: it is needed at run time although hono types the call as
+`Promise<string>`, so a lint rule such as `no-unnecessary-type-conversion` may call
+it redundant.
+
+Hono values go in a hook's return, not inside a Lit template, where they are written
+as escaped text. The
+[same section](/packages/lit-ui-router-ssr#what-a-hook-may-return) shows how to put
+one there.
+
 The shim must finish installing before anything defines an element, which
 is why the plugin preloads it rather than the script importing it:
 [`lit-ui-router-ssr`](/packages/lit-ui-router-ssr#a-prerendered-app) explains the order a
 script that imports the shim itself has to follow. A page whose `<ui-view>`
 leaves out `uiViewSlot()` renders that view empty, with no error.
+
+### Give each page its own title
+
+Every page carries the shell's `<head>`. For tags that differ per page, such as
+the `<title>`, the description, or a canonical link, put a `<!--head-->` marker
+in `index.html`, in place of the shell's own copies:
+
+```html
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="utf-8" />
+    <!--head-->
+  </head>
+  <body>
+    <div id="app"><!--app--></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>
+```
+
+Keep the titles in a module of their own, `src/titles.ts`, since the build and the
+browser both read them:
+
+```ts check
+import type { UIRouterLit } from 'lit-ui-router/pure';
+
+const titles: Record<string, string> = {
+  home: 'Hello Solar System',
+  about: 'About <planets> & moons',
+};
+
+/** The title of the page the router stands on. */
+export const titleOf = ({ globals }: UIRouterLit): string =>
+  titles[globals.current.name ?? ''] ?? 'Page not found';
+```
+
+Then return a `head` hook from `src/prerender.ts`. Its HTML goes in place of the
+marker:
+
+```ts
+import { UIRouterLit } from 'lit-ui-router/pure';
+import { definePrerender } from 'lit-ui-router-ssr/vite';
+import { installServerLocation } from 'ui-router-server/location';
+
+import { page, states } from './app.ts';
+import { mounts } from './routes.ts';
+import { titleOf } from './titles.ts';
+
+const router = installServerLocation(new UIRouterLit());
+for (const state of states) router.stateRegistry.register(state);
+router.urlService.rules.otherwise({ state: 'notFound' });
+
+const escapeHtml = (text: string): string =>
+  text.replace(/[&<>"']/g, (char) => `&#${char.charCodeAt(0)};`);
+
+export default definePrerender((site) => ({
+  mounts,
+  router,
+  paths: ['/', '/about', '/legacy'],
+  template: page,
+  head: ({ path, file }, router) => {
+    const title = `<title>${escapeHtml(titleOf(router))}</title>`;
+
+    if (file === '404.html') return title;
+
+    const canonical = `https://example.com${site.base}${path.slice(1)}`;
+
+    return `${title}<link rel="canonical" href="${escapeHtml(canonical)}">`;
+  },
+}));
+```
+
+`vite build` fills the marker on each page and leaves the rest of the shell alone.
+The head of `dist/about/index.html`, reformatted here, with the script tag Vite adds:
+
+```html
+<head>
+  <meta charset="utf-8" />
+  <title>About &#60;planets&#62; &#38; moons</title>
+  <link rel="canonical" href="https://example.com/about" />
+  <script type="module" crossorigin src="/assets/index-Cy0f6GYD.js"></script>
+</head>
+```
+
+The head of `dist/404.html` has a title and no canonical link:
+
+```html
+<head>
+  <meta charset="utf-8" />
+  <title>Page not found</title>
+  <script type="module" crossorigin src="/assets/index-Cy0f6GYD.js"></script>
+</head>
+```
+
+- **Escape what you put in it.** The HTML is written as returned, so a `<` or a
+  quote in a title or description would otherwise become markup.
+- **Read the page from the router.** It still stands on the page when the hook
+  runs. The first argument holds the page's `path`, `subpath`, and `file`.
+- **Put `site.base` in front of `path`.** `path` never carries the base: under
+  `--base=/solar/`, `/about` is served at `/solar/about`. It keeps the
+  trailing slash `paths` lists it with, so list `/about/` if your host serves the
+  page there.
+- **Pass `baseHref` too if you build under a base.** The script above builds at
+  `/` only; see [Serving under a base path](#serving-under-a-base-path).
+- **Leave the canonical link out of `404.html`.** The hook runs for that page too,
+  and its `path` is a probe path no route claims. `404.html` is the default file
+  name; a script that sets `notFound.file` compares against its own.
+- **Return a string or resolved Hono HTML.** `head` accepts a string, an `html`
+  or `raw(…)` result from `hono/html`, or an element from `hono/jsx`, with no
+  unresolved content. Any of them may be promised. Vite doesn't type-check the
+  script, so any other value fails the build with an error that names the page.
+  A `hono/jsx/dom` element, an array, and a web `ReadableStream` all fail the
+  same way. Return `''` for a page that needs no tags. An error the hook throws
+  fails the build with its own message, which doesn't name the page, and the
+  pages already written stay in `dist/`.
+- **The shell needs the marker.** With `head` and no `<!--head-->`, the build
+  fails at the first page. Without `head`, the marker stays as a comment.
+- **Use `head` or `document`, not both.** A `document` hook builds the whole page,
+  its head included, so passing both throws. That goes for a script that needs
+  `document` for one page only.
+
+Only the first `<!--app-->` and `<!--head-->` in the shell are filled. The same
+text in a page's own HTML is left alone.
+
+#### Update the title in the browser
+
+`head` runs at build time only. When the visitor follows a link, the router changes
+the page without loading a document, and the title stays the first page's unless
+the app sets it. Set it in `src/main.ts` after each transition, before the app
+starts the router:
+
+```ts
+import { titleOf } from './titles.ts';
+
+router.transitionService.onSuccess({}, () => {
+  document.title = titleOf(router);
+});
+```
+
+The same hook gives the pages under `vite dev` their titles, since the dev server
+serves the shell unfilled.
+
+#### Write the head as a Lit template
+
+As an alternative to `escapeHtml`, Lit can escape the values. Write the head with
+the `html` that
+[`@lit-labs/ssr`](https://www.npmjs.com/package/@lit-labs/ssr) exports. It makes a
+server-only template, which renders with no hydration comments:
+
+```ts check
+import { html, render } from '@lit-labs/ssr';
+import { collectResultSync } from '@lit-labs/ssr/lib/render-result.js';
+
+/** A page's head tags, with no canonical link when `canonical` is left out. */
+export const headHtml = (title: string, canonical?: string): string =>
+  collectResultSync(
+    render(
+      html`${canonical ? html`<link rel="canonical" href=${canonical} />` : ''}
+        <title>${title}</title>`,
+    ),
+  );
+```
+
+End the template on an element, as the `<title>` does here: when its last part is a
+`${…}` between tags, `@lit-labs/ssr` 4.1 writes a stray `<?>` after it.
+
+`@lit-labs/ssr/lib/render-result.js` is a deep path in a labs package, so a later
+release may move it.
+
+The hook then needs no `escapeHtml`:
+
+```ts
+head: ({ path, file }, router) =>
+  headHtml(
+    titleOf(router),
+    file === '404.html'
+      ? undefined
+      : `https://example.com${site.base}${path.slice(1)}`,
+  ),
+```
+
+The `html` from `lit` doesn't work here. It throws on a binding inside `<title>`,
+and around other tags it leaves the comments hydration reads. `renderToString`
+from `lit-ui-router-ssr` is for a page's body: it puts the page's hydration
+signature in front.
+
+#### Write the head with Hono
+
+If your site already uses [Hono](https://hono.dev/docs/helpers/html), its `html`
+fits too. It escapes the strings you put in and adds no comments. This `headHtml`
+replaces the one above, and the hook stays the same:
+
+```ts check
+import { html } from 'hono/html';
+
+/** A page's head tags, with no canonical link when `canonical` is left out. */
+export const headHtml = (title: string, canonical?: string) => {
+  const link = canonical && html`<link rel="canonical" href="${canonical}" />`;
+
+  return html`<title>${title}</title>${link}`;
+};
+```
+
+Keep the quotes around a value in an attribute.
+
+An element from `hono/jsx` works as well, from a `.tsx` file:
+
+```tsx
+/** @jsxImportSource hono/jsx */
+
+/** A page's head tags, with no canonical link when `canonical` is left out. */
+export const headHtml = (title: string, canonical?: string) => (
+  <>
+    <title>{title}</title>
+    {canonical && <link rel="canonical" href={canonical} />}
+  </>
+);
+```
+
+From 4.5.0, hono drops a repeated `<meta>` with a `name`, or a repeated
+`<script async src>`, when it stringifies a fragment: of a light and a dark
+`theme-color`, only the first is written, and of two identical tags neither. To keep
+both, write a plain string, or put each element in its own `${…}` of `html`.
+
+An element from `hono/jsx/dom` is for the browser and fails the build. A result with
+unresolved content fails it too, so
+[resolve it first](/packages/lit-ui-router-ssr#what-a-hook-may-return). A resolved
+result needs `raw(…)` inside another `html`, which would escape it again.
+
+#### Render the whole document with Lit
+
+A site can render its document with Lit instead of filling `index.html`. That is a
+`document` hook, so it writes the head itself:
+
+| Approach             | `index.html` and `head`  | A Lit document and `document`                  |
+| -------------------- | ------------------------ | ---------------------------------------------- |
+| The title comes from | the `head` hook          | the document's template                        |
+| You write            | two markers and one hook | the whole document, Vite's asset tags included |
+| You can't            | pass a `document` hook   | pass a `head` hook                             |
+
+```ts check
+import { html, render } from '@lit-labs/ssr';
+import { collectResultSync } from '@lit-labs/ssr/lib/render-result.js';
+import { unsafeHTML } from 'lit/directives/unsafe-html.js';
+
+/** The page document around `body`; `assets` is the script and link tags Vite built. */
+export const documentHtml = (
+  title: string,
+  assets: string,
+  body: string,
+): string => {
+  const shell = collectResultSync(
+    render(
+      html`<!doctype html>
+        <html lang="en">
+          <head>
+            <meta charset="utf-8" />
+            <title>${title}</title>
+            ${unsafeHTML(assets)}
+          </head>
+          <body>
+            <div id="app"><!--app--></div>
+          </body>
+        </html>`,
+    ),
+  );
+
+  return shell.replace('<!--app-->', () => body);
+};
+```
+
+The prerender script passes it as `document`, with Vite's tags taken from the built
+`index.html`, the only place their hashed names appear. The pattern fits Vite's
+default `assets/` directory. If you change `build.assetsDir`, change it too; the
+error stops a build whose pages would have no client script:
+
+```ts
+document: (body) => {
+  const assets = site.shellHtml.match(
+    /<(?:script|link)\b[^>]*\/assets\/[^>]*>(?:<\/script>)?/g,
+  );
+
+  if (!assets) throw new Error('No tag in index.html loads from /assets/');
+
+  return documentHtml(titleOf(router), assets.join(''), body);
+},
+```
+
+Put the body in after Lit has rendered, as `documentHtml` does. Passed through
+`unsafeHTML`, its elements are rendered a second time, and `<ui-view>` gains a
+shadow root. Don't return a whole Lit document from `template` or `renderShell`
+either: the hydration signature lands ahead of its `<!doctype html>`. `prerender`
+adds none to [a string](/packages/lit-ui-router-ssr#a-page-from-a-string), so a whole
+page can be one, with a `document` that returns it unchanged.
 
 ## What `vite build` writes as an SSG
 

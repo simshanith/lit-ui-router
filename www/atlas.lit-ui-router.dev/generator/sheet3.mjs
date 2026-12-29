@@ -110,22 +110,22 @@ const LOT_AT = {
   'packages/eslint-plugin-lit-ui-router': [-46, 10.8],
   'packages/lit-ui-router': [47.5, -172],
   'packages/lit-ui-router-effect': [169.5, -172],
-  'packages/ui-router-mobx': [166, -138],
+  'packages/ui-router-mobx': [169.5, -138],
   'packages/lit-ui-router-signals': [196, -138],
-  'packages/ui-router-signals': [198, 21.6],
+  'packages/ui-router-signals': [188, -50],
   'packages/lit-ui-router-mobx': [200.9, -172],
-  'packages/ui-router-effect': [170, -108],
-  // the private row, widest first
-  'packages/shared/router-events': [47.5, -46],
-  'packages/shared/router-url': [107, -46],
-  'packages/shared/route-snapshot': [158, -46],
-  'packages/shared/transition-status': [177.9, -46],
-  'packages/shared/router-types': [196.3, -46],
-  'packages/shared/state-params': [210.1, -46],
-  'packages/shared/dev-gate': [217.2, -46],
-  'packages/ui-router-registry': [41, 21.6],
-  'packages/ui-router-otel': [96, 21.6],
-  'packages/navigation-location-plugin': [146.5, 21.6],
+  'packages/ui-router-effect': [47.5, -50],
+  // the private towers stand east of the Effect store, widest first
+  'packages/shared/router-events': [128.5, -50],
+  'packages/shared/router-url': [149.5, 31],
+  'packages/shared/route-snapshot': [128.5, 9.5],
+  'packages/shared/transition-status': [146.5, 9.5],
+  'packages/shared/router-types': [163.5, 9.5],
+  'packages/shared/state-params': [212, -50],
+  'packages/shared/dev-gate': [212, -40],
+  'packages/ui-router-registry': [47.5, 31],
+  'packages/ui-router-otel': [172, -111],
+  'packages/navigation-location-plugin': [100, 31],
 };
 const TOWERS = PLATE.packages.map((p) => {
   const at = LOT_AT[p.member];
@@ -506,7 +506,7 @@ ${txt(700, 830 + DY, 'apps/ + www/ — proving ground & shopfront', 'lblf')}
 </svg>`;
 
 export const sheet3 = {
-  num: 3, id: 'monorepo', rev: 'Q',
+  num: 3, id: 'monorepo', rev: 'R',
   title: 'THE INSTRUMENT YARD',
   sub: `ALTITUDE 3 — ${PUBLISHED} publishable packages · ${TOOLS} tools · ${HANDOFF.turbo.distinctNames} turbo task names · ${TOT_F} authored files, ${fmt(TOT_L)} sloc across ${massed.length} massed structures, structure 1 a lot of ${TOWERS.length} package towers · ${COUNTED} (census-yard.json, scc Code lines) · task-manager inset from sheet 3A's plates`,
   scale: 'THE MONOREPO',

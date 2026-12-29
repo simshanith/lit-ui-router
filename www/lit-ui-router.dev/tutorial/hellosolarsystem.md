@@ -101,7 +101,7 @@ const planetsState: LitStateDeclaration = {
 The resolve block:
 
 - **token**: A string identifier for the resolved data
-- **resolveFn**: An async function that returns data (or a Promise)
+- **resolveFn**: A function that returns data directly or returns a Promise
 
 When navigating to `planets`, the router:
 
@@ -257,7 +257,7 @@ If the URL contains an unknown id (such as `/planets/vulcan`), the resolve retur
 
 ### Redirecting Numbered URLs
 
-Numbered URLs also work: `/planets/4` is the fourth body from the Sun, and it redirects to `/planets/earth`. A `redirectTo` function on the `planet` state maps each number to its body's id.
+Numbered URLs also work: `/planets/4` is the fourth body in the list (counting the Sun as `1`), and it redirects to `/planets/earth`. A `redirectTo` function on the `planet` state maps each number to its body's id.
 
 ```typescript
 const numberedPlanetId = (planetId: string): string | undefined =>
@@ -289,7 +289,7 @@ On a server or a prerendered site, the same function becomes an HTTP redirect. S
 
 ## Router Setup
 
-The router configuration is the same as Hello World, transition trace included: open the browser console to see each transition as you click around. It adds the [`ui-router-devtools`](/packages/ui-router-devtools) panel, which shows the state tree, each transition, and its resolves, loaded only when the page URL has `?devtools`, before the `#`.
+The router configuration is the same as Hello World, transition trace included: open the browser console to see each transition as you click around. It also adds the [`ui-router-devtools`](/packages/ui-router-devtools) panel, which shows the state tree, each transition, and its resolves. The panel loads only when the page URL has `?devtools` before the `#`.
 
 ```typescript
 const router = new UIRouterLit();
@@ -314,7 +314,7 @@ router.start();
 
 ## Full Source Code
 
-The complete source — including all ten solar bodies and the starfield styling — is in [`examples/hellosolarsystem/src/main.ts`](https://github.com/simshanith/lit-ui-router/blob/main/examples/hellosolarsystem/src/main.ts), or browse it in the StackBlitz embed above.
+The complete source, including all ten solar bodies and the component styling, is in [`examples/hellosolarsystem/src/main.ts`](https://github.com/simshanith/lit-ui-router/blob/main/examples/hellosolarsystem/src/main.ts), with the starfield background in `index.html`. You can also switch to the **Edit in StackBlitz** tab in the Live Demo above.
 
 ---
 
