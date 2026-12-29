@@ -25,6 +25,7 @@ import {
   indexProblems,
   lineFiles,
   listPrefixes,
+  manifestPath,
   markerBody,
   markerKey,
   md5Of,
@@ -339,6 +340,15 @@ describe('canonicalProblems', () => {
         '/v1/guides/gone: its canonical /guides/gone is neither served nor redirected',
       ],
     );
+  });
+});
+
+describe('the committed manifests', () => {
+  it('cover every listed version and package line, at its tag', () => {
+    for (const { id } of snapshotLines(BUNDLED_MANIFEST)) {
+      assert.ok(existsSync(manifestPath(id)), `${id}: not published`);
+      assert.equal(readSnapshotManifest(id).tag, snapshotTag(id), id);
+    }
   });
 });
 

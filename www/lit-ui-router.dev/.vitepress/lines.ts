@@ -43,7 +43,8 @@ export type LineTarget =
   | { kind: 'site'; line: DocsVersion }
   | { kind: 'package'; package: string; line: string };
 
-const PACKAGE_PAGE = /^packages\/([^/]+)(?:\/(v\d+))?\/?$/;
+// A line owns every path under its package page, so a miss there is still the package's.
+const PACKAGE_PAGE = /^packages\/([^/]+)(?:\/(v\d+)(?:\/.*)?)?\/?$/;
 
 // A line segment is `v<major>`, so no reference entry point may take that name.
 const REFERENCE_PAGE = /^reference\/([^/]+)(?:\/(v\d+))?(?:\/(.*))?$/;

@@ -41,12 +41,12 @@ export function lineLinks(md: MarkdownRenderer, line: DocsLine): void {
   }
 }
 
-const BADGES = /<p class="badges">[\s\S]*?<\/p>\n/;
+const BADGES = /<p class="badges">[\s\S]*?<\/p>\n/g;
 
 const INSTALL = /^([ \t]*(?:npm (?:install|i)|pnpm add|yarn add) )(.+)$/gm;
 
 /** A tag's page as its line shows it: no badges, which name the newest release, and install commands at the line's versions. */
-export const linePage = (
+const linePage = (
   markdown: string,
   pins: Readonly<Record<string, string>>,
 ): string =>
@@ -62,12 +62,19 @@ export const linePage = (
         .join(' '),
   );
 
-/** Reads a tag's pages into this checkout's build: `linePage` runs first, and their Vue is the theme's, not the tag's own copy. */
-export const linePagePlugin = (
-  srcDir: string,
+/** Applies `linePage` to each page once VitePress has expanded its includes. */
+export function linePages(
+  md: MarkdownRenderer,
   pins: Readonly<Record<string, string>>,
-): Plugin => ({
-  name: 'line-page',
+): void {
+  md.core.ruler.after('normalize', 'line-page', (state) => {
+    state.src = linePage(state.src, pins);
+  });
+}
+
+/** Gives a tag's pages the theme's Vue, not the tag's own copy. */
+export const lineVuePlugin = (srcDir: string): Plugin => ({
+  name: 'line-vue',
   enforce: 'pre',
   resolveId: {
     filter: { id: /^vue(?:\/|$)/ },
@@ -76,9 +83,5 @@ export const linePagePlugin = (
         ? this.resolve(id, import.meta.filename, { skipSelf: true })
         : null;
     },
-  },
-  transform: {
-    filter: { id: /\.md$/ },
-    handler: (code) => ({ code: linePage(code, pins), map: null }),
   },
 });

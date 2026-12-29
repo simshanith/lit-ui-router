@@ -5,6 +5,7 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
+  symlinkSync,
   writeFileSync,
 } from 'node:fs';
 import { tmpdir } from 'node:os';
@@ -38,7 +39,7 @@ function folder(files: Readonly<Record<string, string>>): string {
   return dir;
 }
 
-const checkout = folder(
+const files = folder(
   Object.fromEntries(
     Object.entries({
       [`packages/${NAME}.md`]: `# ${NAME}
@@ -63,6 +64,18 @@ npm install ${NAME} ui-router-mobx mobx
 <a href="/app-mobx" target="_self">App</a>, [MobX](https://mobx.js.org)
 
 <LiveExample name="hellosolarsystem-mobx" />
+
+<!--@include: ../../../packages/${NAME}/README.md-->
+`,
+      [`../../packages/${NAME}/README.md`]: `<p class="badges">
+<a href="https://npmx.dev/package/${NAME}">npm</a>
+</p>
+
+\`\`\`bash
+npm install --save-dev ${NAME}
+\`\`\`
+
+[Changelog](CHANGELOG.md)
 `,
       'packages/ui-router-mobx.md': '# Not on the line\n',
       'guides/route-guards.md': '# Not on the line\n',
@@ -79,6 +92,11 @@ npm install ${NAME} ui-router-mobx mobx
     }).map(([file, text]) => [join(siteIn(''), file), text]),
   ),
 );
+
+// Through a symlink, as macOS's temporary folder is.
+const checkout = join(folder({}), 'checkout');
+
+symlinkSync(files, checkout);
 
 /** The main site's build, where the reference has since dropped `Store`. */
 const mainBuild = folder(
@@ -175,6 +193,13 @@ describe('a built package line', () => {
     const nav = getByRole(body, 'navigation', { name: 'Main Navigation' });
 
     assert.equal(hrefOf(nav, 'Guides'), '/v1/guides/');
+    assert.deepEqual(
+      getAllByRole(body, 'link', { name: 'Lit UI Router' }).map((link) =>
+        link.getAttribute('href'),
+      ),
+      ['/v1/', '/v1/'],
+      'the logo and the footer',
+    );
   });
 
   it('names its exact version in the banner, which links the same page in latest', () => {
@@ -194,14 +219,15 @@ describe('a built package line', () => {
     );
   });
 
-  it('pins its install command and drops the badges, the Markdown copy and the text for language models', () => {
+  it("pins its install commands, an included README's too, and drops the badges, the Markdown copy and the text for language models", () => {
     const doc = pageOf(`packages/${NAME}/v1.html`);
     const text = doc.body.textContent;
 
     assert.ok(text.includes(`npm install ${NAME}@1 ui-router-mobx@0.3 mobx`));
+    assert.ok(text.includes(`npm install --save-dev ${NAME}@1`));
     assert.ok(!text.includes('For a language model.'));
     // Head metadata has no role, and the badges' absence is of a whole element.
-    assert.equal(doc.querySelector('[type="text/markdown"], .badges'), null);
+    assert.ok(!doc.querySelector('[type="text/markdown"], .badges'));
   });
 
   it("runs the 1.x site's example and links its source at the tag", () => {
@@ -214,6 +240,13 @@ describe('a built package line', () => {
     assert.equal(
       hrefOf(body, 'Hello Solar System (MobX) source on GitHub'),
       `https://github.com/simshanith/lit-ui-router/tree/${NAME}@1.5.1/examples/hellosolarsystem-mobx`,
+    );
+  });
+
+  it("links an included README's files at the tag", () => {
+    assert.equal(
+      hrefOf(pageOf(`packages/${NAME}/v1.html`).body, 'Changelog'),
+      `https://github.com/simshanith/lit-ui-router/blob/${NAME}@1.5.1/packages/${NAME}/CHANGELOG.md`,
     );
   });
 
@@ -230,6 +263,12 @@ describe('a built package line', () => {
         `${SITE_ORIGIN}${path}`,
         file,
       );
+
+    assert.ok(
+      !pageOf(`packages/${NAME}/v1/404.html`).querySelector(
+        'link[rel="canonical"]',
+      ),
+    );
   });
 
   it('fails the bake on a link that names no page', async () => {

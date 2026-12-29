@@ -363,7 +363,8 @@ To add a line:
    worktree, generates the reference there and writes the line to
    `lit-ui-router.dev/line/dist/<pkg>/vN/` (gitignored). It reads the package's published peer ranges
    from npm for the install commands, and fails on a link that names no page. `--bake-only` redoes
-   the canonicals and the link check.
+   the canonicals and the link check. A `/v1/<page> is no page` failure means the line links a guide
+   newer than the published `/v1/`: refresh and publish `/v1/` first, then bake the line.
 6. `pnpm run docs:snapshot:publish <pkg>/vN --dry-run`, then without `--dry-run`, and commit
    `catalog/snapshots/<pkg>/vN.json`.
 

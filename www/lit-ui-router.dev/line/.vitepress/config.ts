@@ -12,7 +12,11 @@ import {
   readLineBuild,
   siteIn,
 } from '../../.vitepress/line-build.ts';
-import { lineLinks, linePagePlugin } from '../../.vitepress/line-pages.ts';
+import {
+  lineLinks,
+  linePages,
+  lineVuePlugin,
+} from '../../.vitepress/line-pages.ts';
 import {
   type DocsLine,
   exitBase,
@@ -68,6 +72,7 @@ export default defineConfig({
   markdown: {
     config: (md) => {
       stripInlineSvgStyles(md);
+      linePages(md, pins);
       lineLinks(md, line);
       readmeLinks(md, {
         root: checkout,
@@ -82,7 +87,7 @@ export default defineConfig({
     resolve: viteConfig.resolve,
     build: viteConfig.build,
     plugins: [
-      linePagePlugin(srcDir, pins),
+      lineVuePlugin(srcDir),
       referenceLandingPlugin(),
       // For its <llm-only> and <llm-exclude> handling: the worker serves a line no Markdown copy to advertise.
       ...llmstxt({

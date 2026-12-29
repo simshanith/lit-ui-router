@@ -1,5 +1,5 @@
 import { execFileSync } from 'node:child_process';
-import { existsSync, readFileSync } from 'node:fs';
+import { existsSync, readFileSync, realpathSync } from 'node:fs';
 import { rm } from 'node:fs/promises';
 import { join } from 'node:path';
 
@@ -53,13 +53,20 @@ export async function buildLine(
   out: string,
 ): Promise<void> {
   await rm(out, { recursive: true, force: true });
+
+  // Vite names pages by real path, and VitePress compares them with this one.
+  const checkout = realpathSync(build.checkout);
+
   execFileSync(
     'pnpm',
     ['exec', 'vitepress', 'build', 'line', '--outDir', out],
     {
       cwd: PACKAGE,
       stdio: 'inherit',
-      env: { ...process.env, [LINE_BUILD]: JSON.stringify(build) },
+      env: {
+        ...process.env,
+        [LINE_BUILD]: JSON.stringify({ ...build, checkout }),
+      },
     },
   );
   finishLine(out, line);

@@ -63,7 +63,7 @@ const config = {
         : []),
       // Each frozen snapshot's canonical links name main-site paths: a later move owes a redirect.
       ...snapshotLines(BUNDLED_MANIFEST).flatMap(({ id }) =>
-        // A version not yet published has no manifest; the snapshot test requires one for each listed version.
+        // A line's first bake reads this build before its manifest exists; the snapshot test requires one for each listed version and line.
         !existsSync(manifestPath(id))
           ? []
           : canonicalProblems(

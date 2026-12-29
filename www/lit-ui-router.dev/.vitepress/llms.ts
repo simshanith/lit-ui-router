@@ -160,9 +160,13 @@ export function showOlderMajorTip(
 }
 
 /** Runs every docs-side Markdown pre-transform before `vitepress-plugin-llms` reads the page. */
-export function transformMarkdownForLlms(markdown: string, id: string): string {
+export function transformMarkdownForLlms(
+  markdown: string,
+  id: string,
+  manifest: VersionManifest = BUNDLED_MANIFEST,
+): string {
   return formatLintExamples(
-    appendExampleSources(showOlderMajorTip(markdown, id), id),
+    appendExampleSources(showOlderMajorTip(markdown, id, manifest), id),
   );
 }
 

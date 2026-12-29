@@ -136,19 +136,34 @@ describe('showOlderMajorTip', () => {
   const page = `# P\n\n<llm-exclude>\n\n${tip}\n\n</llm-exclude>\n\nBody\n`;
   const id = '/docs/packages/lit-ui-router-mobx.md';
 
-  it('keeps the tip in the Markdown copy only once the package has a line', () => {
-    const lined: VersionManifest = {
-      ...BUNDLED_MANIFEST,
-      packages: {
-        'lit-ui-router-mobx': [
-          { id: 'v1', tag: 'lit-ui-router-mobx@1.5.1', status: 'frozen' },
-        ],
-      },
-    };
+  const lined: VersionManifest = {
+    ...BUNDLED_MANIFEST,
+    packages: {
+      'lit-ui-router-mobx': [
+        { id: 'v1', tag: 'lit-ui-router-mobx@1.5.1', status: 'frozen' },
+      ],
+    },
+  };
 
+  it('keeps the tip in the Markdown copy only once the package has a line', () => {
     assert.equal(showOlderMajorTip(page, id, lined), `# P\n\n${tip}\n\nBody\n`);
     assert.equal(showOlderMajorTip(page, id, { ...lined, packages: {} }), page);
     assert.equal(showOlderMajorTip(page, ID, lined), page);
+  });
+
+  it("finds the site's own tip among the pre-transforms", () => {
+    const source = readFileSync(
+      join(SITE_DIR, 'packages/lit-ui-router-mobx.md'),
+      'utf8',
+    );
+
+    const shown = (manifest: VersionManifest) =>
+      transformMarkdownForLlms(source, id, manifest)
+        .replace(/<llm-exclude>[\s\S]*?<\/llm-exclude>/g, '')
+        .includes('::: tip Still on 1.x?');
+
+    assert.ok(shown(lined));
+    assert.ok(!shown({ ...lined, packages: {} }));
   });
 });
 

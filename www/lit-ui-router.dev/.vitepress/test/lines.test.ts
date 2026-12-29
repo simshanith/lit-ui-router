@@ -279,6 +279,21 @@ describe('versionMenu', () => {
     );
   });
 
+  it("sends a missing page under a line's package page to the package's pages", () => {
+    assert.deepEqual(
+      versionMenu(
+        manifest,
+        '/packages/ui-router-server/v0/nope',
+        true,
+      ).entries.map(({ href }) => href),
+      [
+        '/packages/ui-router-server',
+        '/packages/ui-router-server/v1',
+        '/packages/ui-router-server/v0',
+      ],
+    );
+  });
+
   it('leaves a package with no line only the unversioned entry', () => {
     assert.deepEqual(links('/packages/ui-router-mobx'), [
       ['latest', '/packages/ui-router-mobx'],
