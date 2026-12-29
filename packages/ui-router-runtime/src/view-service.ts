@@ -618,8 +618,10 @@ export function viewsPlugin(router: UIRouter): ViewsPlugin {
       node.views = retained[index].views;
     });
 
-    for (const [index, node] of entering.entries()) {
-      const subPath = to.slice(0, retainedWithToParams.length + index + 1);
+    for (const node of entering) {
+      // By state, as core: a plugin's reactivated nodes sit between the retained and the entering ones.
+      const end = to.findIndex(({ state }) => state === node.state) + 1;
+      const subPath = to.slice(0, end);
 
       node.views = Object.values(node.state.views ?? {}).flatMap((decl) =>
         viewService.createViewConfig(subPath, decl),
