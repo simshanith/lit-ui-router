@@ -41,7 +41,7 @@ export const runtimeParts = (): EngineParts => {
       hooks[event](criteria, callback, options),
     getHooks: (event) => hooks.getHooks(event),
     events: (phase) => hooks._pluginapi._getEvents(phase),
-    pathTypes: () => hooks._pluginapi._getPathTypes(),
+    pathTypes: () => ({ ...hooks._pluginapi._getPathTypes() }),
     Rejection,
     RejectType,
     Glob,

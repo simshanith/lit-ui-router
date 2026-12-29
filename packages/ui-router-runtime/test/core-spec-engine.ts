@@ -1,3 +1,6 @@
+import { registerHooks } from 'node:module';
+
+import type { StickyStatesPlugin } from '@uirouter/sticky-states';
 import * as core from '@uirouter/core';
 import type { StateDeclaration, Transition, UIRouter } from '@uirouter/core';
 
@@ -30,11 +33,38 @@ export type CoreClasses = Pick<
   | 'UrlMatcher'
 >;
 
+/** The published plugin, its `@uirouter/core` import resolved to the engine's. */
+type StickyPlugin = typeof StickyStatesPlugin;
+
 export interface CoreSpecEngine extends RouterEngine {
   readonly classes: CoreClasses;
+  readonly StickyStatesPlugin: StickyPlugin;
 }
 
-export const coreOracle: CoreSpecEngine = { ...oracle, classes: core };
+const STICKY_STATES = import.meta
+  .resolve('@uirouter/sticky-states/lib-esm/stickyStates.js');
+
+const ON_COMPAT = `${STICKY_STATES}?compat`;
+
+registerHooks({
+  resolve: (specifier, context, next) =>
+    specifier === '@uirouter/core' && context.parentURL === ON_COMPAT
+      ? next('../src/compat.ts', { ...context, parentURL: import.meta.url })
+      : next(specifier, context),
+});
+
+const stickyStates = async (url: string): Promise<StickyPlugin> => {
+  // SAFETY: both urls name the plugin's own module.
+  const plugin = (await import(url)) as { StickyStatesPlugin: StickyPlugin };
+
+  return plugin.StickyStatesPlugin;
+};
+
+export const coreOracle: CoreSpecEngine = {
+  ...oracle,
+  classes: core,
+  StickyStatesPlugin: await stickyStates(STICKY_STATES),
+};
 
 export const compatRuntime: CoreSpecEngine = {
   ...runtime,
@@ -50,6 +80,7 @@ export const compatRuntime: CoreSpecEngine = {
   },
   // SAFETY: a case calls core's constructors; where the runtime's differ, that is what it records.
   classes: { ...compat, UrlMatcher } as unknown as CoreClasses,
+  StickyStatesPlugin: await stickyStates(ON_COMPAT),
 };
 
 /** How the runtime departs from core in a case, until it matches. */

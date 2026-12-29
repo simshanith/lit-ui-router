@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import { compatRuntime, coreOracle, runCoreSpec } from './core-spec-engine.ts';
 import { resolveSpecs } from './core-spec-resolve.ts';
 import { stateSpecs } from './core-spec-state.ts';
+import { stickySpecs } from './core-spec-sticky.ts';
 import { transitionSpecs } from './core-spec-transition.ts';
 import { unsupportedSpecs } from './core-spec-unsupported.ts';
 import { urlSpecs } from './core-spec-url.ts';
@@ -19,6 +20,7 @@ const SPECS = [
   ...resolveSpecs,
   ...urlSpecs,
   ...unsupportedSpecs,
+  ...stickySpecs,
 ];
 
 for (const { spec, cases } of SPECS) {

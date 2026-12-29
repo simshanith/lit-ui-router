@@ -223,6 +223,7 @@
     "@types/dom-navigation": "catalog:",
     "@types/node": "catalog:",
     "@uirouter/core": "catalog:",
+    "@uirouter/sticky-states": "catalog:",
     "@vitest/browser-playwright": "catalog:",
     "happy-dom": "catalog:",
     "oxfmt": "catalog:",

@@ -8,13 +8,7 @@
  */
 /* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- a hook's result and error are core's untyped (`any`) values */
 
-import {
-  CREATE,
-  getEvents,
-  matchingHooks,
-  RUN,
-  STATE,
-} from './hook-registry.ts';
+import { CREATE, matchingHooks, RUN, STATE } from './hook-registry.ts';
 import type {
   HookInvocation,
   TransitionHookPhase,
@@ -216,4 +210,6 @@ export const buildHooksForPhase = (
   transition: Transition,
   phase: TransitionHookPhase,
 ): TransitionHook[] =>
-  getEvents(phase).flatMap((type) => buildHooks(transition, type));
+  transition.router.transitionService._pluginapi
+    ._getEvents(phase)
+    .flatMap((type) => buildHooks(transition, type));
