@@ -50,17 +50,17 @@ catalogs:
       specifier: ^0.11.0
       version: 0.11.0
     '@distilled.cloud/cloudflare':
-      specifier: 1.0.0-rc.24
-      version: 1.0.0-rc.24
+      specifier: 1.0.0-rc.25
+      version: 1.0.0-rc.25
     '@distilled.cloud/core':
-      specifier: 1.0.0-rc.24
-      version: 1.0.0-rc.24
+      specifier: 1.0.0-rc.25
+      version: 1.0.0-rc.25
     '@effect/sql-d1':
-      specifier: ~4.2.1
-      version: 4.2.1
+      specifier: ~4.2.2
+      version: 4.2.2
     '@iconify-json/lucide':
-      specifier: ^1.2.168
-      version: 1.2.168
+      specifier: ^1.2.170
+      version: 1.2.170
     '@lit-labs/signals':
       specifier: ^0.3.0
       version: 0.3.0
@@ -92,8 +92,8 @@ catalogs:
       specifier: ^3.1.1
       version: 3.2.0
     '@oxlint/plugins':
-      specifier: 1.99.0
-      version: 1.99.0
+      specifier: 1.100.0
+      version: 1.100.0
     '@pierre/diffs':
       specifier: 1.7.3
       version: 1.7.3
@@ -215,8 +215,8 @@ catalogs:
       specifier: ^10.0.1
       version: 10.0.1
     effect:
-      specifier: ~4.2.1
-      version: 4.2.1
+      specifier: ~4.2.2
+      version: 4.2.2
     esbuild:
       specifier: ^0.28.2
       version: 0.28.2
@@ -239,14 +239,14 @@ catalogs:
       specifier: ^5.1.3
       version: 5.1.3
     eslint-plugin-oxlint:
-      specifier: 1.99.0
-      version: 1.99.0
+      specifier: 1.100.0
+      version: 1.100.0
     eslint-plugin-package-json:
-      specifier: ^1.15.1
-      version: 1.15.1
+      specifier: ^1.15.3
+      version: 1.15.3
     eslint-plugin-pnpm:
-      specifier: ^1.9.1
-      version: 1.9.1
+      specifier: ^1.10.0
+      version: 1.10.0
     eslint-plugin-turbo:
       specifier: ^2.11.17
       version: 2.11.17
@@ -254,14 +254,14 @@ catalogs:
       specifier: ^3.1.1
       version: 3.1.1
     everystate:
-      specifier: ^0.4.13
-      version: 0.4.13
+      specifier: ^0.4.14
+      version: 0.4.14
     fast-check:
       specifier: ^5.0.1
       version: 5.0.1
     fast-xml-parser:
-      specifier: ^5.12.1
-      version: 5.12.1
+      specifier: ^5.12.2
+      version: 5.12.2
     fast-xml-validator:
       specifier: ^1.4.4
       version: 1.4.4
@@ -269,8 +269,8 @@ catalogs:
       specifier: ^21.0.4
       version: 21.0.4
     hono:
-      specifier: ^5.0.4
-      version: 5.0.4
+      specifier: ^5.0.6
+      version: 5.0.6
     husky:
       specifier: ^9.1.7
       version: 9.1.7
@@ -293,14 +293,14 @@ catalogs:
       specifier: ^4.18.1
       version: 4.18.1
     markdown-it:
-      specifier: ^14.3.4
-      version: 14.3.4
+      specifier: ^14.4.1
+      version: 14.4.1
     minisearch:
-      specifier: ^7.2.0
-      version: 7.2.0
+      specifier: ^7.3.0
+      version: 7.3.0
     mobx:
-      specifier: ^7.1.8
-      version: 7.1.8
+      specifier: ^7.1.9
+      version: 7.1.9
     negotiator:
       specifier: ^1.1.0
       version: 1.1.0
@@ -317,11 +317,11 @@ catalogs:
       specifier: 0.161.0
       version: 0.161.0
     oxfmt:
-      specifier: 0.84.0
-      version: 0.84.0
+      specifier: 0.85.0
+      version: 0.85.0
     oxlint:
-      specifier: 1.99.0
-      version: 1.99.0
+      specifier: 1.100.0
+      version: 1.100.0
     oxlint-tsgolint:
       specifier: 7.1.2000
       version: 7.1.2000
@@ -368,14 +368,14 @@ catalogs:
       specifier: ^3.0.13
       version: 3.0.13
     stylelint:
-      specifier: ^18.2.0
-      version: 18.2.0
+      specifier: ^18.3.0
+      version: 18.3.0
     stylelint-config-recommended:
       specifier: ^19.1.0
       version: 19.1.0
     tinybench:
-      specifier: ^6.2.5
-      version: 6.2.5
+      specifier: ^6.2.6
+      version: 6.2.6
     turbo:
       specifier: ^2.11.17
       version: 2.11.17
@@ -383,8 +383,8 @@ catalogs:
       specifier: ^0.28.20
       version: 0.28.20
     typedoc-plugin-markdown:
-      specifier: ^4.14.1
-      version: 4.14.1
+      specifier: ^4.14.2
+      version: 4.14.2
     typedoc-vitepress-theme:
       specifier: ^1.1.4
       version: 1.1.4
@@ -413,8 +413,8 @@ catalogs:
       specifier: ^8.4.1
       version: 8.4.1
     vite-plugin-checker:
-      specifier: ^1.1.0
-      version: 1.1.0
+      specifier: ^1.2.0
+      version: 1.2.0
     vite-plugin-static-copy:
       specifier: ^4.1.1
       version: 4.1.1
@@ -431,14 +431,14 @@ catalogs:
       specifier: ^3.5.48
       version: 3.5.48
     vue-tsc:
-      specifier: ^3.4.4
-      version: 3.4.4
+      specifier: ^3.4.5
+      version: 3.4.5
     webidl2:
       specifier: ^24.5.0
       version: 24.5.0
     wrangler:
-      specifier: ^4.176.1
-      version: 4.176.2
+      specifier: ^4.177.0
+      version: 4.177.0
     yaml:
       specifier: ^2.9.0
       version: 2.9.1
@@ -757,7 +757,6 @@ overrides:
   '@pierre/trees>@pierre/theming': ^1.0.2
   '@playwright/cli>playwright': ^1.65.0
   '@playwright/cli>playwright-core': ^1.65.0
-  cloudflare>@types/node: ^24.19.5
   d3-color@<3.1.0: ^3.1.0
   dompurify@<3.4.17: ^3.4.17
   eslint-plugin-lit-a11y>parse5: ^8.1.1
@@ -774,7 +773,7 @@ patchedDependencies:
   '@api-viewer/docs': c6c7a1ebb74597e0dd7dc19971feaf6f3db19f2f05b57efc350682d93a412098
   '@api-viewer/tabs': efaf5cff6c9c2374e2b5cb22f9f886d43efec2cbd201e743a638bbe1f989b83e
   '@uirouter/visualizer': 74bfbc33376d1b01d6d2cc8f661de8c05ee57615c8ee376ff5a5af7ce2cc42df
-  eslint-plugin-pnpm: 021497402f3f31eb4769042dfd83624734afae69141909bd2f1396a7fec03d6a
+  eslint-plugin-pnpm: 24f3e82153ba3955604c3880068a4a0b842a3b740d235e3ca9da393564d8d98f
   lit-dialog: 37ea59e3d9469863602cc50f6df73c8ed55814caae1f875ac8f0fa9e45d65a37
 
 importers:
@@ -834,13 +833,13 @@ importers:
         version: link:packages/eslint-plugin-lit-ui-router
       eslint-plugin-oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))
+        version: 1.100.0(oxlint@1.100.0(oxlint-tsgolint@7.1.2000))
       eslint-plugin-package-json:
         specifier: 'catalog:'
-        version: 1.15.1(eslint@10.17.0)(supports-color@10.2.2)
+        version: 1.15.3(eslint@10.17.0)(supports-color@10.2.2)
       eslint-plugin-pnpm:
         specifier: 'catalog:'
-        version: 1.9.1(patch_hash=021497402f3f31eb4769042dfd83624734afae69141909bd2f1396a7fec03d6a)(eslint@10.17.0)(supports-color@10.2.2)
+        version: 1.10.0(patch_hash=24f3e82153ba3955604c3880068a4a0b842a3b740d235e3ca9da393564d8d98f)(eslint@10.17.0)(supports-color@10.2.2)
       eslint-plugin-turbo:
         specifier: 'catalog:'
         version: 2.11.17(eslint@10.17.0)(supports-color@10.2.2)(turbo@2.11.17)
@@ -852,10 +851,10 @@ importers:
         version: 6.57.0
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       oxlint-tsgolint:
         specifier: 'catalog:'
         version: 7.1.2000
@@ -864,10 +863,10 @@ importers:
         version: 2.0.1(postcss@8.5.35)
       stylelint:
         specifier: 'catalog:'
-        version: 18.2.0
+        version: 18.3.0
       stylelint-config-recommended:
         specifier: 'catalog:'
-        version: 19.1.0(stylelint@18.2.0)
+        version: 19.1.0(stylelint@18.3.0)
       turbo:
         specifier: 'catalog:'
         version: 2.11.17
@@ -879,7 +878,7 @@ importers:
         version: 8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
       wrangler:
         specifier: 'catalog:'
-        version: 4.176.2(@types/node@24.19.5)(vitest@5.1.2)
+        version: 4.177.0(@types/node@24.19.5)(vitest@5.1.2)
 
   apps/sample-app-lit-e2e:
     dependencies:
@@ -907,10 +906,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       start-server-and-test:
         specifier: 'catalog:'
         version: 3.0.13(supports-color@10.2.2)
@@ -925,7 +924,7 @@ importers:
         version: 6.1.2
       effect:
         specifier: 'catalog:'
-        version: 4.2.1
+        version: 4.2.2
       lit:
         specifier: 'catalog:'
         version: 3.3.3
@@ -962,10 +961,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: catalog:typescript6-compat
         version: '@typescript/typescript6@6.0.2'
@@ -998,7 +997,7 @@ importers:
         version: 4.18.1
       mobx:
         specifier: 'catalog:'
-        version: 7.1.8
+        version: 7.1.9
       sample-app-shared:
         specifier: catalog:workspace
         version: link:../sample-app-shared
@@ -1017,10 +1016,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: catalog:typescript6-compat
         version: '@typescript/typescript6@6.0.2'
@@ -1066,10 +1065,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: catalog:typescript6-compat
         version: '@typescript/typescript6@6.0.2'
@@ -1121,10 +1120,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: catalog:typescript6-compat
         version: '@typescript/typescript6@6.0.2'
@@ -1173,10 +1172,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: catalog:typescript6-compat
         version: '@typescript/typescript6@6.0.2'
@@ -1207,13 +1206,13 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       tinybench:
         specifier: 'catalog:'
-        version: 6.2.5
+        version: 6.2.6
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -1304,10 +1303,10 @@ importers:
         version: 21.0.4
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       playwright:
         specifier: 'catalog:'
         version: 1.65.2
@@ -1322,7 +1321,7 @@ importers:
         version: 8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
       vite-plugin-checker:
         specifier: 'catalog:'
-        version: 1.1.0(eslint@10.17.0)(optionator@0.9.4)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))(stylelint@18.2.0)(supports-color@10.2.2)(typescript@7.1.2)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vue-tsc@3.4.4(typescript@7.1.2))
+        version: 1.2.0(eslint@10.17.0)(optionator@0.9.4)(oxlint@1.100.0(oxlint-tsgolint@7.1.2000))(stylelint@18.3.0)(supports-color@11.0.0)(typescript@7.1.2)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vue-tsc@3.4.5(typescript@7.1.2))
       vite-plugin-static-copy:
         specifier: 'catalog:'
         version: 4.1.1(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
@@ -1340,10 +1339,10 @@ importers:
         version: 10.1.0
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -1389,10 +1388,10 @@ importers:
         version: 7.6.2(eslint@10.17.0)(supports-color@10.2.2)
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       parse5:
         specifier: 'catalog:'
         version: 8.1.1
@@ -1486,10 +1485,10 @@ importers:
         version: '@oxc-project/runtime@0.161.0'
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       playwright:
         specifier: 'catalog:'
         version: 1.65.2
@@ -1504,10 +1503,10 @@ importers:
         version: 0.28.20(@typescript/typescript6@6.0.2)
       typedoc-plugin-markdown:
         specifier: 'catalog:'
-        version: 4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typedoc-vitepress-theme:
         specifier: 'catalog:'
-        version: 1.1.4(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 1.1.4(typedoc-plugin-markdown@4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typescript:
         specifier: catalog:typescript6-compat
         version: '@typescript/typescript6@6.0.2'
@@ -1570,7 +1569,7 @@ importers:
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       effect:
         specifier: 'catalog:'
-        version: 4.2.1
+        version: 4.2.2
       effect-3:
         specifier: catalog:effect3-compat
         version: effect@3.22.4
@@ -1594,10 +1593,10 @@ importers:
         version: lit-ui-router@1.16.0(@uirouter/core@6.1.2)(lit@3.3.3)
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       release-it:
         specifier: 'catalog:'
         version: 21.3.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@10.2.2)
@@ -1609,10 +1608,10 @@ importers:
         version: 0.28.20(@typescript/typescript6@6.0.2)
       typedoc-plugin-markdown:
         specifier: 'catalog:'
-        version: 4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typedoc-vitepress-theme:
         specifier: 'catalog:'
-        version: 1.1.4(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 1.1.4(typedoc-plugin-markdown@4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typescript:
         specifier: catalog:typescript6-compat
         version: '@typescript/typescript6@6.0.2'
@@ -1687,7 +1686,7 @@ importers:
         version: lit-ui-router@1.16.0(@uirouter/core@6.1.2)(lit@3.3.3)
       mobx:
         specifier: 'catalog:'
-        version: 7.1.8
+        version: 7.1.9
       mobx-6:
         specifier: catalog:mobx6-compat
         version: mobx@6.16.1
@@ -1696,10 +1695,10 @@ importers:
         version: mobx@6.0.0
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       release-it:
         specifier: 'catalog:'
         version: 21.3.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@10.2.2)
@@ -1711,10 +1710,10 @@ importers:
         version: 0.28.20(@typescript/typescript6@6.0.2)
       typedoc-plugin-markdown:
         specifier: 'catalog:'
-        version: 4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typedoc-vitepress-theme:
         specifier: 'catalog:'
-        version: 1.1.4(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 1.1.4(typedoc-plugin-markdown@4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typescript:
         specifier: catalog:typescript6-compat
         version: '@typescript/typescript6@6.0.2'
@@ -1786,10 +1785,10 @@ importers:
         version: lit-ui-router@1.16.0(@uirouter/core@6.1.2)(lit@3.3.3)
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       release-it:
         specifier: 'catalog:'
         version: 21.3.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@10.2.2)
@@ -1804,10 +1803,10 @@ importers:
         version: 0.28.20(@typescript/typescript6@6.0.2)
       typedoc-plugin-markdown:
         specifier: 'catalog:'
-        version: 4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typedoc-vitepress-theme:
         specifier: 'catalog:'
-        version: 1.1.4(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 1.1.4(typedoc-plugin-markdown@4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typescript:
         specifier: catalog:typescript6-compat
         version: '@typescript/typescript6@6.0.2'
@@ -1901,7 +1900,7 @@ importers:
         version: 21.0.4
       hono:
         specifier: 'catalog:'
-        version: 5.0.4
+        version: 5.0.6
       lit:
         specifier: 'catalog:'
         version: 3.3.3
@@ -1913,10 +1912,10 @@ importers:
         version: lit-ui-router@1.28.0(@uirouter/core@6.1.2)(lit@3.3.3)(ui-router-runtime@packages+ui-router-runtime)
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       playwright:
         specifier: 'catalog:'
         version: 1.65.2
@@ -1931,10 +1930,10 @@ importers:
         version: 0.28.20(@typescript/typescript6@6.0.2)
       typedoc-plugin-markdown:
         specifier: 'catalog:'
-        version: 4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typedoc-vitepress-theme:
         specifier: 'catalog:'
-        version: 1.1.4(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 1.1.4(typedoc-plugin-markdown@4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typescript:
         specifier: catalog:typescript6-compat
         version: '@typescript/typescript6@6.0.2'
@@ -1949,7 +1948,7 @@ importers:
         version: link:../ui-router-server
       ui-router-server-floor:
         specifier: catalog:peerFloorSsr
-        version: ui-router-server@0.17.0(@uirouter/core@6.1.2)(hono@5.0.4)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+        version: ui-router-server@0.17.0(@uirouter/core@6.1.2)(hono@5.0.6)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
       vite:
         specifier: 'catalog:'
         version: 8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -2003,16 +2002,16 @@ importers:
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       everystate:
         specifier: 'catalog:'
-        version: 0.4.13
+        version: 0.4.14
       happy-dom:
         specifier: 'catalog:'
         version: 21.0.4
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       playwright:
         specifier: 'catalog:'
         version: 1.65.2
@@ -2027,10 +2026,10 @@ importers:
         version: 0.28.20(@typescript/typescript6@6.0.2)
       typedoc-plugin-markdown:
         specifier: 'catalog:'
-        version: 4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typedoc-vitepress-theme:
         specifier: 'catalog:'
-        version: 1.1.4(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 1.1.4(typedoc-plugin-markdown@4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typescript:
         specifier: catalog:typescript6-compat
         version: '@typescript/typescript6@6.0.2'
@@ -2054,10 +2053,10 @@ importers:
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -2084,10 +2083,10 @@ importers:
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -2117,10 +2116,10 @@ importers:
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -2144,10 +2143,10 @@ importers:
         version: '@uirouter/core@6.0.8'
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -2165,10 +2164,10 @@ importers:
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -2189,10 +2188,10 @@ importers:
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -2222,10 +2221,10 @@ importers:
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -2313,10 +2312,10 @@ importers:
         version: link:../lit-ui-router
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       playwright:
         specifier: 'catalog:'
         version: 1.65.2
@@ -2337,10 +2336,10 @@ importers:
         version: 0.28.20(@typescript/typescript6@6.0.2)
       typedoc-plugin-markdown:
         specifier: 'catalog:'
-        version: 4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typedoc-vitepress-theme:
         specifier: 'catalog:'
-        version: 1.1.4(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 1.1.4(typedoc-plugin-markdown@4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typescript:
         specifier: catalog:typescript6-compat
         version: '@typescript/typescript6@6.0.2'
@@ -2409,7 +2408,7 @@ importers:
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       effect:
         specifier: 'catalog:'
-        version: 4.2.1
+        version: 4.2.2
       effect-3:
         specifier: catalog:effect3-compat
         version: effect@3.22.4
@@ -2418,10 +2417,10 @@ importers:
         version: effect@3.22.0
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       release-it:
         specifier: 'catalog:'
         version: 21.3.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@10.2.2)
@@ -2433,10 +2432,10 @@ importers:
         version: 0.28.20(@typescript/typescript6@6.0.2)
       typedoc-plugin-markdown:
         specifier: 'catalog:'
-        version: 4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typedoc-vitepress-theme:
         specifier: 'catalog:'
-        version: 1.1.4(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 1.1.4(typedoc-plugin-markdown@4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typescript:
         specifier: catalog:typescript6-compat
         version: '@typescript/typescript6@6.0.2'
@@ -2493,7 +2492,7 @@ importers:
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       mobx:
         specifier: 'catalog:'
-        version: 7.1.8
+        version: 7.1.9
       mobx-6:
         specifier: catalog:mobx6-compat
         version: mobx@6.16.1
@@ -2502,10 +2501,10 @@ importers:
         version: mobx@6.0.0
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       release-it:
         specifier: 'catalog:'
         version: 21.3.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@10.2.2)
@@ -2517,10 +2516,10 @@ importers:
         version: 0.28.20(@typescript/typescript6@6.0.2)
       typedoc-plugin-markdown:
         specifier: 'catalog:'
-        version: 4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typedoc-vitepress-theme:
         specifier: 'catalog:'
-        version: 1.1.4(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 1.1.4(typedoc-plugin-markdown@4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typescript:
         specifier: catalog:typescript6-compat
         version: '@typescript/typescript6@6.0.2'
@@ -2589,10 +2588,10 @@ importers:
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       release-it:
         specifier: 'catalog:'
         version: 21.3.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@10.2.2)
@@ -2604,10 +2603,10 @@ importers:
         version: 0.28.20(@typescript/typescript6@6.0.2)
       typedoc-plugin-markdown:
         specifier: 'catalog:'
-        version: 4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typedoc-vitepress-theme:
         specifier: 'catalog:'
-        version: 1.1.4(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 1.1.4(typedoc-plugin-markdown@4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typescript:
         specifier: catalog:typescript6-compat
         version: '@typescript/typescript6@6.0.2'
@@ -2652,7 +2651,7 @@ importers:
         version: '@uirouter/core@6.0.8'
       effect:
         specifier: 'catalog:'
-        version: 4.2.1
+        version: 4.2.2
       lit:
         specifier: 'catalog:'
         version: 3.3.3
@@ -2661,10 +2660,10 @@ importers:
         version: link:../lit-ui-router
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       release-it:
         specifier: 'catalog:'
         version: 21.3.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@10.2.2)
@@ -2673,16 +2672,16 @@ importers:
         version: 6.1.6
       tinybench:
         specifier: 'catalog:'
-        version: 6.2.5
+        version: 6.2.6
       typedoc:
         specifier: 'catalog:'
         version: 0.28.20(@typescript/typescript6@6.0.2)
       typedoc-plugin-markdown:
         specifier: 'catalog:'
-        version: 4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typedoc-vitepress-theme:
         specifier: 'catalog:'
-        version: 1.1.4(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 1.1.4(typedoc-plugin-markdown@4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typescript:
         specifier: catalog:typescript6-compat
         version: '@typescript/typescript6@6.0.2'
@@ -2775,10 +2774,10 @@ importers:
         version: 21.0.4
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       playwright:
         specifier: 'catalog:'
         version: 1.65.2
@@ -2793,10 +2792,10 @@ importers:
         version: 0.28.20(@typescript/typescript6@6.0.2)
       typedoc-plugin-markdown:
         specifier: 'catalog:'
-        version: 4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typedoc-vitepress-theme:
         specifier: 'catalog:'
-        version: 1.1.4(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 1.1.4(typedoc-plugin-markdown@4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typescript:
         specifier: catalog:typescript6-compat
         version: '@typescript/typescript6@6.0.2'
@@ -2884,16 +2883,16 @@ importers:
         version: 21.0.4
       hono:
         specifier: 'catalog:'
-        version: 5.0.4
+        version: 5.0.6
       hono-floor:
         specifier: catalog:peerFloor
         version: hono@4.0.0
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       release-it:
         specifier: 'catalog:'
         version: 21.3.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@10.2.2)
@@ -2902,16 +2901,16 @@ importers:
         version: 6.1.6
       tinybench:
         specifier: 'catalog:'
-        version: 6.2.5
+        version: 6.2.6
       typedoc:
         specifier: 'catalog:'
         version: 0.28.20(@typescript/typescript6@6.0.2)
       typedoc-plugin-markdown:
         specifier: 'catalog:'
-        version: 4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typedoc-vitepress-theme:
         specifier: 'catalog:'
-        version: 1.1.4(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 1.1.4(typedoc-plugin-markdown@4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typescript:
         specifier: catalog:typescript6-compat
         version: '@typescript/typescript6@6.0.2'
@@ -2980,10 +2979,10 @@ importers:
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       release-it:
         specifier: 'catalog:'
         version: 21.3.0(@types/node@24.19.5)(magicast@0.5.5)(supports-color@10.2.2)
@@ -3001,10 +3000,10 @@ importers:
         version: 0.28.20(@typescript/typescript6@6.0.2)
       typedoc-plugin-markdown:
         specifier: 'catalog:'
-        version: 4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typedoc-vitepress-theme:
         specifier: 'catalog:'
-        version: 1.1.4(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+        version: 1.1.4(typedoc-plugin-markdown@4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2))
       typescript:
         specifier: catalog:typescript6-compat
         version: '@typescript/typescript6@6.0.2'
@@ -3044,10 +3043,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -3059,10 +3058,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -3080,10 +3079,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       playwright:
         specifier: 'catalog:'
         version: 1.65.2
@@ -3116,10 +3115,10 @@ importers:
         version: 0.28.2
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       rolldown:
         specifier: 'catalog:'
         version: 1.3.4
@@ -3156,10 +3155,10 @@ importers:
         version: 7.8.0
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -3178,10 +3177,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -3193,10 +3192,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -3205,13 +3204,13 @@ importers:
     dependencies:
       '@distilled.cloud/cloudflare':
         specifier: 'catalog:'
-        version: 1.0.0-rc.24(effect@4.2.1)
+        version: 1.0.0-rc.25(effect@4.2.2)
       '@distilled.cloud/core':
         specifier: 'catalog:'
-        version: 1.0.0-rc.24(effect@4.2.1)
+        version: 1.0.0-rc.25(effect@4.2.2)
       effect:
         specifier: 'catalog:'
-        version: 4.2.1
+        version: 4.2.2
     devDependencies:
       '@tools/shared':
         specifier: catalog:workspace
@@ -3221,10 +3220,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -3248,10 +3247,10 @@ importers:
         version: 7.8.0
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       semver:
         specifier: 'catalog:'
         version: 7.8.6
@@ -3282,10 +3281,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -3307,10 +3306,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
 
   tools/dts-backtest:
     devDependencies:
@@ -3325,10 +3324,10 @@ importers:
         version: 6.1.2
       effect:
         specifier: 'catalog:'
-        version: 4.2.1
+        version: 4.2.2
       hono:
         specifier: 'catalog:'
-        version: 5.0.4
+        version: 5.0.6
       lit:
         specifier: 'catalog:'
         version: 3.3.3
@@ -3352,13 +3351,13 @@ importers:
         version: link:../../packages/lit-ui-router-ssr
       mobx:
         specifier: 'catalog:'
-        version: 7.1.8
+        version: 7.1.9
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       signal-polyfill:
         specifier: 'catalog:'
         version: 0.2.3
@@ -3422,10 +3421,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       playwright:
         specifier: 'catalog:'
         version: 1.65.2
@@ -3456,10 +3455,10 @@ importers:
         version: 10.17.0(jiti@2.7.0)(supports-color@11.0.0)
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -3477,10 +3476,10 @@ importers:
         version: 10.17.0(jiti@2.7.0)(supports-color@10.2.2)
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: catalog:typescript6-compat
         version: '@typescript/typescript6@6.0.2'
@@ -3495,10 +3494,10 @@ importers:
         version: 21.0.4
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -3519,10 +3518,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -3546,10 +3545,10 @@ importers:
         version: 3.1.1(eslint@10.17.0)(supports-color@10.2.2)
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -3585,10 +3584,10 @@ importers:
         version: 3.3.3
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       parse5:
         specifier: 'catalog:'
         version: 8.1.1
@@ -3619,10 +3618,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -3637,7 +3636,7 @@ importers:
         version: link:../bootstrap
       markdown-it:
         specifier: 'catalog:'
-        version: 14.3.4
+        version: 14.4.1
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -3656,10 +3655,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
 
   tools/oxc-emit:
     dependencies:
@@ -3687,10 +3686,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -3699,7 +3698,7 @@ importers:
     dependencies:
       '@oxlint/plugins':
         specifier: 'catalog:'
-        version: 1.99.0
+        version: 1.100.0
     devDependencies:
       typescript:
         specifier: 'catalog:'
@@ -3737,10 +3736,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -3768,13 +3767,13 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       stylelint:
         specifier: 'catalog:'
-        version: 18.2.0
+        version: 18.3.0
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -3828,13 +3827,13 @@ importers:
         version: 10.0.1
       effect:
         specifier: 'catalog:'
-        version: 4.2.1
+        version: 4.2.2
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       pacote:
         specifier: 'catalog:'
         version: 22.0.2(supports-color@11.0.0)
@@ -3877,10 +3876,10 @@ importers:
         version: 8.1.3
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -3892,7 +3891,7 @@ importers:
     dependencies:
       effect:
         specifier: 'catalog:'
-        version: 4.2.1
+        version: 4.2.2
     devDependencies:
       '@tools/shared':
         specifier: catalog:workspace
@@ -3902,10 +3901,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -3938,10 +3937,10 @@ importers:
         version: 6.57.0
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       semver:
         specifier: 'catalog:'
         version: 7.8.6
@@ -3969,10 +3968,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -3997,10 +3996,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -4015,10 +4014,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -4036,10 +4035,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typedoc:
         specifier: 'catalog:'
         version: 0.28.20(@typescript/typescript6@6.0.2)
@@ -4058,25 +4057,25 @@ importers:
     devDependencies:
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: catalog:typescript6
         version: 6.0.3
       vue-tsc:
         specifier: 'catalog:'
-        version: 3.4.4(typescript@6.0.3)
+        version: 3.4.5(typescript@6.0.3)
 
   tools/wintercg-globals:
     devDependencies:
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -4088,7 +4087,7 @@ importers:
         version: 1.0.0-rc.5
       '@distilled.cloud/cloudflare':
         specifier: 'catalog:'
-        version: 1.0.0-rc.24(effect@4.2.1)
+        version: 1.0.0-rc.25(effect@4.2.2)
       '@tools/bootstrap':
         specifier: catalog:workspace
         version: link:../bootstrap
@@ -4106,10 +4105,10 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
@@ -4148,7 +4147,7 @@ importers:
         version: link:../../examples
       hono:
         specifier: 'catalog:'
-        version: 5.0.4
+        version: 5.0.6
       lit:
         specifier: 'catalog:'
         version: 3.3.3
@@ -4194,7 +4193,7 @@ importers:
         version: 3.1.1
       '@iconify-json/lucide':
         specifier: 'catalog:'
-        version: 1.2.168
+        version: 1.2.170
       '@testing-library/dom':
         specifier: 'catalog:'
         version: 10.4.2
@@ -4239,7 +4238,7 @@ importers:
         version: 7.8.0
       fast-xml-parser:
         specifier: 'catalog:'
-        version: 5.12.1
+        version: 5.12.2
       fast-xml-validator:
         specifier: 'catalog:'
         version: 1.4.4
@@ -4248,19 +4247,19 @@ importers:
         version: 21.0.4
       markdown-it:
         specifier: 'catalog:'
-        version: 14.3.4
+        version: 14.4.1
       minisearch:
         specifier: 'catalog:'
-        version: 7.2.0
+        version: 7.3.0
       negotiator:
         specifier: 'catalog:'
         version: 1.1.0
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       playwright:
         specifier: 'catalog:'
         version: 1.65.2
@@ -4293,7 +4292,7 @@ importers:
         version: 1.15.0(supports-color@10.2.2)
       wrangler:
         specifier: 'catalog:'
-        version: 4.176.2(@types/node@24.19.5)(vitest@5.1.2)
+        version: 4.177.0(@types/node@24.19.5)(vitest@5.1.2)
 
   www/release-diffs.lit-ui-router.dev:
     dependencies:
@@ -4327,25 +4326,25 @@ importers:
         version: 1.0.0-rc.7(@types/node@24.19.5)
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
       wrangler:
         specifier: 'catalog:'
-        version: 4.176.2(@types/node@24.19.5)(vitest@5.1.2)
+        version: 4.177.0(@types/node@24.19.5)(vitest@5.1.2)
 
   www/release-ledger.lit-ui-router.dev:
     dependencies:
       '@distilled.cloud/cloudflare':
         specifier: 'catalog:'
-        version: 1.0.0-rc.24(effect@4.2.1)
+        version: 1.0.0-rc.25(effect@4.2.2)
       '@effect/sql-d1':
         specifier: 'catalog:'
-        version: 4.2.1(effect@4.2.1)
+        version: 4.2.2(effect@4.2.2)
       '@tools/cloudflare-api':
         specifier: catalog:workspace
         version: link:../../tools/cloudflare-api
@@ -4357,10 +4356,10 @@ importers:
         version: link:../../tools/shared
       cloudflare-effect-tracer:
         specifier: 'catalog:'
-        version: 0.3.0(effect@4.2.1)
+        version: 0.3.0(effect@4.2.2)
       effect:
         specifier: 'catalog:'
-        version: 4.2.1
+        version: 4.2.2
       jose:
         specifier: 'catalog:'
         version: 6.3.1
@@ -4370,16 +4369,16 @@ importers:
         version: 24.19.5
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
       wrangler:
         specifier: 'catalog:'
-        version: 4.176.2(@types/node@24.19.5)(vitest@5.1.2)
+        version: 4.177.0(@types/node@24.19.5)(vitest@5.1.2)
 
   www/v1.versions.lit-ui-router.dev:
     devDependencies:
@@ -4391,16 +4390,16 @@ importers:
         version: 1.0.0-rc.7(@types/node@24.19.5)
       oxfmt:
         specifier: 'catalog:'
-        version: 0.84.0
+        version: 0.85.0
       oxlint:
         specifier: 'catalog:'
-        version: 1.99.0(oxlint-tsgolint@7.1.2000)
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
       typescript:
         specifier: 'catalog:'
         version: 7.1.2
       wrangler:
         specifier: 'catalog:'
-        version: 4.176.2(@types/node@24.19.5)(vitest@5.1.2)
+        version: 4.177.0(@types/node@24.19.5)(vitest@5.1.2)
 
 packages:
 
@@ -4425,9 +4424,6 @@ packages:
 
   '@actions/io@3.0.2':
     resolution: {integrity: sha512-nRBchcMM+QK1pdjO7/idu86rbJI5YHUKCvKs0KxnSYbVe3F51UfGxuZX4Qy/fWlp6l7gWFwIkrOzN+oUK03kfw==}
-
-  '@altano/repository-tools@2.0.3':
-    resolution: {integrity: sha512-cSR/ZYDF6Wp9OeAJMyLYYN1GenAAhV17W+w38ELP+3c5Ltsy9jkkCymi33nz/qnXyef3n6Fbr1h2yt3dvUN5sQ==}
 
   '@ampproject/remapping@2.3.0':
     resolution: {integrity: sha512-30iZtAPgz+LTIYoeivqYo853f02jBYSd5uGnGpkFV0M3xOt9aN73erkgYAmZU43x4VfqcnLxW9Kpg3R5LC4YYw==}
@@ -4764,28 +4760,28 @@ packages:
   '@custom-elements-manifest/find-dependencies@0.0.7':
     resolution: {integrity: sha512-icHEBPHcOXSrpDOFkQhvM7vljEbqrEReW251RBxSzDctXzYWIL0Hk2yMDINn3d6mZ4KSsqLZlaFiGFp/2nn9rA==}
 
-  '@distilled.cloud/aws4signer@1.0.0-rc.24':
-    resolution: {integrity: sha512-SHb1qzMDpo1633Zl0sfMTY70PEhok4eny7E1O+vwbegjGkqdow9EWFezXiEvZf6CWoGdRjx7VmW+TvrScu14qg==}
+  '@distilled.cloud/aws4signer@1.0.0-rc.25':
+    resolution: {integrity: sha512-lUDF9uuZKbmCP0KiXn0RAzl5QWcXvA09HNw8pvhR5K7dNoMwR9LnaFdDU7eJzZ6Iejfn+POSkmO/R23Gb5LIvA==}
     peerDependencies:
       effect: ~4.2.0
 
-  '@distilled.cloud/cloudflare@1.0.0-rc.24':
-    resolution: {integrity: sha512-C+bDpYAVWJKd/S3Ex9GYLTicp1G1FTo/1cdCj/bDpG5xfOgKNw3CVEk9nOfWvmOV63fdkj/I1/AlQmJI/SyhZA==}
+  '@distilled.cloud/cloudflare@1.0.0-rc.25':
+    resolution: {integrity: sha512-km6VakPc0XYPFRfcM5u04KggJpp3ggURnDzYY8JqQmCre5V88BAQa8QL+X0UGJTNOCUNqhcYIGULryfLPC4mRQ==}
     peerDependencies:
       effect: ~4.2.0
 
-  '@distilled.cloud/core@1.0.0-rc.24':
-    resolution: {integrity: sha512-ysb3aRgsY6k3gcBghyg76njm/Qw6mzrwvbDfAfw6w0x56n5dw2sOxIuYHoNyIZGH2EsGrn/l8JaSKwhd5vozQg==}
+  '@distilled.cloud/core@1.0.0-rc.25':
+    resolution: {integrity: sha512-fL5ZYtoMivN2BXeRSJrlNVuMfksqO/35t+r1JC0Fki4p2Csf4nChI72Dz8SFrSAk9qtAb3ceCGJvW5PE4uS40w==}
     peerDependencies:
       effect: ~4.2.0
 
-  '@distilled.cloud/s3@1.0.0-rc.24':
-    resolution: {integrity: sha512-qqn7g5suKj8Q7vGeJ0pqOlfov9Hxo7rvowsKd864a4cnbUCTFJkK2/bxpC6wMPfvkczXoZP6YABDuW9gutOuoQ==}
+  '@distilled.cloud/s3@1.0.0-rc.25':
+    resolution: {integrity: sha512-GgAxbksVvzBajIMq9FPqIkEGrzzO56i0I2WLZx5jnR5z6MNfuc5lVVz0pwQnHg+NXayM7VNfFGf+kNdHeEX5Ag==}
     peerDependencies:
       effect: ~4.2.0
 
-  '@distilled.cloud/upload@1.0.0-rc.24':
-    resolution: {integrity: sha512-PgYiYlAsi4l6dfTuZNKsmsoI73MLeaExdpNBCIzKmMOXJESYXsREzxkNxnW0krYP31LCv5WdQYlWAZQQWhTkIQ==}
+  '@distilled.cloud/upload@1.0.0-rc.25':
+    resolution: {integrity: sha512-Sl7zwjd0bAoP7G8mjYIqeYpofreY2J61+e3KhGxbshGLaOvVYbUjJbhGtv9RCRIu8e1XErPUDdkJeJCAVND2GQ==}
     peerDependencies:
       effect: ~4.2.0
 
@@ -4798,10 +4794,10 @@ packages:
   '@docsearch/sidepanel-js@4.7.1':
     resolution: {integrity: sha512-uyOKbC6rjHCZBVbLCSZVb1NDWzjbD27WqxTuRYnkTW717laEj2dX+W8Ho1fNHSyG4dqssIlPWlXdg+McGxxxxg==}
 
-  '@effect/sql-d1@4.2.1':
-    resolution: {integrity: sha512-zZY9r3Maefehz3ZmauZNrczJyXpHO+hp4/lqhKw5nvEZ3DG0aelVuoFV0vCUna2+DfeKCR1LUWKfbcYqYd3bnw==}
+  '@effect/sql-d1@4.2.2':
+    resolution: {integrity: sha512-nRo5pXxwL0GOIvKDbfX8v49ke2hLHSGP5UJESNXx87E4P0ykzSSzHu2n4fiUNJjgqEB7KubkKVfKgcMiL3GuOw==}
     peerDependencies:
-      effect: ^4.2.1
+      effect: ^4.2.2
 
   '@emnapi/core@2.0.0-beta.3':
     resolution: {integrity: sha512-KA+gOBtbifRATmUa/Gpf5C2B2EJ0r4brHUT3XSgACeHREcuiObXH56xd+B3fFsEFbUT04VBEe6MuZiCtMp0tQg==}
@@ -5068,8 +5064,8 @@ packages:
     resolution: {integrity: sha512-bV0Tgo9K4hfPCek+aMAn81RppFKv2ySDQeMoSZuvTASywNTnVJCArCZE2FWqpvIatKu7VMRLWlR1EazvVhDyhQ==}
     engines: {node: '>=18.18'}
 
-  '@iconify-json/lucide@1.2.168':
-    resolution: {integrity: sha512-wxyPaFU/mjTz+3AKZN+bgXshr1bV/t+sHOz4F84NeKDB8w6zkVQPTTefnHuT08DaJL/xWbZGbXPjZ6jc8etIfA==}
+  '@iconify-json/lucide@1.2.170':
+    resolution: {integrity: sha512-IgddReMgIS5/i16aP+ZEgSMHIbP4Vdzl3QBLuCygEykxo5fgz4xW/t/0Rf/Ny76vOSkkSM3DG3Un+tSXw+EVgQ==}
 
   '@iconify-json/simple-icons@1.2.101':
     resolution: {integrity: sha512-MXJkMZDancJ/9I+Bgdthi9kXvn3AwWStxoTHwEPwAFQ9kMLBASO1BSstg52fNtjXeizm1Wi91R+QnWxNGkWHPQ==}
@@ -6129,124 +6125,124 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@oxfmt/binding-android-arm-eabi@0.84.0':
-    resolution: {integrity: sha512-K/pL2n2yRznFsEQ0eJ8esoJZ4bmH9HMOvR5ReLRg2kOGmXal3Al3X2QlZKnUyQ0XFoI8wTqen9zLD7JOZe/NKA==}
+  '@oxfmt/binding-android-arm-eabi@0.85.0':
+    resolution: {integrity: sha512-6tyW4kKmBnvVZ05yTbpeKCg+OuoyxQQk1rrDJ/C6wp6cygwozUP8VXQJcLJNZFZv+hzmHhM9gaTsRR1vQETGUQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm]
     os: [android]
 
-  '@oxfmt/binding-android-arm64@0.84.0':
-    resolution: {integrity: sha512-eF046IAZA5fBPuOdN5rn7ytI5SBLENEI2GsQ0VNoFlc9mYKzgasVlGtKoLtG9jVM/K/dQaTt72kjysW3sab1NA==}
+  '@oxfmt/binding-android-arm64@0.85.0':
+    resolution: {integrity: sha512-NHBD/trz5UXRZBY1mLzmI+DwrNp+N7Te4rZZWp9mpm9t3uDPtvMVOkEm3PNsDBQTimhslibCj7sxeHsDZnkzCg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [android]
 
-  '@oxfmt/binding-darwin-arm64@0.84.0':
-    resolution: {integrity: sha512-Li6F5nf6JPxnCf6+b8fpg4Ue8IX5kas7hCVHuGnecgFQNjtX3jbBrxSiJ30bn5w5VR+lwuTkypLDsyRMxCBaMw==}
+  '@oxfmt/binding-darwin-arm64@0.85.0':
+    resolution: {integrity: sha512-9xo3DZPkFp3x0/7XWYm/7FxBkEULBw6J0o2vGSiVt8LRukjd9AfspBMdY1DRF49ZDvXCEpprf72pTc2uaMCG9g==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [darwin]
 
-  '@oxfmt/binding-darwin-x64@0.84.0':
-    resolution: {integrity: sha512-igLkkSgEMD7qvHXNZoDBgLvTNqMprfJeyTgK8qf2yuNPeRcnqK3Pmj4UQkWlatiUUyA0470q0SgV9bIt9oXgxg==}
+  '@oxfmt/binding-darwin-x64@0.85.0':
+    resolution: {integrity: sha512-2yDCpp89BUj0CzJ4OyR+taUgK+qQvUdcDaTFSk9Xk6VDjghLAe+tXBfoRzQ1DA1XnYI0ZSRUIFed+3h2Zmlpjw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [darwin]
 
-  '@oxfmt/binding-freebsd-x64@0.84.0':
-    resolution: {integrity: sha512-heyFvuNb4HjFFEPF6cMaDuSjb1bZI3ogXcvNefQBARFO/Oi3yYwNSo1hbxmBscDPaixYCSvkcREQxSLJJ42UKA==}
+  '@oxfmt/binding-freebsd-x64@0.85.0':
+    resolution: {integrity: sha512-/Pn2qee+pUuBTbiFaB+J/aGSxLn0YwDukAbMG1gwKpxImcFdR1US5zw4a5jHqmIVyX5/5SBYoswPLnZ8jA+pCA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [freebsd]
 
-  '@oxfmt/binding-linux-arm-gnueabihf@0.84.0':
-    resolution: {integrity: sha512-driY1HgyHQhaahadFNkOK05Ijol1pfesUjfcLThAVT0w2s9Y9j3/hF1CuoEZSQbCr23GpnDTFZYVVErFz08cVw==}
+  '@oxfmt/binding-linux-arm-gnueabihf@0.85.0':
+    resolution: {integrity: sha512-eGtsJ3VXIIHoHjAiezdp1TX5zMmIMNh93wAZyART3gV4EOCuly92uIdMSHGNIa00aMmHIlfSFXO5BPuLiPU4xQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm]
     os: [linux]
 
-  '@oxfmt/binding-linux-arm-musleabihf@0.84.0':
-    resolution: {integrity: sha512-0idV/WMxsf/J8xCGW0drJ2haoaCgX6vFbqxZBr7LsdTu65YVHTlpws1tl4RJWAHeFn3IgXVciNe3to/xGpEcXQ==}
+  '@oxfmt/binding-linux-arm-musleabihf@0.85.0':
+    resolution: {integrity: sha512-CvZp1y1aAR1xzT8uwwLwee8OnucIbmU95y3Ft6d8AVMQXhRuoIZiOZ4dEFZ8BQ6zpygqP3gRqD27+7wAqhR9/Q==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm]
     os: [linux]
 
-  '@oxfmt/binding-linux-arm64-gnu@0.84.0':
-    resolution: {integrity: sha512-vXxxMKxUKT6hppZ0NVbIL8vRKthDCrB96x4mI08QsQjmJQCuoEL0Habvl0CbtX7c/v5CVcpn8mmY6m/wJ4v1Fg==}
+  '@oxfmt/binding-linux-arm64-gnu@0.85.0':
+    resolution: {integrity: sha512-LxNzxgd2lraJyaTBe++uPWx7rr8JmN5MVGHQid+G31O3fWJ/ez5Nxew/k7xvxLv9inaMBGsriwAfHOEB1Ra7Uw==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@oxfmt/binding-linux-arm64-musl@0.84.0':
-    resolution: {integrity: sha512-bHZoNRV2r0GZQxeJUYV/35Oz13lDztT0hiMZ0Dzp7ph+/O9wQy6mM9vwMtAti7pSzLAX+raJTys55rPZz14Oxw==}
+  '@oxfmt/binding-linux-arm64-musl@0.85.0':
+    resolution: {integrity: sha512-ES4OyZObpx16OlUK20xAiJw4Ercd9v6L6BYK8nOiZ5/6fUb1gsI5sSaECvhnPBLqAaqCrFPZNneA8cvId+NlyA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@oxfmt/binding-linux-ppc64-gnu@0.84.0':
-    resolution: {integrity: sha512-6CuAnkGFTGf9T3WmnUmvBpztxyArOQmc82nOhz8QvGazsVf+S3IwUWM164EPdfQDZtNm8tVJ9fex1KMc/h/iVw==}
+  '@oxfmt/binding-linux-ppc64-gnu@0.85.0':
+    resolution: {integrity: sha512-vAY1rnYU/mD4EX4h5CnVqxZDHGXmP4SiDmQDDtFOFgbQHJrDtPiHy31kURsWoiUUFziw9uqdNFlHanLViRIhvg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [ppc64]
     os: [linux]
     libc: [glibc]
 
-  '@oxfmt/binding-linux-riscv64-gnu@0.84.0':
-    resolution: {integrity: sha512-dwfhdQeVEd85J5Z4aYydT1R8exy7gsanMDxZecgxVB6IfgwMGFnq1RcIslLc3DB66TqNpPCdIs83X7UFjDa8JA==}
+  '@oxfmt/binding-linux-riscv64-gnu@0.85.0':
+    resolution: {integrity: sha512-9aAUwvrDkcc8juGXseXzemIAh8ImB6cxc/YJj7nhkrbjqb00XkOmNztSCSkGA8Nhhght2BemlqBtY9L6h6BOWQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [riscv64]
     os: [linux]
     libc: [glibc]
 
-  '@oxfmt/binding-linux-riscv64-musl@0.84.0':
-    resolution: {integrity: sha512-0ucRtYRQQsQgiMyZVwSAZc1lNgB86m//GWfr1DPy8zfK8KEZh48Jgt4wNjUlnI9uoDtmGnTtJLmEMgDOnto5Bw==}
+  '@oxfmt/binding-linux-riscv64-musl@0.85.0':
+    resolution: {integrity: sha512-uqsbMOUDVmiZsJKtdNIGJ6bDxM+1RFBj29wh0jRHFo3ZN9iRn8EIAH1URrdAqQjW3iOc3wliru85Iy/5TiilWQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [riscv64]
     os: [linux]
     libc: [musl]
 
-  '@oxfmt/binding-linux-s390x-gnu@0.84.0':
-    resolution: {integrity: sha512-jIk/4HdHouq3w3cpals8M4PmUsoNhOAgm6DijdiH9ye7ntjR3YonOXyy28pMFlE9IGVX4cUi99AFpVeQ2N9yxQ==}
+  '@oxfmt/binding-linux-s390x-gnu@0.85.0':
+    resolution: {integrity: sha512-mZoCDgNl3uwvzubwtHOUQ1VMWa87g7rOKVQEPygLCSkU/FpL79EfvISlElQWk4q2pSlFYySC8i6HiISRwMlt7Q==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [s390x]
     os: [linux]
     libc: [glibc]
 
-  '@oxfmt/binding-linux-x64-gnu@0.84.0':
-    resolution: {integrity: sha512-s7kT/gcE/tpVxhYxWjTnzgGPW9P4pgI4e6bCf9pRq+hqtZdPy7mfn6+nzARz5LFFNZn4rD35E7Kz60yOfsp1MQ==}
+  '@oxfmt/binding-linux-x64-gnu@0.85.0':
+    resolution: {integrity: sha512-KS0ry7CUHulRxoQTeHwzKjfJuojwPswQ8SFa8DOUVVYfTLyyyVZsVBqs1vmLQeM3Y0JoIKAydnk0rwncCVmd2w==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@oxfmt/binding-linux-x64-musl@0.84.0':
-    resolution: {integrity: sha512-oGkt9pJj21mWSkWLKhSAAnqHEGgZAqubkVDPex9EihG5aUT6zepA2hoWGTdpnZCPoO49M7nOBY5r4Yc0wsztoQ==}
+  '@oxfmt/binding-linux-x64-musl@0.85.0':
+    resolution: {integrity: sha512-tH3gF+tLjR5EN0KdalpEA5zsGNiihopeQHrBgmxmCQayc+l3Zh2eDcf5if3S2TarHKCMQ6ZeVGP0nE45Y8WBSA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@oxfmt/binding-openharmony-arm64@0.84.0':
-    resolution: {integrity: sha512-BlPy6DbULTGIXdoM34o/1anD+/Q36DOjR3HhEZykFgEWigC0SHSYXM8YwsLEeBgf7qJiS/yhzslnh85079REgQ==}
+  '@oxfmt/binding-openharmony-arm64@0.85.0':
+    resolution: {integrity: sha512-V/OmQvQmPJm7BJkonlxL/eqXEhtaJ0CdBynTWHspocc4rX+hBPauB+ZTFHbBxwpaToFhJvlsdC5kecp13/GrfA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [openharmony]
 
-  '@oxfmt/binding-win32-arm64-msvc@0.84.0':
-    resolution: {integrity: sha512-M4kmJmeUs8P3k6Nl21XDHf8H0tMF2F1grRi+sd26kv5keyg6DdyRUK1vtVvR654y5v6JqUxCm/7ghLGGmj0qHw==}
+  '@oxfmt/binding-win32-arm64-msvc@0.85.0':
+    resolution: {integrity: sha512-+3zc6PG8QeikfKa1WmKwuNzRgmL/4aA5HYC5oUYv/FhGeJnGM8U0s2IfMn2+ABtsEzHJYxPS6m1BQlRIC+R3uQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [win32]
 
-  '@oxfmt/binding-win32-ia32-msvc@0.84.0':
-    resolution: {integrity: sha512-G+kBfMBh9nhNNzNcccAXimhgLyPxjmB9zkHVOEmvlrWAFn3gTlB/RP72bTFyxbuPedYAA7TL4ftr5ILnBSKpOQ==}
+  '@oxfmt/binding-win32-ia32-msvc@0.85.0':
+    resolution: {integrity: sha512-24K1mDMum8if7zVD+a7aL62TOqfguHP79SGLYKILMWFYVgosXCu4L+IeBt3P0kRWDfmYO7J5aQqkHUg2Cd7OMA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [ia32]
     os: [win32]
 
-  '@oxfmt/binding-win32-x64-msvc@0.84.0':
-    resolution: {integrity: sha512-7m96vh8e7x9W5mcAXtHEVndm2GJSXZ0ixh2PaQIQXNgJ/MBVNBF1eQaElzE+a4GuRGTn4OmrPbEni1SZNDFtnA==}
+  '@oxfmt/binding-win32-x64-msvc@0.85.0':
+    resolution: {integrity: sha512-xsEy9ma+fOX7GJ2121hxnEdeb/JPhSH+5K4w0TYjzCLrPoIStvbtuYlWv/f1y9B9jOU0hqDmDtGarnQ69jYb+g==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [win32]
@@ -6281,130 +6277,130 @@ packages:
     cpu: [x64]
     os: [win32]
 
-  '@oxlint/binding-android-arm-eabi@1.99.0':
-    resolution: {integrity: sha512-eUYXRcx2R1OH1psDqbeWpnxuMtLEbzUxG3eYCdvXy3hXwh/AyWGvtjrb2jYIgbYIt2L2MbLfx5kZgH4RBgVb1w==}
+  '@oxlint/binding-android-arm-eabi@1.100.0':
+    resolution: {integrity: sha512-YGqFOt8pmJcA1s786dJQ2Q6qZJnhFMdyXHIePibyTOyLiGAVau7vZCmXYPi/OUP/hVb3dOYB0OYZgfjOWFL2Wg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm]
     os: [android]
 
-  '@oxlint/binding-android-arm64@1.99.0':
-    resolution: {integrity: sha512-77CDZT1v8jmXOf+SOhoMsOc4IJ/CXP1IrfcR3YcfDsc89tZSgsOAQM8QZ91gYvv2og8EWQiL94/wEd/qSFn/DQ==}
+  '@oxlint/binding-android-arm64@1.100.0':
+    resolution: {integrity: sha512-3G3R4tuXuf40g/EvwJoUNAsoWZg5aPxu3s3WT9bskipjXCPyKvXgjH3QKJY5S9nW/CekHStIswTBjRwEKANsTA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [android]
 
-  '@oxlint/binding-darwin-arm64@1.99.0':
-    resolution: {integrity: sha512-nuVgl3QwGbQjRD10A776x0HVtJC7YlMQZO63IoGeCmKsxshb+hszANQBiVUUfzlV0wWewSyZGpor206uJziVHA==}
+  '@oxlint/binding-darwin-arm64@1.100.0':
+    resolution: {integrity: sha512-mvGRsD//gHfd2dm+OVzg2AwkIZ9vALyvuILlEq/0ffarsabUt8KjeRhIBlhUcreeDUHD2huc6/34o3bnttB0/g==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [darwin]
 
-  '@oxlint/binding-darwin-x64@1.99.0':
-    resolution: {integrity: sha512-WK6qI/ZCuTEqIVkTgECbBDTxyCykz4WyglGa6AOMwiT17mIxDBTXIZ6B6XyXKj/704bpfPX5HNNIl9EnZqVdEQ==}
+  '@oxlint/binding-darwin-x64@1.100.0':
+    resolution: {integrity: sha512-J99xY4p1P3f+wAMsHOjqk6EBl+RBkG7kxjBiHNZNFzUMpowOmayjy3+mPbDFQwegv5qf1dAyANcfyQXIB5XnvQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [darwin]
 
-  '@oxlint/binding-freebsd-x64@1.99.0':
-    resolution: {integrity: sha512-mx75aJt/+Evs9vTdZvor+HYp+QS3mtIayqIdk7VggnMmrA0phY4nVLWZTyLeBaI74Eilu3M7lhcpkcK9sWkfkQ==}
+  '@oxlint/binding-freebsd-x64@1.100.0':
+    resolution: {integrity: sha512-sSUqSXzBAU3m3QMye2eT04kUaW+QLjPd8JEo5XJEeKLD93JMHLgclBYnxHdi8ZD5i6wv10H52e1GX4Ba2jmPrA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [freebsd]
 
-  '@oxlint/binding-linux-arm-gnueabihf@1.99.0':
-    resolution: {integrity: sha512-ew5iY1dYG90Q/EmfiKkFmgH5C/R7HmSz0EyvoqLjLx/o3wSib8ChSsA3Zhz49SibbNHi29YglD9fHQC0pIWNLg==}
+  '@oxlint/binding-linux-arm-gnueabihf@1.100.0':
+    resolution: {integrity: sha512-F5VBHH811BMY+RoppK5Htr9QAQBm3njRNyEdXZj2PtlbeaqLI6USGsiS3ZWQcdXciS6Hj+SCp01BvElF1GAblA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm]
     os: [linux]
 
-  '@oxlint/binding-linux-arm-musleabihf@1.99.0':
-    resolution: {integrity: sha512-3iTNduu8sV5V128OcI0Gy8Sn/nwcgyd9H3QbBOqd9t6Wqk5BHzUxRVj/9V87bzoE9qkTtrmVe0JpPznj5sCOBQ==}
+  '@oxlint/binding-linux-arm-musleabihf@1.100.0':
+    resolution: {integrity: sha512-eF5bNPLJtDuS7xmUXmlz8L5MVGEb3eqSc5OrPhWNHtO/TH/q+eqtGBmnwKMynqY378vcD1r25hjtF69no23drg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm]
     os: [linux]
 
-  '@oxlint/binding-linux-arm64-gnu@1.99.0':
-    resolution: {integrity: sha512-esHgJhagJBzHEqBS1H6Grg4TZrZ79TWxHG+Y66Sn45qsR4R0srjkzHwbdKwaQQ3qr/fn97/t3cKzVlb6hqdsrQ==}
+  '@oxlint/binding-linux-arm64-gnu@1.100.0':
+    resolution: {integrity: sha512-k+y6SVvT5LyxExAWeGCVOTwESwchMnOUnHIv4wOMJD/kZVUYe7xF5Sv4aLR+isRM+vtsHwL+eMJcrvlx2ewjWg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [linux]
     libc: [glibc]
 
-  '@oxlint/binding-linux-arm64-musl@1.99.0':
-    resolution: {integrity: sha512-7ZjEgwhdeHoPHWxbbvxxq8DA8FBnopTXaYuFBOjJ808jageID0aYy3mX+cIr1YumQ46hrq4rePsxF7IXb8V7VQ==}
+  '@oxlint/binding-linux-arm64-musl@1.100.0':
+    resolution: {integrity: sha512-FnAebw9shSHtKdVs64SIRFbmdWGuPS1zTWq4ychp+vE059MWWXdg4Giq5QsZqwUofDkhLmNZ2wSQCaA2JUrLHA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [linux]
     libc: [musl]
 
-  '@oxlint/binding-linux-ppc64-gnu@1.99.0':
-    resolution: {integrity: sha512-/zSSwhSZrCvIN3nD8Xd7bpfjVmbScZNyhzN1ncmBViZcdYmEYHbDZ8ZLfyOKvHxyb8ciH2kNbIf95JI7HmNv7Q==}
+  '@oxlint/binding-linux-ppc64-gnu@1.100.0':
+    resolution: {integrity: sha512-zLtRhW6JzjrLB7jHm2vf/+jj/7oEQZ8CP86fR5zBzB97Nwir50pVEJ2nMQvX8NFRmA2kSYeWGBzMe9n/ltg/ug==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [ppc64]
     os: [linux]
     libc: [glibc]
 
-  '@oxlint/binding-linux-riscv64-gnu@1.99.0':
-    resolution: {integrity: sha512-7GpJ+jrOTtSktyr5qoBquLfaWydBhVHi2RAK5t87BHWrRki1eQB2lirBcC2MdiWy2ydWm03vzhbV8v2Zhh14Fw==}
+  '@oxlint/binding-linux-riscv64-gnu@1.100.0':
+    resolution: {integrity: sha512-rZnHhBPJfjsk6XMUav1wyBcq6gwVpqKP0RoGRLHKbICIyfPWfsxQ2ed0Qf96M23wwRKTN14KqqEci0kFvu/H8Q==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [riscv64]
     os: [linux]
     libc: [glibc]
 
-  '@oxlint/binding-linux-riscv64-musl@1.99.0':
-    resolution: {integrity: sha512-sG2paVBWEeI4eU1Ev1GYxeSXpgzh4QmJe9pP/ISjwj7E8ZvTfoRC8G3McE6oaQjMFM8NXZw3cdub0ptsqWCu4w==}
+  '@oxlint/binding-linux-riscv64-musl@1.100.0':
+    resolution: {integrity: sha512-L3C2YfQhCqLHMvAUiv5TyI2m0UGmusINkMI43bD5QlZR6HWMb7PPSz8DZx23jRBtXG9xgJ4ZYaOkDkyEifI2QA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [riscv64]
     os: [linux]
     libc: [musl]
 
-  '@oxlint/binding-linux-s390x-gnu@1.99.0':
-    resolution: {integrity: sha512-ibUY1uWl/xEUQug1GOJj74ML3cYtKqWPg3Jqf8ev/10eTXVZHdI9FuUhU06KUe64kv32+ZTx694N8sbcTQAOnQ==}
+  '@oxlint/binding-linux-s390x-gnu@1.100.0':
+    resolution: {integrity: sha512-0r0Jy8nKT2gQpDetALJgHEaCsYtgVqCOWO+UhuAkYqkmp/saR7guB+sHLYEURlGtMN2csH46dDliHVQ/jPxY5w==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [s390x]
     os: [linux]
     libc: [glibc]
 
-  '@oxlint/binding-linux-x64-gnu@1.99.0':
-    resolution: {integrity: sha512-tSnRsPhvbpqkMc8fi9O85iQ2xZCqbhEruVs9yuXAASCeZUrzBImuDvqAR8AEDImdynDZlEQu0u0AAgJk0ADnnQ==}
+  '@oxlint/binding-linux-x64-gnu@1.100.0':
+    resolution: {integrity: sha512-N7f+W9ZaMYWieMmddqb5jexOiJMgS+tiroCaQq6JjlIDHFsjJp6C+EKpi4pDj6qnxcLr7rDw7sE0wQL1b2m+tg==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [linux]
     libc: [glibc]
 
-  '@oxlint/binding-linux-x64-musl@1.99.0':
-    resolution: {integrity: sha512-ZRl+BFUVYt5g/8H/QxWiqyGTr0o8Kty8N/qQZWHDBi3FSAessR0ODjC5H1c0KG/0MyXAuW/n7ROfyf0Kgm6vtQ==}
+  '@oxlint/binding-linux-x64-musl@1.100.0':
+    resolution: {integrity: sha512-hAMSud8Z/IvXs6h41x3L6lMJ5aQD53gMzejEOzBjBVOBr4nlffoQv9d9ofX86GD55McnZBZWP66o34h007HF7w==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [linux]
     libc: [musl]
 
-  '@oxlint/binding-openharmony-arm64@1.99.0':
-    resolution: {integrity: sha512-GOfzotcGHUOHdd9FQTts6qsO7jl7iQFCbly7rvbG6b98g+dz9Kaaec225B3dBEpfd1OLsLgMxUYlhdCDr6hscQ==}
+  '@oxlint/binding-openharmony-arm64@1.100.0':
+    resolution: {integrity: sha512-jrkBVDVyxZdzQiCuO4nEWyM9QCB5/g55om4BawmkLCPElW5AMGlQLaXadrTXWZmaBH2JqJUbIuHc/Mzj1tT7JQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [openharmony]
 
-  '@oxlint/binding-win32-arm64-msvc@1.99.0':
-    resolution: {integrity: sha512-e0QK2h+xPRjbxvImMiSJ8cO7easvtr+34hSyzWh1llhvS9g5RtwoZ8zKC8tP3iqSwiataUqy0dVN6o/3ViA12g==}
+  '@oxlint/binding-win32-arm64-msvc@1.100.0':
+    resolution: {integrity: sha512-7y+X2ls5l5vvtQFUkXCD46YS1vtfmi/jLqE85Dqf5dW9VirO93CHmNcqSE8GZhaJSIoynnxseUz7TvK1gNus0Q==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [arm64]
     os: [win32]
 
-  '@oxlint/binding-win32-ia32-msvc@1.99.0':
-    resolution: {integrity: sha512-LyN3w9BtJrkggacsffwNXLJKvx+ydveygD0hF4A/XbTnyvHBTY6NU8499rjhI3hCJjgbgDpcCVNx0vFY8i6paw==}
+  '@oxlint/binding-win32-ia32-msvc@1.100.0':
+    resolution: {integrity: sha512-qHtrj8M+hks0YBSsow8SUM/Tz3OXdPwsR7WQbKaf2t37r6oVZsoHYj/UIevLeHc7JfGzsL2YLibh+k0idgbb6A==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [ia32]
     os: [win32]
 
-  '@oxlint/binding-win32-x64-msvc@1.99.0':
-    resolution: {integrity: sha512-HS6hOYbN2zJIM2mPND4V4Tnj+vx1FBLhdo/zZQh9+RHRvZ4WfMgVVfP4V4xF5Yj51aAs9HI3eFIjbf4ssaMfJQ==}
+  '@oxlint/binding-win32-x64-msvc@1.100.0':
+    resolution: {integrity: sha512-SZuxZpXZpK80I6aLa4YzV3U7CQwTpaw9yMLa0Gf7MDxD+qO3TMFbM2yZtAdiF/4SR00rYQbJN0jeg6JHf2jxCQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     cpu: [x64]
     os: [win32]
 
-  '@oxlint/plugins@1.99.0':
-    resolution: {integrity: sha512-CjStYF1dca8eRftFH/oCDUCYSBOngmO191mve1OuDX4uPQKiHOHaG9zIeip1DTedkzXDyPfrQT5YuqLU0aalZw==}
+  '@oxlint/plugins@1.100.0':
+    resolution: {integrity: sha512-8XNN+FSl0YZXOcjyfauGOJ4IlwvuUQoG7nZRDY7e3AdZ8SjblfY8dkMP0PqV5MwL1NbNxMl0L6I56S2soe7ZxQ==}
     engines: {node: ^12.22.0 || ^14.17.0 || >=16.0.0}
 
   '@parse5/tools@0.3.0':
@@ -7624,22 +7620,22 @@ packages:
   '@vitest/utils@5.1.2':
     resolution: {integrity: sha512-SledZ6XVTrtJlEs3ecDbuFWddjmc4QFCs1biOOaLjZGn6EHRwZuTJxgRN8KjHEb6a79XRIEdH9BtbFFXVelQKQ==}
 
-  '@volar/language-core@2.4.35':
-    resolution: {integrity: sha512-mhwxnhBiDawIGKqb6jV2fuE51LdkzqKzfztXKhjpN8KmE1foHa7zi5yRGK/lpFXiXXKgIcUdKC/Jp8ze1g9qZw==}
+  '@volar/language-core@2.5.0-alpha.3':
+    resolution: {integrity: sha512-c7sWPtwX2cPdTqRrfp6mVZD/LJIevtzuqGia6FW8IZtQ1rL2nfbhCO47oUVbaIkdDxIH3dL3B2yjfuRyQdMHyg==}
 
-  '@volar/language-service@2.4.35':
-    resolution: {integrity: sha512-1fX84XlyaS0FJIf38/Q8MLnaFk3Xcn2EYjwRJvTHpEtRsfY51zJRbmMLbcZARaY3ggsrkBeOJthuOvdylJspwQ==}
+  '@volar/language-service@2.5.0-alpha.3':
+    resolution: {integrity: sha512-/i0OtvSNecop7RT7LEvm/YFjWotxizIZ+k5jvzjHZAh/4eoofnl6TE2pMCMpXW2b9w4GtfowIUYfHAWT6xUfrA==}
     peerDependencies:
       typescript: <7
     peerDependenciesMeta:
       typescript:
         optional: true
 
-  '@volar/source-map@2.4.35':
-    resolution: {integrity: sha512-nu5HHN/pgQQfYAi7pKanGHva9Tp/k/uKSsHF5iMM1Z2NZLd6jUrZvqbYqoph7EHn4Tp/IENDDB++gGicyPxXiA==}
+  '@volar/source-map@2.5.0-alpha.3':
+    resolution: {integrity: sha512-mygjWzsByJmlXUGYZeURQ6R1keyOyTY/M9y9M/Wkfp7nxtvgyct04OGBi3qyocpV3PxSa5JQD+IHJJvbj6CunQ==}
 
-  '@volar/typescript@2.4.35':
-    resolution: {integrity: sha512-vwGTiK/ZEh72+VryIUj7MWJKFmktfsscRGJmLAT9OgymS3v5GSmsv8EkKwypRENed1KVY6VblhiQhSixm2sV1Q==}
+  '@volar/typescript@2.5.0-alpha.3':
+    resolution: {integrity: sha512-/BtXpLaYieNaJkoPy3yIzYrr3t+kJHYIEb5TzT3OZjxUyA/NCRfYsfU9Vnrd4pnot46S8hNJNTbUsVrl2BtqvQ==}
     peerDependencies:
       typescript: <7
     peerDependenciesMeta:
@@ -7670,8 +7666,8 @@ packages:
   '@vue/devtools-shared@8.2.1':
     resolution: {integrity: sha512-Fkac7lUdGReh6pVOi3AYPRGe82LQqRmAfThW7RRligOAP0ZA/Z1z9XLHDM9dv34pV2HRc79DK8uKPeG2fLnA/g==}
 
-  '@vue/language-core@3.4.4':
-    resolution: {integrity: sha512-FOsM2fR/K2twyC29ZfMvAf2ldW7w5N+GX7pL7n4oyi9bJDvMC7HKLSBUq8CdKUPtcBnqlS4jC9dD1MPa0oGB2Q==}
+  '@vue/language-core@3.4.5':
+    resolution: {integrity: sha512-ct2Oil8j2jnVMcCvUPx2bfPMIl9HucOTsjGPHfR66AVUfQybFQPP+0mDgcp3/IPI7PbWyzj2glBY9oVEpldR2w==}
 
   '@vue/reactivity@3.5.48':
     resolution: {integrity: sha512-WRxdFLPq8nEx7/jMx69G36OE42K5eTqTYu/2j0Bq+CnaCnMWluWRrFTLCKzu5hVC/tTBwVvAElhR2weLnViY/g==}
@@ -7826,10 +7822,6 @@ packages:
     resolution: {integrity: sha512-/XrFJgzQQQHpti1raDJC6m4ws6aNktmjBlhk8Fdlk7LwCEuDoieEJJY9OFHjfiFJFFRM2tK+Ky/IsfbbmlMu1w==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
 
-  abort-controller@3.0.0:
-    resolution: {integrity: sha512-h8lQ8tacZYnR3vNQTgibj+tODHI5/+l06Au2Pcriv/Gmet0eaj4TwWH41sO9wnHDiQsEj19q0drzdWdeAHtweg==}
-    engines: {node: '>=6.5'}
-
   acorn-jsx@5.3.2:
     resolution: {integrity: sha512-rq9s+JNhf0IChjtDXxllJ7g41oZk5SlXtp0LHwyA5cejwn7vKmKp4pPri6YEePv2PU65sAsegbXtIinmDFDXgQ==}
     peerDependencies:
@@ -7847,10 +7839,6 @@ packages:
   agent-base@9.0.0:
     resolution: {integrity: sha512-TQf59BsZnytt8GdJKLPfUZ54g/iaUL2OWDSFCCvMOhsHduDQxO8xC4PNeyIkVcA5KwL2phPSv0douC0fgWzmnA==}
     engines: {node: '>= 20'}
-
-  agentkeepalive@4.6.0:
-    resolution: {integrity: sha512-kja8j7PjmncONqaTsB8fQ+wE2mSU2DJ9D4XKoJ5PFWIdRMa6SLSN1ff4mOr4jCbfRSsxR4keIiySJU0N9T5hIQ==}
-    engines: {node: '>= 8.0.0'}
 
   ajv@6.15.0:
     resolution: {integrity: sha512-fgFx7Hfoq60ytK2c7DhnF8jIvzYgOMxfugjLOSMHjLIPgenqa7S7oaagATUq99mV6IYvN2tRmC0wnTYX6iPbMw==}
@@ -8090,10 +8078,6 @@ packages:
     resolution: {integrity: sha512-TQMmc3w+5AxjpL8iIiwebF73dRDF4fBIieAqGn9RGCWaEVwQ6Fb2cGe31Yns0RRIzii5goJ1Y7xbMwo1TxMplw==}
     engines: {node: '>= 20.19.0'}
 
-  chokidar@6.0.0:
-    resolution: {integrity: sha512-Ec2Z7wpcKBiMpR7DxteoqS/sq5G5d2A4fpxzPv6+fD7xNNdrTghn7L11YwV5EN1B3i72Erc3XVT5FkWIDx90+A==}
-    engines: {node: '>= 22.22'}
-
   chownr@3.0.0:
     resolution: {integrity: sha512-+IxzY9BZOQd/XuYPRmrvEVjF/nqj5kgT4kEq7VofrDoM1MxoRjEWkrCC3EtLi59TVawxTAn+orJwFQcrqEN1+g==}
     engines: {node: '>=18'}
@@ -8138,9 +8122,6 @@ packages:
     peerDependencies:
       effect: ^4.0.0
 
-  cloudflare@5.2.0:
-    resolution: {integrity: sha512-dVzqDpPFYR9ApEC9e+JJshFJZXcw4HzM8W+3DHzO5oy9+8rLC53G7x6fEf9A7/gSuSCxuvndzui5qJKftfIM9A==}
-
   color-convert@2.0.1:
     resolution: {integrity: sha512-RRECPsj7iu/xb5oKYcsFHSppFNnsj/52OVTRKb4zP5onXwVF3zVmmToNcOfGC+CRDpfK/U584fMg38ZHCaElKQ==}
     engines: {node: '>=7.0.0'}
@@ -8148,8 +8129,8 @@ packages:
   color-name@1.1.4:
     resolution: {integrity: sha512-dOy+3AuW3a2wNbZHIuMZpTcgjGuLU/uBL/ubcZF9OXbDo8ff4O8yVp5Bf0efS8uEoYo5q4Fx7dY9OgQGXgAsQA==}
 
-  colord@2.14.0:
-    resolution: {integrity: sha512-eSdMel9EBvdFxnchObp7gljRoqYQLr+zXhaxjkym7syVphw1FIhfQwgsA5Bv3jArflZPJEa1rmQtGpa7NRc7Rw==}
+  colord@2.14.1:
+    resolution: {integrity: sha512-oAnRdUZtIoONz9y5JZEM/Ogg4m/eYIvpCvzFZIFOPfraLqVYTmevf61yeIhcLq/9EXztGOwF4O36pCu143BqGw==}
 
   combined-stream@1.0.8:
     resolution: {integrity: sha512-FQN4MRfuJeHf7cBbBMJFXhKSDq+2kAArBlmRBvcvFE5BB1HZKXtSFASDhdlz9zOYwxh8lDdnvmMOe/+5cdoEdg==}
@@ -8354,6 +8335,10 @@ packages:
     resolution: {integrity: sha512-y+8xyqdGLL+6sh0tVeHcfP/QDd8gUgbasolJJpY7NgeQGSZ739bDtSiaiDgtoicy+mtYB81dKLxO9xRhCyIB3A==}
     engines: {node: '>=12.20'}
 
+  detect-indent@8.0.0:
+    resolution: {integrity: sha512-HlWK0LJsJgrcP7DRpdg4mSOIIOdmPKMBOWlY0fzdcOsGs7DyMgxSwQyshf3ULxaX9te++IFCIVxQKSTL88zQOg==}
+    engines: {node: '>=22'}
+
   detect-libc@2.1.2:
     resolution: {integrity: sha512-Btj2BOOO83o3WyH59e8MgXsxEQVcarkUOpEYrubB0urwnN10yQ364rsiByU11nZlqWYZm05i/of7io4mzihBtQ==}
     engines: {node: '>=8'}
@@ -8438,8 +8423,8 @@ packages:
   effect@3.22.4:
     resolution: {integrity: sha512-RNshu7AXVxxDh6aS4lothhJ+QoZ4xSykbWNaaVdvDN72RMyVwhCGdALkyl1TbEydgAmRIdD1eTyJqBUGwSBGDA==}
 
-  effect@4.2.1:
-    resolution: {integrity: sha512-8iAVVp7ERkoZ/UnvdLryTMv84qJZTdcBHDJgKuPWsfZNrIvcE+otuWtFeEXvobvCmJqoJ++V18Va7ZjNbF2+xw==}
+  effect@4.2.2:
+    resolution: {integrity: sha512-iYBilUlMJY+NaRfUTB9XmljxG4Dm/q7NDTo6CP5qocYvB91+3XzcFtJnVxKHqU09HZ509TxPtQegXad6Uqnrpg==}
 
   emoji-regex@10.6.0:
     resolution: {integrity: sha512-toUI84YS5YmxW219erniWD0CIVOo46xGKColeNQRgOzDorgBi1v4D71/OFzgD9GO2UGKIv1C3Sp8DAn0+j5w7A==}
@@ -8538,13 +8523,6 @@ packages:
     peerDependencies:
       eslint: '>= 8.57.1'
 
-  eslint-fix-utils@0.5.0:
-    resolution: {integrity: sha512-q6IPE6GM1A7cUUvRPHcvES1XIrDdfE2p5IpdyeRBw6ekENx0Xx+/iZiPId6MFZZlEHKYKfGM4UOxZAMNSwzU7g==}
-    engines: {node: ^20.19.0 || ^22.12.0 || >=24.0.0}
-    peerDependencies:
-      '@types/estree': '>=1'
-      eslint: '>=8'
-
   eslint-formatter-tap@9.0.1:
     resolution: {integrity: sha512-QIeHHd+95igLw38u8ee/7foSGL7feEkpLqP3URo9CARuC0QXN8qZ6zlWsYXmubI+Cb6dbUuKLwj08npSSfvA7A==}
     engines: {node: ^18.18.0 || ^20.9.0 || >=21.1.0}
@@ -8577,13 +8555,13 @@ packages:
     peerDependencies:
       eslint: '>= 8'
 
-  eslint-plugin-oxlint@1.99.0:
-    resolution: {integrity: sha512-OTgL51sXSY9e2D9F0HPY/3JjgzH6m4DCdWiBq/AinTu6TGUpqmWiSX7Y5yPfL1Mi9IlCFTpYxnIuR1ijyC2Y9Q==}
+  eslint-plugin-oxlint@1.100.0:
+    resolution: {integrity: sha512-g3cdi8wQtJXI4BM+99xw3hm90EV0DSEW60Lt96JmBX/DoPOwfeHydPiQ6NjjihFTL1ACXQgY9/XnAN0Ys/kHYg==}
     peerDependencies:
-      oxlint: ~1.99.0
+      oxlint: ~1.100.0
 
-  eslint-plugin-package-json@1.15.1:
-    resolution: {integrity: sha512-JICM5UlJpiLpCHggEvu98Pf+Y3HIrjYG+cE0emrDZ0e5K3VuIsvJjT2FUumVYX38Uml4d4mp2Whxj9aNY4kfBw==}
+  eslint-plugin-package-json@1.15.3:
+    resolution: {integrity: sha512-37UjGQj00mbmTqxKtufEt3tu0/H7WmqBGLNxgsB6X6e8Ncq6urAiRJFMBDP5It32x/SlJ3E2NaGXe/i1q3UcNQ==}
     engines: {node: ^22.22.2 || >=24.15.0}
     peerDependencies:
       '@eslint/json': '>=1.0.0'
@@ -8592,8 +8570,8 @@ packages:
       '@eslint/json':
         optional: true
 
-  eslint-plugin-pnpm@1.9.1:
-    resolution: {integrity: sha512-8++1Egww2cqc9Wylmt7P+xXNMQVCosAZ4m4W4Gc0V5lGea8HFByHTRvUI+ZvvpO8fLXGg2O4MQc90EhuI3mMdQ==}
+  eslint-plugin-pnpm@1.10.0:
+    resolution: {integrity: sha512-jCcbQG6Vxf7gygxOoiZIU8f/g1x7NqLsZLQK+a0NMVZLZxt2TjrFcjMiz54WvqBMLYqlXfD1O6s2qOPmzubpwg==}
     peerDependencies:
       eslint: ^9.0.0 || ^10.0.0
 
@@ -8690,12 +8668,8 @@ packages:
     resolution: {integrity: sha512-odwOCWIEfyStcDCfVBp54924ZnaqXxUUHR9HV8Mt+Kir9pA+EfJ6V8alZRZlLjthQ5jz+Ibm8kscnMYp9qXpMA==}
     engines: {node: '>=20'}
 
-  event-target-shim@5.0.1:
-    resolution: {integrity: sha512-i/2XbnSz/uxRCU6+NdVJgKWDTM427+MqYbkQzD321DuCQJUqOuJKIA0IM2+W2xtYHdKOmZ4dR6fExsd4SXL+WQ==}
-    engines: {node: '>=6'}
-
-  everystate@0.4.13:
-    resolution: {integrity: sha512-yiQPcuIoo/0uVSvGiDmjPpFXn484dM75xV+LqkUbIXKPAzjrlALsVSIY2zlgB/C1zd5rPBBveocSyaWt20SfhQ==}
+  everystate@0.4.14:
+    resolution: {integrity: sha512-07sRsvgqiZ4KF5SpLXKbVFQG8BtcVTozHFx+lrtWSlVcgeKFBwHvaCiAEKNI2zkCDWHgoaVosLytC+WtxQ5nkQ==}
     engines: {node: '>=20'}
     hasBin: true
 
@@ -8760,11 +8734,11 @@ packages:
   fast-wrap-ansi@0.2.2:
     resolution: {integrity: sha512-7F2Fl+TjRSenLqlU3UjSH0iyqopqoZIu7eZVpEirP2g1GtWa2G/ecEmBdgz31+Mxr+ELclgg6sokpSFIQiZ02Q==}
 
-  fast-xml-builder@1.3.2:
-    resolution: {integrity: sha512-OX91VSlShLPDgRZV7tk/YQ4l8tT75QziF5Ixg8g4PFbCVPjuTWwN+yQfAxLJ0dufJpprdOd6HlM74Jhd39TcBQ==}
+  fast-xml-builder@1.3.4:
+    resolution: {integrity: sha512-BKUAe8H4sxOXpBILAojILqaAyQnqHvBRajhRAO+in9Qojq/4Moq4X3r8e29XcU+0rbyohDkflx7K4QZHtB9gpg==}
 
-  fast-xml-parser@5.12.1:
-    resolution: {integrity: sha512-wR8dO/fx+z8C5exuem1e7BKOWvjsuzvjS/tvA/Xu3Z1zQqJGcXrPzXbcAiaMgp2KjreEROcTkmnnisrcmJ2hYQ==}
+  fast-xml-parser@5.12.2:
+    resolution: {integrity: sha512-41m7UgssYJpDLS/25I6IS+4ESRp3Qc4MJUKhTKM/nRw9mBvSvu+/VkwAFW7rSrpMNF9ZrEZC3zcZMf7wsgd65Q==}
     hasBin: true
 
   fast-xml-validator@1.4.4:
@@ -8840,9 +8814,6 @@ packages:
       debug:
         optional: true
 
-  form-data-encoder@1.7.2:
-    resolution: {integrity: sha512-qfqtYan3rxrnCk1VYaA4H+Ms9xdpPqvLZa6xmMgFvhO32x7/3J/ExcTd6qpxM0vH2GdMI+poehyBZvqfMTto8A==}
-
   form-data@4.0.6:
     resolution: {integrity: sha512-vKatAh4SlVfgbv+YtmhiRjhEMJsYpsG1Y2rMQtR+SVSbytsSD1YGzDIcrAJmdFec88u/+VoGmxnl+80gL1tRCQ==}
     engines: {node: '>= 6'}
@@ -8855,10 +8826,6 @@ packages:
     resolution: {integrity: sha512-jGtjZLVw6OXvfwqxrxYBc+x+CxmOcMT/KjZagmkrYCQTEtQxJPablRqZPFSNq75drNsHsadjb1djIsE9KE705w==}
     engines: {node: ^20.12.0 || >=22}
     hasBin: true
-
-  formdata-node@4.4.1:
-    resolution: {integrity: sha512-0iirZp3uVDjVGt9p49aTaqjk84TrglENEDuqfdlZQ1roC9CWlPk6Avf8EEnZNcAqPonwkG35x4n3ww/1THYAeQ==}
-    engines: {node: '>= 12.20'}
 
   formdata-polyfill@4.0.10:
     resolution: {integrity: sha512-buewHzMvYL29jdeQTVILecSaZKnt/RJWjoZCF5OW60Z67/GmSLBkOFM7qh1PI3zFNtJbaZL5eQu1vLfazOwj4g==}
@@ -8996,8 +8963,8 @@ packages:
     resolution: {integrity: sha512-8dKhuBBpRZEodUttQhrSFJ6PQqHRjXHyeeegfxOf132pvgbf0tOb9qqb7q7eYwAWpOcYrsUOsWdJ0sQIIovhZg==}
     engines: {node: '>=16.0.0'}
 
-  hono@5.0.4:
-    resolution: {integrity: sha512-W/f29eDpgufXaNC7fciTRv5kWzK8clsJ5a6iK2qqqFA/z+t+Px7XkzV57TTwwOPLZEi2eCzYBEePyJ/vHQQ4nQ==}
+  hono@5.0.6:
+    resolution: {integrity: sha512-1mYlei4WmYX7vg/+hN1Ok4MLmC2U6quQBOG4xBfwVIuAzmfWMckdF8N7oNqRNZrsGLF7iuhMvvxt660gf/C5SQ==}
     engines: {node: '>=22.12.0'}
 
   hookable@5.5.3:
@@ -9046,9 +9013,6 @@ packages:
     resolution: {integrity: sha512-eKCa6bwnJhvxj14kZk5NCPc6Hb6BdsU9DZcOnmQKSnO1VKrfV0zCvtttPZUsBvjmNDn8rpcJfpwSYnHBjc95MQ==}
     engines: {node: '>=18.18.0'}
 
-  humanize-ms@1.2.1:
-    resolution: {integrity: sha512-Fl70vYtsAFb/C06PTS9dZBo7ihau+Tu/DNCk/OyHhea07S+aeMWpFFkUaXRa8fI+ScZbEI8dfSxwY7gxZ9SAVQ==}
-
   husky@9.1.7:
     resolution: {integrity: sha512-5gs5ytaNjBrh5Ow3zrvdUUY+0VxIuWVL4i9irt6friV+BqdCfmV11CQTWMiBYWHbXhco+J1kHfTOUkePhCDvMA==}
     engines: {node: '>=18'}
@@ -9066,8 +9030,8 @@ packages:
     resolution: {integrity: sha512-hsBTNUqQTDwkWtcdYI2i06Y/nUBEsNEDJKjWdigLvegy8kDuJAS8uRlpkkcQpyEXL0Z/pjDy5HBmMjRCJ2gq+g==}
     engines: {node: '>= 4'}
 
-  ignore@7.0.14:
-    resolution: {integrity: sha512-wCBiZ77u1tuWde6G/nfOtLaCTYcFDU5yCzARzK10y+rLhzYoL7a7yEemcopcc2Mzow7gZOIjnV2ym1NYmdiJOQ==}
+  ignore@7.0.18:
+    resolution: {integrity: sha512-bI/oTzsM5+A0ZoAToYlhqkGAsbmxf8P2umUxhZXW12h2OzBYmy5BqRITFzd7FIzbS7fK15X4t6JmyzXgzdel+g==}
     engines: {node: '>= 4'}
 
   import-fresh@3.3.1:
@@ -9174,8 +9138,8 @@ packages:
     resolution: {integrity: sha512-mE00Gnza5EEB3Ds0HfMyllZzbBrmLOX3vfWoj9A9PEnTfratQ/BcaJOuMhnkhjXvb2+FkY3VuHqtAGpTPmglFQ==}
     engines: {node: '>=18'}
 
-  is-unsafe@2.0.3:
-    resolution: {integrity: sha512-ZBllczCCO267vgdFb6Tq3pv+LhHaCiGMdr+ZsuL+OopruAg7S+3ZDs1vD0RPC0uSrkjzbraxaGjtX1YBxjPeFQ==}
+  is-unsafe@2.0.4:
+    resolution: {integrity: sha512-H9vAIRrT2wGRwuNu3aj9L7RbsMfNT5tFa0UdnXs+hEedXa6Ai8WiXlqdeRsp6KMrH111S+NwyBlYEwDpSgXhlQ==}
 
   is-valid-element-name@1.0.0:
     resolution: {integrity: sha512-GZITEJY2LkSjQfaIPBha7eyZv+ge0PhBR7KITeCCWvy7VBQrCUdFkvpI+HrAPQjVtVjy1LvlEkqQTHckoszruw==}
@@ -9269,8 +9233,8 @@ packages:
     engines: {node: '>=6'}
     hasBin: true
 
-  jsonc-eslint-parser@3.3.0:
-    resolution: {integrity: sha512-hYTGkHGNRZnXOFZ1urhINADoqDrGfpy53cjw+dxk84QE0pUDujQzeUeamNs6Mz44/TKD49z2x6/GVSu4ZrtA+Q==}
+  jsonc-eslint-parser@3.3.2:
+    resolution: {integrity: sha512-Z726fSTq3bePK984qIYVhJhUaWkBtjBSm7mdvoz5aHjaU4sH8ap5aLYZor4iw9kSwMx2QObceKddWnoWIPANsg==}
     engines: {node: ^20.19.0 || ^22.13.0 || >=24}
 
   jsonc-parser@3.3.1:
@@ -9520,8 +9484,8 @@ packages:
   mark.js@8.11.1:
     resolution: {integrity: sha512-1I+1qpDt4idfgLQG+BNWmrqku+7/2bi5nLf4YwF8y8zXvmfiTBY3PV3ZibfrjBueCByROpuBjLLFCajqkgYoLQ==}
 
-  markdown-it@14.3.4:
-    resolution: {integrity: sha512-vUEFS8bf/dNIJm63whqq0fMbyOBtNkzyaph7AGs3TD5Mv7NHxWNw6FnG7lpHozWUVlG4gHKnZSI9ldUPDaDPHw==}
+  markdown-it@14.4.1:
+    resolution: {integrity: sha512-KFqjOFGluW/tQMBPHE5zlbnroHGUZ0Rfy/tClt+V6o9/j/vxGfFs3pSaNb7RlLeinYRtSeFYBqjSN43G7fsclQ==}
     hasBin: true
 
   markdown-table@3.0.4:
@@ -9733,8 +9697,8 @@ packages:
     resolution: {integrity: sha512-tEBHqDnIoM/1rXME1zgka9g6Q2lcoCkxHLuc7ODJ5BxbP5d4c2Z5cGgtXAku59200Cx7diuHTOYfSBD8n6mm8A==}
     engines: {node: '>=16 || 14 >=14.17'}
 
-  minisearch@7.2.0:
-    resolution: {integrity: sha512-dqT2XBYUOZOiC5t2HRnwADjhNS2cecp9u+TJRiJ1Qp/f5qjkeT5APcGPjHw+bz89Ms8Jp+cG4AlE+QZ/QnDglg==}
+  minisearch@7.3.0:
+    resolution: {integrity: sha512-dFOn261UbRa6cNNnqBCclMQhxfsCKj1RoiYADll9z38mk0Usk791AASyc3iznUCXTmzRu7W0Gpd+tQJ6hlzKdQ==}
 
   minizlib@3.1.0:
     resolution: {integrity: sha512-KZxYo1BUkWD2TVFLr0MQoM8vUUigWD3LlD83a/75BqC+4qE0Hb1Vo5v1FgcfaNXvfXzr+5EhQ6ing/CaBijTlw==}
@@ -9746,8 +9710,8 @@ packages:
   mobx@6.16.1:
     resolution: {integrity: sha512-syNcDdX3KT+Jq3je6eGjBhuc24Z68td2VG0zNFqRswaE433D9SNH5VRy/xrGbJsUixfppLLccXhAW9JSf6n+SQ==}
 
-  mobx@7.1.8:
-    resolution: {integrity: sha512-jKBLu8+6ok7eNuN4mmUT29VsSUnAsK+vNPzXF8uJ1qmlaiUGTgHo2CFGfRoNUsDhq5ctKVZhV0R3S7elrEDZww==}
+  mobx@7.1.9:
+    resolution: {integrity: sha512-c9XsyGbVX+NOni1sofdqPkdve9b6/BgZ+d+t/IobgjKpNFaEgjQ1x4xJeIpsmtMRc43dCZs6WemvNxz4p2Drhg==}
 
   mri@1.2.0:
     resolution: {integrity: sha512-tzzskb3bG8LvYGFF/mDTpq3jpI6Q9wc3LEmBaghu+DdCssd1FakN7Bc0hVNmEyGq1bq3RgfkCb3cmQLpNPOroA==}
@@ -9801,15 +9765,6 @@ packages:
   node-emoji@2.2.0:
     resolution: {integrity: sha512-Z3lTE9pLaJF47NyMhd4ww1yFTAP8YhYI8SleJiHzM46Fgpm5cnNzSl9XfzFNqbaz+VlJrIj3fXQ4DeN1Rjm6cw==}
     engines: {node: '>=18'}
-
-  node-fetch@2.7.0:
-    resolution: {integrity: sha512-c4FRfUm/dbcWZ7U+1Wq0AwCyFL+3nt2bEw05wfxSz+DWpWsitgmSgYmy2dQdWyKC1694ELPqMs/YzUSNozLt8A==}
-    engines: {node: 4.x || >=6.0.0}
-    peerDependencies:
-      encoding: ^0.1.0
-    peerDependenciesMeta:
-      encoding:
-        optional: true
 
   node-fetch@3.3.2:
     resolution: {integrity: sha512-dRB78srN/l6gqWulah9SrxeYnxeddIG30+GOqK/9OlLVyLg3HPnr6SqOWTWOXKRwC2eGYCkZ59NNuSgvSrpgOA==}
@@ -9924,8 +9879,8 @@ packages:
     resolution: {integrity: sha512-iMsLnJz7TNOcY1O0QDTiAolgR+qY2TkSIskALXOvM/SdJ+vlvf6SVZjw8zMBBw/LWi6urzpVdACRVPB3m78m/Q==}
     engines: {node: ^20.19.0 || >=22.12.0}
 
-  oxfmt@0.84.0:
-    resolution: {integrity: sha512-KqySqB7PaApbMHyfqV2b1k44MkNYgRB6SxHdA/kTFvZoe5a+5rMEy9ctAi6F9xPeNfMd8ZYqNwBj8LloSn1eww==}
+  oxfmt@0.85.0:
+    resolution: {integrity: sha512-jKCWkjUuYkm8mZRowQqLP/CKBRPChrnZgLLarKayiaENM7KRyQBjSndmIemOYczrgszebB83Pn8O0x37Lm3enQ==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
     peerDependencies:
@@ -9944,8 +9899,8 @@ packages:
     resolution: {integrity: sha512-68l34ESlIXFn0JtCinOxbQbGQLBUW26FNXMzyNFjNdpRdHcKGuWF9hbalDC5qaZyc9X1O4Uo3pIQj76GUJIHaA==}
     hasBin: true
 
-  oxlint@1.99.0:
-    resolution: {integrity: sha512-0zssG4TwCY0FtIsaSfanm4t/vPwb1jMhF0b58OMvQk/gwdC+Zexe3s074qfQrIGVN1sIORH0qNONfebafe9MqA==}
+  oxlint@1.100.0:
+    resolution: {integrity: sha512-H4qvhfPkVKiO5sA2WH3eE9u2fqd+222aNgyY4lAH7RxtantE5LC1XR47lS6nvD53OTFADyifrVwMB2/+GIiymA==}
     engines: {node: ^20.19.0 || >=22.12.0}
     hasBin: true
     peerDependencies:
@@ -10127,8 +10082,8 @@ packages:
     resolution: {integrity: sha512-LKWqWJRhstyYo9pGvgor/ivk2w94eSjE3RGVuzLGlr3NmD8bf7RcYGze1mNdEHRP6TRP6rMuDHk5t44hnTRyow==}
     engines: {node: '>=14.19.0'}
 
-  pnpm-workspace-yaml@1.9.1:
-    resolution: {integrity: sha512-Xj/T2X6DNAWbtk/9UQ0/TJRswltiHZevmcMjqoL7WrpJi67lu3qaslU4+I+zJ8wtwqmuvAE0KkB8rbv2ZdogBg==}
+  pnpm-workspace-yaml@1.10.0:
+    resolution: {integrity: sha512-KOSo3D6TI6C/6us7+8lE/4KB6h9mmymPklv0QcM/qfuIR/DTKu3qYXZXRVwiboPWlwJjfONKm6QSAg9T/NExWQ==}
 
   postcss-html@2.0.1:
     resolution: {integrity: sha512-FqutI3u6D7j28ZgviEFjGCbId174THaVxFAMe/yd6Y/+BSQidYYh2nRCxFk8btwEV64f3TvfNz7ureGnkzqtmA==}
@@ -10618,8 +10573,8 @@ packages:
     peerDependencies:
       stylelint: ^18.0.0
 
-  stylelint@18.2.0:
-    resolution: {integrity: sha512-QTXlfi4m+jnei3ZgWOk4NqtLdCXEGNaM8MYAu9mCx+f+WrXJXL6qZiM9mA/GU8ZFZLZry/8vxFwPJTBVcy5MfQ==}
+  stylelint@18.3.0:
+    resolution: {integrity: sha512-fcsBqord5OCCGr++dbfhKoa2UIwSnxJOqzRAb6IREBJJRKs3h7kS5JzhgnYOJxh0wXvS2wh1LXIdumdSPsktbw==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
     hasBin: true
 
@@ -10657,8 +10612,8 @@ packages:
   text-table@0.2.0:
     resolution: {integrity: sha512-N+8UisAXDGk8PFXP4HAzVR9nbfmVJ3zYLAWiTIoqC5v5isinhr+r5uaO8+7r3BMfuNIufIsA7RdpVgacC2cSpw==}
 
-  tinybench@6.2.5:
-    resolution: {integrity: sha512-b/8GRMdnY4cqkfCLyaFpTGIv1qwfi3oT0mWaepwT++6Z/ZrYehNfZZ2JDKVLKGhNoEkS3IIB1ELtCT0XS5DtOA==}
+  tinybench@6.2.6:
+    resolution: {integrity: sha512-0VTuwLCnhglnPcrN1N4QAE2OIjYP25YJy6/o5YEYG6I9vrJ+z60WX4tLgozOyxo4M5P0XwLO/SnwPfH+mlR/Yg==}
     engines: {node: '>=20.0.0'}
 
   tinyexec@1.3.1:
@@ -10689,9 +10644,6 @@ packages:
   totalist@3.0.1:
     resolution: {integrity: sha512-sf4i37nQ2LBx4m3wB74y+ubopq6W/dIzXg0FDGjsYnZHVa1Da8FH853wlL2gtUhg+xJXjfk3kUZS3BRoQeoQBQ==}
     engines: {node: '>=6'}
-
-  tr46@0.0.3:
-    resolution: {integrity: sha512-N3WMsuqV66lT30CrXNbEjx4GEwlow3v6rr4mCcv6prnfwhS01rkgyFdjPNBYd9br7LpXV1+Emh01fHnq2Gdgrw==}
 
   tree-kill@1.2.2:
     resolution: {integrity: sha512-L0Orpi8qGpRG//Nd+H90vFB+3iHnue1zSSGmNOOCh1GLJ7rUKVwV2HvijphGQS2UmhUZewS9VgvxYIdgr+fG1A==}
@@ -10743,8 +10695,8 @@ packages:
   typedarray@0.0.6:
     resolution: {integrity: sha512-/aCDEGatGvZ2BIk+HmLf4ifCJFwvKFNb9/JeZPMulfgFracn9QFcAf5GO8B/mweUjSoblS5In0cWhqpfs/5PQA==}
 
-  typedoc-plugin-markdown@4.14.1:
-    resolution: {integrity: sha512-24XX0oqyBsjBIBNoSH4wbgQkouci/CmgmO1ZBSaVkrcflqXFL2PQ5zFOpkz+Ewow5xQ3q2You+wrcmilNepRKg==}
+  typedoc-plugin-markdown@4.14.2:
+    resolution: {integrity: sha512-noG7LyB7a9pv88DaGINvEg74wrc2SEMKntANgt8eI5siykGn+68YR5kb42Xflfd7eojNTTu6idPmPPdhV2IoIw==}
     engines: {node: '>= 18'}
     peerDependencies:
       typedoc: 0.28.x
@@ -10941,10 +10893,6 @@ packages:
     resolution: {integrity: sha512-SCv6OOV6Xj2/3cXy3dGmADluJTNcL3o7hZAglNPTe+WYuEuvxgJzxPrSDLZhF+CwyQOubqgecjMmTJGMVLWjYQ==}
     engines: {node: ^22.22.2 || ^24.15.0 || >=26.0.0}
 
-  verkit@0.3.2:
-    resolution: {integrity: sha512-zj/ob3UsvJGN0whEAKFp53REA5X66hvffVqoCtVQAakJKnKlH+/PcOfMoFwIG/o4rElqLv/ycAFlx8ZlXUorCg==}
-    engines: {node: '>=18.12.0'}
-
   verkit@0.5.0:
     resolution: {integrity: sha512-u4J1hr6Y+C/hit34GwL3eIcUf3wngT8TlYUjK7tk0jxydKLAq3sYvifjdTDA6U3KCKRcQCQDGf/srjxfZF3l7g==}
     engines: {node: '>=18.12.0'}
@@ -10955,8 +10903,8 @@ packages:
   vfile@6.0.3:
     resolution: {integrity: sha512-KzIbH/9tXat2u30jf+smMwFCsno4wHVdNmzFyL+T/L3UGqqk6JKfVqOFOZEpZSHADH1k40ab6NUIXZq422ov3Q==}
 
-  vite-plugin-checker@1.1.0:
-    resolution: {integrity: sha512-div6bd92uVpoTNUm3WYqlFQnc9MvAX8urim8VYjk14+15wzsefxs3DFO1S2WTlF1Gtg+4IWkfcsbyhqarQsusQ==}
+  vite-plugin-checker@1.2.0:
+    resolution: {integrity: sha512-zrdJysXIgvGSOCIPqkrLuTPkj+CbL4pa6xbQG7uwctmr6A1QX5dwWOvJKbs0oghXDtUhGHkk+AVH3Kr5ic3wRg==}
     engines: {node: ^22.22.0 || >=24.11.0}
     peerDependencies:
       '@biomejs/biome': '>=2.4.12'
@@ -11141,24 +11089,24 @@ packages:
       jsdom:
         optional: true
 
-  vscode-jsonrpc@10.0.0:
-    resolution: {integrity: sha512-USSfxg0vDIpTQqlQBGxF3mBARyoS8cU7LHLpbYNh6dOJt32dlskxPWB0Irrh5TllTmyf7oNLAvqDqzklbwwnpA==}
-    engines: {node: '>=14.17.0'}
+  vscode-jsonrpc@8.2.0:
+    resolution: {integrity: sha512-C+r0eKJUIfiDIfwJhria30+TYWPtuHJXHtI7J0YlOmKAo7ogxP20T0zxB7HZQIFhIyvoBPwWskjxrvAtfjyZfA==}
+    engines: {node: '>=14.0.0'}
 
-  vscode-languageserver-protocol@3.18.5:
-    resolution: {integrity: sha512-FW4fBMzZ99N8xeob4py0l050wgCoRgTpEq5Xcsb9lM1bc29UKGR/wSV+4knaqFxssFHajy7OzNiKP/m3U1ZEuA==}
+  vscode-languageserver-protocol@3.17.5:
+    resolution: {integrity: sha512-mb1bvRJN8SVznADSGWM9u/b07H7Ecg0I3OgXDuLdn307rl/J3A9YD6/eYOssqhecL27hK1IPZAsaqh00i/Jljg==}
 
   vscode-languageserver-textdocument@1.0.12:
     resolution: {integrity: sha512-cxWNPesCnQCcMPeenjKKsOCKQZ/L6Tv19DTRIGuLWe32lyzWhihGVJ/rcckZXJxfdKCFvRLS3fpBIsV/ZGX4zA==}
 
-  vscode-languageserver-types@3.18.5:
-    resolution: {integrity: sha512-kPd6+JQNz3HMJvjKlqUxERSlZHAntl/aGpsk7ImwIh0ewDKDcjgAEyVSYciPiOJD3ftbK9IrfiqUeTZLSbCizw==}
+  vscode-languageserver-types@3.17.5:
+    resolution: {integrity: sha512-Ld1VelNuX9pdF39h2Hgaeb5hEZM2Z3jUrrMgWQAu82jMtZp7p3vJT3BzToKtZI7NgQssZje5o0zryOrhQvzQAg==}
 
   vscode-uri@3.1.0:
     resolution: {integrity: sha512-/BpdSx+yCQGnCvecbyXdxHDkuk55/G3xwnC0GqY4gmQ3j+A+g8kzzgB4Nk/SINjqn6+waqw3EgbVF2QKExkRxQ==}
 
-  vue-tsc@3.4.4:
-    resolution: {integrity: sha512-30Igwsx8RSOw2/KgDFWRr4wOtcJUXukRzlB8VTLrdNqObCcsFpI/mFs7/0K08YB4L+qe7FugeRKzUEKJIMKojg==}
+  vue-tsc@3.4.5:
+    resolution: {integrity: sha512-I3As5DheoUeJUKLnDMHDTmg6TlF4M8g2zdSiUy6XVTLnG3pwrcJaL7NTp0VI8nM95aFgVeJiLHwNqjgv0KjKmw==}
     hasBin: true
     peerDependencies:
       typescript: '>=5.0.0'
@@ -11184,13 +11132,6 @@ packages:
     resolution: {integrity: sha512-d2JWLCivmZYTSIoge9MsgFCZrt571BikcWGYkjC1khllbTeDlGqZ2D8vD8E/lJa8WGWbb7Plm8/XJYV7IJHZZw==}
     engines: {node: '>= 8'}
 
-  web-streams-polyfill@4.0.0-beta.3:
-    resolution: {integrity: sha512-QW95TCTaHmsYfHDybGMwO5IJIM93I/6vTRk+daHTWFPhwh+C8Cg7j7XyKrwrj8Ib6vYXe0ocYNrmzY4xAAN6ug==}
-    engines: {node: '>= 14'}
-
-  webidl-conversions@3.0.1:
-    resolution: {integrity: sha512-2JAn3z8AR6rjK8Sm8orRC0h/bcl/DqL7tRPdGZ4I1CjdF+EaMLmYxBHyXuKL849eucPFhvBoxMsflfOb8kxaeQ==}
-
   webidl2@24.5.0:
     resolution: {integrity: sha512-fxOigKkIem1iAgQ9t4cFOP+kWEA8y6Be/uh50FpJh0FijoeeT/VMrOyJzNLUgjy0rGMEcHeReKDCqj0g9dIe9A==}
     engines: {node: '>= 18'}
@@ -11201,9 +11142,6 @@ packages:
   whatwg-mimetype@3.0.0:
     resolution: {integrity: sha512-nt+N2dzIutVRxARx1nghPKGv1xHikU7HKdfafKkLNLindmPU/ch3U31NOCGGA/dmPcmb1VlofO0vnKAcsm0o/Q==}
     engines: {node: '>=12'}
-
-  whatwg-url@5.0.0:
-    resolution: {integrity: sha512-saE57nupxk6v3HY35+jzBwYa0rKSy0XR8JSxZPwgLr7ys0IBzhGviA1/TUGJLmSVqs8pb9AnvICXEuOHLprYTw==}
 
   which@2.0.2:
     resolution: {integrity: sha512-BLI3Tl1TW3Pvl70l3yq3Y64i+awpwXqsGBYWkkqMtnbXgrMD+yj7rhW0kuEDxzJaYXGjEW5ogapKNMEKNMjibA==}
@@ -11241,8 +11179,8 @@ packages:
     engines: {node: '>=16'}
     hasBin: true
 
-  wrangler@4.176.2:
-    resolution: {integrity: sha512-3u1e4YVqKK7C2ZKxEvH4FgvciYjiYoxa9Ahz0mW31hkAr+lOQF/o39kTLZtColyblehCitPF/F0Id3QPevaH0A==}
+  wrangler@4.177.0:
+    resolution: {integrity: sha512-VsIQ3DouDuQjOP2QoZJXFp4oSKqC0qT35qURLRTXcxlWQFx15ct70J+KyUCDxh1+oP8HeyKteG1qTH6o1fCpGA==}
     engines: {node: '>=22.19.0'}
     hasBin: true
 
@@ -11278,8 +11216,8 @@ packages:
     resolution: {integrity: sha512-Hl0ZOAs672vg+06kfujwRhoS6/jehvULrlFkuF2dRu6pHgA8U06h3xqNIqNNU1LTXPcedxByAR4GS6pwQK0mgA==}
     engines: {node: '>=20'}
 
-  xml-naming@0.3.0:
-    resolution: {integrity: sha512-ghig2TBE/H11aOVgmahA3MhimvkBr6JIYknH/Dhdk10nXwdbIqBJsbfMxpvFPG8bAw77gN29aQWvKpmVoPlvPQ==}
+  xml-naming@0.3.1:
+    resolution: {integrity: sha512-EJ9yNAfjrIz2z7chbVlj4CD3HkPxXNPD6U6LzhKEfIFlRmEHtl7CN6C0qdPGL4hplTuj2wePPgIZN8aklE/2Og==}
     engines: {node: '>=16.0.0'}
 
   y18n@5.0.8:
@@ -11379,8 +11317,6 @@ snapshots:
       undici: 6.29.1
 
   '@actions/io@3.0.2': {}
-
-  '@altano/repository-tools@2.0.3': {}
 
   '@ampproject/remapping@2.3.0':
     dependencies:
@@ -11750,31 +11686,31 @@ snapshots:
       oxc-resolver: 11.25.0
       rs-module-lexer: 2.8.0
 
-  '@distilled.cloud/aws4signer@1.0.0-rc.24(effect@4.2.1)':
+  '@distilled.cloud/aws4signer@1.0.0-rc.25(effect@4.2.2)':
     dependencies:
-      '@distilled.cloud/core': 1.0.0-rc.24(effect@4.2.1)
-      effect: 4.2.1
+      '@distilled.cloud/core': 1.0.0-rc.25(effect@4.2.2)
+      effect: 4.2.2
 
-  '@distilled.cloud/cloudflare@1.0.0-rc.24(effect@4.2.1)':
+  '@distilled.cloud/cloudflare@1.0.0-rc.25(effect@4.2.2)':
     dependencies:
-      '@distilled.cloud/core': 1.0.0-rc.24(effect@4.2.1)
-      '@distilled.cloud/s3': 1.0.0-rc.24(effect@4.2.1)
-      effect: 4.2.1
+      '@distilled.cloud/core': 1.0.0-rc.25(effect@4.2.2)
+      '@distilled.cloud/s3': 1.0.0-rc.25(effect@4.2.2)
+      effect: 4.2.2
 
-  '@distilled.cloud/core@1.0.0-rc.24(effect@4.2.1)':
+  '@distilled.cloud/core@1.0.0-rc.25(effect@4.2.2)':
     dependencies:
-      effect: 4.2.1
+      effect: 4.2.2
 
-  '@distilled.cloud/s3@1.0.0-rc.24(effect@4.2.1)':
+  '@distilled.cloud/s3@1.0.0-rc.25(effect@4.2.2)':
     dependencies:
-      '@distilled.cloud/aws4signer': 1.0.0-rc.24(effect@4.2.1)
-      '@distilled.cloud/core': 1.0.0-rc.24(effect@4.2.1)
-      '@distilled.cloud/upload': 1.0.0-rc.24(effect@4.2.1)
-      effect: 4.2.1
+      '@distilled.cloud/aws4signer': 1.0.0-rc.25(effect@4.2.2)
+      '@distilled.cloud/core': 1.0.0-rc.25(effect@4.2.2)
+      '@distilled.cloud/upload': 1.0.0-rc.25(effect@4.2.2)
+      effect: 4.2.2
 
-  '@distilled.cloud/upload@1.0.0-rc.24(effect@4.2.1)':
+  '@distilled.cloud/upload@1.0.0-rc.25(effect@4.2.2)':
     dependencies:
-      effect: 4.2.1
+      effect: 4.2.2
 
   '@docsearch/css@4.7.1': {}
 
@@ -11782,10 +11718,10 @@ snapshots:
 
   '@docsearch/sidepanel-js@4.7.1': {}
 
-  '@effect/sql-d1@4.2.1(effect@4.2.1)':
+  '@effect/sql-d1@4.2.2(effect@4.2.2)':
     dependencies:
       '@cloudflare/workers-types': 5.20261217.1
-      effect: 4.2.1
+      effect: 4.2.2
 
   '@emnapi/core@2.0.0-beta.3':
     dependencies:
@@ -12003,7 +11939,7 @@ snapshots:
 
   '@humanwhocodes/retry@0.4.3': {}
 
-  '@iconify-json/lucide@1.2.168':
+  '@iconify-json/lucide@1.2.170':
     dependencies:
       '@iconify/types': 2.0.0
 
@@ -12343,7 +12279,7 @@ snapshots:
   '@nodable/base-output-builder@2.0.1':
     dependencies:
       '@nodable/entities': 3.1.0
-      is-unsafe: 2.0.3
+      is-unsafe: 2.0.4
       path-expression-matcher: 1.6.2
       strnum: 2.5.1
 
@@ -12359,7 +12295,7 @@ snapshots:
       '@nodable/base-output-builder': 2.0.1
       '@nodable/compact-builder': 2.0.1
       path-expression-matcher: 1.6.2
-      xml-naming: 0.3.0
+      xml-naming: 0.3.1
 
   '@nodelib/fs.scandir@2.1.5':
     dependencies:
@@ -12798,61 +12734,61 @@ snapshots:
   '@oxc-transform/binding-win32-x64-msvc@0.161.0':
     optional: true
 
-  '@oxfmt/binding-android-arm-eabi@0.84.0':
+  '@oxfmt/binding-android-arm-eabi@0.85.0':
     optional: true
 
-  '@oxfmt/binding-android-arm64@0.84.0':
+  '@oxfmt/binding-android-arm64@0.85.0':
     optional: true
 
-  '@oxfmt/binding-darwin-arm64@0.84.0':
+  '@oxfmt/binding-darwin-arm64@0.85.0':
     optional: true
 
-  '@oxfmt/binding-darwin-x64@0.84.0':
+  '@oxfmt/binding-darwin-x64@0.85.0':
     optional: true
 
-  '@oxfmt/binding-freebsd-x64@0.84.0':
+  '@oxfmt/binding-freebsd-x64@0.85.0':
     optional: true
 
-  '@oxfmt/binding-linux-arm-gnueabihf@0.84.0':
+  '@oxfmt/binding-linux-arm-gnueabihf@0.85.0':
     optional: true
 
-  '@oxfmt/binding-linux-arm-musleabihf@0.84.0':
+  '@oxfmt/binding-linux-arm-musleabihf@0.85.0':
     optional: true
 
-  '@oxfmt/binding-linux-arm64-gnu@0.84.0':
+  '@oxfmt/binding-linux-arm64-gnu@0.85.0':
     optional: true
 
-  '@oxfmt/binding-linux-arm64-musl@0.84.0':
+  '@oxfmt/binding-linux-arm64-musl@0.85.0':
     optional: true
 
-  '@oxfmt/binding-linux-ppc64-gnu@0.84.0':
+  '@oxfmt/binding-linux-ppc64-gnu@0.85.0':
     optional: true
 
-  '@oxfmt/binding-linux-riscv64-gnu@0.84.0':
+  '@oxfmt/binding-linux-riscv64-gnu@0.85.0':
     optional: true
 
-  '@oxfmt/binding-linux-riscv64-musl@0.84.0':
+  '@oxfmt/binding-linux-riscv64-musl@0.85.0':
     optional: true
 
-  '@oxfmt/binding-linux-s390x-gnu@0.84.0':
+  '@oxfmt/binding-linux-s390x-gnu@0.85.0':
     optional: true
 
-  '@oxfmt/binding-linux-x64-gnu@0.84.0':
+  '@oxfmt/binding-linux-x64-gnu@0.85.0':
     optional: true
 
-  '@oxfmt/binding-linux-x64-musl@0.84.0':
+  '@oxfmt/binding-linux-x64-musl@0.85.0':
     optional: true
 
-  '@oxfmt/binding-openharmony-arm64@0.84.0':
+  '@oxfmt/binding-openharmony-arm64@0.85.0':
     optional: true
 
-  '@oxfmt/binding-win32-arm64-msvc@0.84.0':
+  '@oxfmt/binding-win32-arm64-msvc@0.85.0':
     optional: true
 
-  '@oxfmt/binding-win32-ia32-msvc@0.84.0':
+  '@oxfmt/binding-win32-ia32-msvc@0.85.0':
     optional: true
 
-  '@oxfmt/binding-win32-x64-msvc@0.84.0':
+  '@oxfmt/binding-win32-x64-msvc@0.85.0':
     optional: true
 
   '@oxlint-tsgolint/darwin-arm64@7.1.2000':
@@ -12873,64 +12809,64 @@ snapshots:
   '@oxlint-tsgolint/win32-x64@7.1.2000':
     optional: true
 
-  '@oxlint/binding-android-arm-eabi@1.99.0':
+  '@oxlint/binding-android-arm-eabi@1.100.0':
     optional: true
 
-  '@oxlint/binding-android-arm64@1.99.0':
+  '@oxlint/binding-android-arm64@1.100.0':
     optional: true
 
-  '@oxlint/binding-darwin-arm64@1.99.0':
+  '@oxlint/binding-darwin-arm64@1.100.0':
     optional: true
 
-  '@oxlint/binding-darwin-x64@1.99.0':
+  '@oxlint/binding-darwin-x64@1.100.0':
     optional: true
 
-  '@oxlint/binding-freebsd-x64@1.99.0':
+  '@oxlint/binding-freebsd-x64@1.100.0':
     optional: true
 
-  '@oxlint/binding-linux-arm-gnueabihf@1.99.0':
+  '@oxlint/binding-linux-arm-gnueabihf@1.100.0':
     optional: true
 
-  '@oxlint/binding-linux-arm-musleabihf@1.99.0':
+  '@oxlint/binding-linux-arm-musleabihf@1.100.0':
     optional: true
 
-  '@oxlint/binding-linux-arm64-gnu@1.99.0':
+  '@oxlint/binding-linux-arm64-gnu@1.100.0':
     optional: true
 
-  '@oxlint/binding-linux-arm64-musl@1.99.0':
+  '@oxlint/binding-linux-arm64-musl@1.100.0':
     optional: true
 
-  '@oxlint/binding-linux-ppc64-gnu@1.99.0':
+  '@oxlint/binding-linux-ppc64-gnu@1.100.0':
     optional: true
 
-  '@oxlint/binding-linux-riscv64-gnu@1.99.0':
+  '@oxlint/binding-linux-riscv64-gnu@1.100.0':
     optional: true
 
-  '@oxlint/binding-linux-riscv64-musl@1.99.0':
+  '@oxlint/binding-linux-riscv64-musl@1.100.0':
     optional: true
 
-  '@oxlint/binding-linux-s390x-gnu@1.99.0':
+  '@oxlint/binding-linux-s390x-gnu@1.100.0':
     optional: true
 
-  '@oxlint/binding-linux-x64-gnu@1.99.0':
+  '@oxlint/binding-linux-x64-gnu@1.100.0':
     optional: true
 
-  '@oxlint/binding-linux-x64-musl@1.99.0':
+  '@oxlint/binding-linux-x64-musl@1.100.0':
     optional: true
 
-  '@oxlint/binding-openharmony-arm64@1.99.0':
+  '@oxlint/binding-openharmony-arm64@1.100.0':
     optional: true
 
-  '@oxlint/binding-win32-arm64-msvc@1.99.0':
+  '@oxlint/binding-win32-arm64-msvc@1.100.0':
     optional: true
 
-  '@oxlint/binding-win32-ia32-msvc@1.99.0':
+  '@oxlint/binding-win32-ia32-msvc@1.100.0':
     optional: true
 
-  '@oxlint/binding-win32-x64-msvc@1.99.0':
+  '@oxlint/binding-win32-x64-msvc@1.100.0':
     optional: true
 
-  '@oxlint/plugins@1.99.0': {}
+  '@oxlint/plugins@1.100.0': {}
 
   '@parse5/tools@0.3.0':
     dependencies:
@@ -14064,44 +14000,44 @@ snapshots:
       convert-source-map: 2.0.0
       tinyrainbow: 3.2.0
 
-  '@volar/language-core@2.4.35':
+  '@volar/language-core@2.5.0-alpha.3':
     dependencies:
-      '@volar/source-map': 2.4.35
+      '@volar/source-map': 2.5.0-alpha.3
 
-  '@volar/language-service@2.4.35(typescript@6.0.3)':
+  '@volar/language-service@2.5.0-alpha.3(typescript@6.0.3)':
     dependencies:
-      '@volar/language-core': 2.4.35
-      vscode-languageserver-protocol: 3.18.5
+      '@volar/language-core': 2.5.0-alpha.3
+      vscode-languageserver-protocol: 3.17.5
       vscode-languageserver-textdocument: 1.0.12
       vscode-uri: 3.1.0
     optionalDependencies:
       typescript: 6.0.3
 
-  '@volar/language-service@2.4.35(typescript@7.1.2)':
+  '@volar/language-service@2.5.0-alpha.3(typescript@7.1.2)':
     dependencies:
-      '@volar/language-core': 2.4.35
-      vscode-languageserver-protocol: 3.18.5
+      '@volar/language-core': 2.5.0-alpha.3
+      vscode-languageserver-protocol: 3.17.5
       vscode-languageserver-textdocument: 1.0.12
       vscode-uri: 3.1.0
     optionalDependencies:
       typescript: 7.1.2
     optional: true
 
-  '@volar/source-map@2.4.35': {}
+  '@volar/source-map@2.5.0-alpha.3': {}
 
-  '@volar/typescript@2.4.35(typescript@6.0.3)':
+  '@volar/typescript@2.5.0-alpha.3(typescript@6.0.3)':
     dependencies:
-      '@volar/language-core': 2.4.35
-      '@volar/language-service': 2.4.35(typescript@6.0.3)
+      '@volar/language-core': 2.5.0-alpha.3
+      '@volar/language-service': 2.5.0-alpha.3(typescript@6.0.3)
       path-browserify: 1.0.1
       vscode-uri: 3.1.0
     optionalDependencies:
       typescript: 6.0.3
 
-  '@volar/typescript@2.4.35(typescript@7.1.2)':
+  '@volar/typescript@2.5.0-alpha.3(typescript@7.1.2)':
     dependencies:
-      '@volar/language-core': 2.4.35
-      '@volar/language-service': 2.4.35(typescript@7.1.2)
+      '@volar/language-core': 2.5.0-alpha.3
+      '@volar/language-service': 2.5.0-alpha.3(typescript@7.1.2)
       path-browserify: 1.0.1
       vscode-uri: 3.1.0
     optionalDependencies:
@@ -14153,9 +14089,9 @@ snapshots:
 
   '@vue/devtools-shared@8.2.1': {}
 
-  '@vue/language-core@3.4.4':
+  '@vue/language-core@3.4.5':
     dependencies:
-      '@volar/language-core': 2.4.35
+      '@volar/language-core': 2.5.0-alpha.3
       '@vue/compiler-dom': 3.5.48
       '@vue/shared': 3.5.48
       alien-signals: 3.2.1
@@ -14256,10 +14192,6 @@ snapshots:
 
   abbrev@5.0.0: {}
 
-  abort-controller@3.0.0:
-    dependencies:
-      event-target-shim: 5.0.1
-
   acorn-jsx@5.3.2(acorn@8.17.0):
     dependencies:
       acorn: 8.17.0
@@ -14273,10 +14205,6 @@ snapshots:
       - supports-color
 
   agent-base@9.0.0: {}
-
-  agentkeepalive@4.6.0:
-    dependencies:
-      humanize-ms: 1.2.1
 
   ajv@6.15.0:
     dependencies:
@@ -14525,10 +14453,6 @@ snapshots:
     dependencies:
       readdirp: 5.1.1
 
-  chokidar@6.0.0:
-    dependencies:
-      readdirp: 5.1.1
-
   chownr@3.0.0: {}
 
   ci-info@4.5.0: {}
@@ -14559,21 +14483,9 @@ snapshots:
 
   clone@2.1.2: {}
 
-  cloudflare-effect-tracer@0.3.0(effect@4.2.1):
+  cloudflare-effect-tracer@0.3.0(effect@4.2.2):
     dependencies:
-      effect: 4.2.1
-
-  cloudflare@5.2.0:
-    dependencies:
-      '@types/node': 24.19.5
-      '@types/node-fetch': 2.6.13
-      abort-controller: 3.0.0
-      agentkeepalive: 4.6.0
-      form-data-encoder: 1.7.2
-      formdata-node: 4.4.1
-      node-fetch: 2.7.0
-    transitivePeerDependencies:
-      - encoding
+      effect: 4.2.2
 
   color-convert@2.0.1:
     dependencies:
@@ -14581,7 +14493,7 @@ snapshots:
 
   color-name@1.1.4: {}
 
-  colord@2.14.0: {}
+  colord@2.14.1: {}
 
   combined-stream@1.0.8:
     dependencies:
@@ -14785,6 +14697,8 @@ snapshots:
 
   detect-indent@7.0.2: {}
 
+  detect-indent@8.0.0: {}
+
   detect-libc@2.1.2: {}
 
   detect-newline@4.0.1: {}
@@ -14870,7 +14784,7 @@ snapshots:
       '@standard-schema/spec': 1.1.0
       fast-check: 3.23.2
 
-  effect@4.2.1: {}
+  effect@4.2.2: {}
 
   emoji-regex@10.6.0: {}
 
@@ -14987,22 +14901,15 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-fix-utils@0.5.0(@types/estree@1.0.10)(eslint@10.17.0)(supports-color@10.2.2):
-    dependencies:
-      '@types/estree': 1.0.10
-      eslint: 10.17.0(jiti@2.7.0)(supports-color@10.2.2)
-    transitivePeerDependencies:
-      - supports-color
-
   eslint-formatter-tap@9.0.1:
     dependencies:
       js-yaml: 4.3.2
 
-  eslint-json-compat-utils@0.2.3(eslint@10.17.0)(jsonc-eslint-parser@3.3.0)(supports-color@10.2.2):
+  eslint-json-compat-utils@0.2.3(eslint@10.17.0)(jsonc-eslint-parser@3.3.2)(supports-color@10.2.2):
     dependencies:
       eslint: 10.17.0(jiti@2.7.0)(supports-color@10.2.2)
       esquery: 1.7.0
-      jsonc-eslint-parser: 3.3.0
+      jsonc-eslint-parser: 3.3.2
     transitivePeerDependencies:
       - supports-color
 
@@ -15038,22 +14945,20 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-oxlint@1.99.0(oxlint@1.99.0(oxlint-tsgolint@7.1.2000)):
+  eslint-plugin-oxlint@1.100.0(oxlint@1.100.0(oxlint-tsgolint@7.1.2000)):
     dependencies:
       jsonc-parser: 3.3.1
-      oxlint: 1.99.0(oxlint-tsgolint@7.1.2000)
+      oxlint: 1.100.0(oxlint-tsgolint@7.1.2000)
 
-  eslint-plugin-package-json@1.15.1(eslint@10.17.0)(supports-color@10.2.2):
+  eslint-plugin-package-json@1.15.3(eslint@10.17.0)(supports-color@10.2.2):
     dependencies:
-      '@altano/repository-tools': 2.0.3
       '@types/estree': 1.0.10
       change-case: 5.4.4
-      detect-indent: 7.0.2
+      detect-indent: 8.0.0
       detect-newline: 4.0.1
       eslint: 10.17.0(jiti@2.7.0)(supports-color@10.2.2)
-      eslint-fix-utils: 0.5.0(@types/estree@1.0.10)(eslint@10.17.0)(supports-color@10.2.2)
-      eslint-json-compat-utils: 0.2.3(eslint@10.17.0)(jsonc-eslint-parser@3.3.0)(supports-color@10.2.2)
-      jsonc-eslint-parser: 3.3.0
+      eslint-json-compat-utils: 0.2.3(eslint@10.17.0)(jsonc-eslint-parser@3.3.2)(supports-color@10.2.2)
+      jsonc-eslint-parser: 3.3.2
       package-json-scripts-portability: 0.0.4
       package-json-validator: 1.6.0
       sort-object-keys: 2.1.0
@@ -15062,14 +14967,15 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  eslint-plugin-pnpm@1.9.1(patch_hash=021497402f3f31eb4769042dfd83624734afae69141909bd2f1396a7fec03d6a)(eslint@10.17.0)(supports-color@10.2.2):
+  eslint-plugin-pnpm@1.10.0(patch_hash=24f3e82153ba3955604c3880068a4a0b842a3b740d235e3ca9da393564d8d98f)(eslint@10.17.0)(supports-color@10.2.2):
     dependencies:
       empathic: 2.1.0
       eslint: 10.17.0(jiti@2.7.0)(supports-color@10.2.2)
-      eslint-json-compat-utils: 0.2.3(eslint@10.17.0)(jsonc-eslint-parser@3.3.0)(supports-color@10.2.2)
-      jsonc-eslint-parser: 3.3.0
+      eslint-json-compat-utils: 0.2.3(eslint@10.17.0)(jsonc-eslint-parser@3.3.2)(supports-color@10.2.2)
+      jsonc-eslint-parser: 3.3.2
       pathe: 2.0.3
-      pnpm-workspace-yaml: 1.9.1
+      picomatch: 4.0.7
+      pnpm-workspace-yaml: 1.10.0
       tinyglobby: 0.2.17
       yaml: 2.9.1
       yaml-eslint-parser: 2.1.0
@@ -15260,9 +15166,7 @@ snapshots:
 
   eta@4.6.1: {}
 
-  event-target-shim@5.0.1: {}
-
-  everystate@0.4.13: {}
+  everystate@0.4.14: {}
 
   execa@5.1.1:
     dependencies:
@@ -15339,25 +15243,25 @@ snapshots:
     dependencies:
       fast-string-width: 3.0.2
 
-  fast-xml-builder@1.3.2:
+  fast-xml-builder@1.3.4:
     dependencies:
       path-expression-matcher: 1.6.2
-      xml-naming: 0.3.0
+      xml-naming: 0.3.1
 
-  fast-xml-parser@5.12.1:
+  fast-xml-parser@5.12.2:
     dependencies:
       '@nodable/entities': 3.1.0
-      fast-xml-builder: 1.3.2
-      is-unsafe: 2.0.3
+      fast-xml-builder: 1.3.4
+      is-unsafe: 2.0.4
       path-expression-matcher: 1.6.2
       strnum: 2.5.1
-      xml-naming: 0.3.0
+      xml-naming: 0.3.1
 
   fast-xml-validator@1.4.4:
     dependencies:
       detailed-xml-validator: 2.2.0
       path-expression-matcher: 1.6.2
-      xml-naming: 0.3.0
+      xml-naming: 0.3.1
 
   fastq@1.20.1:
     dependencies:
@@ -15428,8 +15332,6 @@ snapshots:
     optionalDependencies:
       debug: 4.4.3(supports-color@10.2.2)
 
-  form-data-encoder@1.7.2: {}
-
   form-data@4.0.6:
     dependencies:
       asynckit: 0.4.0
@@ -15449,11 +15351,6 @@ snapshots:
       zod: 4.6.7
     transitivePeerDependencies:
       - '@clack/prompts'
-
-  formdata-node@4.4.1:
-    dependencies:
-      node-domexception: 1.0.0
-      web-streams-polyfill: 4.0.0-beta.3
 
   formdata-polyfill@4.0.10:
     dependencies:
@@ -15623,7 +15520,7 @@ snapshots:
 
   hono@4.0.0: {}
 
-  hono@5.0.4: {}
+  hono@5.0.6: {}
 
   hookable@5.5.3: {}
 
@@ -15697,10 +15594,6 @@ snapshots:
 
   human-signals@8.0.1: {}
 
-  humanize-ms@1.2.1:
-    dependencies:
-      ms: 2.1.3
-
   husky@9.1.7: {}
 
   iconv-lite@0.7.3:
@@ -15713,7 +15606,7 @@ snapshots:
 
   ignore@5.3.2: {}
 
-  ignore@7.0.14: {}
+  ignore@7.0.18: {}
 
   import-fresh@3.3.1:
     dependencies:
@@ -15780,7 +15673,7 @@ snapshots:
 
   is-unicode-supported@2.1.0: {}
 
-  is-unsafe@2.0.3: {}
+  is-unsafe@2.0.4: {}
 
   is-valid-element-name@1.0.0:
     dependencies:
@@ -15861,11 +15754,11 @@ snapshots:
 
   json5@2.2.3: {}
 
-  jsonc-eslint-parser@3.3.0:
+  jsonc-eslint-parser@3.3.2:
     dependencies:
       acorn: 8.17.0
       eslint-visitor-keys: 5.0.1
-      verkit: 0.3.2
+      verkit: 0.5.0
 
   jsonc-parser@3.3.1: {}
 
@@ -16104,7 +15997,7 @@ snapshots:
 
   mark.js@8.11.1: {}
 
-  markdown-it@14.3.4:
+  markdown-it@14.4.1:
     dependencies:
       argparse: 2.0.1
       entities: 4.5.0
@@ -16439,7 +16332,7 @@ snapshots:
 
   minipass@7.1.3: {}
 
-  minisearch@7.2.0: {}
+  minisearch@7.3.0: {}
 
   minizlib@3.1.0:
     dependencies:
@@ -16449,7 +16342,7 @@ snapshots:
 
   mobx@6.16.1: {}
 
-  mobx@7.1.8: {}
+  mobx@7.1.9: {}
 
   mri@1.2.0: {}
 
@@ -16486,10 +16379,6 @@ snapshots:
       char-regex: 1.0.2
       emojilib: 2.4.0
       skin-tone: 2.0.0
-
-  node-fetch@2.7.0:
-    dependencies:
-      whatwg-url: 5.0.0
 
   node-fetch@3.3.2:
     dependencies:
@@ -16722,29 +16611,29 @@ snapshots:
       '@oxc-transform/binding-win32-ia32-msvc': 0.161.0
       '@oxc-transform/binding-win32-x64-msvc': 0.161.0
 
-  oxfmt@0.84.0:
+  oxfmt@0.85.0:
     dependencies:
       tinypool: 2.2.0
     optionalDependencies:
-      '@oxfmt/binding-android-arm-eabi': 0.84.0
-      '@oxfmt/binding-android-arm64': 0.84.0
-      '@oxfmt/binding-darwin-arm64': 0.84.0
-      '@oxfmt/binding-darwin-x64': 0.84.0
-      '@oxfmt/binding-freebsd-x64': 0.84.0
-      '@oxfmt/binding-linux-arm-gnueabihf': 0.84.0
-      '@oxfmt/binding-linux-arm-musleabihf': 0.84.0
-      '@oxfmt/binding-linux-arm64-gnu': 0.84.0
-      '@oxfmt/binding-linux-arm64-musl': 0.84.0
-      '@oxfmt/binding-linux-ppc64-gnu': 0.84.0
-      '@oxfmt/binding-linux-riscv64-gnu': 0.84.0
-      '@oxfmt/binding-linux-riscv64-musl': 0.84.0
-      '@oxfmt/binding-linux-s390x-gnu': 0.84.0
-      '@oxfmt/binding-linux-x64-gnu': 0.84.0
-      '@oxfmt/binding-linux-x64-musl': 0.84.0
-      '@oxfmt/binding-openharmony-arm64': 0.84.0
-      '@oxfmt/binding-win32-arm64-msvc': 0.84.0
-      '@oxfmt/binding-win32-ia32-msvc': 0.84.0
-      '@oxfmt/binding-win32-x64-msvc': 0.84.0
+      '@oxfmt/binding-android-arm-eabi': 0.85.0
+      '@oxfmt/binding-android-arm64': 0.85.0
+      '@oxfmt/binding-darwin-arm64': 0.85.0
+      '@oxfmt/binding-darwin-x64': 0.85.0
+      '@oxfmt/binding-freebsd-x64': 0.85.0
+      '@oxfmt/binding-linux-arm-gnueabihf': 0.85.0
+      '@oxfmt/binding-linux-arm-musleabihf': 0.85.0
+      '@oxfmt/binding-linux-arm64-gnu': 0.85.0
+      '@oxfmt/binding-linux-arm64-musl': 0.85.0
+      '@oxfmt/binding-linux-ppc64-gnu': 0.85.0
+      '@oxfmt/binding-linux-riscv64-gnu': 0.85.0
+      '@oxfmt/binding-linux-riscv64-musl': 0.85.0
+      '@oxfmt/binding-linux-s390x-gnu': 0.85.0
+      '@oxfmt/binding-linux-x64-gnu': 0.85.0
+      '@oxfmt/binding-linux-x64-musl': 0.85.0
+      '@oxfmt/binding-openharmony-arm64': 0.85.0
+      '@oxfmt/binding-win32-arm64-msvc': 0.85.0
+      '@oxfmt/binding-win32-ia32-msvc': 0.85.0
+      '@oxfmt/binding-win32-x64-msvc': 0.85.0
 
   oxlint-tsgolint@7.1.2000:
     optionalDependencies:
@@ -16755,27 +16644,27 @@ snapshots:
       '@oxlint-tsgolint/win32-arm64': 7.1.2000
       '@oxlint-tsgolint/win32-x64': 7.1.2000
 
-  oxlint@1.99.0(oxlint-tsgolint@7.1.2000):
+  oxlint@1.100.0(oxlint-tsgolint@7.1.2000):
     optionalDependencies:
-      '@oxlint/binding-android-arm-eabi': 1.99.0
-      '@oxlint/binding-android-arm64': 1.99.0
-      '@oxlint/binding-darwin-arm64': 1.99.0
-      '@oxlint/binding-darwin-x64': 1.99.0
-      '@oxlint/binding-freebsd-x64': 1.99.0
-      '@oxlint/binding-linux-arm-gnueabihf': 1.99.0
-      '@oxlint/binding-linux-arm-musleabihf': 1.99.0
-      '@oxlint/binding-linux-arm64-gnu': 1.99.0
-      '@oxlint/binding-linux-arm64-musl': 1.99.0
-      '@oxlint/binding-linux-ppc64-gnu': 1.99.0
-      '@oxlint/binding-linux-riscv64-gnu': 1.99.0
-      '@oxlint/binding-linux-riscv64-musl': 1.99.0
-      '@oxlint/binding-linux-s390x-gnu': 1.99.0
-      '@oxlint/binding-linux-x64-gnu': 1.99.0
-      '@oxlint/binding-linux-x64-musl': 1.99.0
-      '@oxlint/binding-openharmony-arm64': 1.99.0
-      '@oxlint/binding-win32-arm64-msvc': 1.99.0
-      '@oxlint/binding-win32-ia32-msvc': 1.99.0
-      '@oxlint/binding-win32-x64-msvc': 1.99.0
+      '@oxlint/binding-android-arm-eabi': 1.100.0
+      '@oxlint/binding-android-arm64': 1.100.0
+      '@oxlint/binding-darwin-arm64': 1.100.0
+      '@oxlint/binding-darwin-x64': 1.100.0
+      '@oxlint/binding-freebsd-x64': 1.100.0
+      '@oxlint/binding-linux-arm-gnueabihf': 1.100.0
+      '@oxlint/binding-linux-arm-musleabihf': 1.100.0
+      '@oxlint/binding-linux-arm64-gnu': 1.100.0
+      '@oxlint/binding-linux-arm64-musl': 1.100.0
+      '@oxlint/binding-linux-ppc64-gnu': 1.100.0
+      '@oxlint/binding-linux-riscv64-gnu': 1.100.0
+      '@oxlint/binding-linux-riscv64-musl': 1.100.0
+      '@oxlint/binding-linux-s390x-gnu': 1.100.0
+      '@oxlint/binding-linux-x64-gnu': 1.100.0
+      '@oxlint/binding-linux-x64-musl': 1.100.0
+      '@oxlint/binding-openharmony-arm64': 1.100.0
+      '@oxlint/binding-win32-arm64-msvc': 1.100.0
+      '@oxlint/binding-win32-ia32-msvc': 1.100.0
+      '@oxlint/binding-win32-x64-msvc': 1.100.0
       oxlint-tsgolint: 7.1.2000
 
   p-filter@4.1.0:
@@ -16968,7 +16857,7 @@ snapshots:
 
   pngjs@7.0.0: {}
 
-  pnpm-workspace-yaml@1.9.1:
+  pnpm-workspace-yaml@1.10.0:
     dependencies:
       yaml: 2.9.1
 
@@ -17609,11 +17498,11 @@ snapshots:
     dependencies:
       anynum: 1.0.1
 
-  stylelint-config-recommended@19.1.0(stylelint@18.2.0):
+  stylelint-config-recommended@19.1.0(stylelint@18.3.0):
     dependencies:
-      stylelint: 18.2.0
+      stylelint: 18.3.0
 
-  stylelint@18.2.0:
+  stylelint@18.3.0:
     dependencies:
       '@csstools/css-calc': 3.4.4(@csstools/css-parser-algorithms@4.0.2(@csstools/css-tokenizer@4.0.2))(@csstools/css-tokenizer@4.0.2)
       '@csstools/css-parser-algorithms': 4.0.2(@csstools/css-tokenizer@4.0.2)
@@ -17622,10 +17511,10 @@ snapshots:
       '@csstools/media-query-list-parser': 5.0.3(@csstools/css-parser-algorithms@4.0.2(@csstools/css-tokenizer@4.0.2))(@csstools/css-tokenizer@4.0.2)
       '@csstools/selector-resolve-nested': 4.0.2(postcss-selector-parser@7.2.1)
       '@csstools/selector-specificity': 6.0.1(postcss-selector-parser@7.2.1)
-      colord: 2.14.0
+      colord: 2.14.1
       cosmiconfig: 10.0.1
       css-tree: 3.2.1
-      ignore: 7.0.14
+      ignore: 7.0.18
       import-meta-resolve: 4.2.0
       picomatch: 4.0.7
       postcss: 8.5.35
@@ -17667,7 +17556,7 @@ snapshots:
 
   text-table@0.2.0: {}
 
-  tinybench@6.2.5: {}
+  tinybench@6.2.6: {}
 
   tinyexec@1.3.1: {}
 
@@ -17687,8 +17576,6 @@ snapshots:
   tokenx@2.2.1: {}
 
   totalist@3.0.1: {}
-
-  tr46@0.0.3: {}
 
   tree-kill@1.2.2: {}
 
@@ -17735,20 +17622,20 @@ snapshots:
 
   typedarray@0.0.6: {}
 
-  typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2)):
+  typedoc-plugin-markdown@4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2)):
     dependencies:
       typedoc: 0.28.20(@typescript/typescript6@6.0.2)
 
-  typedoc-vitepress-theme@1.1.4(typedoc-plugin-markdown@4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2)):
+  typedoc-vitepress-theme@1.1.4(typedoc-plugin-markdown@4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2)))(typedoc@0.28.20(@typescript/typescript6@6.0.2)):
     dependencies:
       typedoc: 0.28.20(@typescript/typescript6@6.0.2)
-      typedoc-plugin-markdown: 4.14.1(typedoc@0.28.20(@typescript/typescript6@6.0.2))
+      typedoc-plugin-markdown: 4.14.2(typedoc@0.28.20(@typescript/typescript6@6.0.2))
 
   typedoc@0.28.20(@typescript/typescript6@6.0.2):
     dependencies:
       '@gerrit0/mini-shiki': 3.23.0
       lunr: 2.3.9
-      markdown-it: 14.3.4
+      markdown-it: 14.4.1
       minimatch: 10.2.6
       typescript: '@typescript/typescript6@6.0.2'
       yaml: 2.9.1
@@ -17822,12 +17709,12 @@ snapshots:
       hono: 4.0.0
       vite: 8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
-  ui-router-server@0.17.0(@uirouter/core@6.1.2)(hono@5.0.4)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
+  ui-router-server@0.17.0(@uirouter/core@6.1.2)(hono@5.0.6)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)):
     dependencies:
       escape-html: 1.0.3
     optionalDependencies:
       '@uirouter/core': 6.1.2
-      hono: 5.0.4
+      hono: 5.0.6
       vite: 8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
   unbash@6.0.5: {}
@@ -17929,8 +17816,6 @@ snapshots:
 
   validate-npm-package-name@8.0.0: {}
 
-  verkit@0.3.2: {}
-
   verkit@0.5.0: {}
 
   vfile-message@4.0.3:
@@ -17943,21 +17828,20 @@ snapshots:
       '@types/unist': 3.0.3
       vfile-message: 4.0.3
 
-  vite-plugin-checker@1.1.0(eslint@10.17.0)(optionator@0.9.4)(oxlint@1.99.0(oxlint-tsgolint@7.1.2000))(stylelint@18.2.0)(supports-color@10.2.2)(typescript@7.1.2)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vue-tsc@3.4.4(typescript@7.1.2)):
+  vite-plugin-checker@1.2.0(eslint@10.17.0)(optionator@0.9.4)(oxlint@1.100.0(oxlint-tsgolint@7.1.2000))(stylelint@18.3.0)(supports-color@11.0.0)(typescript@7.1.2)(vite@8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))(vue-tsc@3.4.5(typescript@7.1.2)):
     dependencies:
       '@babel/code-frame': 8.0.6
-      chokidar: 6.0.0
       clickable-path: 0.1.1
       picomatch: 4.0.7
       tinyexec: 1.3.1
       vite: 8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
     optionalDependencies:
-      eslint: 10.17.0(jiti@2.7.0)(supports-color@10.2.2)
+      eslint: 10.17.0(jiti@2.7.0)(supports-color@11.0.0)
       optionator: 0.9.4
-      oxlint: 1.99.0(oxlint-tsgolint@7.1.2000)
-      stylelint: 18.2.0
+      oxlint: 1.100.0(oxlint-tsgolint@7.1.2000)
+      stylelint: 18.3.0
       typescript: 7.1.2
-      vue-tsc: 3.4.4(typescript@7.1.2)
+      vue-tsc: 3.4.5(typescript@7.1.2)
     transitivePeerDependencies:
       - supports-color
 
@@ -18002,7 +17886,7 @@ snapshots:
   vitepress-plugin-llms@1.15.0(supports-color@10.2.2):
     dependencies:
       '@11ty/gray-matter': 3.1.1
-      markdown-it: 14.3.4
+      markdown-it: 14.4.1
       markdown-title: 1.0.2
       mdast-util-from-markdown: 2.1.0(supports-color@10.2.2)
       millify: 6.1.0
@@ -18033,7 +17917,7 @@ snapshots:
       '@vueuse/integrations': 15.0.0(axios@1.22.0(debug@4.4.3(supports-color@10.2.2))(supports-color@10.2.2))(change-case@5.4.4)(focus-trap@8.2.3)(vue@3.5.48(typescript@7.1.2))
       focus-trap: 8.2.3
       mark.js: 8.11.1
-      minisearch: 7.2.0
+      minisearch: 7.3.0
       shiki: 4.5.0
       vite: 8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
       vue: 3.5.48(typescript@7.1.2)
@@ -18076,7 +17960,7 @@ snapshots:
       obug: 3.0.0
       picomatch: 4.0.7
       std-env: 4.3.0
-      tinybench: 6.2.5
+      tinybench: 6.2.6
       tinyexec: 1.3.1
       tinyglobby: 0.2.17
       vite: 8.4.1(@types/node@24.19.5)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
@@ -18091,29 +17975,29 @@ snapshots:
     transitivePeerDependencies:
       - msw
 
-  vscode-jsonrpc@10.0.0: {}
+  vscode-jsonrpc@8.2.0: {}
 
-  vscode-languageserver-protocol@3.18.5:
+  vscode-languageserver-protocol@3.17.5:
     dependencies:
-      vscode-jsonrpc: 10.0.0
-      vscode-languageserver-types: 3.18.5
+      vscode-jsonrpc: 8.2.0
+      vscode-languageserver-types: 3.17.5
 
   vscode-languageserver-textdocument@1.0.12: {}
 
-  vscode-languageserver-types@3.18.5: {}
+  vscode-languageserver-types@3.17.5: {}
 
   vscode-uri@3.1.0: {}
 
-  vue-tsc@3.4.4(typescript@6.0.3):
+  vue-tsc@3.4.5(typescript@6.0.3):
     dependencies:
-      '@volar/typescript': 2.4.35(typescript@6.0.3)
-      '@vue/language-core': 3.4.4
+      '@volar/typescript': 2.5.0-alpha.3(typescript@6.0.3)
+      '@vue/language-core': 3.4.5
       typescript: 6.0.3
 
-  vue-tsc@3.4.4(typescript@7.1.2):
+  vue-tsc@3.4.5(typescript@7.1.2):
     dependencies:
-      '@volar/typescript': 2.4.35(typescript@7.1.2)
-      '@vue/language-core': 3.4.4
+      '@volar/typescript': 2.5.0-alpha.3(typescript@7.1.2)
+      '@vue/language-core': 3.4.5
       typescript: 7.1.2
     optional: true
 
@@ -18141,20 +18025,11 @@ snapshots:
 
   web-streams-polyfill@3.3.3: {}
 
-  web-streams-polyfill@4.0.0-beta.3: {}
-
-  webidl-conversions@3.0.1: {}
-
   webidl2@24.5.0: {}
 
   webpack-virtual-modules@0.6.2: {}
 
   whatwg-mimetype@3.0.0: {}
-
-  whatwg-url@5.0.0:
-    dependencies:
-      tr46: 0.0.3
-      webidl-conversions: 3.0.1
 
   which@2.0.2:
     dependencies:
@@ -18190,7 +18065,7 @@ snapshots:
       '@cloudflare/workerd-linux-arm64': 1.20261217.1
       '@cloudflare/workerd-windows-64': 1.20261217.1
 
-  wrangler@4.176.2(@types/node@24.19.5)(vitest@5.1.2):
+  wrangler@4.177.0(@types/node@24.19.5)(vitest@5.1.2):
     dependencies:
       '@cloudflare/kv-asset-handler': 0.5.1
       '@cloudflare/unenv-preset': 2.16.2(unenv@2.0.0-rc.24)(workerd@1.20261217.1)
@@ -18198,7 +18073,6 @@ snapshots:
       '@cloudflare/workers-utils': 0.67.1(vitest@5.1.2)
       '@cspotcode/source-map-support': 0.8.1
       '@types/yargs': 17.0.24
-      cloudflare: 5.2.0
       devtools-protocol: 0.0.1182435
       esbuild: 0.28.2
       miniflare: 5.20261217.1(@types/node@24.19.5)
@@ -18211,7 +18085,6 @@ snapshots:
     transitivePeerDependencies:
       - '@types/node'
       - bufferutil
-      - encoding
       - kerberos
       - utf-8-validate
       - vitest
@@ -18243,7 +18116,7 @@ snapshots:
       is-wsl: 3.1.1
       powershell-utils: 0.1.0
 
-  xml-naming@0.3.0: {}
+  xml-naming@0.3.1: {}
 
   y18n@5.0.8: {}
 
