@@ -160,14 +160,17 @@ export function nonPersistentWith(
   return found.sort();
 }
 
-/** Task ids turbo plans when it runs `lanes`. */
+/** Task ids turbo plans when it runs `lanes`, for the `filter` package alone when given. */
 export async function plannedTaskIds(
   lanes: readonly string[],
   exec: Exec = defaultCapture,
+  filter?: string,
 ): Promise<Set<string>> {
+  const scope = filter === undefined ? [] : [`--filter=${filter}`];
+
   const { stdout } = await exec(
     'turbo',
-    ['run', ...lanes, '--dry-run=json'],
+    ['run', ...lanes, ...scope, '--dry-run=json'],
     AT_ROOT,
   );
 

@@ -535,6 +535,10 @@
     "test:ci": {
       "dependsOn": ["test"]
     },
+    // In no ci:* graph: `test` beside the `test:ci` there would run coverage suites twice.
+    "gate": {
+      "dependsOn": ["build", "typecheck", "lint", "test", "format:check"]
+    },
     "ci:pull_request": {
       "dependsOn": [
         "build",

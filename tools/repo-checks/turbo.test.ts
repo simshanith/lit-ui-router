@@ -325,6 +325,21 @@ describe('plannedTaskIds', () => {
       ['turbo', ['run', 'ci', 'ci:main', '--dry-run=json']],
     ]);
   });
+
+  it('narrows the run to one package when given a filter', async () => {
+    const argv: unknown[] = [];
+
+    const exec: Exec = (command, args) => {
+      argv.push([command, args]);
+
+      return Promise.resolve({ stdout: '{}', stderr: '' });
+    };
+
+    await plannedTaskIds(['gate'], exec, '@tools/cli');
+    assert.deepEqual(argv, [
+      ['turbo', ['run', 'gate', '--filter=@tools/cli', '--dry-run=json']],
+    ]);
+  });
 });
 
 describe('planFailure', () => {

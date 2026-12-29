@@ -8,7 +8,7 @@ This file is an index. The details live in [docs/CONTRIBUTING.md](docs/CONTRIBUT
 ## Setup and commands
 
 - Bootstrap with `mise trust`, `mise install`, `mise run setup` ([CONTRIBUTING: Development](docs/CONTRIBUTING.md#development)). A fresh checkout or worktree needs `mise trust` first.
-- `mise run ci` is the full local gate: the turbo graph the PR lane's `run` job runs, then every e2e suite, which CI runs as parallel jobs. Locally it, like any e2e run, holds the CPU for minutes; tread lightly, and check in only when you judge it matters. A scoped `turbo run build typecheck lint test` misses `format:check`; add it.
+- `mise run ci` is the full local gate: the turbo graph the PR lane's `run` job runs, then every e2e suite, which CI runs as parallel jobs. Locally it, like any e2e run, holds the CPU for minutes; tread lightly, and check in only when you judge it matters. The scoped gate is `turbo run gate --filter=<pkg>`.
 - Run bare `turbo` in a mise-activated shell and `mise exec -- turbo` in a non-activated one (agent tool shells, unless opted in with `mise run agent_hook`; [CONTRIBUTING: Agent shells](docs/CONTRIBUTING.md#agent-shells)), never `pnpm turbo` or `pnpm exec turbo`. Run it in the foreground; a backgrounded run can die without an error.
 - If a failure lands in a package your diff doesn't touch, rerun that task with `--force` before believing it; an aborted examples `npm ci` leaves `node_modules` half-written.
 - The release workflows install with `mise run setup --release`, a narrowed closure (`release_closure` in `.config/mise/config.toml`) that no PR job uses, so breaking it goes red only on `main`. Moving or removing a root `package.json` dependency, moving a module between `tools/` packages, or adding a mise task to a release workflow can break it.
@@ -55,11 +55,10 @@ This file is an index. The details live in [docs/CONTRIBUTING.md](docs/CONTRIBUT
 - The mise pnpm pin must equal `packageManager`; `tools/repo-checks/pnpm-pin.test.ts` holds them together.
 - Add workspace packages to `catalogs.workspace` in `pnpm-workspace.yaml` and depend on them as `catalog:workspace`.
 - Bump by editing the catalog entry, then `mise run setup`. Don't run `pnpm update` for routine bumps; it rewrites catalog ranges.
-- Keep `pnpm-workspace.yaml` bare: no comments, no YAML anchors. Rationale goes in the commit or PR.
-- Overrides name their parent (`parent>child`), never a blanket range. Exact override pins can turn from floors into vulnerable ceilings; test one by deleting it.
+- `tools/repo-checks/pnpm-workspace.test.ts` holds `pnpm-workspace.yaml` bare and its overrides to `parent>child`. Rationale goes in the commit or PR. Exact override pins can turn from floors into vulnerable ceilings; test one by deleting it.
 - Peer floors live in the `peerFloor*` and `publishedPeer*` catalogs. A released package's peer ranges admit no prerelease line.
 - A peer range on a 0.x workspace package narrows to the dep's new minor alone, in a minor of the dependent released the same round; `floor-guard` warns on an older leg ([RELEASE](docs/RELEASE.md)).
-- Dependabot edits to reject: narrowing the `@oxc-project/runtime` floor in `publishedDependencies`, and `oxlint` without `eslint-plugin-oxlint`. Pins that must move together are in the `ignore` list in `.github/dependabot.yml`.
+- Dependabot edits to reject (a narrowed `@oxc-project/runtime` floor, `oxlint` without `eslint-plugin-oxlint`) fail `pnpm-workspace.test.ts`. Pins that must move together are in the `ignore` list in `.github/dependabot.yml`.
 - Accepted audit advisories go under `audit:` ([CONTRIBUTING: Dependency audit](docs/CONTRIBUTING.md#dependency-audit)).
 
 ## Lint and format
