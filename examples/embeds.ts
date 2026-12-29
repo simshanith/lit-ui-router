@@ -157,7 +157,7 @@ export const EXAMPLES = {
   'hellogalaxy-effect': {
     title: 'Hello Galaxy (Effect)',
     summary:
-      'The same explorer rebuilt on [Effect]: typed resolve inheritance, state-scoped fibers, and interruptible loads',
+      'The same explorer rebuilt on [Effect]: resolves and hooks as Effects, state-scoped fibers, and interruptible loads',
     links: [{ label: 'Effect', href: 'https://effect.website' }],
     // Tallest at the astronaut route, whose <model-viewer> mounts a frame
     // later than hellogalaxy's — re-measure over several runs, not one.
