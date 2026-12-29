@@ -26,15 +26,13 @@ package is `@uirouter/dsr`, which reads `Param` from the shim; it holds no `@uir
 ## What the alpha covers
 
 All three location plugins, url rules, resolves and `onInvalid`, the `urlPattern()` permalink through
-`customUrlMatchersPlugin` and `urlPatternPlugin`, login with the auth redirect, the contacts,
-mymessages and prefs modules, deep links, the 404 page, Back, route focus and titles, the devtools and otel, and trace
-behind the `enable-trace` flag, through `tracePlugin` from `ui-router-runtime/trace`. Deep state redirect (DSR) is the
-upstream `@uirouter/dsr` plugin, unchanged.
+`customUrlMatchersPlugin` and `urlPatternPlugin`, login with the auth redirect, the contacts, mymessages and prefs
+modules, each loaded on its first visit through `lazyLoadPlugin`, deep links, the 404 page, Back, route focus and
+titles, the devtools and otel, and trace behind the `enable-trace` flag, through `tracePlugin` from
+`ui-router-runtime/trace`. Deep state redirect (DSR) is the upstream `@uirouter/dsr` plugin, unchanged.
 
 It leaves out, each with what brings it back:
 
-- **Lazy loading.** The app doesn't install `lazyLoadPlugin` yet, so `router.config.runtime.ts` loads all three modules
-  at boot, each still in its own chunk.
 - **Sticky states.** The upstream `@uirouter/sticky-states` plugin doesn't load on the runtime yet (#3050). The shared
   states' `sticky` property type-checks but does nothing, so leaving `mymessages` or `contacts` exits it.
 - **The visualizer,** a `@uirouter/core` plugin.

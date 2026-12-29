@@ -149,11 +149,26 @@ export function addAppRules(rules: UrlRules, path: () => string): void {
   }));
 }
 
-/** The auth, route focus and analytics hooks. */
+/** The stale placeholder, auth, route focus and analytics hooks. */
 export function addAppHooks(
   transitionService: TransitionService,
   requireAuth?: () => void,
 ): void {
+  // When a URL matches a future state's prefix but nothing matches after its
+  // module lazy loads, the router's lazyLoad hook re-syncs the URL (triggering
+  // otherwise -> notFound) and returns no redirect, so the original transition
+  // to the now-replaced placeholder keeps running and supersedes the 404.
+  // Abort the stale placeholder transition instead (priority below the
+  // lazyLoad hook's 0, so this runs after lazy loading resolves).
+  transitionService.onBefore(
+    { to: (state) => !!state?.name.endsWith('.**') },
+    (transition) =>
+      transition.router.stateRegistry.get(transition.to().name ?? '') === null
+        ? false
+        : undefined,
+    { priority: -10 },
+  );
+
   if (requireAuth) {
     requireAuth();
   } else {
