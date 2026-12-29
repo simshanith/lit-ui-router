@@ -154,9 +154,9 @@ class StarsApi extends Context.Service<StarsApi, StarsApiService>()(
 ) {}
 
 const StarsApiLive = Layer.succeed(StarsApi, {
-  // An Effect, not a plain array: swapping this Layer for one that talks to a
-  // real API is the only change the states would need. Resolves must settle
-  // before the state activates either way.
+  // An Effect, not a plain array, so the resolves would read a real API the same
+  // way. The `onBefore` guard asks too, and a guard held by a slow answer is not
+  // interrupted by a newer navigation: it can bring the visitor back.
   fetchAll: Effect.succeed(stars),
 });
 
@@ -165,8 +165,9 @@ const AppLayer = Layer.mergeAll(StarsApiLive, FetchHttpClient.layer);
 
 type AppServices = Layer.Success<typeof AppLayer>;
 
-// A typed failure, so an unknown :starId is a value the caller must handle
-// rather than an exception nobody declared.
+// A typed failure: an unknown :starId shows in the Effect's type, where
+// `catchTag` can handle it. Nothing requires that; left uncaught in a hook or a
+// resolve, it fails the transition.
 class StarNotFound extends Data.TaggedError('StarNotFound')<{
   starId: string;
 }> {}
@@ -818,7 +819,8 @@ const starState = {
   url: '/:starId',
   component: StarDetailComponent,
   // Resolve inheritance: `deps` makes the router settle the parent's catalog
-  // first, and the injector hands it over.
+  // first, and the injector hands it over. The injector is untyped, so nothing
+  // checks `<StarCatalog>` against what the parent resolved.
   resolve: [
     effectResolve(
       'star',
