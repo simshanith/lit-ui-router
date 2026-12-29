@@ -181,7 +181,13 @@ const workspaces = {
   },
   'www/lit-ui-router.dev': {
     // is-server.ts is the wrangler alias target for lit-html/is-server.js
-    entry: ['.vitepress/vite.config.ts', 'worker/is-server.ts'],
+    entry: [
+      '.vitepress/vite.config.ts',
+      'worker/is-server.ts',
+      // The VitePress root docs-line.ts builds a package's line from
+      'line/.vitepress/config.ts',
+      'line/.vitepress/theme/index.ts',
+    ],
     // copied out of node_modules/<name>/dist by path in the vite config
     ignoreDependencies: [
       'sample-app-lit-vanilla',

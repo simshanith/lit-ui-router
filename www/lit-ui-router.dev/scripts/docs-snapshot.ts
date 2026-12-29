@@ -18,17 +18,22 @@ import { REDIRECTS } from '../catalog/redirects.ts';
 import { redirectLines } from '../.vitepress/redirects.ts';
 import {
   bakeCanonicals,
+  bakedFile,
   finishSnapshot,
   snapshotDigest,
-  snapshotPackage,
   snapshotPages,
+  snapshotRoot,
+  snapshotTag,
   writeSnapshotRules,
 } from '../.vitepress/snapshot.ts';
 import { BUNDLED_MANIFEST, type DocsVersion } from '../.vitepress/versions.ts';
+import { SNAPSHOT_LINES } from '../worker/snapshot.ts';
+import { bakeLine, buildLineAt } from './docs-line.ts';
 
 // Builds a frozen docs snapshot: the whole site at a release tag, under its version's base, into
 // www/<id>.versions.lit-ui-router.dev/dist/, which docs-snapshot-publish.ts uploads to the bucket.
-// Usage: docs-snapshot.ts [version-id] [--bake-only], default v1. --bake-only skips the tag build
+// Usage: docs-snapshot.ts [version-id | <package>/v<N>] [--bake-only], default v1. A package's line
+// is its page and reference alone, built by docs-line.ts. --bake-only skips the tag build
 // and redoes the last step on the snapshot already there: its canonical links, _redirects and
 // _headers. That step reads this checkout's built site, so build it first.
 
@@ -255,10 +260,10 @@ const main = async (): Promise<void> => {
   const args = process.argv.slice(2);
   const bakeOnly = args.includes('--bake-only');
   const id = args.find((arg) => !arg.startsWith('--')) ?? 'v1';
-  const version = BUNDLED_MANIFEST.others.find((other) => other.id === id);
-  const tag = version?.tag;
+  const line = SNAPSHOT_LINES.find((candidate) => candidate.id === id);
+  const tag = snapshotTag(id);
 
-  if (!tag || !version) {
+  if (!tag || !line) {
     console.error(
       `docs-snapshot.ts: no versions.json entry with a tag for ${id}`,
     );
@@ -278,12 +283,18 @@ const main = async (): Promise<void> => {
     return;
   }
 
-  const root = join(workspaceRoot, snapshotPackage(id), 'dist');
-  const target = join(root, id);
+  const root = join(workspaceRoot, snapshotRoot(id));
+  const version = BUNDLED_MANIFEST.others.find((other) => other.id === id);
+  const target = version ? join(root, id) : root;
 
-  if (!bakeOnly) await buildAtTag(version, tag, target);
+  if (!bakeOnly)
+    await (version
+      ? buildAtTag(version, tag, target)
+      : withCheckout(tag, (checkout) =>
+          buildLineAt(checkout, line, tag, target),
+        ));
 
-  if (!existsSync(join(target, 'index.html'))) {
+  if (!existsSync(join(root, version ? `${id}/index.html` : bakedFile(line)))) {
     console.error(
       `docs-snapshot.ts: ${relative(workspaceRoot, target)} holds no snapshot to bake: run without --bake-only`,
     );
@@ -292,12 +303,14 @@ const main = async (): Promise<void> => {
     return;
   }
 
-  await bakeCanonicals(target, mainBuild, redirectLines(REDIRECTS));
-  await writeSnapshotRules(
-    root,
-    version.path,
-    readFileSync(join(PACKAGE, 'public', '_headers'), 'utf8'),
-  );
+  if (version) {
+    await bakeCanonicals(target, mainBuild, redirectLines(REDIRECTS));
+    await writeSnapshotRules(
+      root,
+      version.path,
+      readFileSync(join(PACKAGE, 'public', '_headers'), 'utf8'),
+    );
+  } else await bakeLine(root, mainBuild);
 
   const pages = await snapshotPages(target);
   const { files, bytes } = snapshotDigest(root);

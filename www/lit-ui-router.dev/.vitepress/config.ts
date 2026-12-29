@@ -27,6 +27,7 @@ import {
 } from './snapshot.ts';
 import { BUNDLED_MANIFEST, SITE_ORIGIN } from './versions.ts';
 import { versionMenuPlugin } from './version-menu.ts';
+import { snapshotLines } from '../worker/snapshot.ts';
 
 const baseUrl = SITE_ORIGIN;
 
@@ -61,7 +62,7 @@ const config = {
         ? await indexProblems(BUNDLED_MANIFEST, outDir)
         : []),
       // Each frozen snapshot's canonical links name main-site paths: a later move owes a redirect.
-      ...BUNDLED_MANIFEST.others.flatMap(({ id }) =>
+      ...snapshotLines(BUNDLED_MANIFEST).flatMap(({ id }) =>
         // A version not yet published has no manifest; the snapshot test requires one for each listed version.
         !existsSync(manifestPath(id))
           ? []

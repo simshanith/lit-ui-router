@@ -1,6 +1,7 @@
 // Shared by the theme and the snapshot build: no node, DOM or vitepress imports.
 import { PACKAGES } from '../catalog/packages.ts';
 import {
+  BUNDLED_MANIFEST,
   type DocsVersion,
   lineMajor,
   menuVersions,
@@ -112,6 +113,29 @@ export function homeOf(place: Place, target: LineTarget): string {
   return place.package ? `/packages/${place.package}` : '/';
 }
 
+/** The package line a build holds, as its theme config carries it. */
+export interface DocsLine {
+  package: string;
+  /** The line's URL segment: `v1`. */
+  id: string;
+  /** The release tag it was baked from. */
+  tag: string;
+  /** The router's major at that tag. */
+  router: number;
+}
+
+/** The exact version a line was baked from. */
+export const lineVersion = ({ tag }: Pick<DocsLine, 'tag'>): string =>
+  tag.slice(tag.lastIndexOf('@') + 1);
+
+/** Where a link out of a line goes: the site-wide docs of the router's major at the line's tag, else the unversioned docs. */
+export const exitBase = (
+  { router }: DocsLine,
+  manifest: VersionManifest = BUNDLED_MANIFEST,
+): string =>
+  manifest.others.find(({ id }) => id === `v${router}`)?.path ??
+  manifest.current.path;
+
 /** A package line's label: `v0` is `0.x`. */
 export const lineLabel = (id: string): string => `${lineMajor(id)}.x`;
 
@@ -129,6 +153,8 @@ export interface MenuEntry {
 export interface VersionMenu {
   label: string;
   entries: MenuEntry[];
+  /** The page's package, when it has a line. */
+  linedPackage?: string;
 }
 
 interface Candidate {
@@ -202,5 +228,12 @@ export function versionMenu(
       ? lineLabel(place.packageLine)
       : (place.siteLine?.label ?? manifest.current.label));
 
-  return { label, entries };
+  const { package: name } = place;
+
+  return {
+    label,
+    entries,
+    ...(name &&
+      packageLines(manifest, name).length > 0 && { linedPackage: name }),
+  };
 }

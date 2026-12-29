@@ -274,9 +274,11 @@ package's lines by npm name: a line's id (`v0`, `v1`), the tag it was baked from
 it through `.vitepress/lines.ts`: a package's page and reference list that package's lines, the
 guides list the site-wide versions, which `lit-ui-router`'s pages list too until it has a line of
 that major, and the menu is hidden where one entry or none is left: a package with no line, the
-reactivity hubs and the package and reference indexes, the site page and the release stubs. A build fetches the live manifest, so a frozen build lists what
-was baked after it, as far as its own menu reads the manifest: the published `/v1/` snapshot
-predates package lines and lists the site-wide versions only, until it is rebuilt.
+reactivity hubs and the package and reference indexes, the site page and the release stubs. A
+package with a line also gets a link to its release pages there. A build fetches the live manifest,
+so a frozen build lists what was baked after it: the published `/v1/` snapshot reads package lines
+too, and its pages of a package list that package's lines once the manifest has one. A line's status
+is `current` while the package is at its major and may be `frozen` once it is at a later one.
 
 A build that is not the current version, such as the `/v1/` snapshot, shows the version banner and
 has the version menu in its top nav. The banner names the version and links the same page in the
@@ -286,8 +288,9 @@ nav entry is fixed at build time, from the manifest bundled into the build. A Vi
 top nav (`versionMenuPlugin` in `.vitepress/version-menu.ts`) and not `config.ts`, because `--base`
 reaches the build only after that file is read.
 
-On the current version the menu is off by default, and `WWW_VERSION_MENU=1` in the build's
-environment appends it to the top nav; the site's `build` and `docs` tasks declare the variable in
+On the current version the menu shows only on the pages of a package that has a line
+(`currentMenu` in `.vitepress/version-menu.ts`), so it is absent while `packages` is empty.
+`WWW_VERSION_MENU=1` in the build's environment shows it on every page with more than one entry; the site's `build` and `docs` tasks declare the variable in
 `turbo.json`. The switch governs the current version only: a snapshot's build has the menu whether
 the variable is unset, `0` or `1`. Any other value fails either build.
 
@@ -330,6 +333,42 @@ package of a round has published, set the version's `tag` in `public/versions.js
 again. A round that changes no 1.x page owes no refresh. The last 1.x tag before 2.0 lands on `main`
 always gets one; after that, a 1.x fix reaches the snapshot the same way, from the branch cut from
 the last tag.
+
+### A package's line
+
+A line is one major of one package: its page at `/packages/<pkg>/vN` and its reference under
+`/reference/<pkg>/vN/`, both read from a release tag and built with this checkout's theme by the
+config in [`line/.vitepress/`](lit-ui-router.dev/line/.vitepress/config.ts). Its assets and its 404
+page sit inside the line. The banner names the exact version the line was baked from, install
+commands name the line's versions, and the tag's badges are dropped. A line has its own search index
+and is in neither the sitemap nor `llms.txt`; the docs build fails if one lists it. Each page's
+canonical is the same page in the unversioned docs, or the package's page when that is gone.
+
+A link to the package's own pages stays on the line. Any other link goes to the site-wide version of
+the router's major at the tag (`exitBase` in `.vitepress/lines.ts`), which is `/v1/` for 1.x, and
+embedded examples run that version's copy. The release pages and the sample apps have one live copy
+each. Leaving a line is a full page load, since its build holds no other page.
+
+To add a line:
+
+1. Add it to `packages` in `public/versions.json`: `"<pkg>": [{ "id": "v1", "tag": "<pkg>@1.5.1",
+   "status": "frozen" }]`.
+2. Add its two roots, bare and with `/*`, to `run_worker_first` in `wrangler.jsonc` and to a
+   `snapshot-<pkg>-vN` row in `catalog/surfaces.ts`. That is four of the 100 entries Cloudflare
+   allows.
+3. Point the package page's "Still on 1.x?" tip at `/packages/<pkg>/vN`. Its Markdown copy shows the
+   tip once the package has a line.
+4. Build this checkout's site: `mise exec -- turbo run build --filter=@www/lit-ui-router.dev`.
+5. `pnpm run docs:snapshot <pkg>/vN` in the site package. It checks out the tag in a throwaway
+   worktree, generates the reference there and writes the line to
+   `lit-ui-router.dev/line/dist/<pkg>/vN/` (gitignored). It reads the package's published peer ranges
+   from npm for the install commands, and fails on a link that names no page. `--bake-only` redoes
+   the canonicals and the link check.
+6. `pnpm run docs:snapshot:publish <pkg>/vN --dry-run`, then without `--dry-run`, and commit
+   `catalog/snapshots/<pkg>/vN.json`.
+
+Publish before the change that lists the line reaches `main`, or its pages are 404s until then. To
+re-bake a current line, change its `tag` and repeat from step 4.
 
 ### Adding a site
 

@@ -12,38 +12,52 @@ export { EXAMPLES, type DevtoolsExampleName, type ExampleName };
 /** `default`, which is also omitting it, shows both panes only when wide. */
 export type StackBlitzView = 'default' | 'editor' | 'preview';
 
-const REPO_TREE =
-  'https://stackblitz.com/github/simshanith/lit-ui-router/tree/main/examples';
+/** Which copy of the examples a page embeds and links. */
+export interface ExampleCopy {
+  /** The git ref of the source. */
+  ref: string;
+  /** The base the built examples sit under. */
+  base: string;
+}
 
-const GITHUB_TREE =
-  'https://github.com/simshanith/lit-ui-router/tree/main/examples';
+const MAIN: ExampleCopy = { ref: 'main', base: '/' };
 
-export function githubTreeSrc(name: ExampleName): string {
-  return `${GITHUB_TREE}/${name}`;
+const sourcePath = (name: ExampleName, { ref }: ExampleCopy): string =>
+  `simshanith/lit-ui-router/tree/${ref}/examples/${name}`;
+
+const stackblitzUrl = (name: ExampleName, copy: ExampleCopy): URL =>
+  new URL(`https://stackblitz.com/github/${sourcePath(name, copy)}`);
+
+export function githubTreeSrc(name: ExampleName, copy = MAIN): string {
+  return `https://github.com/${sourcePath(name, copy)}`;
 }
 
 /** The page of a built example; `devtools` adds the `?devtools` that mounts its `ui-router-devtools` panel. */
 export function staticSrc(
   name: DevtoolsExampleName,
-  options?: { devtools?: boolean },
+  options?: { devtools?: boolean; copy?: ExampleCopy },
 ): string;
 export function staticSrc(
   name: ExampleName,
-  options?: { devtools?: false },
+  options?: { devtools?: false; copy?: ExampleCopy },
 ): string;
 export function staticSrc(
   name: ExampleName,
-  { devtools = false }: { devtools?: boolean } = {},
+  {
+    devtools = false,
+    copy = MAIN,
+  }: { devtools?: boolean; copy?: ExampleCopy } = {},
 ): string {
-  return `/examples/${name}/${devtools ? '?devtools' : ''}`;
+  return `${copy.base}examples/${name}/${devtools ? '?devtools' : ''}`;
 }
 
 export function stackblitzEmbedSrc(
   name: ExampleName,
   file: string = EXAMPLES[name].file,
   view?: StackBlitzView,
+  copy = MAIN,
 ): string {
-  const url = new URL(`${REPO_TREE}/${name}`);
+  const url = stackblitzUrl(name, copy);
   url.searchParams.set('embed', '1');
   url.searchParams.set('file', file);
 
@@ -55,8 +69,9 @@ export function stackblitzEmbedSrc(
 export function stackblitzOpenSrc(
   name: ExampleName,
   file: string = EXAMPLES[name].file,
+  copy = MAIN,
 ): string {
-  const url = new URL(`${REPO_TREE}/${name}`);
+  const url = stackblitzUrl(name, copy);
   url.searchParams.set('file', file);
 
   return url.toString();

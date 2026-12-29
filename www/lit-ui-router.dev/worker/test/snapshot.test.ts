@@ -327,6 +327,22 @@ describe('serveSnapshot', () => {
     assert.match(response.headers.get('Content-Type') ?? '', /^text\/plain/);
   });
 
+  it("answers a miss beside a package line's page with the 404 page the bake copies there", async () => {
+    const { bucket } = memoryBucket({
+      ...OBJECTS,
+      'packages/ui-router-server/v0/404.html': 'server-404',
+    });
+
+    const response = await serve(
+      '/packages/ui-router-server/v0/nope',
+      undefined,
+      bucket,
+    );
+
+    assert.equal(response.status, 404);
+    assert.equal(await response.text(), 'server-404');
+  });
+
   it("serves a package line's page and reference, without the site-wide Link", async () => {
     const page = await serve('/packages/ui-router-server/v0');
 

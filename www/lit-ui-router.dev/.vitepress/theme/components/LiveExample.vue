@@ -14,6 +14,8 @@ import {
   type StackBlitzView,
 } from './examples';
 import { webContainersSupported } from './webcontainers';
+import { exitBase } from '../../lines.ts';
+import { useDocsLine } from '../use-versions.ts';
 
 const props = withDefaults(
   defineProps<
@@ -38,19 +40,28 @@ type Mode = 'preview' | 'stackblitz';
 
 const example = computed(() => EXAMPLES[props.name]);
 
+const line = useDocsLine();
+
+// A line runs the example its router's site-wide docs hold, with the source at the line's tag.
+const copy = computed(() =>
+  line.value ? { ref: line.value.tag, base: exitBase(line.value) } : undefined,
+);
+
 const previewSrc = computed(() =>
   props.devtools
-    ? staticSrc(props.name, { devtools: true })
-    : staticSrc(props.name),
+    ? staticSrc(props.name, { devtools: true, copy: copy.value })
+    : staticSrc(props.name, { copy: copy.value }),
 );
 
 const embedSrc = computed(() =>
-  stackblitzEmbedSrc(props.name, props.file, props.view),
+  stackblitzEmbedSrc(props.name, props.file, props.view, copy.value),
 );
 
-const openSrc = computed(() => stackblitzOpenSrc(props.name, props.file));
+const openSrc = computed(() =>
+  stackblitzOpenSrc(props.name, props.file, copy.value),
+);
 
-const sourceSrc = computed(() => githubTreeSrc(props.name));
+const sourceSrc = computed(() => githubTreeSrc(props.name, copy.value));
 
 const previewHeight = computed(() => props.height ?? example.value.height);
 

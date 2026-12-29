@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
+  exitBase,
   homeOf,
   lineLabel,
   locate,
@@ -218,7 +219,26 @@ describe('lineLabel', () => {
   });
 });
 
+describe('exitBase', () => {
+  const line = { package: 'ui-router-server', id: 'v0', tag: 't@0.9.0' };
+
+  it("is the site-wide docs of the router's major at the tag, else the unversioned docs", () => {
+    assert.equal(exitBase({ ...line, router: 1 }, manifest), '/v1/');
+    assert.equal(exitBase({ ...line, router: 2 }, manifest), '/');
+  });
+});
+
 describe('versionMenu', () => {
+  it('names the package of a page only when it has a line', () => {
+    assert.equal(
+      versionMenu(manifest, '/reference/ui-router-server/v0/').linedPackage,
+      'ui-router-server',
+    );
+
+    for (const path of ['/packages/lit-ui-router', '/guides/route-guards'])
+      assert.equal(versionMenu(manifest, path).linedPackage, undefined, path);
+  });
+
   it("lists a package's lines, newest first, after the unversioned entry", () => {
     assert.deepEqual(links('/reference/ui-router-server/vite/'), [
       ['latest', '/reference/ui-router-server/vite/'],
