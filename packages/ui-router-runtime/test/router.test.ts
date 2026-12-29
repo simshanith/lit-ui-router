@@ -385,20 +385,39 @@ describe('runtime router', () => {
     assert.equal(matcher.validates(), true);
     assert.equal(matcher.format(), '/x/d');
     assert.deepEqual(matcher.exec('/x/'), { id: 'd' });
+  });
 
-    assert.throws(
-      () =>
-        // SAFETY: an untyped caller may pass core's injected definition function.
-        (urlMatcherFactory.type as (...args: unknown[]) => void)(
-          'injected',
-          {},
-          () => ({}),
-        ),
-      {
-        message:
-          "Injected type definitions are not supported by the runtime (type 'injected')",
-      },
-    );
+  it('throws for a definition function from either type() entry point, and registers without one', () => {
+    const router = new UIRouter();
+    router.plugin(memoryLocationPlugin, { html5Mode: false });
+    router.plugin(urlRulesPlugin);
+
+    const entryPoints = {
+      factory: router.urlMatcherFactory!,
+      config: router.urlService!.config,
+    };
+
+    for (const [name, target] of Object.entries(entryPoints)) {
+      assert.throws(
+        () =>
+          // SAFETY: an untyped caller may pass core's injected definition function.
+          (target.type as (...args: unknown[]) => void)(name, {}, () => ({})),
+        {
+          name: 'Error',
+          message: `Injected type definitions are not supported by the runtime (type '${name}')`,
+        },
+      );
+
+      // The refused call left the name free.
+      assert.equal(target.type(name), undefined);
+      assert.equal(
+        target.type(name, { encode: (value) => `v${value}` }),
+        target,
+      );
+
+      router.stateRegistry.register({ name, url: `/${name}/{id:${name}}` });
+      assert.equal(router.stateService.href(name, { id: '1' }), `#/${name}/v1`);
+    }
   });
 
   it('wires url compilation, href and location updates in either plugin install order', async () => {
