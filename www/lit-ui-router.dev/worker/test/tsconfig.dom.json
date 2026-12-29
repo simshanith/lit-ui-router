@@ -1,10 +1,11 @@
 {
-  // The tests that query a parsed page: testing-library's types need lib.dom.
+  // The tests whose graph needs lib.dom: testing-library's types, and the diff page's client.
   "extends": "./tsconfig.json",
   "compilerOptions": {
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
   "include": [
+    "release-diff-router.test.ts",
     "releases.test.ts",
     "releases-json.test.ts",
     "releases.workerd.test.ts"
