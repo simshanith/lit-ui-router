@@ -1,4 +1,5 @@
 import { describe, expect, it } from 'vitest';
+import * as RejectType from '@repo/transition-status/transition-reject-type';
 import { Effect } from 'effect';
 
 import {
@@ -32,6 +33,26 @@ const holders: readonly Holder[] = ['an Effect hook', 'a plain hook'];
 
 type Scope = ReturnType<typeof openScope>;
 
+/** What a guard answers: to pass, to refuse, or the state it redirects to. */
+type Answer = 'pass' | 'refuse' | 'home' | 'login';
+
+const effectAnswer = (answer: Answer) => {
+  if (answer === 'pass') return undefined;
+
+  return answer === 'refuse' ? abort() : redirect(answer);
+};
+
+const plainAnswer = (router: TestRouter, answer: Answer) => {
+  if (answer === 'pass') return undefined;
+
+  if (answer === 'refuse') return false;
+
+  const target: unknown = router.stateService.target(answer);
+
+  // SAFETY: the router takes a target state from a hook, which `HookRouter`'s callback type leaves out.
+  return target as boolean;
+};
+
 /** An `onBefore` hook of `holder`'s kind that holds the first navigation to `to` until `gate`, then gives `answer`. */
 async function hold(
   router: TestRouter,
@@ -39,6 +60,7 @@ async function hold(
   holder: Holder,
   to: string,
   options: { readonly priority?: number } = {},
+  answer: Answer = 'pass',
 ) {
   const started = makeSignal();
   const gate = makeSignal();
@@ -55,6 +77,7 @@ async function hold(
             ? Effect.flatMap(started.trigger, () =>
                 Effect.promise(() => gate.wait()),
               ).pipe(
+                Effect.as(effectAnswer(answer)),
                 Effect.onInterrupt(() =>
                   Effect.sync(() => {
                     interrupted = true;
@@ -69,10 +92,12 @@ async function hold(
     router.transitionService.onBefore(
       { to },
       async () => {
-        if (++runs > 1) return;
+        if (++runs > 1) return undefined;
 
         await Effect.runPromise(started.trigger);
         await gate.wait();
+
+        return plainAnswer(router, answer);
       },
       options,
     );
@@ -207,6 +232,131 @@ describe('a resolvesPlugin installed while a navigation is held (ui-router-runti
     },
   );
 });
+
+/** How the router's own promise ended: the state it resolved with, or the type it rejected with. */
+async function endOfPlainGo(
+  router: TestRouter,
+  to: string,
+): Promise<string | number | undefined> {
+  try {
+    // SAFETY: the router resolves its promise with the declaration of the state it landed on.
+    const state = (await router.stateService.go(to)) as { name: string };
+
+    return `at ${state.name}`;
+  } catch (error) {
+    // SAFETY: the router rejects its promise with its own `Rejection`, which carries a `type`.
+    return (error as { type?: number }).type;
+  }
+}
+
+type Progress = 'has landed' | 'is held in its onStart';
+
+/** A held guard's late answer, then how the older and the newer `go` end, where the router is, and the errors it reports. */
+const lateAnswers: readonly (readonly [
+  Answer,
+  Progress,
+  {
+    readonly older: string | number;
+    readonly newer: string | number;
+    readonly at: string;
+    readonly reports: number;
+  },
+])[] = [
+  [
+    'login',
+    'has landed',
+    { older: 'at login', newer: 'at b', at: 'login', reports: 0 },
+  ],
+  // The redirect goes from `home` to `home`, so the router ignores it.
+  ['home', 'has landed', { older: 'at b', newer: 'at b', at: 'b', reports: 0 }],
+  [
+    'refuse',
+    'has landed',
+    { older: RejectType.ABORTED, newer: 'at b', at: 'b', reports: 0 },
+  ],
+  [
+    'login',
+    'is held in its onStart',
+    {
+      older: 'at login',
+      newer: RejectType.SUPERSEDED,
+      at: 'login',
+      reports: 1,
+    },
+  ],
+  [
+    'home',
+    'is held in its onStart',
+    { older: 'at home', newer: RejectType.ABORTED, at: 'home', reports: 0 },
+  ],
+  [
+    'refuse',
+    'is held in its onStart',
+    { older: RejectType.ABORTED, newer: 'at b', at: 'b', reports: 0 },
+  ],
+];
+
+for (const [name, createRouter] of hookRouters) {
+  describe(`a guard that answers after a newer navigation overtook the one it holds (${name})`, () => {
+    it.each(lateAnswers)(
+      'ends as with a plain UI-Router hook: it answers %s once the newer one %s',
+      async (answer, progress, expected) => {
+        const run = async (holder: Holder) => {
+          const router = createRouter();
+          const reg = openScope();
+          const starting = makeSignal();
+          const landing = makeSignal();
+          await router.stateService.go('home');
+          const held = await hold(router, reg, holder, 'a', {}, answer);
+
+          if (progress === 'is held in its onStart') {
+            router.transitionService.onStart({ to: 'b' }, async () => {
+              await Effect.runPromise(starting.trigger);
+              await landing.wait();
+            });
+          }
+
+          const older = endOfPlainGo(router, 'a');
+          await held.started();
+          const newer = endOfPlainGo(router, 'b');
+          await (progress === 'has landed' ? newer : starting.wait());
+          const atAnswer = router.globals.current?.name;
+
+          await held.release();
+          const olderEnd = await older;
+          await Effect.runPromise(landing.trigger);
+          const newerEnd = await newer;
+          await tick();
+
+          const report = {
+            atAnswer,
+            older: olderEnd,
+            newer: newerEnd,
+            at: router.globals.current?.name,
+            reports: reportsOf(router),
+            interrupted: held.isInterrupted(),
+          };
+
+          await reg.close();
+
+          return report;
+        };
+
+        const [effect, plain] = [
+          await run('an Effect hook'),
+          await run('a plain hook'),
+        ];
+
+        expect(effect).toEqual(plain);
+        expect(effect).toEqual({
+          ...expected,
+          atAnswer: progress === 'has landed' ? 'b' : 'home',
+          interrupted: false,
+        });
+      },
+    );
+  });
+}
 
 for (const [name, createRouter] of hookRouters) {
   describe(`an older go that an onBefore hook holds as a newer navigation runs (${name})`, () => {
