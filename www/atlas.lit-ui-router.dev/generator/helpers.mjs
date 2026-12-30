@@ -3,6 +3,10 @@
 // a package's registry page, the home the repo's README and docs site link
 export const npmUrl = (name) => `https://npmx.dev/package/${name}`;
 
+// The day a sheet prints: a UTC stamp reads in the maintainer's zone, and a stamp with its own offset, or a bare day, as written.
+const PACIFIC = new Intl.DateTimeFormat('sv-SE', { timeZone: 'America/Los_Angeles' });
+export const dayOf = (iso) => (iso.endsWith('Z') ? PACIFIC.format(new Date(iso)) : iso.slice(0, 10));
+
 export const esc = (s) => s.replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;');
 
 // A link inside a plate: wraps lettering or a mark; outward, in a new tab, as the chrome's outward links are.

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { defs } from './chrome.mjs';
-import { txt, lines, keyRow } from './helpers.mjs';
+import { txt, lines, keyRow, dayOf } from './helpers.mjs';
 import { REAL_RUN } from './register-graph.mjs';
 
 const P = 's12';
@@ -34,7 +34,7 @@ const cell = (pkg, task) => CELLS[pkg]?.[task];
 
 const TURBO = PLATE.wasAssociatedWith?.find((a) => a.startsWith('turbo '));
 if (!TURBO) throw new Error('sheet 12: www/atlas.lit-ui-router.dev/data/census-plate.json carries no turbo version in wasAssociatedWith');
-const BASIS = `surveyed at ${PLATE.ref} @ ${PLATE.sha} (${PLATE.generatedAtTime.slice(0, 10)}) · ${TURBO}`;
+const BASIS = `surveyed at ${PLATE.ref} @ ${PLATE.sha} (${dayOf(PLATE.generatedAtTime)}) · ${TURBO}`;
 
 const fmt = (v) => v.toLocaleString('en-US');
 const WORD = ['NO', 'ONE', 'TWO', 'THREE', 'FOUR', 'FIVE', 'SIX'];

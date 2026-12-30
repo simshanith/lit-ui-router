@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { defs } from './chrome.mjs';
-import { txt, keyRow, npmUrl, schedule } from './helpers.mjs';
+import { txt, keyRow, npmUrl, schedule, dayOf } from './helpers.mjs';
 import { brickKit, paintOrder } from './brick-iso.mjs';
 import { cordHit, cordKit } from './connector-iso.mjs';
 import { BRICK_ROWS, COMPILE_TIME, FREE_PARTS, INSTRUMENTS, COURSES, FILES_PER_COURSE, SHAPE, SLOC_PER_STUD, STUDS } from './sheet2.mjs';
@@ -16,7 +16,7 @@ const BRICKS = read('census-bricks.json');
 for (const [name, plate] of [['census-builds.json', BUILDS], ['census-bricks.json', BRICKS]])
   if (plate.sha !== CONS.sha) throw new Error(`sheet 2E: census-consumers.json is at ${CONS.sha} but ${name} at ${plate.sha}`);
 if (CONS.basis.atlasApp.sha !== BUILDS.basis.atlasApp.sha) throw new Error('sheet 2E: census-consumers.json and census-builds.json read the atlas app at two shas');
-const COUNTED = `counted at ${CONS.ref} @ ${CONS.sha} (${CONS.generatedAtTime.slice(0, 10)}), the atlas app at ${CONS.basis.atlasApp.ref} @ ${CONS.basis.atlasApp.sha}`;
+const COUNTED = `counted at ${CONS.ref} @ ${CONS.sha} (${dayOf(CONS.generatedAtTime)}), the atlas app at ${CONS.basis.atlasApp.ref} @ ${CONS.basis.atlasApp.sha}`;
 const fmt = (v) => v.toLocaleString('en-US');
 const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen', 'nineteen', 'twenty', 'twenty-one', 'twenty-two', 'twenty-three', 'twenty-four', 'twenty-five', 'twenty-six', 'twenty-seven', 'twenty-eight', 'twenty-nine', 'thirty'];
 const Cap = (w) => w[0].toUpperCase() + w.slice(1);

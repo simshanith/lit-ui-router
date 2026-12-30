@@ -34,6 +34,7 @@ The cover carries no `sub` line and no REV of its own. Its history lives in two 
 
 **Record notes**
 
+- 2026-12-29, the Pacific day, no rev clause: a cabinet filed at 22:01 Pacific printed 2026-12-30 beside commits of 2026-12-29. Survey dates and npm publish dates print the maintainer's day through `dayOf()`: the basis lines on 25 fragments, the cover's LATEST SHIPPED (was 2026-12-30), and the publish dates on sheets 2C and 4 (core 6.1.2 reads 2025-12-30, was 2025-12-31). `census-npm.json`, `census-peers.json`, and `census-machines.json` keep npm's whole timestamp (was the UTC day). Sheet 2G's release record stays in UTC and says so, and sheet 14 keeps GitHub's UTC days, which order its wharves.
 - 2026-12-26, the app on the runtime, no rev clause: the user, "i think we're ready to try migrating the atlas to runtime", and "yes" to the switch once the release round landed. The app's router is `ui-router-runtime` 0.8.0 under `lit-ui-router/runtime` 1.29.0, with `lit-ui-router-ssr` 0.17.0, `ui-router-server` 0.17.1, `ui-router-registry` 0.10.0, `lit-ui-router-effect` 0.10.0, `ui-router-effect` 0.6.0, `ui-router-otel` 0.4.2, `ui-router-devtools` 0.5.1, and `eslint-plugin-lit-ui-router` 1.4.0. `@uirouter/core` and `ui-router-navigation-location-plugin` leave `package.json`; the location is the runtime's own. The prerender writes the same 84 pages and 263 redirect rules, each page differing by its signature version and one preloaded chunk, and the entry chunk is 342,640 bytes where the core build's was 384,303. The about page and the README name the runtime; `app/RUNTIME-NOTES.md` holds the two trial runs, finding by finding. The pinned builds and consumer plates read the app's pins at the next cabinet.
 - 2026-12-22, the sheets' addresses, no rev clause: the maintainer: "overall i'd like better routes to sheets than numbered 3a refs". Each sheet's address is its title: `/sheet/handoff-works/` is sheet 3A. The slug is the title without its leading THE, derived in one function (`slugOfTitle`, `app/src/routes.ts`) and carried on each manifest row; the build stops on a clash, or on a slug that moves with no row in `RETIRED_SLUGS`. Every number redirects 302 to its name with the query kept, 53 spellings of 34 sheets: cased, lowercase, and the alias `14i`. The numbers stay each sheet's identity in the rail, the titles, the drawings, and this record, and `/plate/<num>/` and the fragments keep them. Appendix A5's plate is re-read, since it names the page it measures.
 - 2026-12-22, the sheets named beside their numbers, no rev clause: SEE ALSO, PREV, and NEXT read `3A HANDOFF WORKS`, and a cross-reference in the notes carries its sheet's title as a tooltip, its words as they were.
@@ -1117,7 +1118,7 @@ No `sub` clause; the sheet enters the set at rev A.
 
 ## Sheet 3 — THE INSTRUMENT YARD
 
-- **file** `diagrams/generator/sheet3.mjs` · **id** `monorepo` · **current rev** P
+- **file** `diagrams/generator/sheet3.mjs` · **id** `monorepo` · **current rev** T
 - **subject line / lead** (resolved, present-state — not history):
 
 > ALTITUDE 3 — 5 publishable packages · 20 tools · 70 turbo task names · one packer, many readers
@@ -1252,8 +1253,15 @@ resolved →
 
 > REV S 2026-12-29: the packages lot runs four units further south for the runtime’s tower
 
+### REV T — 2026-12-29
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV T 2026-12-29: the docs deploy is lettered beside its number, clear of the return
+
 **Record notes**
 
+- 2026-12-29, REV T: the return's dashed line ran through "docs deploy — gates the site" at the foot of the sheet. The lettering stands beside structure 19's number, as the lot's does beside structure 1's, and its leader is gone. The build throws if the return comes within 6 px of it.
 - 2026-12-29, the thirty-seventh cabinet, REV S at origin/main @ dd902ee0: packages/ is 316 files and 46,439 lines (was 314 and 46,231). ui-router-runtime's tower overran the lot's south edge by 1.6 units, so the edge stands at 114 (was 110). Sample apps: 97 files / 5,034 sloc.
 - 2026-12-28, the thirty-sixth cabinet, REV R at origin/main @ 8d9ea0c6: packages/ is 314 files and 46,231 lines (was 306 and 44,459). ui-router-effect's tower overran the lot by 27.3 units east, so it stands at the row's west end beside the registry, and the private towers stand east of it, widest first; ui-router-mobx, ui-router-signals, the navigation plugin, and the otel instrument step to clear lots. Sample apps: 97 files / 5,044 sloc.
 - 2026-12-27, the thirty-fifth cabinet, REV Q at origin/main @ 5fe33ad0: packages/ is 306 files and 44,459 lines (was 300 and 43,713). `@repo/state-params` (#3104, 1 file / 18 sloc) takes a tower in the private row between the router types and the dev gate. dts-backtest is 35 files / 1,577 sloc (was 22 / 1,146) and stands 12 units west; the sample apps stand 3 east, clear of the harness's roof; the server's tower stands 2.5 east and the effect and mobx bindings 3.5 and 1.9, so no letter crosses a neighbor's edge.

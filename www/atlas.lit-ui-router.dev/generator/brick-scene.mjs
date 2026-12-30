@@ -5,6 +5,7 @@
 // draws and the EXPLODE lifts its exploded view hovers at, brick-glb.mjs writes
 // them into one GLB along assembleMotion's keys, and this module ships the
 // bricks' rows, seats and keyed rises as a JSON island beside the viewer. The plate is app-only: no bare plate draws a copy.
+import { dayOf } from './helpers.mjs';
 import { readFileSync } from 'node:fs';
 import { PROJECT_MARK, articleTitle } from './chrome.mjs';
 import { FOCUS_JS } from './focus.mjs';
@@ -17,7 +18,7 @@ import { homeLink, homeOf } from './slice-homes.mjs';
 import { BASE } from '../app/src/routes.ts';
 
 const PLATE = JSON.parse(readFileSync(new URL('../data/census-bricks.json', import.meta.url), 'utf8'));
-const COUNTED = `${PLATE.ref} @ ${PLATE.sha} (${PLATE.generatedAtTime.slice(0, 10)})`;
+const COUNTED = `${PLATE.ref} @ ${PLATE.sha} (${dayOf(PLATE.generatedAtTime)})`;
 const APP_PKG = JSON.parse(readFileSync(new URL('../app/package.json', import.meta.url), 'utf8'));
 const MV_VERSION = APP_PKG.dependencies['@google/model-viewer'].replace(/^[^\d]*/, '');
 

@@ -27,8 +27,8 @@ for (const name of names) {
   rows.push({
     name,
     version,
-    published: info.time?.[version]?.slice(0, 10) ?? null,
-    created: info.time?.created?.slice(0, 10) ?? null,
+    published: info.time?.[version] ?? null,
+    created: info.time?.created ?? null,
     tags: info['dist-tags'] ?? {},
   });
   console.log(name.padEnd(40), (version ?? '?').padEnd(12), rows.at(-1).published);

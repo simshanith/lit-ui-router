@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { defs } from './chrome.mjs';
-import { txt, schedule, leader, isoBlock, isoPt, keyRow } from './helpers.mjs';
+import { txt, schedule, leader, isoBlock, isoPt, keyRow, dayOf } from './helpers.mjs';
 import { assertPlots, depthSort, plotsOf, solidFaces } from './iso-hidden.mjs';
 import { DISTRICT_BOUNDS, PLACED, ROOF, VB_W } from './sheet7.mjs';
 
@@ -89,7 +89,7 @@ const steamOf = (dir) => {
   return c;
 };
 const WINDOW = `${PLATE.window.since}..${PLATE.window.until}`;
-const BASIS = `counted at ${PLATE.ref} @ ${PLATE.sha} (${PLATE.generatedAtTime.slice(0, 10)})`;
+const BASIS = `counted at ${PLATE.ref} @ ${PLATE.sha} (${dayOf(PLATE.generatedAtTime)})`;
 const REPO = 'https://github.com/simshanith/lit-ui-router';
 const PLATES = `${REPO}/blob/www/atlas/www/atlas.lit-ui-router.dev/data`;
 // the notes link a member to its directory only if the census plate carries it

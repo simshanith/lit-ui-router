@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { defs } from './chrome.mjs';
-import { esc, txt, schedule, arrow, isoBlock, isoPt, keyRow } from './helpers.mjs';
+import { esc, txt, schedule, arrow, isoBlock, isoPt, keyRow, dayOf } from './helpers.mjs';
 import { assertPlots, depthSort } from './iso-hidden.mjs';
 import { homeLink, homeOf } from './slice-homes.mjs';
 
@@ -20,7 +20,7 @@ const C = (instrument) => {
   if (!r) throw new Error(`census-yard.json: no row for instrument ${instrument}`);
   return [r.files, r.sloc];
 };
-const COUNTED = `counted at ${PLATE.ref} @ ${PLATE.sha} (${PLATE.generatedAtTime.slice(0, 10)})`;
+const COUNTED = `counted at ${PLATE.ref} @ ${PLATE.sha} (${dayOf(PLATE.generatedAtTime)})`;
 
 // the inset's task-manager figures read the SAME plates sheet 3A draws from,
 // so the two sheets cannot disagree about the machine
@@ -404,6 +404,19 @@ const LOT_TX = Math.round(LOT_E[0] + 34), LOT_TY = Math.round(LOT_E[1]);
 // the return's lettering is the lowest line on the plate; the figure ends 20 px under it
 const RETURN_Y = 900 + DY, VH = RETURN_Y + 20;
 
+// structure 19's lettering stands beside its number; the return may not come within 6 px of it
+const DOCS_LABEL = 'docs deploy — gates the site';
+const [DOCS_BX, DOCS_BY] = pt(g(19).cx, g(19).y, g(19).h);
+const DOCS_X = DOCS_BX + 16, DOCS_Y = DOCS_BY - 17 + 3.6;
+{
+  const [x1, x2, y1, y2] = [DOCS_X - 6, DOCS_X + DOCS_LABEL.length * 4.2 + 6, DOCS_Y - 9 - 6, DOCS_Y + 3 + 6];
+  const box = [[x1, y1], [x2, y1], [x2, y2], [x1, y2]];
+  const corners = [pt(g(6).cx, g(6).y + g(6).side), pt(g(6).cx, RET), pt(g(11).cx, RET), pt(g(11).cx, g(11).y + g(11).side)];
+  for (let i = 1; i < corners.length; i++) {
+    if (overlapDepth(box, [corners[i - 1], corners[i]]) > 0) throw new Error(`sheet 3: the return crosses "${DOCS_LABEL}" — move the lettering or RET`);
+  }
+}
+
 // ---- inset: the two task managers, drawn FLAT because the shape is a loop --------
 // Every figure read from the same two plates sheet 3A draws: census-handoff.json
 // (workflows, mise tasks) and census-plate.json (the ci graph).  Non-iso: plumbing.
@@ -483,8 +496,7 @@ ${txt(604, 548 + DY, 'the only halt', 'lblr')}
 ${txt(604, 561 + DY, `${nf(11)} files, ${fmt(nl(11))} sloc`, 'lblf')}
 <line x1="598" y1="${532 + DY}" x2="455" y2="${499 + DY}" class="skf"/>
 
-${txt(490, 832 + DY, 'docs deploy — gates the site', 'lbls')}
-<line x1="566" y1="${820 + DY}" x2="578" y2="${768 + DY}" class="skf"/>
+${txt(DOCS_X.toFixed(1), DOCS_Y.toFixed(1), DOCS_LABEL, 'lbls')}
 
 ${txt(614, 645 + DY, `SAMPLE APPS — ${nf(18)}f · ${fmt(nl(18))} sloc`, 'lblb')}
 ${txt(614, 658 + DY, `the ${rankOf(18)} mass on the sheet`, 'lblf')}
@@ -506,7 +518,7 @@ ${txt(700, 830 + DY, 'apps/ + www/ — proving ground & shopfront', 'lblf')}
 </svg>`;
 
 export const sheet3 = {
-  num: 3, id: 'monorepo', rev: 'S',
+  num: 3, id: 'monorepo', rev: 'T',
   title: 'THE INSTRUMENT YARD',
   sub: `ALTITUDE 3 — ${PUBLISHED} publishable packages · ${TOOLS} tools · ${HANDOFF.turbo.distinctNames} turbo task names · ${TOT_F} authored files, ${fmt(TOT_L)} sloc across ${massed.length} massed structures, structure 1 a lot of ${TOWERS.length} package towers · ${COUNTED} (census-yard.json, scc Code lines) · task-manager inset from sheet 3A's plates`,
   scale: 'THE MONOREPO',

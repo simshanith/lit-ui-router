@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { defs } from './chrome.mjs';
-import { txt, isoBlock, isoPt, keyRow, npmUrl, schedule, leader } from './helpers.mjs';
+import { txt, isoBlock, isoPt, keyRow, npmUrl, schedule, leader, dayOf } from './helpers.mjs';
 import { depthSort, solidFaces } from './iso-hidden.mjs';
 
 const P = 's8';
@@ -24,7 +24,7 @@ const rowOf = (key) => {
   if (!r) throw new Error(`sheet 8: package ${key} is ${BY_NAME.get(key) ? 'delivered at more than one version — name it name@version' : 'missing from www/atlas.lit-ui-router.dev/data/census-nm.json'}`);
   return r;
 };
-const BASIS = `measured at ${PLATE.ref} @ ${PLATE.sha} (${PLATE.generatedAtTime.slice(0, 10)}), closure of ${PLATE.app}`;
+const BASIS = `measured at ${PLATE.ref} @ ${PLATE.sha} (${dayOf(PLATE.generatedAtTime)}), closure of ${PLATE.app}`;
 const fmt = (v) => v.toLocaleString('en-US');
 
 // Drawing order per district — badge numbers follow it, so it is kept by hand.

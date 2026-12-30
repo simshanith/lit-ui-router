@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { defs } from './chrome.mjs';
-import { esc, txt, schedule, leader, arrow, isoBlock, isoPt, keyRow } from './helpers.mjs';
+import { esc, txt, schedule, leader, arrow, isoBlock, isoPt, keyRow, dayOf } from './helpers.mjs';
 import { assertPlots, depthSort, plotsOf, solidFaces } from './iso-hidden.mjs';
 import { SLICE_SLUGS, sliceAnchor, slugOfDir } from './slice-links.mjs';
 
@@ -36,7 +36,7 @@ if (row('tools/lint-elements').srcFiles !== 0) throw new Error('sheet 7: №28\'
 const SHIPPED_APPS = JSON.parse(readFileSync(new URL('../data/census-shipped.json', import.meta.url), 'utf8')).rows.map((r) => r.district).filter((d) => d.startsWith('app: '));
 if (SHIPPED_APPS[4] !== 'app: signals') throw new Error(`sheet 7: №45's note calls the signals demo the fifth app shell the docs site serves, and census-shipped files ${SHIPPED_APPS.join(', ')}`);
 const ratio = (dir) => (row(dir).specSloc / row(dir).srcSloc).toFixed(1);
-const BASIS = `counted at ${PLATE.ref} @ ${PLATE.sha} (${PLATE.generatedAtTime.slice(0, 10)})`;
+const BASIS = `counted at ${PLATE.ref} @ ${PLATE.sha} (${dayOf(PLATE.generatedAtTime)})`;
 const REPO = 'https://github.com/simshanith/lit-ui-router';
 const ATLAS = `${REPO}/blob/www/atlas/www/atlas.lit-ui-router.dev`;
 // the notes link a member to its directory only if the plate carries it

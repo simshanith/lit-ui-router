@@ -134,7 +134,8 @@ where one exists.
   scientific notation in prose.
 - **Dates.** Write `YYYY-MM-DD` in data, schedules, title blocks, and technical
   prose, or `Day Month Year` (`8 May 2026`) where a spelled-out month reads
-  better.
+  better. A survey or npm timestamp prints its Pacific day through `dayOf()` in
+  `generator/helpers.mjs`; a table that prints UTC says so.
 - **Acronyms, abbreviations, and terms.** Drop periods in acronyms and
   initialisms (`CI`, `PR`, `DOM`, `SSR`, `TS`, `AI`, `API`); keep periods in
   roman Latin abbreviations (`eg.`, `ie.`, `cf.`, `etc.`). Drop social

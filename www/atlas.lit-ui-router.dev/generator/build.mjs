@@ -41,7 +41,7 @@ import { LOOP } from './loop-walk.mjs';
 import { emitApp } from './emit-app.mjs';
 import { href, slugOfTitle } from '../app/src/routes.ts';
 import { SLICES } from './slice-glb.mjs';
-import { link, npmUrl } from './helpers.mjs';
+import { link, npmUrl, dayOf } from './helpers.mjs';
 
 const OUT = process.argv[2];
 if (!OUT) throw new Error('usage: node build.mjs <outdir>');
@@ -207,7 +207,7 @@ const PUBLISHED = PLATE.members.filter((m) => !m.private);
 const INSTRUMENTS = PLATE.members.filter((m) => m.dir.startsWith('tools/')).length;
 const SUBJECT = PUBLISHED.find((m) => m.name === 'lit-ui-router');
 const COUNTED_AT = `${PLATE.ref} @ ${PLATE.sha}`;
-const COUNTED_ON = PLATE.generatedAtTime.slice(0, 10);
+const COUNTED_ON = dayOf(PLATE.generatedAtTime);
 // the flagship's publish date comes from the registry plate, never a typed day
 const DOORS = JSON.parse(readFileSync(new URL('../data/census-doors.json', import.meta.url), 'utf8'));
 const DOOR_N = DOORS.rows.length;
@@ -241,7 +241,7 @@ const survey = `<section class="survey" aria-label="general survey of the reposi
 const statBar = `<div class="stat-bar" role="group" aria-label="set statistics">
     <div><span class="k">REPOSITORY</span><span class="v">lit-ui-router · simshanith</span></div>
     <div><span class="k">INSTRUMENTS (tools/*)</span><span class="v">${INSTRUMENTS}</span></div>
-    <div><span class="k">LATEST SHIPPED</span><span class="v">${SHIPPED.version} · ${SHIPPED.published}${MAIN_AHEAD}</span></div>
+    <div><span class="k">LATEST SHIPPED</span><span class="v">${SHIPPED.version} · ${dayOf(SHIPPED.published)}${MAIN_AHEAD}</span></div>
     <div><span class="k">PUBLISHABLE PACKAGES</span><span class="v">${PUBLISHED.length} · ${PUBLISHED.map((m) => `${m.name} ${m.version}`).join(' · ')}</span></div>
     <div><span class="k">SHEETS</span><span class="v">${TOTAL} altitudes · ${PLATES} plates · ${appendix.length + appendixLanes.length} in the appendix · whole plate cabinet counted at ${COUNTED_AT}</span></div>
   </div>`;

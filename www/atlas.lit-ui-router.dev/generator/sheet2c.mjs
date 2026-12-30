@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { defs } from './chrome.mjs';
-import { txt, keyRow, npmUrl, schedule } from './helpers.mjs';
+import { txt, keyRow, npmUrl, schedule, dayOf } from './helpers.mjs';
 import { brickKit, paintOrder } from './brick-iso.mjs';
 import { cordHit, cordKit } from './connector-iso.mjs';
 import { BRICK_MODEL, BRICK_ROWS, COMPILE_TIME, FREE_PARTS, INSTRUMENTS, EXPLODE, STUDS, SLOC_PER_STUD, FILES_PER_COURSE } from './sheet2.mjs';
@@ -44,7 +44,7 @@ const BRICKS = JSON.parse(readFileSync(new URL('../data/census-bricks.json', imp
 const COUPLINGS = JSON.parse(readFileSync(new URL('../data/census-couplings.json', import.meta.url), 'utf8'));
 for (const [name, plate] of [['census-builds.json', BUILDS], ['census-couplings.json', COUPLINGS], ['census-bricks.json', BRICKS]])
   if (plate.sha !== PEERS.sha) throw new Error(`sheet 2C: census-peers.json is at ${PEERS.sha} but ${name} at ${plate.sha}`);
-const COUNTED = `counted at ${PEERS.ref} @ ${PEERS.sha} (${BUILDS.generatedAtTime.slice(0, 10)})`;
+const COUNTED = `counted at ${PEERS.ref} @ ${PEERS.sha} (${dayOf(BUILDS.generatedAtTime)})`;
 const fmt = (v) => v.toLocaleString('en-US');
 const WORD = ['no', 'one', 'two', 'three', 'four', 'five', 'six', 'seven', 'eight', 'nine', 'ten', 'eleven', 'twelve', 'thirteen', 'fourteen', 'fifteen', 'sixteen', 'seventeen', 'eighteen'];
 const ROMAN = ['', 'I', 'II', 'III', 'IV', 'V', 'VI', 'VII', 'VIII', 'IX', 'X', 'XI', 'XII', 'XIII', 'XIV', 'XV', 'XVI'];
@@ -133,7 +133,7 @@ const RUNTIMES = [...PEERS.rows].sort((a, b) => a.name.localeCompare(b.name)).ma
   const sized = stacked ? (rem === BASEPLATE_STUDS ? BASEPLATE : PLATE_SHAPE(rem)) : PLATE_SHAPE(studs);
   const topShape = r.name === CORE ? CORE_SHAPE : sized;
   const shape = stacked ? BASEPLATE : topShape;
-  return { letter: String.fromCharCode(65 + i), name: r.name, ver: r.version, range: r.range, optional: r.optional, published: r.published,
+  return { letter: String.fromCharCode(65 + i), name: r.name, ver: r.version, range: r.range, optional: r.optional, published: dayOf(r.published),
     files: r.files, sloc: r.sloc, build: r.build, shippedFiles: r.shippedFiles, shippedSloc: r.shippedSloc, closure: r.closure, peeredBy: r.peeredBy, studs,
     stacked, full, rem, plates: full + 1, shape, topShape, topOff: [shape[0] - topShape[0], shape[1] - topShape[1]] };
 });

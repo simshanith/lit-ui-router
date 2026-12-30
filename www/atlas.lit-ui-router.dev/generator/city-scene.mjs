@@ -6,6 +6,7 @@
 // district labels, the rise schedule), which this module ships as a JSON island.
 // One body wires both plates; the island's `plant` field is the switch. The plates
 // are app-only: no bare plate draws a copy.
+import { dayOf } from './helpers.mjs';
 import { readFileSync } from 'node:fs';
 import { PROJECT_MARK, articleTitle } from './chrome.mjs';
 import { FOCUS_JS } from './focus.mjs';
@@ -30,7 +31,7 @@ const PARTS_WIDE = '(min-width: 1400px) and (min-height: 700px)';
 const PARTS_FOLD = [900, 480, 'sw'];
 
 const PLATE = JSON.parse(readFileSync(new URL('../data/census-city.json', import.meta.url), 'utf8'));
-const BASIS = `${PLATE.ref} @ ${PLATE.sha} (${PLATE.generatedAtTime.slice(0, 10)})`;
+const BASIS = `${PLATE.ref} @ ${PLATE.sha} (${dayOf(PLATE.generatedAtTime)})`;
 // each published package's slice, by its member number: census-slices.json's subject rows
 const SLICES = JSON.parse(readFileSync(new URL('../data/census-slices.json', import.meta.url), 'utf8'));
 if (SLICES.sha !== PLATE.sha) throw new Error(`city-scene: census-slices.json stands at ${SLICES.sha}, the city at ${PLATE.sha}: run census-slices.mjs`);

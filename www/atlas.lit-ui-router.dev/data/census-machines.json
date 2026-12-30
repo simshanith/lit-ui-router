@@ -45,8 +45,8 @@
     "releases": 10
   },
   "machines": [
-    {"key":"core","name":"@uirouter/core","version":"6.1.2","latest":"6.1.2","published":"2025-12-31","created":"2017-04-21","doors":null,"files":80,"sloc":5272},
-    {"key":"runtime","name":"ui-router-runtime","version":"0.9.0","latest":"0.9.0","published":"2026-12-30","created":"2026-12-10","doors":20,"files":54,"sloc":7798}
+    {"key":"core","name":"@uirouter/core","version":"6.1.2","latest":"6.1.2","published":"2025-12-31T01:41:23.536Z","created":"2017-04-21T02:26:35.903Z","doors":null,"files":80,"sloc":5272},
+    {"key":"runtime","name":"ui-router-runtime","version":"0.9.0","latest":"0.9.0","published":"2026-12-30T03:21:39.445Z","created":"2026-12-10T21:03:34.318Z","doors":20,"files":54,"sloc":7798}
   ],
   "members": [
     {"name":"eslint-plugin-lit-ui-router","version":"1.4.0","stand":"none","peer":{"core":{"tie":"none","range":null},"runtime":{"tie":"none","range":null}},"js":{"core":{"files":[],"names":[]},"runtime":{"files":[],"names":[]}},"dts":{"core":{"files":[],"names":[]},"runtime":{"files":[],"names":[]}},"doors":[{"door":".","js":[],"dts":[]}],"specs":{"files":[],"tests":0}},

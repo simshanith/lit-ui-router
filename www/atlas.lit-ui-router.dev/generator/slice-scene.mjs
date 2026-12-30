@@ -5,6 +5,7 @@
 // Nothing is re-derived: slice-glb.mjs writes each model from data/census-slices.json and hands back
 // the layout beside it, which this module ships as a JSON island, one fragment per slice. One init
 // module wires every slice; the island is the switch. The plates are app-only.
+import { dayOf } from './helpers.mjs';
 import { readFileSync } from 'node:fs';
 import { PROJECT_MARK, articleTitle } from './chrome.mjs';
 import { BRIDGE } from './bridge.mjs';
@@ -23,7 +24,7 @@ export { sliceHref };
 export const REV = 'C';
 
 const REPO = 'https://github.com/simshanith/lit-ui-router';
-const BASIS = `${SLICE_PLATE.ref} @ ${SLICE_PLATE.sha} (${SLICE_PLATE.generatedAtTime.slice(0, 10)})`;
+const BASIS = `${SLICE_PLATE.ref} @ ${SLICE_PLATE.sha} (${dayOf(SLICE_PLATE.generatedAtTime)})`;
 const PARTS_CORNERS = ['ne', 'se', 'sw'];
 const PARTS_FOLD = [900, 480, 'sw'];
 const HOME_FOV = FOV.home, PIN_FOV = HOME_FOV / 1.8, ROOM_FOV = HOME_FOV / 2.6, DOTS = 0.62;

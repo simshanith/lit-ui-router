@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { defs } from './chrome.mjs';
-import { txt, schedule, arrow, isoBlock, isoPt, keyRow, npmUrl } from './helpers.mjs';
+import { txt, schedule, arrow, isoBlock, isoPt, keyRow, npmUrl, dayOf } from './helpers.mjs';
 import { assertPlots, depthSort, solidFaces } from './iso-hidden.mjs';
 
 const P = 's3b';
@@ -52,7 +52,7 @@ const HOME = {
   taplo: 'https://taplo.tamasfe.dev/',
 };
 const TURBO = PLATE.wasAssociatedWith.find((a) => a.startsWith('turbo '));
-const BASIS = `surveyed at ${PLATE.ref} @ ${PLATE.sha} (${PLATE.generatedAtTime.slice(0, 10)})`;
+const BASIS = `surveyed at ${PLATE.ref} @ ${PLATE.sha} (${dayOf(PLATE.generatedAtTime)})`;
 
 const BY_ID = new Map(PLATE.rows.map((r) => [r.id, r]));
 const BY_PKG = new Map();

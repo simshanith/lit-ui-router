@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { defs } from './chrome.mjs';
-import { txt, schedule, leader, keyRow } from './helpers.mjs';
+import { txt, schedule, leader, keyRow, dayOf } from './helpers.mjs';
 import { assertPlots, plotsOf } from './iso-hidden.mjs';
 import { DISTRICT_BOUNDS, PLACED } from './sheet7.mjs';
 
@@ -32,7 +32,7 @@ const shadowOf = (dir) => {
   if (!r) throw new Error(`plate 7A: member ${dir} is missing from www/atlas.lit-ui-router.dev/data/census-shadow.json`);
   return r;
 };
-const BASIS = `metered at ${SHADOW.ref} @ ${SHADOW.sha} (${SHADOW.generatedAtTime.slice(0, 10)})`;
+const BASIS = `metered at ${SHADOW.ref} @ ${SHADOW.sha} (${dayOf(SHADOW.generatedAtTime)})`;
 const REPO = 'https://github.com/simshanith/lit-ui-router';
 const PLATES = `${REPO}/blob/www/atlas/www/atlas.lit-ui-router.dev/data`;
 // the notes link a member to its directory only if the census plate carries it
@@ -100,7 +100,7 @@ export const SURVEY = M.map(([n, , , cat, , , , , , , , , ext, line, branch, fun
   ({ n, cat, ext, line, branch, func }));
 // and the plate it was metered at, so the 3D lane's prose cites the same ref
 export const SURVEY_META = {
-  ref: SHADOW.ref, sha: SHADOW.sha, date: SHADOW.generatedAtTime.slice(0, 10),
+  ref: SHADOW.ref, sha: SHADOW.sha, date: dayOf(SHADOW.generatedAtTime),
   metered: SHADOW.totals.metered, basis: BASIS,
 };
 

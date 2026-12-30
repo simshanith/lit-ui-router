@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { defs } from './chrome.mjs';
-import { esc, txt, leader, keyRow, npmUrl, schedule } from './helpers.mjs';
+import { esc, txt, leader, keyRow, npmUrl, schedule, dayOf } from './helpers.mjs';
 import { BRIDGE } from './bridge.mjs';
 import { homeLink, homeOf } from './slice-homes.mjs';
 import { sliceAnchor } from './slice-links.mjs';
@@ -229,7 +229,7 @@ ${partsColumn}
 
 // ---- the schedules: the standing register, then the dated record ----
 const { rollout, groundwork } = PLATE.tracker;
-const READ = PLATE.tracker.readAt.slice(0, 10);
+const READ = dayOf(PLATE.tracker.readAt);
 const issuesOf = (m, state) => rollout.issues.filter((i) => i.package === m.name && i.state === state);
 const STAND_WORD = { both: 'across both', value: 'on core', types: 'types only', either: 'shelf', machine: 'machine', none: 'lot' };
 const openCell = (m) => issuesOf(m, 'open').map((i) => `#${i.number}`).join(' ') || '—';
@@ -243,7 +243,7 @@ const RANGES = [...new Set(FAMILY.map((m) => m.peer.core.range).filter(Boolean))
 if (groundwork.closed !== groundwork.total) fail(`the total says every sub-issue of #${groundwork.number} is closed, and ${groundwork.closed} of ${groundwork.total} are`);
 // a board's sub-issues by the day each was opened, the fullest day named
 const filed = (board) => {
-  const [day, xs] = Object.entries(Object.groupBy(board.issues, (i) => i.createdAt.slice(0, 10))).sort((a, b) => b[1].length - a[1].length)[0];
+  const [day, xs] = Object.entries(Object.groupBy(board.issues, (i) => dayOf(i.createdAt))).sort((a, b) => b[1].length - a[1].length)[0];
   return `${xs.length === board.total ? 'all' : `${xs.length} of them`} opened ${day}`;
 };
 const FILED = filed(rollout);
@@ -268,7 +268,7 @@ const RELEASES = schedule(
   `RELEASE RECORD — every stable ${RUNTIME.name} on npm, and the ${PLATE.door.package} release that opened a door onto it`,
   ['#', 'published (UTC)', 'package', 'version', 'note'],
   RECORD.map(([t, name, v, note], i) => [i + 1, t.slice(0, 16).replace('T', ' '), name, v, note || '—']),
-  `TOTAL — ${PLATE.releases.length} releases from ${PLATE.releases[0].published.slice(0, 10)} to ${PLATE.releases.at(-1).published.slice(0, 10)} · registry.npmjs.org, up to the cabinet's commit`,
+  `TOTAL — ${PLATE.releases.length} releases from ${PLATE.releases[0].published.slice(0, 10)} to ${PLATE.releases.at(-1).published.slice(0, 10)} UTC · registry.npmjs.org, up to the cabinet's commit`,
 );
 
 // ---- the findings the copy states, each held to the plate ----

@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { defs } from './chrome.mjs';
-import { txt, lines, isoPt, keyRow, npmUrl, schedule } from './helpers.mjs';
+import { txt, lines, isoPt, keyRow, npmUrl, schedule, dayOf } from './helpers.mjs';
 import { BRICK_TINT, brickKit, brickPaint, huePatterns, seated, sty } from './brick-iso.mjs';
 import { BRICK_HUES, hueOf } from './brick-hues.mjs';
 import { seatedBoxes } from './brick-glb.mjs';
@@ -17,7 +17,7 @@ const row = (name) => {
   if (!r) throw new Error(`census-bricks.json: no row named ${name}`);
   return r;
 };
-const COUNTED = `counted at ${PLATE.ref} @ ${PLATE.sha} (${PLATE.generatedAtTime.slice(0, 10)})`;
+const COUNTED = `counted at ${PLATE.ref} @ ${PLATE.sha} (${dayOf(PLATE.generatedAtTime)})`;
 const CORE_ROW = row('@uirouter/core');
 const CORE = [CORE_ROW.name, CORE_ROW.version, CORE_ROW.files, CORE_ROW.sloc];
 // the published packages that are not bricks: compile-time parts, scheduled but NOT drawn — the registry's types, then the lint plugin

@@ -129,7 +129,7 @@ const measure = async (name, version) => {
   const m = {
     ...counts,
     unpacked: info['dist.unpackedSize'] ?? bytes,
-    published: info[`time[${version}]`].slice(0, 10),
+    published: info[`time[${version}]`],
     deps: Object.entries(info.dependencies ?? {}),
     peers: Object.keys(info.peerDependencies ?? {}).sort(),
   };

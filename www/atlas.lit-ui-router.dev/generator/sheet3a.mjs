@@ -1,6 +1,6 @@
 import { readFileSync } from 'node:fs';
 import { defs } from './chrome.mjs';
-import { txt, box, arrow, keyRow, schedule } from './helpers.mjs';
+import { txt, box, arrow, keyRow, schedule, dayOf } from './helpers.mjs';
 
 const P = 's3a';
 
@@ -52,7 +52,7 @@ const PHANTOM_PCT = ((PHANTOM / CI.nodes) * 100).toFixed(1);
 const fmt = (n) => n.toLocaleString('en-US');
 const sentence = (xs) => `${xs.slice(0, -1).join(', ')}, and ${xs.at(-1)}`;
 const TURBO_V = PLATE.wasAssociatedWith.find((t) => t.startsWith('turbo'));
-const BASIS = `counted at ${HANDOFF.ref} @ ${HANDOFF.sha} (${HANDOFF.generatedAtTime.slice(0, 10)})`;
+const BASIS = `counted at ${HANDOFF.ref} @ ${HANDOFF.sha} (${dayOf(HANDOFF.generatedAtTime)})`;
 // The ★ / ↩ partition, read off the task bodies and the package scripts: the mise
 // tasks that shell turbo, and the ones turbo re-enters. The loop is a DAG only while the two are disjoint.
 const STAR = new Set(HANDOFF.miseHomes.flatMap((h) => h.shellsTurbo.map((t) => t.name)));
@@ -67,7 +67,7 @@ const mark = (t) => `${STAR.has(t) ? '★ ' : BACK.has(t) ? '↩ ' : ''}${t}`;
 const CI_LANES = HANDOFF.turboRows.find((t) => t.root).ciLanes;
 // one fewer hop than the texts the probe finds: turbo's task and the root script it runs are one hop, and the pin is the binary's
 const CHAIN_HOPS = HANDOFF.chain.length - 1;
-const GRAPH_BASIS = `surveyed at ${PLATE.ref} @ ${PLATE.sha} (${PLATE.generatedAtTime.slice(0, 10)}) · ${TURBO_V}`;
+const GRAPH_BASIS = `surveyed at ${PLATE.ref} @ ${PLATE.sha} (${dayOf(PLATE.generatedAtTime)}) · ${TURBO_V}`;
 
 // The plate is FLAT on purpose, like the inset it grows from: a task manager is
 // not a place.  Three machines on one datum, the seams drawn as gaskets, one service
@@ -267,7 +267,7 @@ const PORTS = schedule('RE-ENTRANT PORTS — every script whose command is `mise
 const LANES = schedule(`THE ${CI_LANES.length} LANES UNDER ci:pull_request — ci → ci:pull_request`,
   ['#', 'lane'],
   CI_LANES.map((l, i) => [i + 1, l.replace('@tools/', '')]),
-  `ci graph: ${CI.nodes} nodes · ${CI.real} real · ${fmt(CI.edges)} edges · ${CI.realEdges} real→real · ${T.files} turbo.json files · ${T.definitions} task definitions (${T.rootDefinitions} root + ${T.memberDefinitions} member) · ci:main = ci:pull_request + ${MAIN.nodes - CI.nodes} nodes, ${MAIN.real - CI.real} real (${MAIN.nodes} nodes · ${MAIN.real} real) · ${T.cacheFalse} cache:false tasks repo-wide, ${CI.cacheFalse.length === 0 ? 'ZERO' : CI.cacheFalse.length} reachable from ci · counted from bare \`turbo run ci --dry=json\` · ${PLATE.generatedAtTime.slice(0, 10)}`);
+  `ci graph: ${CI.nodes} nodes · ${CI.real} real · ${fmt(CI.edges)} edges · ${CI.realEdges} real→real · ${T.files} turbo.json files · ${T.definitions} task definitions (${T.rootDefinitions} root + ${T.memberDefinitions} member) · ci:main = ci:pull_request + ${MAIN.nodes - CI.nodes} nodes, ${MAIN.real - CI.real} real (${MAIN.nodes} nodes · ${MAIN.real} real) · ${T.cacheFalse} cache:false tasks repo-wide, ${CI.cacheFalse.length === 0 ? 'ZERO' : CI.cacheFalse.length} reachable from ci · counted from bare \`turbo run ci --dry=json\` · ${dayOf(PLATE.generatedAtTime)}`);
 const DOORS = schedule('SERVICE DOORS — 3 bypasses, all deliberate',
   ['door', 'where', 'what it does', 'what it gives up'],
   [
