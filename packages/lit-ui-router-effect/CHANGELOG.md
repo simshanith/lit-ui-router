@@ -2,6 +2,16 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router-effect/).
 
+## 0.12.0 (2026-12-30)
+
+<!-- notes-through: 0c66b01159d0e4765394d2d338a0bc424fadce78 -->
+
+### Features
+
+* **lit-ui-router-effect:** follow a lit-ui-router/runtime router ([#3245](https://github.com/simshanith/lit-ui-router/issues/3245)) ([0c66b01](https://github.com/simshanith/lit-ui-router/commit/0c66b01159d0e4765394d2d338a0bc424fadce78))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-effect/0.12.0/) · [Diff from 0.11.0](https://lit-ui-router.dev/releases/lit-ui-router-effect/diff/0.11.0...0.12.0/)
+
 ## 0.11.0 (2026-12-28)
 
 <!-- notes-through: 9a05b37db306ce2b511c8bdbaf3c605c1da24b59 -->
