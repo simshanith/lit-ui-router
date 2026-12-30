@@ -67,16 +67,14 @@ export const workerName = async (path: string): Promise<string> => {
     return workerNameFromConfig(parseJsonc(await readFile(path, 'utf8'), path));
   }
 
-  const { result } = await loadAndParseConfig(path, {
+  const { config } = await loadAndParseConfig(path, {
     isPreview: false,
     mode: undefined,
   });
 
-  if (!result.success) throw new Error(`${path}: ${result.error.message}`);
+  if (!config.worker) throw new Error(`${path} defines no worker`);
 
-  if (!result.data.worker) throw new Error(`${path} defines no worker`);
-
-  return result.data.worker.name;
+  return config.worker.name;
 };
 
 // The desired-state source of truth, validated at load time.

@@ -57,7 +57,7 @@ Account changes go through the [`cf` CLI](./DEPLOY.md#cf-setup), with `--dry-run
   `last_complete` and `last_error` are the times of the last successful and last failed push,
   and `error_message` says why it failed.
 - **Rotate the key.** Make a new ingest key in Honeycomb, then run
-  `cf o11y destinations update honeycomb-traces --enabled --configuration-type logpush --configuration-url <endpoint> --configuration-headers @<file>`,
+  `cf o11y destinations update honeycomb-traces --enabled --configuration-type logpush --configuration-url <endpoint> --configuration-headers:file <file>`,
   where the file is a JSON object of the header. `cf` wants the type and the endpoint repeated
   whenever a header changes. Delete the old key in Honeycomb once `jobStatus` shows a push
   after the change. Keep the file out of the checkout and remove it afterwards.
