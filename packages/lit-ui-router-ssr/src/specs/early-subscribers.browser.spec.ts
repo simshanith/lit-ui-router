@@ -101,6 +101,9 @@ const onAppRouter = {
   once: undefined,
 };
 
+// Each case loads an app into a frame of its own: about 10 s on a CI runner.
+vi.setConfig({ testTimeout: 30_000 });
+
 afterEach(() => {
   for (const frame of frames.splice(0)) frame.remove();
 });
