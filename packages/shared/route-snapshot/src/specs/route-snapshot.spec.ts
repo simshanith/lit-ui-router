@@ -205,3 +205,86 @@ describe('RouteSnapshot.includes against @uirouter/core (#2738)', () => {
     router.dispose();
   });
 });
+
+describe('RouteSnapshot.includes on a null date', () => {
+  const DAY = new Date(2026, 11, 12);
+
+  const throwingType = {
+    pattern: /.*/,
+    is: () => true,
+    encode: String,
+    decode: String,
+    equals: () => {
+      throw new TypeError('not comparable');
+    },
+  };
+
+  const states = [
+    { name: 'day', params: { on: { type: 'date', value: null } } },
+    { name: 'strict', params: { on: { type: 'strict', value: 'none' } } },
+  ];
+
+  const cores = [
+    {
+      name: '@uirouter/core',
+      create: () => {
+        const router = new UIRouter();
+        router.plugin(servicesPlugin);
+        router.plugin(memoryLocationPlugin);
+        router.urlService.config.type('strict', throwingType);
+        states.forEach((state) => router.stateRegistry.register({ ...state }));
+
+        return router;
+      },
+    },
+    {
+      name: 'ui-router-runtime',
+      create: () => {
+        const router = new RuntimeRouter();
+        router.plugin(runtimeMemoryLocation);
+        router.plugin(urlRulesPlugin);
+        router.urlService?.config.type('strict', throwingType);
+        states.forEach((state) => router.stateRegistry.register({ ...state }));
+
+        return router;
+      },
+    },
+  ];
+
+  describe.each(cores)('from $name', ({ create }) => {
+    it.each([
+      { title: 'null against null', at: null, asked: null, expected: true },
+      { title: 'a date against null', at: null, asked: DAY, expected: false },
+      { title: 'null against a date', at: DAY, asked: null, expected: false },
+      { title: 'the same date', at: DAY, asked: DAY, expected: true },
+    ])('answers for $title', async ({ at, asked, expected }) => {
+      const router = create();
+      await router.stateService.go('day', { on: at });
+
+      const core = () => router.stateService.includes('day', { on: asked });
+
+      // Both cores throw where this answers.
+      if (at && asked) expect(core()).toBe(expected);
+      else expect(core).toThrow(TypeError);
+
+      expect(snapshotRoute(router).includes('day', { on: asked })).toBe(
+        expected,
+      );
+      router.dispose();
+    });
+
+    it("passes on the error of a custom type's equals, as the router does", async () => {
+      const router = create();
+      await router.stateService.go('strict');
+
+      const asked = { on: 'some' };
+      expect(() => router.stateService.includes('strict', asked)).toThrow(
+        'not comparable',
+      );
+      expect(() => snapshotRoute(router).includes('strict', asked)).toThrow(
+        'not comparable',
+      );
+      router.dispose();
+    });
+  });
+});

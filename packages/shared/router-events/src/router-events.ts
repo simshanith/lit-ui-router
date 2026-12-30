@@ -350,7 +350,14 @@ const paramChanged = (
   type: { equals?(left: unknown, right: unknown): boolean },
   left: unknown,
   right: unknown,
-): boolean => !(type.equals ? type.equals(left, right) : left == right);
+): boolean => {
+  try {
+    return !(type.equals ? type.equals(left, right) : left == right);
+  } catch {
+    // `date` throws on null, and a custom type may throw: an error here would reject the observed navigation.
+    return left != right;
+  }
+};
 /* oxlint-enable anti-slop/no-unknown-parameters */
 
 // Core's Transition.dynamic(), from the tree changes both cores build: no state enters or exits and a dynamic param changed.
