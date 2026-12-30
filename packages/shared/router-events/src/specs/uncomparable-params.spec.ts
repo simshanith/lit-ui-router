@@ -194,6 +194,43 @@ describe.each(cores)('observe on $name', ({ create }) => {
     });
   });
 
+  it('does not reject a swap of kept states where only one has a date param', async () => {
+    const swap = async (observed: boolean) => {
+      const router = create();
+      routers.push(router);
+      router.stateService.defaultErrorHandler(() => {});
+      router.stateRegistry.register({ name: 'list' });
+      router.stateRegistry.register({
+        name: 'report',
+        params: { day: nullDate },
+      });
+      await router.stateService.go('list');
+
+      // As @uirouter/sticky-states leaves the paths when both states are kept.
+      router.transitionService.onCreate({}, (trans) => {
+        Object.assign(trans.treeChanges(), { entering: [], exiting: [] });
+      });
+
+      const events: RouterEvent[] = [];
+
+      if (observed) observe(router, (event) => events.push(event));
+
+      await router.stateService.go('report', { day: DAY });
+      await flush();
+
+      return { at: router.globals.current.name, events };
+    };
+
+    expect((await swap(false)).at).toBe('report');
+
+    const { at, events } = await swap(true);
+    expect(at).toBe('report');
+    expect(events.filter((event) => event.type === 'transition')).toMatchObject(
+      [{ to: 'report', entering: [], exiting: [] }],
+    );
+    expect(summary(events)).toEqual(['to report', 'success']);
+  });
+
   it('calls a null date dynamic only when it changes', async () => {
     const dynamic = async (day: Date | null) => {
       const router = create();
