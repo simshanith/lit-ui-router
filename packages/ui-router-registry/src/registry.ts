@@ -1059,19 +1059,25 @@ export interface TypedStateService extends StateService {
 
 // ---- the route snapshot the agnostic reactive packages share ---------------
 
-interface SnapshotBase {
+/**
+ * The members every {@link TypedRouteSnapshot} has, whatever state is active.
+ * An app rarely writes it: it is exported so that TypeScript can name it in
+ * the declarations an app emits.
+ */
+export interface TypedRouteSnapshotBase {
   /** The transition that produced this snapshot. */
   readonly transition: Transition | undefined;
 
   /** Narrows the snapshot to the states at or below `state`. */
   includes<N extends StateName>(state: N): this is ActiveSnapshot<N>;
+  /** The same check for a glob, an {@link UncheckedRef} or an object target, with loose params; it narrows nothing. */
   includes(
     stateOrName: StateGlob | UncheckedRef | StateDeclaration | StateObject,
     params?: RawParams,
   ): boolean;
 }
 
-type SnapshotFor<N extends StateName> = SnapshotBase & {
+type SnapshotFor<N extends StateName> = TypedRouteSnapshotBase & {
   /** The active state's declaration. */
   readonly current: StateDeclaration & {
     /** The active state's name. */
@@ -1087,7 +1093,7 @@ type SnapshotFor<N extends StateName> = SnapshotBase & {
  * state's subtree.
  */
 export type TypedRouteSnapshot = IsRegistered extends true
-  ? SnapshotBase & {
+  ? TypedRouteSnapshotBase & {
       /** The active state's declaration, if a transition has succeeded. */
       readonly current:
         | (StateDeclaration & {
@@ -1098,7 +1104,7 @@ export type TypedRouteSnapshot = IsRegistered extends true
       /** No params until `includes(name)` narrows the snapshot. */
       readonly params: Readonly<Record<never, never>>;
     }
-  : SnapshotBase & {
+  : TypedRouteSnapshotBase & {
       /** The active state's declaration, if a transition has succeeded. */
       readonly current: StateDeclaration | undefined;
       /** The active state's params. */
