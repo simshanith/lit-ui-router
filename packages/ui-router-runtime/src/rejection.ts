@@ -5,7 +5,7 @@
  * @internal
  * @module
  */
-/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- a rejection's detail is core's untyped (`any`) value; this port keeps it unknown */
+/* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- a rejection's detail is core's untyped (`any`) value; this port keeps it unknown by design */
 
 import { isPromise } from './promise.ts';
 

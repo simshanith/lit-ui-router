@@ -503,7 +503,7 @@ const matcherSpec: CoreSpec = {
       },
       expected: ['exec {"foo":["decoded","decoded"]}'],
       diverges: {
-        why: '#2920',
+        why: '#3215',
         trace: [
           "exec threw Error Injected type definitions are not supported by the runtime (type 'myType')",
         ],
@@ -538,7 +538,7 @@ const matcherSpec: CoreSpec = {
       },
       expected: ['href "/c/v1"'],
       diverges: {
-        why: '#2920',
+        why: '#3215',
         trace: [
           "href threw Error Injected type definitions are not supported by the runtime (type 'prefixed')",
         ],

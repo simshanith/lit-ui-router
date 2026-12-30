@@ -196,6 +196,44 @@ The hash location reports each hash change (`hashchange`) to its `onChange` list
 - **The hash location reads and writes the hash prefix.** Core's hrefs put `hashPrefix()` after the `#`, but core's `HashLocationService` neither strips it on read nor adds it on write, so a `#!/path` link matches no state. The runtime's strips the prefix from a hash that starts with it and adds it on each write.
 - **The navigation service's `onChange` returns a function that returns nothing.** `ui-router-navigation-location-plugin`'s returns the remaining listener list, which would hand out the service's private state.
 
+## Types and core
+
+These values are `any` in core and `unknown` here, on the root entry and on `ui-router-runtime/compat`:
+
+- `data`, on a state's declaration and on its `StateObject`
+- `Rejection#detail`
+- `TransitionOptions#custom`, which hooks read from `transition.options()`
+- the result of `Param#value()`
+
+This is by design. The router can't know what an app stores in these values, and `any` switches off type checking for everything read from them. `unknown` makes the app say what it expects: type safety is worth more here than convenience, even though the casts aren't pretty.
+
+Setting these values needs no change. Code moved from core stops compiling where it reads a property from one, as in `transition.to().data?.title` and `rejection.detail.message`, or passes one on as another type, as in `const id: string = param.value(raw)`. Check the value first, with a schema library such as [valibot](https://valibot.dev/) or with `instanceof`:
+
+```ts
+import { UIRouter } from 'ui-router-runtime';
+import * as v from 'valibot';
+
+const PageData = v.object({ title: v.optional(v.string(), 'My app') });
+
+const router = new UIRouter();
+
+router.transitionService.onSuccess({}, (transition) => {
+  const { title } = v.parse(PageData, transition.to().data ?? {});
+  console.log(title);
+});
+
+router.transitionService.onError({}, (transition) => {
+  const detail = transition.error()?.detail;
+  console.error(detail instanceof Error ? detail.message : detail);
+});
+```
+
+A cast is the short form. It compiles, but nothing checks the value at run time:
+
+```ts
+const { title } = (transition.to().data ?? {}) as { title?: string };
+```
+
 ## Unknown targets
 
 A target that names no registered state rejects INVALID straight away. Core first runs the `stateService.onInvalid()` callbacks, which may redirect it; install `onInvalidPlugin` to get them:
@@ -483,6 +521,8 @@ The runtime's classes leave out some of `@uirouter/core`'s members to keep clien
 The queues keep `onEvict()` without compat, bound to each queue as core's is, so a plugin can listen for evicted transitions. It returns a function that removes the listener, where core's returns the listener itself.
 
 `TransitionPromise`, on compat and the root entry, is typed as what `go()`, `transitionTo()` and `reload()` return, on core too: a promise of the state's declaration, with no `transition` when the target names no state. Core's type of that name says it resolves with a `StateObject` and always has a `transition`.
+
+Compat doesn't change the values that are [`unknown` where core has `any`](#types-and-core), such as a state's `data`.
 
 Compat also exports names from core that the root entry leaves out: `isFunction`, the `StateOrName` type, and those a plugin written for core imports. Those are `defaultTransOpts`, `TransitionHookPhase`, `TransitionHookScope`, `PathUtils`, `UIRouterPluginBase`, the `HookRegOptions` type, and the helpers `anyTrueR`, `assertMap`, `extend`, `identity`, `inArray`, `isArray`, `isString`, `not`, `pushTo`, `removeFrom`, `tail` and `uniqR`. `PathUtils` has the functions the router itself uses; core's `equals()`, `subPath()`, `makeTargetState()` and `applyViewConfigs()` are left out.
 

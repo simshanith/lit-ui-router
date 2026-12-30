@@ -12,7 +12,7 @@ import { routerCases, runCase } from './router-cases.ts';
 
 // The core parity half of the #2636 oracle: scenarios ported from
 // @uirouter/core's test/*Spec.ts, titled as upstream titles them. A case that
-// `diverges` pins the runtime's trace beside core's and names its issue.
+// `diverges` pins the runtime's trace beside core's and names its issue or reason.
 
 const SPECS = [
   ...stateSpecs,

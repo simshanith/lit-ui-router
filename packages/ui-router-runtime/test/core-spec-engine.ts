@@ -85,8 +85,8 @@ export const compatRuntime: CoreSpecEngine = {
 
 /** How the runtime departs from core in a case, until it matches. */
 export interface Divergence {
-  /** The issue that tracks it. */
-  readonly why: `#${number}`;
+  /** The issue that tracks or decided it, or the reason in words where none does. */
+  readonly why: string;
   /** The runtime's own trace. */
   readonly trace: string[];
 }
