@@ -14,6 +14,7 @@ describe('statefulStatements', () => {
       'const g = (): number => 2;',
       "export const NAME = 'x', LIMIT = -1, ON = true;",
       'declare const process: { env: Record<string, string> };',
+      'declare global { interface Slot {} }',
       'const slug = /^[a-z-]+$/i;',
       "const KEY = Symbol.for('pkg/key');",
       '// shared-source-allow -- a cache keyed by identity: a split copy only misses',

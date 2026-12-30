@@ -1,0 +1,5 @@
+{
+  "extends": "../../tsconfig.fixture.json",
+  "compilerOptions": { "strictNullChecks": false },
+  "include": ["*.ts"]
+}

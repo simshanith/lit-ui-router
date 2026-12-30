@@ -61,6 +61,11 @@ function isStatelessStatement(statement: ts.Statement): boolean {
     return true;
   }
 
+  // `declare global`: merges types, emits nothing
+  if (ts.isModuleDeclaration(statement)) {
+    return (statement.flags & ts.NodeFlags.GlobalAugmentation) !== 0;
+  }
+
   if (!ts.isVariableStatement(statement)) return false;
 
   // ambient: types only, nothing emits
