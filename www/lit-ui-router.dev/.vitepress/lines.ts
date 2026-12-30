@@ -114,6 +114,55 @@ export function homeOf(place: Place, target: LineTarget): string {
   return place.package ? `/packages/${place.package}` : '/';
 }
 
+/** The packages whose next major is on `main` and not released, each with the line of its latest release; `versions` are this checkout's. */
+export const unreleasedMajors = (
+  manifest: VersionManifest,
+  versions: Readonly<Record<string, string | undefined>>,
+): Record<string, string> =>
+  Object.fromEntries(
+    Object.keys(manifest.packages).flatMap((name) => {
+      const [line] = packageLines(manifest, name);
+
+      // The release PR moves the version, which ends the notice before anyone clears the flag.
+      return line?.mainAhead &&
+        Number.parseInt(versions[name] ?? '', 10) === lineMajor(line.id)
+        ? [[name, line.id] as const]
+        : [];
+    }),
+  );
+
+/** What the unreleased-major notice says of a page, and the same page on the released line. */
+export interface UnreleasedNotice {
+  package: string;
+  label: string;
+  href: string;
+  fallback: string;
+}
+
+/** The notice for an unversioned page of a package `unreleased` names; undefined on every other page. */
+export function unreleasedNotice(
+  manifest: VersionManifest,
+  unreleased: Readonly<Record<string, string>>,
+  path: string,
+): UnreleasedNotice | undefined {
+  const place = locate(manifest, path);
+  const { package: name, packageLine, siteLine } = place;
+
+  if (!name || packageLine || siteLine || !Object.hasOwn(unreleased, name))
+    return undefined;
+
+  const line = unreleased[name] ?? '';
+  const target: LineTarget = { kind: 'package', package: name, line };
+  const fallback = homeOf(place, target);
+
+  return {
+    package: name,
+    label: lineLabel(line),
+    href: pageAt(place, target) ?? fallback,
+    fallback,
+  };
+}
+
 /** The package line a build holds, as its theme config carries it. */
 export interface DocsLine {
   package: string;

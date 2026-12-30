@@ -8,12 +8,18 @@ import {
   watchEffect,
 } from 'vue';
 
-import { lineLabel, lineVersion, versionMenu } from '../../lines.ts';
+import {
+  lineLabel,
+  lineVersion,
+  unreleasedNotice,
+  versionMenu,
+} from '../../lines.ts';
 import { bannerKind, pagePath, sameVersionPage } from '../../versions.ts';
 import {
   goToVersionPage,
   isPlainClick,
   useDocsLine,
+  useUnreleasedMajors,
   useVersions,
 } from '../use-versions.ts';
 
@@ -23,12 +29,28 @@ const { manifest, version } = useVersions();
 
 const line = useDocsLine();
 
-const kind = computed(() =>
-  line.value ? 'line' : bannerKind(manifest.value, version.value),
+const unreleased = useUnreleasedMajors();
+
+const notice = computed(() =>
+  unreleasedNotice(
+    manifest.value,
+    unreleased.value,
+    `/${pagePath(page.value.relativePath)}`,
+  ),
 );
 
-/** The same page in the current docs, and where to go when it has none. */
-const latest = computed(() => {
+const kind = computed(() => {
+  if (line.value) return 'line';
+
+  const banner = bannerKind(manifest.value, version.value);
+
+  return banner === 'none' && notice.value ? 'ahead' : banner;
+});
+
+/** The same page in the docs the banner links, and where to go when it has none: the released line from the notice, else the current docs. */
+const target = computed(() => {
+  if (kind.value === 'ahead' && notice.value) return notice.value;
+
   const { relativePath, isNotFound = false } = page.value;
   const { current } = manifest.value;
 
@@ -45,7 +67,7 @@ const latest = computed(() => {
   );
 });
 
-const href = computed(() => latest.value.href);
+const href = computed(() => target.value.href);
 
 const el = useTemplateRef('el');
 
@@ -74,7 +96,7 @@ onBeforeUnmount(() => {
 function onClick(event: MouseEvent) {
   if (!isPlainClick(event)) return;
   event.preventDefault();
-  void goToVersionPage(href.value, latest.value.fallback);
+  void goToVersionPage(href.value, target.value.fallback);
 }
 </script>
 
@@ -90,6 +112,11 @@ function onClick(event: MouseEvent) {
       You're reading the {{ line.package }} {{ lineLabel(line.id) }} docs, from
       version {{ lineVersion(line) }}.
       <a :href target="_self" @click="onClick">Go to latest</a>
+    </p>
+    <p v-else-if="kind === 'ahead' && notice">
+      These docs cover the next major version of {{ notice.package }}, which
+      isn't released yet.
+      <a :href target="_self" @click="onClick">Go to {{ notice.label }}</a>
     </p>
     <p v-else-if="kind === 'unreleased'">
       Unreleased docs from {{ version.label }}.
