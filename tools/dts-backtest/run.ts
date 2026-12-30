@@ -188,6 +188,7 @@ const COMPAT_DIRS = ['ui-router-runtime'].map(distDir);
 const CORELESS_DIRS = [
   'ui-router-devtools',
   'ui-router-effect',
+  'ui-router-mobx',
   'ui-router-otel',
   'ui-router-runtime',
   'ui-router-server',
