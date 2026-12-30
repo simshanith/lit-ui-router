@@ -86,6 +86,22 @@ export interface PathTypes {
   entering: PathType;
 }
 
+/** The transition events by name. */
+export interface EventNames {
+  onCreate: true;
+  onBefore: true;
+  onStart: true;
+  onExit: true;
+  onRetain: true;
+  onEnter: true;
+  onFinish: true;
+  onSuccess: true;
+  onError: true;
+}
+
+/** An event's name; `./compat` widens it to any string, as core's. */
+export type HookEventName = keyof EventNames & string;
+
 const PATH_NAMES: readonly PathTypeName[] = [
   'to',
   'from',
@@ -158,7 +174,7 @@ export const THROW_ERROR: GetErrorHandler = () => (error) => {
 
 /** A kind of hook: core's `TransitionEventType`. */
 export interface TransitionEventType {
-  readonly name: string;
+  readonly name: HookEventName;
   readonly hookPhase: TransitionHookPhase;
   /** The order within the phase. */
   readonly hookOrder: number;
@@ -174,7 +190,7 @@ export interface TransitionEventType {
 
 // A logged event's result is only checked for rejection, and its errors go to `logged`.
 const event = (
-  name: string,
+  name: HookEventName,
   hookPhase: TransitionHookPhase,
   hookOrder = 0,
   path: PathTypeName = 'to',
@@ -369,7 +385,7 @@ export type HookRegistration<T, F> = (
 
 /** Anything with core's `getHooks`: a service's registry, or a transition's own. */
 export interface HookSource<T = unknown> {
-  getHooks(name: string): readonly RegisteredHook<T>[];
+  getHooks(name: HookEventName): readonly RegisteredHook<T>[];
 }
 
 /** A hook and a node it runs for. */
@@ -421,7 +437,7 @@ export interface HookPluginApi<T = unknown> {
   _getPathTypes(): PathTypes;
   /** The event types of one phase, or all of them, by phase and then order within it. */
   _getEvents(phase?: number): TransitionEventType[];
-  getHooks(name: string): RegisteredHook<T>[];
+  getHooks(name: HookEventName): RegisteredHook<T>[];
 }
 
 /** The tree-change paths and event types of one router. */
@@ -436,7 +452,7 @@ export interface HookTypes {
  * hook's deregister function: core's `makeEvent` on a `Transition`.
  */
 export class TransitionHookRegistry<T = unknown> implements HookSource<T> {
-  readonly #hooks = new Map<string, RegisteredHook<T>[]>();
+  readonly #hooks = new Map<HookEventName, RegisteredHook<T>[]>();
   /** @internal The router's own paths and events, shared with its transitions. */
   readonly _types: HookTypes;
 
@@ -492,7 +508,7 @@ export class TransitionHookRegistry<T = unknown> implements HookSource<T> {
   }
 
   /** The event's registered hooks in registration order: the live list, as core's. */
-  getHooks(name: string): RegisteredHook<T>[] {
+  getHooks(name: HookEventName): RegisteredHook<T>[] {
     return this.#hooks.get(name)!;
   }
 
@@ -520,17 +536,19 @@ export class HookRegistry<T = unknown> extends TransitionHookRegistry<T> {
     this._makeEvent(EVENT_TYPES[0]);
   }
 
-  /** The plugin-facing lookups core's `_pluginapi` exposes, for this router alone. */
+  // SAFETY: ./compat, which types the rest, adds it on the first read.
+  readonly #api = {
+    _getPathTypes: () => this._types.paths,
+    _getEvents: (phase) =>
+      this._types.events.filter(
+        (type) => phase == null || type.hookPhase === phase,
+      ),
+    getHooks: (name) => this.getHooks(name),
+  } as HookPluginApi<T>;
+
+  /** The plugin-facing lookups core's `_pluginapi` exposes: one object per router. */
   get _pluginapi(): HookPluginApi<T> {
-    // SAFETY: ./compat, which types the rest, replaces this getter with one that adds it.
-    return {
-      _getPathTypes: () => this._types.paths,
-      _getEvents: (phase) =>
-        this._types.events.filter(
-          (type) => phase === undefined || type.hookPhase === phase,
-        ),
-      getHooks: (name) => this.getHooks(name),
-    } as HookPluginApi<T>;
+    return this.#api;
   }
 
   /** Deregisters every hook. */

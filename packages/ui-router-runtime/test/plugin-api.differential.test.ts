@@ -16,6 +16,19 @@ import type { CoreSpecEngine } from './core-spec-engine.ts';
 // SAFETY: compat exports each name the cases read.
 const compat = runtimeCompat as unknown as typeof core;
 
+const { RUN } = core.TransitionHookPhase;
+
+const { STATE } = core.TransitionHookScope;
+
+type Callback = () => false | Promise<boolean>;
+
+/** `_defineEvent()`'s arguments after `reverseSort`. */
+type HandlingArgs = [
+  getResultHandler?: core.GetResultHandler,
+  getErrorHandler?: core.GetErrorHandler,
+  synchronous?: boolean,
+];
+
 // SAFETY: compat claims core's surface, which the cases check.
 const asCore = (router: UIRouter) => router as unknown as core.UIRouter;
 
@@ -33,6 +46,129 @@ describe('differential: _definePathType() and _defineEvent()', () => {
     };
 
     assert.equal(typesOf(compatRuntime), typesOf(coreOracle));
+  });
+
+  it('run a plugin event with the handlers and the timing it names, or the defaults', async () => {
+    const outcomes = async (engine: CoreSpecEngine) => {
+      const seen: string[] = [];
+
+      const go = async (callback: Callback, ...handling: HandlingArgs) => {
+        const router = asCore(engine.create(true));
+        const { stateRegistry, stateService, transitionService } = router;
+        const api = transitionService._pluginapi;
+        stateService.defaultErrorHandler(() => undefined);
+        api._definePathType('visiting', STATE);
+        api._definePathType('unset', STATE);
+        const { visiting } = api._getPathTypes();
+        api._defineEvent('onVisit', RUN, 250, visiting, false, ...handling);
+
+        // SAFETY: _defineEvent() adds the registration method.
+        const { onVisit } = transitionService as unknown as {
+          onVisit: core.TransitionService['onEnter'];
+        };
+
+        transitionService.onCreate({}, (transition) => {
+          const changes = transition.treeChanges();
+          changes.visiting = changes.entering;
+          // Only the service has a list for the event that makes a transition.
+          assert.equal(transition.getHooks('onCreate'), undefined);
+        });
+        onVisit({}, callback);
+        // Never runs: nothing sets the path.
+        onVisit({ unset: () => true }, () => void seen.push('unset'));
+        stateRegistry.register({ name: 'b' });
+
+        try {
+          await stateService.go('b');
+          seen.push('went');
+        } catch (error) {
+          // SAFETY: go() rejects with a Rejection.
+          seen.push(String((error as core.Rejection).detail));
+        }
+      };
+
+      const fail = (): never => {
+        throw new Error('failed');
+      };
+
+      const onResult: core.GetResultHandler = () => (result) => {
+        seen.push(`result, a promise: ${result instanceof Promise}`);
+
+        return Promise.resolve();
+      };
+
+      const onError: core.GetErrorHandler =
+        () =>
+        ({ detail }: core.Rejection) => {
+          seen.push(`handled ${String(detail)}`);
+
+          return Promise.resolve();
+        };
+
+      const abort = () => Promise.resolve(false);
+
+      await go(() => false);
+      await go(fail);
+      await go(abort, onResult, onError);
+      await go(abort, onResult, onError, true);
+      await go(fail, onResult, onError);
+
+      return seen;
+    };
+
+    const actual = await outcomes(compatRuntime);
+
+    assert.deepEqual(actual, await outcomes(coreOracle));
+    assert.deepEqual(actual, [
+      'Hook aborted transition',
+      'Error: failed',
+      'result, a promise: false',
+      'went',
+      'result, a promise: true',
+      'went',
+      'handled Error: failed',
+      'went',
+    ]);
+  });
+
+  it('stay on one object, whose methods a plugin can replace', async () => {
+    const calls = async (engine: CoreSpecEngine) => {
+      const { stateRegistry, stateService, transitionService } = asCore(
+        engine.create(true),
+      );
+
+      const api = transitionService._pluginapi;
+      const { _getEvents, _defineEvent } = api;
+      let runs = 0;
+
+      api._getEvents = (phase) => {
+        if (phase === RUN) runs++;
+
+        return _getEvents(phase);
+      };
+
+      api._defineEvent = (name, ...rest) => {
+        _defineEvent(`${name}2`, ...rest);
+      };
+
+      transitionService._pluginapi._defineEvent(
+        'onX',
+        RUN,
+        9,
+        api._getPathTypes().to,
+      );
+      stateRegistry.register({ name: 'b' });
+      await stateService.go('b');
+
+      const same = transitionService._pluginapi === api;
+
+      return { same, defined: 'onX2' in transitionService, runs };
+    };
+
+    const actual = await calls(compatRuntime);
+
+    assert.deepEqual(actual, await calls(coreOracle));
+    assert.deepEqual(actual, { same: true, defined: true, runs: 1 });
   });
 
   it('change one router, and no other in the process', async () => {

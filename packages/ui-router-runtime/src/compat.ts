@@ -216,6 +216,11 @@ declare module './params.js' {
 }
 
 declare module './hook-registry.js' {
+  interface EventNames {
+    /** An event a plugin defines. */
+    [name: string]: true;
+  }
+
   interface HookPluginApi<T> {
     /** Core's `_definePathType()`: adds a tree-change path to this router, for hook criteria to name. */
     _definePathType(name: string, hookScope: TransitionHookScope): void;
@@ -281,10 +286,10 @@ declare module './target-state.js' {
 
 declare module './transition-service.js' {
   interface TransitionService {
-    /** Registers a hook that runs for each state being inactivated; defined by the sticky-states plugin. */
-    onInactivate: HookRegistration<Transition, TransitionStateHookFn>;
-    /** Registers a hook that runs for each state being reactivated; defined by the sticky-states plugin. */
-    onReactivate: HookRegistration<Transition, TransitionStateHookFn>;
+    /** Registers a hook that runs for each state being inactivated; there once the sticky-states plugin is installed. */
+    onInactivate?: HookRegistration<Transition, TransitionStateHookFn>;
+    /** Registers a hook that runs for each state being reactivated; there once the sticky-states plugin is installed. */
+    onReactivate?: HookRegistration<Transition, TransitionStateHookFn>;
   }
 }
 
@@ -381,8 +386,12 @@ const lookups = Object.getOwnPropertyDescriptor(
 Object.defineProperty(HookRegistry.prototype, '_pluginapi', {
   configurable: true,
   get(this: HookRegistry<Transition>): HookPluginApi<Transition> {
-    return {
-      ...lookups.call(this),
+    const api = lookups.call(this);
+
+    // Once, so a method a plugin replaced stays; on read, for a router made before compat loaded.
+    if ('_defineEvent' in api) return api;
+
+    return Object.assign(api, {
       _definePathType: (name, scope) => {
         Object.assign(this._types.paths, { [name]: { name, scope } });
       },
@@ -417,7 +426,7 @@ Object.defineProperty(HookRegistry.prototype, '_pluginapi', {
         );
         this._makeEvent(type);
       },
-    };
+    } satisfies Pick<HookPluginApi, '_definePathType' | '_defineEvent'>);
   },
 });
 

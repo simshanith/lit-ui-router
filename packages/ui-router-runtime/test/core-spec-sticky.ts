@@ -1,4 +1,5 @@
 // Ported from @uirouter/sticky-states 1.5.1 (MIT, Copyright (c) 2013-2015 The AngularUI Team, Karsten Sperling) — test/stickySpec.ts, https://github.com/ui-router/sticky-states
+import { TransitionHookPhase, TransitionHookScope } from '@uirouter/core';
 import type {
   RawParams,
   StateDeclaration,
@@ -279,9 +280,36 @@ const viewPaths: CoreSpecCase = {
   },
 };
 
+// Not in upstream's suite: a path of the last state alone that a plugin defines and never sets.
+const unsetPath: CoreSpecCase = {
+  label: 'runs a hook on a last-state path that nothing sets',
+  async run({ stateRegistry, stateService, transitionService }, trace) {
+    const api = transitionService._pluginapi;
+    api._definePathType('unset', TransitionHookScope.TRANSITION);
+    const { unset } = api._getPathTypes();
+    api._defineEvent('onUnset', TransitionHookPhase.RUN, 250, unset);
+
+    // SAFETY: _defineEvent() adds the registration method.
+    const { onUnset } = transitionService as typeof transitionService & {
+      onUnset: typeof transitionService.onStart;
+    };
+
+    onUnset({}, () => trace.log('ran'));
+    stateRegistry.register({ name: 'a' });
+    await stateService.go('a');
+    trace.log('went');
+  },
+  expected: ['ran', 'went'],
+  // Core's list for the path holds one `undefined` node; the runtime's is empty.
+  diverges: {
+    why: '#3050',
+    trace: ['went'],
+  },
+};
+
 export const stickySpecs: readonly CoreSpec[] = [
   {
     spec: 'stickySpec (@uirouter/sticky-states)',
-    cases: [...cases, hooks, viewPaths],
+    cases: [...cases, hooks, viewPaths, unsetPath],
   },
 ];

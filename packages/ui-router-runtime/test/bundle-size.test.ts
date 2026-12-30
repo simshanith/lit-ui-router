@@ -161,7 +161,7 @@ const COMBINATIONS: readonly Combination[] = [
     label: 'headless',
     imports: [['UIRouter', 'index']],
     modules: HEADLESS,
-    ceiling: { min: 22.5, gzip: 8.25 },
+    ceiling: { min: 22.5, gzip: 8.5 },
   },
   {
     label: 'headless + onInvalid',
@@ -524,7 +524,7 @@ const COMBINATIONS: readonly Combination[] = [
         ...CUSTOM_URL_MATCHERS,
       ]),
     ],
-    ceiling: { min: 45, gzip: 16.75 },
+    ceiling: { min: 45, gzip: 17 },
   },
   {
     label: 'compat',
@@ -540,7 +540,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 51, gzip: 19 },
+    ceiling: { min: 51.25, gzip: 19 },
   },
   {
     label: 'compat + hash location',

@@ -19,9 +19,12 @@ stateRegistry.register(inbox).sticky?.valueOf();
 
 void stateService.go('inbox', {}, { exitSticky: ['compose', inbox] });
 
-transitionService.onInactivate({ inactivating: 'inbox' }, () => undefined)();
+transitionService.onInactivate?.(
+  { inactivating: 'inbox' },
+  () => undefined,
+)?.();
 
-transitionService.onReactivate(
+transitionService.onReactivate?.(
   { reactivating: (state) => !!state.sticky },
   () => true,
 );
@@ -31,3 +34,6 @@ export const kept = (transition: Transition): Path =>
 
 // @ts-expect-error -- not a path of core's or the plugin's
 transitionService.onStart({ activating: 'inbox' }, () => undefined);
+
+// @ts-expect-error -- there only once the plugin is installed
+transitionService.onInactivate({}, () => undefined);

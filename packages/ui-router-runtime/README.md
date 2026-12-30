@@ -519,7 +519,26 @@ Core's `trace` is one object: the singleton you import and every router's `route
 
 ### Sticky states
 
-The published `@uirouter/sticky-states` plugin runs on a compat router as it is. It imports `@uirouter/core`, so alias that name to compat, in Vite with `resolve.alias: { '@uirouter/core': 'ui-router-runtime/compat' }` and in TypeScript with `paths`:
+The published `@uirouter/sticky-states` plugin runs on a compat router as it is. It imports `@uirouter/core`, so alias that name to compat. In Vite:
+
+```js
+resolve: { alias: { '@uirouter/core': 'ui-router-runtime/compat' } }
+```
+
+In `tsconfig.json`, where `skipLibCheck` is needed because the plugin's own typings give four errors without it:
+
+```json
+{
+  "compilerOptions": {
+    "skipLibCheck": true,
+    "paths": {
+      "@uirouter/core": ["./node_modules/ui-router-runtime/dist/compat.d.ts"]
+    }
+  }
+}
+```
+
+Don't skip the alias. Without it this sample still looks right, but the bundle also holds the real `@uirouter/core`, and `sticky.exitSticky()` resolves without exiting anything.
 
 ```ts
 import { memoryLocationPlugin, UIRouter } from 'ui-router-runtime/compat';
@@ -538,9 +557,11 @@ sticky.inactives(); // inbox, kept
 ```
 
 - **The paths and events a plugin defines belong to its router.** Other routers in the process, on a server or in a test, keep their own.
-- **It needs one of compat's location plugins,** installed before the states register. The plugin reads `sticky`, `onInactivate` and `onReactivate` from the `StateObject`; without one, no state is sticky.
+- **It needs one of compat's location plugins,** installed before the first transition. The plugin reads `sticky`, `onInactivate` and `onReactivate` from the `StateObject`; without one, no state is sticky.
+- **`transitionService.onInactivate()` and `onReactivate()` exist once the plugin is installed,** so compat types both as optional.
 - **`defaultTransOpts` is one object for every router, as in core.** Once the plugin is installed on one, each router's transitions carry an empty `exitSticky` option, which only the plugin reads.
-- **A view entered under a reactivated state gets a short path.** Its view config's path stops before the state itself ([#3049](https://github.com/simshanith/lit-ui-router/issues/3049)).
+- **A view entered under a reactivated state gets a short path.** Its view config's path stops before the state itself ([#3049](https://github.com/simshanith/lit-ui-router/issues/3049)). In a `lit-ui-router` app, the entered component then doesn't get its own state's resolves, so one that depends on them renders empty. [#3219](https://github.com/simshanith/lit-ui-router/pull/3219) has the fix.
+- **A hook on a last-state path that its plugin never sets doesn't run.** Core runs it once, with no state on that path. The sticky-states plugin always sets its paths.
 
 ## Development and production builds
 
