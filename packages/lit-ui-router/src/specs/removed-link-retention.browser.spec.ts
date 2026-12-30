@@ -128,12 +128,16 @@ const hooks = (): number =>
 /** Expects no registration on top of `before`. */
 const expectHooksDropped = (before: number): Promise<void> =>
   expect
-    .poll(async () => {
-      // Firefox runs a collection's finalizers only at a later one
-      await commands.requestGC();
+    .poll(
+      async () => {
+        // Firefox runs a collection's finalizers only at a later one
+        await commands.requestGC();
 
-      return hooks();
-    })
+        return hooks();
+      },
+      // one forced collection can outlast the default 1 s on a slow CI machine
+      { timeout: 5000 },
+    )
     .toBeLessThanOrEqual(before);
 
 /** Gives a `<ui-router>` on its own router the app's, as an app that has one late does. */
