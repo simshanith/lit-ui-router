@@ -1,0 +1,12 @@
+{
+  "extends": "../tsconfig.fixture.json",
+  "compilerOptions": {
+    "declaration": true,
+    "emitDeclarationOnly": true,
+    "noEmit": false,
+    "rootDir": ".",
+    // run.ts checks the packages' declarations; this program reads its own output
+    "skipLibCheck": true
+  },
+  "include": ["*.ts"]
+}

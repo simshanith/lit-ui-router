@@ -152,6 +152,7 @@ const workspaces = {
       'routed/**/*.ts',
       'tag-map/**/*.ts',
       'emit/*.ts',
+      'emit-text/*.ts',
       'node10/*.ts',
       'view/**/*.ts',
     ],

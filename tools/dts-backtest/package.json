@@ -8,8 +8,8 @@
     "format:check:oxfmt": "oxfmt --check \"**/*.{ts,js,json,md}\"",
     "format:oxfmt": "oxfmt \"**/*.{ts,js,json,md}\"",
     "lint:oxlint": "oxlint .",
-    "test": "node run.ts --versions=current",
-    "test:matrix": "node run.ts --versions=full"
+    "test": "node run.ts --versions=current && node emit-text.ts --versions=current",
+    "test:matrix": "node run.ts --versions=full && node emit-text.ts"
   },
   "devDependencies": {
     "@opentelemetry/api": "catalog:",

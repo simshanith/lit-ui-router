@@ -14,8 +14,9 @@ declare global {
   interface UIRouterAppTypes {}
 }
 
+// Not exported: a consumer's declarations would print it as an import of our `dist/shared`.
 /** What a state's `data` reads as: `UIRouterAppTypes`' `data`, or `unknown`. */
-export type StateData = UIRouterAppTypes extends {
+type StateData = UIRouterAppTypes extends {
   /** The declared type. */
   data?: infer D;
 }

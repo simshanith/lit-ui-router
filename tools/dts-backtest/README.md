@@ -81,6 +81,11 @@ fail with TS4023, an error only declaration emit reports. That proves every leg
 collects those errors, so any fixture that sets `declaration` also checks that
 the types it infers from our packages can be named.
 
+[`emit-text.ts`](./emit-text.ts) covers what no diagnostic reports. It emits the
+[spread consumers](./emit-text) with each version's `tsc` and reads the text: with
+nothing declared, a state's `data` must print as `unknown`, not as an import of a
+package's `dist/shared` file.
+
 The fixture compiles with `skipLibCheck: false`, so the packages' built
 `dist/*.d.ts` are themselves fully parsed **and** typechecked under each
 version — new declaration-emit syntax that an older TypeScript cannot handle
