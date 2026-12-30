@@ -51,7 +51,7 @@ export const apps: readonly AppBuild[] = [
     app: 'signals',
     dist: 'sample-app-lit-signals/dist',
     ...onCore,
-    ceilings: { shell: 83, 'every module': 92 },
+    ceilings: { shell: 82, 'every module': 92 },
   },
   {
     app: 'mobx',

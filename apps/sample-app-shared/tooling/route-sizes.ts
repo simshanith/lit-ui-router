@@ -1,7 +1,8 @@
 #!/usr/bin/env node
 // Per-route transfer sizes of the built sample apps, as a Markdown table, and the ceilings that gate them.
 // Usage: node tooling/route-sizes.ts [--check] [--json | --json-out <path>]
-import { readFileSync } from 'node:fs';
+import { globSync, readFileSync } from 'node:fs';
+import { dirname } from 'node:path';
 import { brotliCompressSync, constants, gzipSync } from 'node:zlib';
 
 import { jsonOutput, writeJsonOutput } from '@tools/cli/json-output.ts';
@@ -9,27 +10,15 @@ import { stateTable } from 'sample-app-routes/state-table';
 import type { Manifest } from 'vite';
 
 import { type AppBuild, apps, DEVTOOLS_CEILING } from './route-sizes.config.ts';
-import { lazyModules, loadPlan } from './route-sizes.core.ts';
-
-export interface Size {
-  readonly raw: number;
-  readonly gzip: number;
-  readonly brotli: number;
-}
-
-export interface RouteSize extends Size {
-  /** `shell`, a lazy module's name, `every module`, or `devtools`. */
-  readonly route: string;
-}
-
-export interface AppSizes {
-  readonly app: string;
-  readonly routes: readonly RouteSize[];
-}
-
-const KIB = 1024;
-
-const kib = (bytes: number) => (bytes / KIB).toFixed(1);
+import {
+  appListErrors,
+  type AppSizes,
+  kib,
+  lazyModules,
+  loadPlan,
+  overCeiling,
+  type Size,
+} from './route-sizes.core.ts';
 
 function measure(dist: URL, files: Iterable<string>): Size {
   const total = { raw: 0, gzip: 0, brotli: 0 };
@@ -91,24 +80,19 @@ export function markdownTable(sizes: readonly AppSizes[]): string {
   ].join('\n');
 }
 
-/** Each of the app's gated rows over its gzip ceiling. */
-export function overCeiling(
-  { app, routes }: AppSizes,
-  ceilings: Readonly<Record<string, number>>,
-): string[] {
-  return routes.flatMap(({ route, gzip }) => {
-    const ceiling = ceilings[route];
-
-    return ceiling !== undefined && gzip > ceiling * KIB
-      ? [`${app}: ${route} is ${kib(gzip)} KiB gzip, over ${ceiling}`]
-      : [];
-  });
-}
+/** The sample apps in the repo, by folder; the e2e suite builds no app. */
+const appFolders = (): string[] =>
+  globSync('sample-app-lit-*/package.json', {
+    cwd: new URL('../../', import.meta.url),
+  })
+    .map((path) => dirname(path))
+    .filter((folder) => folder !== 'sample-app-lit-e2e');
 
 const main = async (): Promise<void> => {
   const argv = process.argv.slice(2);
   const output = jsonOutput(argv);
-  const sizes = apps.map(measureApp);
+  const measured = apps.map((build) => ({ build, sizes: measureApp(build) }));
+  const sizes = measured.map((app) => app.sizes);
 
   await writeJsonOutput(output, `${JSON.stringify(sizes, null, 2)}\n`);
 
@@ -116,21 +100,19 @@ const main = async (): Promise<void> => {
 
   if (!argv.includes('--check')) return;
 
-  const failures = apps.flatMap((build) =>
-    overCeiling(measureApp(build), {
-      ...build.ceilings,
-      devtools: DEVTOOLS_CEILING,
-    }),
-  );
+  const failures = [
+    ...appListErrors(
+      apps.map(({ dist }) => dist),
+      appFolders(),
+    ),
+    ...measured.flatMap(({ build, sizes }) =>
+      overCeiling(sizes, { ...build.ceilings, devtools: DEVTOOLS_CEILING }),
+    ),
+  ];
 
   if (failures.length === 0) return;
 
-  console.error(
-    [
-      ...failures,
-      'Trim the route, or raise its ceiling in tooling/route-sizes.config.ts and say why in the commit.',
-    ].join('\n'),
-  );
+  console.error(failures.join('\n'));
   process.exitCode = 1;
 };
 

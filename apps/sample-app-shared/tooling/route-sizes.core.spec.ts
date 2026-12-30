@@ -1,7 +1,12 @@
 import type { Manifest } from 'vite';
 import { describe, expect, it } from 'vitest';
 
-import { lazyModules, loadPlan } from './route-sizes.core.ts';
+import {
+  appListErrors,
+  lazyModules,
+  loadPlan,
+  overCeiling,
+} from './route-sizes.core.ts';
 
 const manifest: Manifest = {
   'index.html': {
@@ -78,5 +83,55 @@ describe('loadPlan', () => {
     expect(() => planned({ optional: ['extra.js', 'gone.js'] })).toThrow(
       /No chunk ends with gone\.js/,
     );
+  });
+
+  it('throws on a manifest with no entry', () => {
+    expect(() =>
+      loadPlan(
+        { ...manifest, 'index.html': { file: 'index.js' } },
+        ['contacts'],
+        rules,
+      ),
+    ).toThrow(/no entry/);
+  });
+});
+
+describe('overCeiling', () => {
+  const size = (route: string, gzip: number) => ({
+    route,
+    raw: 0,
+    gzip,
+    brotli: 0,
+  });
+
+  it('names a gated row over its ceiling, and passes one at or under it', () => {
+    const failures = overCeiling(
+      {
+        app: 'vanilla',
+        routes: [
+          size('shell', 2 * 1024 + 1),
+          size('every module', 3 * 1024),
+          size('contacts', 9 * 1024),
+        ],
+      },
+      { shell: 2, 'every module': 3 },
+    );
+
+    expect(failures).toHaveLength(1);
+    expect(failures[0]).toMatch(/^vanilla: shell is 2\.0 KiB gzip, over 2\./);
+  });
+});
+
+describe('appListErrors', () => {
+  it('passes when every app folder has a measured build', () => {
+    expect(appListErrors(['app-a/dist/x'], ['app-a'])).toStrictEqual([]);
+  });
+
+  it('names an unlisted folder and a listed app with none', () => {
+    const errors = appListErrors(['app-a/dist'], ['app-b']);
+
+    expect(errors).toHaveLength(2);
+    expect(errors[0]).toMatch(/^app-b is not in/);
+    expect(errors[1]).toMatch(/^apps\/app-a is listed/);
   });
 });

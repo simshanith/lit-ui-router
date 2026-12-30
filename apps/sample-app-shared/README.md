@@ -59,6 +59,9 @@ each build's vite manifest, so it needs no browser:
 turbo run check:bundle --filter=sample-app-shared
 ```
 
+It counts the JS and CSS the app's own build emits. It leaves out `index.html`, the CDN stylesheets, images and the JSON
+fixtures, and the chunks under `optional` in the config, such as the visualizer, which no ceiling covers.
+
 - **shell** is every eager route, such as `/welcome` and `/login`.
 - **contacts**, **prefs** and **mymessages** are the shell plus that lazy module. They come from the state table's
   `<name>.**` rows, so a new lazy module at `src/app/<name>/states.ts` gets a row without an edit here.
@@ -66,9 +69,9 @@ turbo run check:bundle --filter=sample-app-shared
 - **devtools** is what the devtools and telemetry add to any route. Both flags default to on; the other rows leave them out.
 
 `tooling/route-sizes.config.ts` lists each app's build, which dynamic imports load when, and its ceilings. A dynamic
-import the config doesn't name fails the check, and so does a rule that no longer matches a chunk. A route over its
-ceiling fails too: raise the ceiling with the reason in the commit, or lower it when a trim earns it. `--json` prints
-exact bytes.
+import the config doesn't name fails the check, and so does a rule or lazy module that no longer has a chunk of its own,
+or an app folder the config leaves out. A route over its ceiling fails too: raise the ceiling with the reason in the
+commit, or lower it when a trim earns it. `--json` prints exact bytes.
 
 ## The state tables
 
