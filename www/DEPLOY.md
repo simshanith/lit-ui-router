@@ -280,6 +280,17 @@ so a frozen build lists what was baked after it: the published `/v1/` snapshot r
 too, and its pages of a package list that package's lines once the manifest has one. A line's status
 is `current` while the package is at its major and may be `frozen` once it is at a later one.
 
+A breaking change can sit on `main` before npm has it. To say so on the package's unversioned pages:
+
+1. Bake and publish a line at the package's newest release, listed as `current`.
+2. Set `"mainAhead": true` on that line in the change that merges the break. Those pages then show a
+   notice that links the same page on the line. A version number can't say this, since it doesn't
+   move until the release PR.
+
+The notice shows while the package's version on `main` is the one in the line's tag, so the release PR
+ends it with no further edit, whichever number it moves. Remove the flag by hand if the break is
+reverted, and before the line is re-baked at the new release: left on, it brings the notice back.
+
 A build that is not the current version, such as the `/v1/` snapshot, shows the version banner and
 has the version menu in its top nav. The banner names the version and links the same page in the
 current docs. Both follow one test, `bannerKind` in `.vitepress/versions.ts`: the build's base,

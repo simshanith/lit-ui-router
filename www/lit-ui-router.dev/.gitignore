@@ -1,6 +1,7 @@
 .vitepress/cache
 .vitepress/.temp
 line/.vitepress/.temp
+.vitepress/test/ahead-notice/.vitepress/.temp
 dist
 reference/lit-ui-router
 reference/lit-ui-router-effect

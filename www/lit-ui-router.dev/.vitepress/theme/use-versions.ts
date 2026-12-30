@@ -20,6 +20,15 @@ export function useDocsLine() {
   return computed(() => theme.value.docsLine);
 }
 
+/** The packages whose next breaking release these docs cover ahead of npm, each with the line of its latest release. */
+export function useAheadLines() {
+  const { theme } = useData<
+    DefaultTheme.Config & { aheadLines?: Record<string, string> }
+  >();
+
+  return computed(() => theme.value.aheadLines ?? {});
+}
+
 /** The version manifest, bundled first and then the live `/versions.json`, and the version this build serves. */
 export function useVersions() {
   const { site } = useData();

@@ -247,6 +247,24 @@ describe('lineProblems', () => {
     ]);
   });
 
+  it('takes mainAhead on the newest line alone, while it is current', () => {
+    const [older, newest] = serverLines;
+
+    const ahead = (...lines: readonly object[]) =>
+      lineProblems(withLines(lines), versions);
+
+    assert.deepEqual(ahead(older, { ...newest, mainAhead: true }), []);
+    assert.deepEqual(ahead({ ...older, mainAhead: true }, newest), [
+      'ui-router-server v0: mainAhead is for the newest line, while it is current',
+    ]);
+    assert.deepEqual(
+      lineProblems(withLines([{ ...older, mainAhead: true }]), versions),
+      [
+        'ui-router-server v0: mainAhead is for the newest line, while it is current',
+      ],
+    );
+  });
+
   it('names a package listed with no line', () => {
     assert.deepEqual(lineProblems(withLines([]), versions), [
       'ui-router-server: lists no line',

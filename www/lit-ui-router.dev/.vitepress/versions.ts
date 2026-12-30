@@ -24,6 +24,8 @@ const PackageLine = v.object({
   tag: v.pipe(v.string(), v.nonEmpty()),
   /** `current` holds the latest release and is re-baked each release round; `frozen` is an older major. */
   status: v.picklist(['current', 'frozen']),
+  /** Set while `main` holds a breaking change that npm doesn't; no version number says so before the release PR. */
+  mainAhead: v.optional(v.boolean()),
 });
 
 /** The version manifest at `/versions.json`: every served build of this site and how each is shown. */
@@ -78,7 +80,7 @@ export const packageLines = (
     : []
   ).sort((a, b) => lineMajor(b.id) - lineMajor(a.id));
 
-/** What the schema can't say about the package lines, given each catalog package's version: each names a catalog package, a tag of that package at the line's major, and one line per major with the newest current, or frozen once the package is at a later major. */
+/** What the schema can't say about the package lines, given each catalog package's version: each names a catalog package, a tag of that package at the line's major, one line per major with the newest current, or frozen once the package is at a later major, and `mainAhead` on a newest current line alone. */
 export function lineProblems(
   manifest: VersionManifest,
   packages: Readonly<Record<string, string>>,
@@ -100,6 +102,13 @@ export function lineProblems(
       ),
       ...ids.flatMap((id, index) =>
         ids.indexOf(id) === index ? [] : [`${name} ${id}: listed twice`],
+      ),
+      ...lines.flatMap(({ id, status, mainAhead }, index) =>
+        mainAhead && (index > 0 || status === 'frozen')
+          ? [
+              `${name} ${id}: mainAhead is for the newest line, while it is current`,
+            ]
+          : [],
       ),
       ...lines.flatMap(({ id, status }, index) => {
         if (index > 0)

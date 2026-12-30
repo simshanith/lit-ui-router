@@ -17,6 +17,8 @@ import { redirectLines, writeRedirects } from './redirects.ts';
 import { renderForSearch } from './search-render.ts';
 import { SITE_SIDEBAR } from './sidebar.ts';
 import { writeSitemapIndex } from './sitemap.ts';
+import { aheadLines } from './lines.ts';
+import { packageManifests } from './package-index.ts';
 import { deadLinkIgnores, surfaceOf } from './surfaces.ts';
 import { stripInlineSvgStyles } from './svg-style.ts';
 import {
@@ -108,6 +110,12 @@ const config = {
         _render: renderForSearch,
       },
     },
+    aheadLines: aheadLines(
+      BUNDLED_MANIFEST,
+      Object.fromEntries(
+        [...packageManifests()].map(([name, { version }]) => [name, version]),
+      ),
+    ),
     // A link's accessible name must contain its visible text (WCAG 2.5.3).
     notFound: { linkLabel: 'Take me home' },
     sidebar: SITE_SIDEBAR,
