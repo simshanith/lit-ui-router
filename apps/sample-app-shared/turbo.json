@@ -1,0 +1,22 @@
+{
+  "$schema": "https://turborepo.com/schema.json",
+  "extends": ["//"],
+  "tasks": {
+    // Reads each app's built chunks. The apps depend on this package, so `^build` can't reach them.
+    "check:bundle": {
+      "dependsOn": [
+        "^transit",
+        "sample-app-lit-effect#build",
+        "sample-app-lit-mobx#build",
+        "sample-app-lit-runtime#build",
+        "sample-app-lit-signals#build",
+        "sample-app-lit-vanilla#build:vanilla"
+      ],
+      // The check compares its app list with these folders.
+      "inputs": [
+        "$TURBO_EXTENDS$",
+        "$TURBO_ROOT$/apps/sample-app-lit-*/package.json"
+      ]
+    }
+  }
+}
