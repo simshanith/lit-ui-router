@@ -182,9 +182,17 @@ const SIGNALS_RUNTIME_DIRS = [
   ...['lit-ui-router-signals', 'ui-router-signals'].map(distDir),
 ];
 
-const SIGNALS_CORE_DIRS = [
+// RouterReactionController does too.
+const MOBX_RUNTIME_DIRS = [
+  ...TAG_MAP_DIRS,
+  ...['lit-ui-router-mobx', 'ui-router-mobx'].map(distDir),
+];
+
+const CONTROLLER_CORE_DIRS = [
   'lit-ui-router',
+  'lit-ui-router-mobx',
   'lit-ui-router-signals',
+  'ui-router-mobx',
   'ui-router-signals',
 ].map(distDir);
 
@@ -298,7 +306,9 @@ const CONFIGS = new Map([
   ]),
   ['tag-map/signals/tsconfig.fixture.json', SIGNALS_RUNTIME_DIRS],
   ['tag-map/signals/tsconfig.fixture.nodenext.json', SIGNALS_RUNTIME_DIRS],
-  [NODE10_CONFIG, SIGNALS_CORE_DIRS],
+  ['tag-map/mobx/tsconfig.fixture.json', MOBX_RUNTIME_DIRS],
+  ['tag-map/mobx/tsconfig.fixture.nodenext.json', MOBX_RUNTIME_DIRS],
+  [NODE10_CONFIG, CONTROLLER_CORE_DIRS],
   ...EMIT_PROGRAMS.map((config): [string, string[]] => [config, []]),
   ...VIEW_PROGRAMS,
 ]);
