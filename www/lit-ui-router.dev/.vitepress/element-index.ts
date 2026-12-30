@@ -147,33 +147,36 @@ export function elementList(
 
 const SITE = join(import.meta.dirname, '..');
 
-const require = createRequire(import.meta.url);
-
-/** The manifest a package ships as `<name>/custom-elements.json`, read from its build. */
-export const readManifest = (name: PackageName): Manifest =>
+/** The manifest a package ships as `<name>/custom-elements.json`, read from the build a docs site links. */
+export const readManifest = (name: PackageName, site = SITE): Manifest =>
   v.parse(
     Manifest,
     JSON.parse(
-      readFileSync(require.resolve(`${name}/custom-elements.json`), 'utf8'),
+      readFileSync(
+        createRequire(join(site, 'package.json')).resolve(
+          `${name}/custom-elements.json`,
+        ),
+        'utf8',
+      ),
     ),
   );
 
-/** Finds a class's page among those docs:api wrote for a package. */
+/** Finds a class's page among those docs:api wrote for a package in a docs site. */
 export const referenceClassLink =
-  (name: PackageName): ClassLink =>
+  (name: PackageName, site = SITE): ClassLink =>
   (className) => {
     const reference = API_REFERENCES[name];
 
     const [page] = reference
-      ? globSync(`${reference.slice(1)}**/${className}.md`, { cwd: SITE })
+      ? globSync(`${reference.slice(1)}**/${className}.md`, { cwd: site })
       : [];
 
     return page && `/${page.replace(/\.md$/, '')}`;
   };
 
 /** The elements `lit-ui-router` defines, from the manifest it ships. */
-export const elementIndex = (): string =>
+export const elementIndex = (site?: string): string =>
   elementList(
-    elementsOf(readManifest('lit-ui-router')),
-    referenceClassLink('lit-ui-router'),
+    elementsOf(readManifest('lit-ui-router', site)),
+    referenceClassLink('lit-ui-router', site),
   );

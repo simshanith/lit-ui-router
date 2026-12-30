@@ -6,8 +6,7 @@ import type { Plugin } from 'vite';
 
 import {
   API_REFERENCES,
-  ELEMENT_REFERENCES,
-  type ElementReference,
+  elementReference,
   FEATURED_EXPORTS,
   type FeaturedExport,
 } from '../catalog/references.ts';
@@ -172,12 +171,9 @@ export function withSummaries(
   });
 }
 
-const elementReferences: Partial<Record<PackageName, ElementReference>> =
-  ELEMENT_REFERENCES;
-
 /** The line a package's reference index opens with: the way back to its package page, and to its custom elements page when it has one. */
 export function packageLine(name: PackageName): string {
-  const elements = elementReferences[name];
+  const elements = elementReference(name);
 
   return [
     `The API reference of the [${code(name)} package](${packagePagePath(name)}), whose page covers installation and usage.`,

@@ -6,6 +6,7 @@ import { join } from 'node:path';
 import * as v from 'valibot';
 
 import { PACKAGES } from '../catalog/packages.ts';
+import { elementReference } from '../catalog/references.ts';
 import { REDIRECTS } from '../catalog/redirects.ts';
 import {
   LINE_BUILD,
@@ -72,7 +73,7 @@ export async function buildLine(
   finishLine(out, line);
 }
 
-/** Generates a package's reference in a set-up checkout of the tag, then builds its line. */
+/** Generates a package's reference, and the manifest its custom elements page reads, in a set-up checkout of the tag, then builds its line. */
 export async function buildLineAt(
   checkout: string,
   line: SnapshotLine,
@@ -85,7 +86,15 @@ export async function buildLineAt(
 
   execFileSync(
     'mise',
-    ['exec', '--', 'turbo', 'run', 'docs:api', `--filter=${name}`],
+    [
+      'exec',
+      '--',
+      'turbo',
+      'run',
+      'docs:api',
+      ...(elementReference(name) ? ['build:custom-elements'] : []),
+      `--filter=${name}`,
+    ],
     { cwd: checkout, stdio: 'inherit' },
   );
 

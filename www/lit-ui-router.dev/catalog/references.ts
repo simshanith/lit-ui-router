@@ -35,6 +35,10 @@ export const ELEMENT_REFERENCES = {
   },
 } as const satisfies Partial<Record<PackageName, ElementReference>>;
 
+/** A package's custom elements page, when it has one. */
+export const elementReference = (name: string): ElementReference | undefined =>
+  Object.entries(ELEMENT_REFERENCES).find(([owner]) => owner === name)?.[1];
+
 /** An export a package's reference index leads with; `element` is the custom element tag its class defines. */
 export interface FeaturedExport {
   name: string;

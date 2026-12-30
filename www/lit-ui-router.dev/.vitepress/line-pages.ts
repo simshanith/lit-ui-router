@@ -1,3 +1,5 @@
+import { join } from 'node:path';
+
 import type { Plugin } from 'vite';
 import type { MarkdownRenderer } from 'vitepress';
 
@@ -71,6 +73,18 @@ export function linePages(
     state.src = linePage(state.src, pins);
   });
 }
+
+/** Gives the theme's element viewer the manifest the tag's build ships, not this checkout's. */
+export const lineManifestPlugin = (srcDir: string): Plugin => ({
+  name: 'line-manifest',
+  enforce: 'pre',
+  resolveId: {
+    filter: { id: /\/custom-elements\.json(?:\?|$)/ },
+    handler(id) {
+      return this.resolve(id, join(srcDir, 'index.md'), { skipSelf: true });
+    },
+  },
+});
 
 /** Gives a tag's pages the theme's Vue, not the tag's own copy. */
 export const lineVuePlugin = (srcDir: string): Plugin => ({
