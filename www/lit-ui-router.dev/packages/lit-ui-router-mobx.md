@@ -15,7 +15,7 @@ type: package
 
 ::: tip Still on 1.x?
 This page covers `lit-ui-router-mobx` 2.x. If you're on 1.x, read the
-[1.x version of this page](/v1/packages/lit-ui-router-mobx){target="_self"}.
+[1.x version of this page](/packages/lit-ui-router-mobx/v1){target="_self"}.
 :::
 
 </llm-exclude>
