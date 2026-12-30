@@ -1,14 +1,14 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { StateDeclaration } from '@uirouter/core';
+import type { ParamType, StateDeclaration } from '@uirouter/core';
 
 import * as compat from '../src/compat.ts';
 
 import { compatRuntime, coreOracle, runCoreSpec } from './core-spec-engine.ts';
 import type { UnrecordedCase } from './core-spec-engine.ts';
 
-/* oxlint-disable typescript/no-unsafe-assignment, anti-slop/no-unknown-returns -- param values are core's `any` */
+/* oxlint-disable typescript/no-deprecated, anti-slop/no-chained-type-assertions, typescript/no-unsafe-assignment, anti-slop/no-unknown-returns -- param values are core's `any` */
 
 // Function defaults and `replace` configs (#2920): each case runs on core and on compat, and the traces must be equal.
 
@@ -186,6 +186,86 @@ const CASES: UnrecordedCase[] = [
   ]),
 ];
 
+// SAFETY: core's factory takes null for no url type, and types it a ParamType.
+const NO_TYPE = null as unknown as ParamType;
+
+/** How an app may hold a state's `params`, past a plain object of plain objects. */
+const DECLARATIONS = {
+  'a frozen object with a function default': () =>
+    Object.freeze({ bar: () => 'x' }),
+  'a frozen object with a longhand function default': () =>
+    Object.freeze({ bar: { value: () => 'x' } }),
+  'a frozen object with a replace list': () =>
+    Object.freeze({ bar: { value: 'v', replace: REPLACE } }),
+  "a frozen object with another param's function default": () =>
+    Object.freeze({ bar: 'x', other: () => 'o' }),
+  'an object with a getter': () => ({
+    get bar() {
+      return () => 'x';
+    },
+  }),
+  'an object that inherits its params': () =>
+    // SAFETY: Object.create returns any.
+    Object.create({ bar: () => 'x' }) as Params,
+  "an object that inherits one param, with another's function default": () =>
+    // SAFETY: Object.create returns any.
+    Object.assign(Object.create({ bar: 'x' }) as Params, { other: () => 'o' }),
+  'replace: undefined': () => ({ bar: { value: 'v', replace: undefined } }),
+  'replace: undefined with a function default': () => ({
+    bar: { value: () => 'x', replace: undefined },
+  }),
+  'replace: undefined with no default': () => ({
+    bar: { type: 'string', replace: undefined },
+  }),
+} satisfies Record<string, () => Params>;
+
+const DECLARATION_CASES: UnrecordedCase[] = Object.entries(
+  DECLARATIONS,
+).flatMap(([label, declare]) => [
+  ...Object.entries(URLS).map(
+    ([kind, url]) =>
+      ({
+        label: `params as ${label}, ${kind}`,
+        async run({ globals, stateRegistry, stateService }, trace) {
+          stateRegistry.register({ name: 's', url, params: declare() });
+          trace.log('href', stateService.href('s'));
+          trace.log('href none', stateService.href('s', { bar: 'none' }));
+
+          for (const params of [{ bar: 'none' }, {}]) {
+            const outcome = await stateService
+              .go('s', params, { inherit: false })
+              .then(
+                () => 'went',
+                () => 'rejected',
+              );
+
+            trace.log('go', outcome, Object.entries(globals.params));
+          }
+        },
+      }) satisfies UnrecordedCase,
+  ),
+  {
+    label: `params as ${label}, by the param factory`,
+    run({ urlMatcherFactory: { paramFactory } }, trace) {
+      const state = { name: 's', params: declare() };
+
+      for (const from of ['fromPath', 'fromSearch', 'fromConfig'] as const) {
+        const param = paramFactory[from]('bar', NO_TYPE, state);
+        const { isOptional, replace } = param;
+
+        trace.log(
+          from,
+          isOptional,
+          replace.map(({ from: old, to }) => [String(old), String(to)]),
+          ['none', 'x', '', null, undefined].map((value) =>
+            String(param.value(value)),
+          ),
+        );
+      }
+    },
+  } satisfies UnrecordedCase,
+]);
+
 describe('params that declare neither, on ./compat', () => {
   it('keep the matcher the url compiler built', () => {
     const router = new compat.UIRouter();
@@ -207,19 +287,59 @@ describe('params that declare neither, on ./compat', () => {
     const used = levelOf('used', { bar: () => 'x', q: 'y' });
 
     assert.equal(used.pathParams[0].defaultValue, 'x');
+    assert.equal(
+      Object.keys(
+        router.stateRegistry.get('used')!.$$state!().params.bar,
+      ).includes('_compiled'),
+      false,
+    );
     assert.ok(Object.isFrozen(used.searchParams[0]));
   });
 });
 
+describe('a function default that declares parameters, on ./compat', () => {
+  // SAFETY: a function core would call: its $inject names no dependency.
+  const annotated = Object.assign((x?: string) => String(x), { $inject: [] });
+
+  for (const [label, value] of Object.entries({
+    'an arrow': (x: string) => x,
+    'a native function': String,
+    'a bound function': String.prototype.concat.bind('x'),
+    'an empty $inject': annotated,
+  }))
+    for (const [kind, url] of Object.entries(URLS))
+      it(`throws at register and leaves the state unregistered: ${label}, ${kind}`, () => {
+        const router = new compat.UIRouter();
+        router.plugin(compat.memoryLocationPlugin);
+
+        const register = (bar: () => string) =>
+          router.stateRegistry.register({ name: 's', url, params: { bar } });
+
+        assert.throws(
+          // SAFETY: one that declares a parameter, which nothing stops an app from passing.
+          () => register(value as () => string),
+          {
+            message:
+              "A function default takes no arguments, as nothing injects them: wrap it, as in () => getDefault() (param 'bar')",
+          },
+        );
+        assert.equal(router.stateRegistry.get('s'), null);
+
+        const { bar } = register(() => value('x')).params;
+        assert.equal(bar.value(), value('x'));
+      });
+});
+
 describe('differential: function defaults and replace configs on ./compat', () => {
-  for (const testCase of CASES)
+  for (const testCase of [...CASES, ...DECLARATION_CASES])
     it(testCase.label, async () => {
       const expected = await runCoreSpec(coreOracle, {
         ...testCase,
         expected: [],
       });
 
-      assert.ok(expected.length > 20);
+      assert.ok(expected.length > 2);
+      assert.ok(!expected.some((line) => line.startsWith('threw')));
       assert.deepEqual(
         await runCoreSpec(compatRuntime, { ...testCase, expected: [] }),
         expected,
