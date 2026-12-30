@@ -132,6 +132,8 @@ class StateName extends LitElement {
 
 The `router` option and the selector's `transition`, `pending` and `error` then carry the runtime's types, and a core router is a type error: [one router per program](https://lit-ui-router.dev/packages/lit-ui-router#one-router-per-typescript-program). Annotate a selector declared on its own with `RouterStore<Transition, Rejection>`, both imported from `ui-router-runtime`.
 
+The runtime types `data` on a transition's state as `unknown`, so cast it: `(route.transition?.to().data as { title?: string } | undefined)?.title`.
+
 On `lit-ui-router` 1.26 to 1.30, import `lit-ui-router/runtime/tag-map` instead. No import types the router before 1.26. The controller works the same from 1.21, the first release with the runtime entry, but a router you give it needs a cast: `router: router as never`.
 
 Without the import, or before 1.26, the selector is typed for `@uirouter/core`. On a runtime router given with that cast or found from `<ui-router>`, reading a member only core has, such as `transition?.dynamic()`, then compiles and throws.

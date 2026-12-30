@@ -183,6 +183,9 @@ program](/packages/lit-ui-router#one-router-per-typescript-program). Annotate a
 selector declared on its own with `RouterStore<Transition, Rejection>`, both
 imported from `ui-router-runtime`.
 
+The runtime types `data` on a transition's state as `unknown`, so cast it:
+`(route.transition?.to().data as { title?: string } | undefined)?.title`.
+
 On `lit-ui-router` 1.26 to 1.30, import `lit-ui-router/runtime/tag-map` instead.
 No import types the router before 1.26. The controller works the same from 1.21,
 the first release with the runtime entry, but a router you give it needs a cast:
