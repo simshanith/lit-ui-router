@@ -1,11 +1,13 @@
 import { html, LitElement, type TemplateResult } from 'lit';
 import { Effect, SubscriptionRef } from 'effect';
 import { UIRouterLit } from 'lit-ui-router';
+import { UIRouterLit as RuntimeUIRouterLit } from 'lit-ui-router/runtime/pure';
 import {
   RefController,
   RouterRefController,
   routeRef,
   type RefControllerOptions,
+  type RouteRefRouter,
   type RouteSnapshot,
   type RouterRefControllerOptions,
 } from 'lit-ui-router-effect';
@@ -36,6 +38,16 @@ export class NavElement extends LitElement {
     (route, count) => ({ id: route.params.id as string | undefined, count }),
     { equals: structuralEquals },
   );
+
+  private readonly onRuntime = new RouterRefController(
+    this,
+    (route) => route.current?.name,
+    { router: new RuntimeUIRouterLit() },
+  );
+
+  follow(router: RouteRefRouter): void {
+    this.onRuntime.setRouter(router);
+  }
 
   render(): TemplateResult {
     const transition = this.params.value.count;

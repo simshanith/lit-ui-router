@@ -7,6 +7,8 @@ import {
   lineLabel,
   locate,
   pageAt,
+  aheadLines,
+  aheadNotice,
   versionMenu,
   type LineTarget,
 } from '../lines.ts';
@@ -47,6 +49,72 @@ const links = (path: string, from = manifest, notFound = false): string[][] =>
     label,
     href,
   ]);
+
+describe('the notice of an unreleased breaking change', () => {
+  /** The manifest once a breaking change to `ui-router-server` 1.x is on `main`. */
+  const ahead: VersionManifest = {
+    ...manifest,
+    packages: {
+      'ui-router-server': [
+        { id: 'v0', tag: 'ui-router-server@0.9.0', status: 'frozen' },
+        {
+          id: 'v1',
+          tag: 'ui-router-server@1.2.0',
+          status: 'current',
+          mainAhead: true,
+        },
+      ],
+    },
+  };
+
+  /** The notice's link on a page, with `main`'s manifest at this version. */
+  const notice = (path: string, version = '1.2.0', from = ahead) =>
+    aheadNotice(from, aheadLines(from, { 'ui-router-server': version }), path);
+
+  it("links the same page on the released line, from the package's page and its reference", () => {
+    assert.deepEqual(notice('/packages/ui-router-server'), {
+      package: 'ui-router-server',
+      label: '1.x',
+      href: '/packages/ui-router-server/v1',
+      fallback: '/packages/ui-router-server/v1',
+    });
+    assert.deepEqual(notice('/reference/ui-router-server/vite/'), {
+      package: 'ui-router-server',
+      label: '1.x',
+      href: '/reference/ui-router-server/v1/vite/',
+      fallback: '/packages/ui-router-server/v1',
+    });
+  });
+
+  it('ends with the release PR, whichever number it moves', () => {
+    for (const version of ['1.2.1', '1.3.0', '2.0.0'])
+      assert.equal(
+        notice('/packages/ui-router-server', version),
+        undefined,
+        version,
+      );
+  });
+
+  it('needs the flag: a current line alone means main is at its major', () => {
+    assert.equal(
+      notice('/packages/ui-router-server', '1.2.0', manifest),
+      undefined,
+    );
+  });
+
+  it('leaves every other page alone', () => {
+    for (const path of [
+      '/packages/ui-router-server/v1',
+      '/reference/ui-router-server/v0/',
+      '/v1/packages/ui-router-server',
+      '/releases/ui-router-server/',
+      '/packages/lit-ui-router',
+      '/packages/',
+      '/guides/',
+    ])
+      assert.equal(notice(path), undefined, path);
+  });
+});
 
 describe('locate', () => {
   it('finds the package of a package page and of its reference', () => {

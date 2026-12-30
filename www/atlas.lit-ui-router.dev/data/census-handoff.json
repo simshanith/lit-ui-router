@@ -1,10 +1,10 @@
 {
   "ref": "origin/main",
-  "sha": "dd902ee0",
-  "commitDate": "2026-12-29T21:04:09-08:00",
-  "generatedAtTime": "2026-12-30T06:01:47.214Z",
+  "sha": "05edf0b9",
+  "commitDate": "2026-12-30T09:54:58-08:00",
+  "generatedAtTime": "2026-12-30T18:19:47.810Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/census-handoff.mjs",
-  "used": "git archive origin/main @ dd902ee0",
+  "used": "git archive origin/main @ 05edf0b9",
   "wasAssociatedWith": [
     "git"
   ],
@@ -25,11 +25,11 @@
     "turboInvocations": 13
   },
   "turbo": {
-    "files": 45,
+    "files": 46,
     "distinctNames": 109,
-    "definitions": 217,
+    "definitions": 218,
     "rootDefinitions": 59,
-    "memberDefinitions": 158,
+    "memberDefinitions": 159,
     "cacheFalse": 16,
     "rootCacheFalse": 8,
     "memberCacheFalse": 8
@@ -134,6 +134,7 @@
     {"file":"apps/sample-app-lit-signals/turbo.json","root":false,"definitions":2,"cacheFalse":0},
     {"file":"apps/sample-app-lit-vanilla/turbo.json","root":false,"definitions":5,"cacheFalse":0},
     {"file":"apps/sample-app-routes/turbo.json","root":false,"definitions":2,"cacheFalse":0},
+    {"file":"apps/sample-app-shared/turbo.json","root":false,"definitions":1,"cacheFalse":0},
     {"file":"examples/turbo.json","root":false,"definitions":3,"cacheFalse":0},
     {"file":"packages/eslint-plugin-lit-ui-router/turbo.json","root":false,"definitions":7,"cacheFalse":0},
     {"file":"packages/lit-ui-router-effect/turbo.json","root":false,"definitions":4,"cacheFalse":0},

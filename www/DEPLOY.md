@@ -68,10 +68,10 @@ See: [Wrangler Commands](https://developers.cloudflare.com/workers/wrangler/comm
 ### cf Setup
 
 The release diffs is configured by a `cloudflare.config.ts` instead, a project for the
-[`cf` CLI](https://developers.cloudflare.com/cf/projects/) (beta). Its package declares both `cf`,
+[`cf` CLI](https://developers.cloudflare.com/cf/projects/). Its package declares both `cf`,
 which `cloudflare.config.ts` imports from, and `wrangler`, the bundler `cf` delegates to; each must
-be installed in the package itself. `cf` has no config flag and reads only the
-`cloudflare.config.ts` in its working directory, so every `cf` command runs with the package as
+be installed in the package itself. `cf`'s deploy commands have no config flag and read
+only the `cloudflare.config.ts` in the working directory, so every `cf` command runs with the package as
 cwd. `types:worker` runs `cf workers types`, which writes `.cloudflare/types/` (gitignored, like
 the build output beside it).
 
@@ -280,6 +280,17 @@ so a frozen build lists what was baked after it: the published `/v1/` snapshot r
 too, and its pages of a package list that package's lines once the manifest has one. A line's status
 is `current` while the package is at its major and may be `frozen` once it is at a later one.
 
+A breaking change can sit on `main` before npm has it. To say so on the package's unversioned pages:
+
+1. Bake and publish a line at the package's newest release, listed as `current`.
+2. Set `"mainAhead": true` on that line in the change that merges the break. Those pages then show a
+   notice that links the same page on the line. A version number can't say this, since it doesn't
+   move until the release PR.
+
+The notice shows while the package's version on `main` is the one in the line's tag, so the release PR
+ends it with no further edit, whichever number it moves. Remove the flag by hand if the break is
+reverted, and before the line is re-baked at the new release: left on, it brings the notice back.
+
 A build that is not the current version, such as the `/v1/` snapshot, shows the version banner and
 has the version menu in its top nav. The banner names the version and links the same page in the
 current docs. Both follow one test, `bannerKind` in `.vitepress/versions.ts`: the build's base,
@@ -339,10 +350,12 @@ the last tag.
 A line is one major of one package: its page at `/packages/<pkg>/vN` and its reference under
 `/reference/<pkg>/vN/`, both read from a release tag and built with this checkout's theme by the
 config in [`line/.vitepress/`](lit-ui-router.dev/line/.vitepress/config.ts). Its assets and its 404
-page sit inside the line. The banner names the exact version the line was baked from, install
-commands name the line's versions, and the tag's badges are dropped. A line has its own search index
-and is in neither the sitemap nor `llms.txt`; the docs build fails if one lists it. Each page's
-canonical is the same page in the unversioned docs, or the package's page when that is gone.
+page sit inside the line. A package with a custom elements page (`ELEMENT_REFERENCES` in
+`catalog/references.ts`) has it on its line too, from the manifest the tag builds. The banner names
+the exact version the line was baked from, install commands name the line's versions, and the tag's
+badges are dropped. A line has its own search index and is in neither the sitemap nor `llms.txt`;
+the docs build fails if one lists it. Each page's canonical is the same page in the unversioned
+docs, or the package's page when that is gone.
 
 A link to the package's own pages stays on the line. Any other link goes to the site-wide version of
 the router's major at the tag (`exitBase` in `.vitepress/lines.ts`), which is `/v1/` for 1.x, and
@@ -410,8 +423,8 @@ file's own comments and the schema in
 [`workers-builds-triggers.core.ts`](../tools/workers-builds/workers-builds-triggers.core.ts) — and
 not repeated here. A `workerConfig` that names no file is a hard error (exit 2), never a skipped
 entry, so a moved file cannot turn the check green. A `cloudflare.config.ts` is evaluated with
-`@cloudflare/config`, the loader `cf` itself uses, at the version `cf` pins; the trigger test fails
-when the two drift apart.
+`@cloudflare/config`, the loader `cf` itself uses; the trigger test fails when `cf` resolves a
+different copy.
 A configured worker the account does not have yet is drift (exit 1), not an error: a new site
 reads as owing its dashboard step without hiding the other sites' verdicts.
 
@@ -652,7 +665,7 @@ the build recipe.
   the app too. It has no PR lane: the branch takes direct pushes.
 - **Site.** [atlas.lit-ui-router.dev](https://atlas.lit-ui-router.dev) is the Worker
   `altitude-atlas`, a Worker with static assets described by the tree's
-  [`worker/wrangler.jsonc`](https://github.com/simshanith/lit-ui-router/blob/www/atlas/www/atlas.lit-ui-router.dev/worker/wrangler.jsonc). A
+  [`worker/cloudflare.config.ts`](https://github.com/simshanith/lit-ui-router/blob/www/atlas/www/atlas.lit-ui-router.dev/worker/cloudflare.config.ts). A
   push deploys nothing: a deploy is run by hand from a checkout of the branch, through the steps
   of [`generator/ship.mjs`](https://github.com/simshanith/lit-ui-router/blob/www/atlas/www/atlas.lit-ui-router.dev/generator/ship.mjs), and its `verify` step checks the live
   site. [`docs/SHIPPING.md`](https://github.com/simshanith/lit-ui-router/blob/www/atlas/www/atlas.lit-ui-router.dev/docs/SHIPPING.md) on the branch holds the order.

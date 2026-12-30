@@ -69,12 +69,54 @@ watches the `RouterSignals` of a router and exposes the selector's result as
 `setRouter()` hands it a router later.
 
 The selector receives `RouterSignals<Transition, Rejection>`, so its
-`transition`, `pending` and `error` signals carry `@uirouter/core`'s
-`Transition` and `Rejection`. A selector declared on its own takes that type
-too; on `signal-polyfill` 0.2.0 and 0.2.1 one annotated with a bare
-`RouterSignals` does not compile. `current` and the route snapshot are
+`transition`, `pending` and `error` signals carry the `Transition` and
+`Rejection` of the program's router: `@uirouter/core`'s, or
+[the runtime's](#on-ui-router-runtime). Annotate a selector declared on its own
+with the same two; on `signal-polyfill` 0.2.0 and 0.2.1 one annotated with a
+bare `RouterSignals` does not compile. `current` and the route snapshot are
 structural, with `data` typed `unknown`; cast to reach a member of core's
 `StateDeclaration`: `(route.current.get() as StateDeclaration | undefined)?.url`.
+
+#### On `ui-router-runtime`
+
+`RouterSignalController` also follows a
+[`lit-ui-router/runtime`](/packages/ui-router-runtime) router, given directly,
+returned by a function, handed to `setRouter()`, or found from `<ui-router>`. A
+runtime app imports `lit-ui-router/runtime/types` once, which types the router
+for the whole program:
+
+```ts
+import 'lit-ui-router/runtime/types';
+import { LitElement } from 'lit';
+import { UIRouterLit } from 'lit-ui-router/runtime';
+import { RouterSignalController } from 'lit-ui-router-signals';
+
+const router = new UIRouterLit();
+
+class StateName extends LitElement {
+  private name = new RouterSignalController(
+    this,
+    (signals) => signals.transition.get()?.to().name,
+    { router },
+  );
+}
+```
+
+The `router` option, `setRouter()`, and the selector's `transition`, `pending`
+and `error` then carry the runtime's types, and a core router is a type error:
+[one router per program](/packages/lit-ui-router#one-router-per-typescript-program).
+Annotate a selector declared on its own with
+`RouterSignals<Transition, Rejection>`, both imported from `ui-router-runtime`.
+
+On `lit-ui-router` 1.26 to 1.30, import `lit-ui-router/runtime/tag-map`
+instead. No import types the router before 1.26. The controller works the same
+from 1.21, the first release with the runtime entry, but a router you give it
+needs a cast: `router: router as never`.
+
+Without the import, or before 1.26, the selector is typed for `@uirouter/core`.
+On a runtime router given with that cast or found from `<ui-router>`, reading a
+member only core has, such as `transition.get()?.dynamic()`, then compiles and
+throws.
 
 ### SignalController
 

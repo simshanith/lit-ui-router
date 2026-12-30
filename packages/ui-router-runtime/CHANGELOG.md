@@ -2,6 +2,16 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-runtime/).
 
+## 0.9.1 (2026-12-30)
+
+<!-- notes-through: f11e0be40e1eaa23d19340717ca696b43f852631 -->
+
+### Bug Fixes
+
+* **ui-router-runtime:** reject a navigation a newer one has already overtaken ([#3237](https://github.com/simshanith/lit-ui-router/issues/3237)) ([19d9698](https://github.com/simshanith/lit-ui-router/commit/19d96980d23c4b66b48a572f0613f742b03aff3c)), closes [#3086](https://github.com/simshanith/lit-ui-router/issues/3086)
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-runtime/0.9.1/) · [Diff from 0.9.0](https://lit-ui-router.dev/releases/ui-router-runtime/diff/0.9.0...0.9.1/)
+
 ## 0.9.0 (2026-12-30)
 
 <!-- notes-through: b1ec0eb174898bee236811cf9acde6a914735c24 -->

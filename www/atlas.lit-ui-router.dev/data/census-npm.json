@@ -1,7 +1,7 @@
 {
   "ref": "origin/main",
-  "sha": "dd902ee0",
-  "generatedAtTime": "2026-12-30T06:01:55.911Z",
+  "sha": "05edf0b9",
+  "generatedAtTime": "2026-12-30T18:19:57.695Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/census-npm.mjs",
   "used": "npm view <pkg> version time dist-tags (registry.npmjs.org)",
   "wasAssociatedWith": [
@@ -17,10 +17,10 @@
     {"name":"@uirouter/sticky-states","version":"1.5.1","published":"2019-10-08T02:05:50.421Z","created":"2017-05-03T06:51:12.792Z","tags":{"latest":"1.5.1"}},
     {"name":"@uirouter/dsr","version":"1.2.0","published":"2019-12-26T21:05:20.487Z","created":"2017-05-03T06:54:42.646Z","tags":{"latest":"1.2.0"}},
     {"name":"eslint-plugin-lit-ui-router","version":"1.4.0","published":"2026-12-27T06:13:43.124Z","created":"2026-09-01T23:14:55.876Z","tags":{"latest":"1.4.0"}},
-    {"name":"lit-ui-router","version":"1.30.0","published":"2026-12-30T04:44:37.556Z","created":"2026-01-01T19:21:17.586Z","tags":{"latest":"1.30.0"}},
-    {"name":"lit-ui-router-effect","version":"0.11.0","published":"2026-12-29T00:21:23.966Z","created":"2026-09-13T05:28:54.241Z","tags":{"latest":"0.11.0"}},
+    {"name":"lit-ui-router","version":"1.31.0","published":"2026-12-30T08:24:45.019Z","created":"2026-01-01T19:21:17.586Z","tags":{"latest":"1.31.0"}},
+    {"name":"lit-ui-router-effect","version":"0.12.0","published":"2026-12-30T07:54:58.805Z","created":"2026-09-13T05:28:54.241Z","tags":{"latest":"0.12.0"}},
     {"name":"lit-ui-router-mobx","version":"2.0.1","published":"2026-12-23T22:41:56.311Z","created":"2026-07-05T03:29:50.614Z","tags":{"latest":"2.0.1"}},
-    {"name":"lit-ui-router-signals","version":"0.6.1","published":"2026-12-23T22:42:09.612Z","created":"2026-10-13T01:49:58.740Z","tags":{"latest":"0.6.1"}},
+    {"name":"lit-ui-router-signals","version":"0.7.0","published":"2026-12-30T18:01:29.142Z","created":"2026-10-13T01:49:58.740Z","tags":{"latest":"0.7.0"}},
     {"name":"lit-ui-router-ssr","version":"0.18.0","published":"2026-12-28T20:23:59.872Z","created":"2026-09-14T03:12:56.182Z","tags":{"latest":"0.18.0"}},
     {"name":"ui-router-navigation-location-plugin","version":"1.6.1","published":"2026-12-27T06:14:44.079Z","created":"2026-01-14T03:21:29.364Z","tags":{"latest":"1.6.1"}},
     {"name":"ui-router-devtools","version":"0.5.1","published":"2026-12-27T06:13:21.966Z","created":"2026-11-24T05:48:04.956Z","tags":{"latest":"0.5.1"}},
@@ -28,7 +28,7 @@
     {"name":"ui-router-mobx","version":"0.5.0","published":"2026-12-20T03:56:25.282Z","created":"2026-10-15T19:00:10.949Z","tags":{"latest":"0.5.0"}},
     {"name":"ui-router-otel","version":"0.4.2","published":"2026-12-27T06:13:11.643Z","created":"2026-11-24T05:48:25.866Z","tags":{"latest":"0.4.2"}},
     {"name":"ui-router-registry","version":"0.12.0","published":"2026-12-30T03:53:57.604Z","created":"2026-10-18T16:20:20.638Z","tags":{"latest":"0.12.0"}},
-    {"name":"ui-router-runtime","version":"0.9.0","published":"2026-12-30T03:21:39.445Z","created":"2026-12-10T21:03:34.318Z","tags":{"latest":"0.9.0"}},
+    {"name":"ui-router-runtime","version":"0.9.1","published":"2026-12-30T07:08:33.544Z","created":"2026-12-10T21:03:34.318Z","tags":{"latest":"0.9.1"}},
     {"name":"ui-router-server","version":"0.17.2","published":"2026-12-28T02:53:37.512Z","created":"2026-07-28T04:35:38.579Z","tags":{"latest":"0.17.2"}},
     {"name":"ui-router-signals","version":"0.5.0","published":"2026-12-20T03:24:35.108Z","created":"2026-10-13T01:49:16.080Z","tags":{"latest":"0.5.0"}}
   ]

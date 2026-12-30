@@ -21,8 +21,7 @@ updates:
       - dependency-name: '@oxc-project/runtime'
       # several catalogs pin typescript at different majors, so updates fail with NoChangeError — bump catalogs manually
       - dependency-name: 'typescript'
-      # cf pins @cloudflare/config exactly; bumped apart they split and fail check:single-version, so bump both manually
-      - dependency-name: 'cf'
+      # cf's @cloudflare/build-output-utils pins it exactly and dependabot leaves that transitive locked, so an update splits it and fails check:single-version — bump manually
       - dependency-name: '@cloudflare/config'
       # the knip>oxc-parser override and the oxc-project-runtime alias move with these, and dependabot edits neither, so bump all five manually
       - dependency-name: 'oxc-parser'

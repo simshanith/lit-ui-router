@@ -16,6 +16,7 @@ export default {
     '**/.turbo/**',
     '**/.cache/**',
     '**/.vitest/**',
+    '**/.temp/**',
     '**/.wrangler/**',
     '**/.claude/**',
     '**/.cloudflare/**',
@@ -23,7 +24,6 @@ export default {
     'tools/dts-backtest/.probe-scratch/**',
     'apps/sample-app-lit-e2e/test-results/**',
     'www/lit-ui-router.dev/.vitepress/cache/**',
-    'www/lit-ui-router.dev/.vitepress/.temp/**',
     'www/lit-ui-router.dev/reference/*/**',
   ],
   rules: {

@@ -199,7 +199,7 @@ const OTEL = G('ui-router-otel');
 const OTEL_FRAME = [OTEL.x - 12, OTEL.y - 12, OTEL.x + OTEL.s + 12, OTEL.y + OTEL.s + 12];
 const OTEL_LABEL = isoPt(OX, OY, OTEL_FRAME[2], OTEL_FRAME[3]);
 if (OTEL_FRAME[2] >= 20 || OTEL_FRAME[1] <= DEV_FRAME[3]) throw new Error('sheet 10: the reporter\'s frame runs into the machine or the devtools — move its lot');
-const DOOR_STRIP = ['.', './pure', './register', './ui-router.register', './ui-view.register', './context', './view', './runtime', './runtime/pure', './runtime/tag-map'];
+const DOOR_STRIP = ['.', './pure', './register', './ui-router.register', './ui-view.register', './context', './view', './runtime', './runtime/pure', './runtime/types', './runtime/tag-map'];
 // nine doors fill one row of the strip; more wrap to a second
 const DOOR_ROW = DOOR_STRIP.length > 9 ? Math.ceil(DOOR_STRIP.length / 2) : 9;
 // the doors strip is the plate's lowest lettering
@@ -264,7 +264,7 @@ ${doors}
 </svg>`;
 
 export const sheet10 = {
-  num: 10, id: 'bundled', rev: 'K',
+  num: 10, id: 'bundled', rev: 'L',
   title: 'THE BUNDLED CITY',
   sub: `ALTITUDE 2⅞ — inside the wire: what the bundler kept · one production bundle: ${all.length} package groups in ${T.chunks} chunks, ${fmt(T.gz)} gz, footprint from source kept and height from wire share — ${BASIS}`,
   scale: 'ONE BUNDLE',

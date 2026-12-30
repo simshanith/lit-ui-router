@@ -397,7 +397,7 @@ ${leader(-22 + DX, 648 + DY, 104 + DX, 442 + DY)}
 </svg>`;
 
 export const sheet7b = {
-  num: '7B', id: 'working', rev: 'U',
+  num: '7B', id: 'working', rev: 'V',
   title: 'THE WORKING CITY',
   sub: `ALTITUDE 3½ — SYNTHESIS PLATE TO SHEET 7: the census city as a working plant · weathering (13) × test light (7A) × gates (7) × live build, one sprite per member · steam window ${WINDOW} · ${BASIS}`,
   scale: 'WHOLE WORKSPACE',

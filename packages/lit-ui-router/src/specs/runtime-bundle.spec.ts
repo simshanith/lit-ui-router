@@ -301,6 +301,7 @@ describe('lit-ui-router/runtime bundle and declaration isolation', () => {
       'dist/runtime.d.ts',
       'dist/runtime-pure.d.ts',
       'dist/runtime-tag-map.d.ts',
+      'dist/runtime-types.d.ts',
     ]) {
       const specifiers = collectDtsImports(path.join(packageDir, entry));
 
@@ -311,6 +312,49 @@ describe('lit-ui-router/runtime bundle and declaration isolation', () => {
       expect(coreRefs).toEqual([]);
     }
   });
+
+  it('emits dist/runtime-tag-map.d.ts as a load of runtime-types.d.ts, with no declarations of its own', () => {
+    const dts = readFileSync(
+      path.join(packageDir, 'dist/runtime-tag-map.d.ts'),
+      'utf8',
+    );
+
+    // lit-analyzer's no-missing-import follows the bare import, not the type-only re-export.
+    expect(dts).toMatch(/^import ["']\.\/runtime-types\.js["'];$/m);
+    expect(dts).not.toContain('declare global');
+  });
+
+  describe.each(['dist/runtime-types.js', 'dist/runtime-tag-map.js'])(
+    'the types-only entry %s',
+    (entry) => {
+      const file = path.join(packageDir, entry);
+
+      it('is an empty module', async () => {
+        // SAFETY: a module namespace is an object
+        const loaded = (await import(file)) as object;
+
+        expect(Object.keys(loaded)).toEqual([]);
+      });
+
+      it.each(bundlers)(
+        'adds no bytes and no warning to a bundle that imports it (%s)',
+        async (bundler) => {
+          const app = `
+            import { UIRouterLit } from ${JSON.stringify(runtimeEntry)};
+            export const router = new UIRouterLit();
+          `;
+
+          const [without, loaded] = await Promise.all([
+            bundleFixture(app, bundler),
+            bundleFixture(`import ${JSON.stringify(file)};${app}`, bundler),
+          ]);
+
+          expect(loaded.warnings).toEqual([]);
+          expect(loaded.entry.bytes).toBe(without.entry.bytes);
+        },
+      );
+    },
+  );
 
   it('names a router in dist/context.d.ts only as the fallback for RouterContextTypes', () => {
     expect(importsUsedIn(path.join(packageDir, 'dist/context.d.ts'))).toEqual({

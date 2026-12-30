@@ -1,10 +1,10 @@
 {
   "ref": "origin/main",
-  "sha": "dd902ee0",
-  "commitDate": "2026-12-29T21:04:09-08:00",
-  "generatedAtTime": "2026-12-30T06:16:31.905Z",
+  "sha": "05edf0b9",
+  "commitDate": "2026-12-30T09:54:58-08:00",
+  "generatedAtTime": "2026-12-30T18:35:14.084Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/census-builds.mjs",
-  "used": "git archive origin/main @ dd902ee0 — apps/*, www/lit-ui-router.dev and examples/<embeds.ts key>/package.json declarations, closed over family peers; withAtlas adds git archive www/atlas @ 0683f848 — www/atlas.lit-ui-router.dev/app/package.json; family and runtimes from census-couplings.json",
+  "used": "git archive origin/main @ 05edf0b9 — apps/*, www/lit-ui-router.dev and examples/<embeds.ts key>/package.json declarations, closed over family peers; withAtlas adds git archive www/atlas @ 24f09ffd — www/atlas.lit-ui-router.dev/app/package.json; family and runtimes from census-couplings.json",
   "wasAssociatedWith": [
     "git"
   ],
@@ -84,11 +84,11 @@
   "basis": {
     "atlasApp": {
       "ref": "www/atlas",
-      "sha": "0683f848",
-      "commitDate": "2026-12-29T21:58:35-08:00",
+      "sha": "24f09ffd",
+      "commitDate": "2026-12-30T10:00:13-08:00",
       "dir": "www/atlas.lit-ui-router.dev/app"
     },
-    "note": "www/atlas.lit-ui-router.dev/app is on www/atlas @ 0683f848, off the cabinet's tree; the second reading adds it"
+    "note": "www/atlas.lit-ui-router.dev/app is on www/atlas @ 24f09ffd, off the cabinet's tree; the second reading adds it"
   },
   "withAtlas": {
     "totals": {

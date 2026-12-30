@@ -1,0 +1,6 @@
+{
+  // root-first under the entry's other name; RuntimeTagMapCheck must fail.
+  "extends": "../../tsconfig.fixture.json",
+  "compilerOptions": { "skipLibCheck": true },
+  "include": ["*.ts"]
+}

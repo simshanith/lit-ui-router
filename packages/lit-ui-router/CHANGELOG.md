@@ -2,6 +2,16 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router/).
 
+## 1.31.0 (2026-12-30)
+
+<!-- notes-through: 331db798eeb8b844569e4b75b18dad372b902b94 -->
+
+### Features
+
+* **lit-ui-router:** add lit-ui-router/runtime/types, the types a runtime program loads once ([#3250](https://github.com/simshanith/lit-ui-router/issues/3250)) ([da6cb00](https://github.com/simshanith/lit-ui-router/commit/da6cb00c50e683bf61fe3b2853d0187d328ac2d0))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.31.0/) · [Diff from 1.30.0](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.30.0...1.31.0/)
+
 ## 1.30.0 (2026-12-30)
 
 <!-- notes-through: 362ac4e8af1d0ce1574bfe3a875a0c5ba5557285 -->

@@ -1,10 +1,10 @@
 {
   "ref": "origin/main",
-  "sha": "dd902ee0",
-  "commitDate": "2026-12-29T21:04:09-08:00",
-  "generatedAtTime": "2026-12-30T06:02:33.376Z",
+  "sha": "05edf0b9",
+  "commitDate": "2026-12-30T09:54:58-08:00",
+  "generatedAtTime": "2026-12-30T18:19:58.492Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/census-loop.mjs",
-  "used": "git archive origin/main @ dd902ee0 — packages/lit-ui-router/src/{core.ts,events.ts,routed-view.ts,sref-internals.ts,transition-controller.ts,ui-router.ts,ui-sref-active.ts,ui-sref.ts,ui-view.ts,view-registration.ts} read line by line; every evidence line checked against its expected text",
+  "used": "git archive origin/main @ 05edf0b9 — packages/lit-ui-router/src/{core.ts,events.ts,routed-view.ts,sref-internals.ts,transition-controller.ts,ui-router.ts,ui-sref-active.ts,ui-sref.ts,ui-view.ts,view-registration.ts} read line by line; every evidence line checked against its expected text",
   "wasAssociatedWith": [
     "git"
   ],

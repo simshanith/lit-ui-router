@@ -13,7 +13,7 @@ import { noUnsubscribe } from './no-unsubscribe.js';
  * they carry the `.` entry's {@link UIRouterLit}, and nothing here emits
  * JavaScript.
  *
- * `lit-ui-router/runtime/tag-map` fills it in for the runtime entry. Its members:
+ * `lit-ui-router/runtime/types` fills it in for the runtime entry. Its members:
  *
  * - `router`: the router {@link routerContext} carries.
  * - `baseRouter`: the wider router {@link withRouterSync} takes and

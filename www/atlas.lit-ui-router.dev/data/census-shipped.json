@@ -1,10 +1,10 @@
 {
   "ref": "origin/main",
-  "sha": "dd902ee0",
-  "commitDate": "2026-12-29T21:04:09-08:00",
-  "generatedAtTime": "2026-12-30T06:12:14.210Z",
+  "sha": "05edf0b9",
+  "commitDate": "2026-12-30T09:54:58-08:00",
+  "generatedAtTime": "2026-12-30T18:30:21.107Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/census-shipped.mjs",
-  "used": "git archive origin/main @ dd902ee0 + pnpm install --frozen-lockfile --silent (mise-provisioned pnpm) + turbo run build -> www/lit-ui-router.dev/dist",
+  "used": "git archive origin/main @ 05edf0b9 + pnpm install --frozen-lockfile --silent (mise-provisioned pnpm) + turbo run build -> www/lit-ui-router.dev/dist",
   "wasAssociatedWith": [
     "pnpm (mise-provisioned)",
     "turbo",
@@ -28,19 +28,19 @@
     "examples/*/_redirects"
   ],
   "totals": {
-    "files": 5524,
-    "rawBytes": 77108608,
-    "gzBytes": 16510400
+    "files": 5528,
+    "rawBytes": 77180936,
+    "gzBytes": 16522944
   },
   "rows": [
     {"district":"inter fonts","files":16,"gz":869033,"top":{"name":"assets/inter-italic-latin-ext.DvFXn_K6.woff2","gz":141152}},
-    {"district":"html pages","files":987,"gz":5742168,"top":{"name":"packages/ui-router-server.html","gz":43223}},
-    {"district":"markdown pages","files":976,"gz":1533724,"top":{"name":"llms-full.txt","gz":556027}},
-    {"district":"examples","files":130,"gz":2273424,"top":{"name":"examples/hellogalaxy-signals/assets/model-viewer-CWDjJdWz.js","gz":282068}},
+    {"district":"html pages","files":988,"gz":5749169,"top":{"name":"packages/ui-router-server.html","gz":43225}},
+    {"district":"markdown pages","files":977,"gz":1536021,"top":{"name":"llms-full.txt","gz":556507}},
+    {"district":"examples","files":130,"gz":2273426,"top":{"name":"examples/hellogalaxy-signals/assets/model-viewer-CWDjJdWz.js","gz":282068}},
     {"district":"vendored","files":1027,"gz":1064985,"top":{"name":"examples/helloworld-nudeps/client_modules/@uirouter/core@6.1.2/_bundles/ui-router-core.js","gz":87723}},
-    {"district":"page chunks","files":1955,"gz":1968522,"top":{"name":"assets/packages_ui-router-server.md.Bgqdr0fo.js","gz":38204}},
-    {"district":"vp framework","files":16,"gz":640453,"top":{"name":"assets/chunks/@localSearchIndexroot.e8KASPMj.js","gz":376939}},
-    {"district":"release diff","files":205,"gz":1399350,"top":{"name":"assets/release-diff/highlights-zyQja1qw.BqV3f1SW.js","gz":252127}},
+    {"district":"page chunks","files":1957,"gz":1970395,"top":{"name":"assets/packages_ui-router-server.md.Bgqdr0fo.js","gz":38204}},
+    {"district":"vp framework","files":16,"gz":641081,"top":{"name":"assets/chunks/@localSearchIndexroot.8BeAsh_f.js","gz":377261}},
+    {"district":"release diff","files":205,"gz":1400093,"top":{"name":"assets/release-diff/highlights-zyQja1qw.BqV3f1SW.js","gz":252127}},
     {"district":"images","files":108,"gz":343926,"top":{"name":"images/social-card.png","gz":167486}},
     {"district":"diagrams","files":28,"gz":55324,"top":{"name":"diagrams/prerender-with-vite-build-flow.svg","gz":4359}},
     {"district":"app: vanilla","files":38,"gz":247109,"top":{"name":"assets/plugin-BiQt69-K.js","gz":31959}},
@@ -50,7 +50,7 @@
     {"district":"app: signals","files":3,"gz":33136,"top":{"name":"assets/main-C4lNXXhG.js","gz":12882}},
     {"district":"app: full-stack","files":3,"gz":29520,"top":{"name":"assets/main-CaiOW4K8.js","gz":12886}},
     {"district":"static data","files":4,"gz":50739,"top":{"name":"static/data/messages.json","gz":47757}},
-    {"district":"site css","files":4,"gz":42275,"top":{"name":"assets/style.DmzAyt3t.css","gz":30658}}
+    {"district":"site css","files":4,"gz":42275,"top":{"name":"assets/style.BVzZB_lz.css","gz":30658}}
   ],
   "orphans": [
 

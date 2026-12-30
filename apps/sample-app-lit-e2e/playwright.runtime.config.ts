@@ -4,10 +4,7 @@ import { fileURLToPath } from 'node:url';
 
 import { defineConfig, devices } from '@playwright/test';
 
-import type {
-  AppFeature,
-  LocationPlugin,
-} from './src/playwright/app/fixtures.ts';
+import type { LocationPlugin } from './src/playwright/app/fixtures.ts';
 
 // sample-app-lit-runtime has no docs mount yet, so this suite serves its build
 // with `vite preview` instead of the docs worker, and runs on its own config.
@@ -27,12 +24,6 @@ const port = Number(process.env.RUNTIME_E2E_PORT ?? 4177);
 
 const baseURL = `http://localhost:${port}/app-runtime/`;
 
-// The alpha's gaps: a spec tagged with one skips, giving this reason.
-const omits = {
-  '@sticky-states':
-    "@uirouter/sticky-states doesn't load on ui-router-runtime yet (#3050)",
-} satisfies Partial<Record<AppFeature, string>>;
-
 const chrome = devices['Desktop Chrome'];
 
 // One project per location plugin: the runtime ships each one separately.
@@ -42,10 +33,7 @@ const lanes = {
   'runtime-hash': 'hash',
 } satisfies Record<string, LocationPlugin>;
 
-export default defineConfig<{
-  locationPlugin: LocationPlugin;
-  omits: Partial<Record<AppFeature, string>>;
-}>({
+export default defineConfig<{ locationPlugin: LocationPlugin }>({
   fullyParallel: true,
   forbidOnly: !!process.env.CI,
   workers: process.env.E2E_WORKERS
@@ -66,6 +54,6 @@ export default defineConfig<{
     name,
     testDir: './src/playwright/app',
     outputDir: `test-results/${name}`,
-    use: { ...chrome, baseURL, locationPlugin, omits },
+    use: { ...chrome, baseURL, locationPlugin },
   })),
 });

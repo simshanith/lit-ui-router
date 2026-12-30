@@ -251,7 +251,7 @@ if (!E_APPS.some((r) => r[0] === 9)) throw new Error('sheet 7A: the apps letteri
 const E_DEMOS = `${['no', 'one', 'two', 'three', 'four', 'five'][E_APPS.length - 1]} demo${E_APPS.length === 2 ? '' : 's'}`;
 // prose only — every figure in the schedule is computed from the two plates
 const NOTE = {
-  1: SH.get(1).shadow?.join() === 'src/index.ts,src/interface.ts,src/pure.ts,src/register.ts,src/runtime-interface.ts,src/runtime-tag-map.ts' ? 'in shadow: barrels + type modules' : guardFail(1, 'only barrels and type modules are in shadow'),
+  1: SH.get(1).shadow?.join() === 'src/index.ts,src/interface.ts,src/pure.ts,src/register.ts,src/runtime-interface.ts,src/runtime-tag-map.ts,src/runtime-types.ts' ? 'in shadow: barrels + type modules' : guardFail(1, 'only barrels and type modules are in shadow'),
   2: SH.get(2).shadow?.join() === 'src/mount-hooks.ts,src/prerender-thread.ts,src/ssr-router.ts' ? 'in shadow: the prerender worker thread and two type modules' : guardFail(2, 'only the prerender worker thread, the simulate hook types, and the ssr router types are in shadow'),
   3: SH.get(3).shadow?.join() === 'src/index.ts,src/router-store.ts' ? 'in shadow: the barrel and the router-store.ts re-export' : guardFail(3, 'the barrel and the router-store.ts re-export are in shadow'),
   4: NAV_FULL === 3 ? 'all three meters read 100' : `${['no', 'one', 'two'][NAV_FULL]} of three meters read 100`,
@@ -446,7 +446,7 @@ ${leader(594, YARD_Y - 4, X(g(16).x + g(16).s / 2), +Y(g(16).y + g(16).s) + 2)}
 </svg>`;
 
 export const sheet7a = {
-  num: '7A', id: 'shadow', rev: 'T',
+  num: '7A', id: 'shadow', rev: 'U',
   title: 'THE SHADOW SURVEY',
   sub: `ALTITUDE 3½ — ALTERNATE PLATE TO SHEET 7: the measured city under its own test light · same city as sheet 7, ${M.length} members · reach = the source each suite loads, brightness = line coverage of what it loads · ${BASIS}`,
   scale: 'WHOLE WORKSPACE',

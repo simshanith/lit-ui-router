@@ -1,10 +1,10 @@
 {
   "ref": "origin/main",
-  "sha": "dd902ee0",
-  "commitDate": "2026-12-29T21:04:09-08:00",
-  "generatedAtTime": "2026-12-30T06:01:48.135Z",
+  "sha": "05edf0b9",
+  "commitDate": "2026-12-30T09:54:58-08:00",
+  "generatedAtTime": "2026-12-30T18:19:48.792Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/census-couplings.mjs",
-  "used": "git archive origin/main @ dd902ee0 — packages/*/package.json ranges resolved through pnpm-workspace.yaml catalogs; core and lit versions from pnpm-lock.yaml",
+  "used": "git archive origin/main @ 05edf0b9 — packages/*/package.json ranges resolved through pnpm-workspace.yaml catalogs; core and lit versions from pnpm-lock.yaml",
   "wasAssociatedWith": [
     "git"
   ],
@@ -21,10 +21,10 @@
   },
   "nodes": [
     {"key":"eslint-plugin-lit-ui-router","dir":"packages/eslint-plugin-lit-ui-router","version":"1.4.0","kind":"published","versionFrom":"packages/eslint-plugin-lit-ui-router/package.json"},
-    {"key":"lit-ui-router","dir":"packages/lit-ui-router","version":"1.30.0","kind":"published","versionFrom":"packages/lit-ui-router/package.json"},
-    {"key":"lit-ui-router-effect","dir":"packages/lit-ui-router-effect","version":"0.11.0","kind":"published","versionFrom":"packages/lit-ui-router-effect/package.json"},
+    {"key":"lit-ui-router","dir":"packages/lit-ui-router","version":"1.31.0","kind":"published","versionFrom":"packages/lit-ui-router/package.json"},
+    {"key":"lit-ui-router-effect","dir":"packages/lit-ui-router-effect","version":"0.12.0","kind":"published","versionFrom":"packages/lit-ui-router-effect/package.json"},
     {"key":"lit-ui-router-mobx","dir":"packages/lit-ui-router-mobx","version":"2.0.1","kind":"published","versionFrom":"packages/lit-ui-router-mobx/package.json"},
-    {"key":"lit-ui-router-signals","dir":"packages/lit-ui-router-signals","version":"0.6.1","kind":"published","versionFrom":"packages/lit-ui-router-signals/package.json"},
+    {"key":"lit-ui-router-signals","dir":"packages/lit-ui-router-signals","version":"0.7.0","kind":"published","versionFrom":"packages/lit-ui-router-signals/package.json"},
     {"key":"lit-ui-router-ssr","dir":"packages/lit-ui-router-ssr","version":"0.18.0","kind":"published","versionFrom":"packages/lit-ui-router-ssr/package.json"},
     {"key":"ui-router-navigation-location-plugin","dir":"packages/navigation-location-plugin","version":"1.6.1","kind":"published","versionFrom":"packages/navigation-location-plugin/package.json"},
     {"key":"ui-router-devtools","dir":"packages/ui-router-devtools","version":"0.5.1","kind":"published","versionFrom":"packages/ui-router-devtools/package.json"},
@@ -32,7 +32,7 @@
     {"key":"ui-router-mobx","dir":"packages/ui-router-mobx","version":"0.5.0","kind":"published","versionFrom":"packages/ui-router-mobx/package.json"},
     {"key":"ui-router-otel","dir":"packages/ui-router-otel","version":"0.4.2","kind":"published","versionFrom":"packages/ui-router-otel/package.json"},
     {"key":"ui-router-registry","dir":"packages/ui-router-registry","version":"0.12.0","kind":"published","versionFrom":"packages/ui-router-registry/package.json"},
-    {"key":"ui-router-runtime","dir":"packages/ui-router-runtime","version":"0.9.0","kind":"published","versionFrom":"packages/ui-router-runtime/package.json"},
+    {"key":"ui-router-runtime","dir":"packages/ui-router-runtime","version":"0.9.1","kind":"published","versionFrom":"packages/ui-router-runtime/package.json"},
     {"key":"ui-router-server","dir":"packages/ui-router-server","version":"0.17.2","kind":"published","versionFrom":"packages/ui-router-server/package.json"},
     {"key":"ui-router-signals","dir":"packages/ui-router-signals","version":"0.5.0","kind":"published","versionFrom":"packages/ui-router-signals/package.json"},
     {"key":"@uirouter/core","dir":null,"version":"6.0.8 · 6.1.2","kind":"external","versionFrom":"pnpm-lock.yaml"},

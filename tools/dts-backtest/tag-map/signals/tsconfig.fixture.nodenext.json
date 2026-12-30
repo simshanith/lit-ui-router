@@ -1,0 +1,5 @@
+{
+  // lit-ui-router-signals in the runtime consumer's program, whose tag map types its router, under node16/nodenext resolution.
+  "extends": "../../tsconfig.fixture.nodenext.json",
+  "include": ["*.ts", "../runtime/*.ts"]
+}

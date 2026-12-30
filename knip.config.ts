@@ -153,6 +153,7 @@ const workspaces = {
       'routed/**/*.ts',
       'tag-map/**/*.ts',
       'emit/*.ts',
+      'node10/*.ts',
       'view/**/*.ts',
     ],
     // the TS version matrix is imported by computed specifier

@@ -50,7 +50,7 @@ if (KIT.name !== RUNTIME.name) fail(`${KIT.name} stands as the machine, not ${RU
 const RT_PEERS = FAMILY.filter((m) => m.peer.runtime.tie !== 'none');
 if (RT_PEERS.map((m) => m.name).join() !== `${ACROSS.name},ui-router-registry` || RT_PEERS.some((m) => m.peer.runtime.tie !== 'optional' || m.peer.runtime.range !== ACROSS.peer.runtime.range || m.peer.core.tie !== 'required')) fail(`the copy says ${ACROSS.name} and the registry alone peer the runtime, optionally, at one range, and require core; the plate says [${RT_PEERS.map((m) => `${m.name} ${m.peer.runtime.tie} ${m.peer.runtime.range}`)}]`);
 
-// ---- the plan, in studs: two equal grounds, a one-stud channel, a shelf beside both, a lot in line with it ----
+// ---- the plan, in studs: two equal grounds, a one-stud channel, a shelf beside both and past core's far edge, a lot in line with it ----
 const U = 24;
 const kit = brickKit({ U, p: P });
 const { CRS, PT, SH } = kit;
@@ -59,7 +59,7 @@ const SLAB = 5;
 const GROUND = {
   core: { x: 0, y: -11, w: 12, d: 10 },
   runtime: { x: 0, y: 0, w: 12, d: 10 },
-  shelf: { x: 16.5, y: -11, w: 3, d: 21 },
+  shelf: { x: 16.5, y: -15.6, w: 3, d: 25.6 },
   lot: { x: 16.5, y: 12.5, w: 3, d: 5 },
 };
 const GROUND_OF = { both: 'core', value: 'core', types: 'core', either: 'shelf', none: 'lot' };
@@ -67,14 +67,14 @@ const GROUND_OF = { both: 'core', value: 'core', types: 'core', either: 'shelf',
 const SEATS = {
   'lit-ui-router': { stand: 'both', x: 0, y: -3 },
   'ui-router-server': { stand: 'value', x: 5, y: -11 },
-  'lit-ui-router-effect': { stand: 'types', x: 1, y: -8 },
-  'lit-ui-router-signals': { stand: 'types', x: 11, y: -6 },
   'lit-ui-router-mobx': { stand: 'types', x: 9, y: -6 },
   'ui-router-navigation-location-plugin': { stand: 'types', x: 3, y: -3, turn: true },
   'ui-router-registry': { stand: 'types', x: 7, y: -3, turn: true },
-  'ui-router-devtools': { stand: 'either', x: 17, y: -10.75 },
-  'lit-ui-router-ssr': { stand: 'either', x: 17, y: -6.45 },
-  'ui-router-otel': { stand: 'either', x: 17, y: -2.15 },
+  'ui-router-devtools': { stand: 'either', x: 17, y: -15.35 },
+  'lit-ui-router-ssr': { stand: 'either', x: 17, y: -11.05 },
+  'ui-router-otel': { stand: 'either', x: 17, y: -6.75 },
+  'lit-ui-router-effect': { stand: 'either', x: 17.5, y: -3.45 },
+  'lit-ui-router-signals': { stand: 'either', x: 17.5, y: -1.15 },
   'ui-router-mobx': { stand: 'either', x: 17.5, y: 1.15 },
   'ui-router-signals': { stand: 'either', x: 17.5, y: 3.45 },
   'ui-router-effect': { stand: 'either', x: 17, y: 5.75 },
@@ -273,12 +273,15 @@ const RELEASES = schedule(
 
 // ---- the findings the copy states, each held to the plate ----
 const HEAVY = by('value');
-const LIT_TYPED = by('types').filter((m) => m.name.startsWith('lit-ui-router-'));
+const LIT_MOBX = part('lit-ui-router-mobx');
+const LIT_SIGNALS = part('lit-ui-router-signals');
+const STRUCTURAL = by('either').filter((m) => m !== LIT_SIGNALS);
+if (LIT_SIGNALS.stand !== 'either' || !readFileSync(new URL('../../../packages/lit-ui-router-signals/src/router-signal-controller.ts', import.meta.url), 'utf8').includes("from 'lit-ui-router/dist/context.js'")) fail(`the notes say ${LIT_SIGNALS.name} stands on the shelf and takes its router's type from ${ACROSS.name}`);
 const SERVER = part('ui-router-server');
 if (SERVER.stand !== 'value' || SERVER.peer.core.tie !== 'optional' || by('value').filter((m) => m.peer.core.tie === 'optional').length !== 1 || T.coreOptional !== SHELF_OPT + 1) fail('the notes say ui-router-server is the one package that loads core and takes it optionally');
 const NAV = part(BRIDGE.name);
 const REG = part('ui-router-registry');
-if (by('types').map((m) => m.name).sort().join() !== [...LIT_TYPED.map((m) => m.name), NAV.name, REG.name].sort().join() || LIT_TYPED.length !== 3 || LIT_TYPED.some((m) => m.dts.core.files.length !== 1)) fail(`the notes tell the registry, the navigation plugin, and three Lit companions as the dashed bricks, and [${by('types').map((m) => m.name)}] stand on types alone`);
+if (by('types').map((m) => m.name).sort().join() !== [LIT_MOBX.name, NAV.name, REG.name].sort().join() || LIT_MOBX.dts.core.files.length !== 1) fail(`the notes tell the registry, the navigation plugin, and ${LIT_MOBX.name} as the dashed bricks, and [${by('types').map((m) => m.name)}] stand on types alone`);
 if (by('types').filter((m) => m.dts.runtime.files.length).map((m) => m.name).join() !== REG.name) fail(`the notes say the registry alone among the dashed bricks names the runtime in its types`);
 const REG_RT = REG.doors.filter((d) => d.dts.includes('runtime')).map((d) => d.door);
 // the doors that load neither machine and the one their declarations name
@@ -293,7 +296,7 @@ export const SHEET2G_SCALE = `${word(N).toUpperCase()} PACKAGES, TWO MACHINES`;
 export const SHEET2G_VERDICT = `the ground under the bricks: ${T.loadCore} of ${N} published packages load core in their emitted files, ${ACROSS.name} alone lies across onto ui-router-runtime, and ${by('either').length} name neither and run on both`;
 
 export const sheet2g = {
-  num: '2G', id: 'companions-machines', rev: 'G',
+  num: '2G', id: 'companions-machines', rev: 'H',
   title: 'THE SHIFT',
   sub: `ALTITUDE 2 — SIBLING PLATE, THE GROUND: ${N} published packages stood on the router machine their emitted files load, ${CORE.name} ${CORE.version} or ${RUNTIME.name} ${RUNTIME.version} · census-machines.json, ${COUNTED} · tracker read ${READ}`,
   scale: SHEET2G_SCALE,
@@ -303,9 +306,9 @@ export const sheet2g = {
   caption: `Two router machines stand side by side, and each published package stands on the one its emitted files load. ${Cap(word(T.loadCore))} of ${N} load @uirouter/core, one of those also loads ui-router-runtime through doors of its own, ${word(by('types').length)} name core in their declarations alone, and ${word(by('either').length)} name neither, so a peer range is their only tie to core.`,
   notes: `
 <p><strong>A brick stands where its emitted files load.</strong> <a href="${PROBE}">The probe</a> builds every published package at the cabinet's ref and parses the imports in <code>dist/</code>, comments left out. A brick is seated on a plate when its JavaScript loads that machine, stands dashed when only its <code>.d.ts</code> files name it, and stands on the shelf when neither does and one of its specs runs on ${npmLink(RUNTIME.name)}. Each stand is read twice, over all the files and then by walking the imports out from each door, and the two readings agree. The machines are drawn as equal plates because they are ground here, not mass; the bricks keep sheet 2's mold.</p>
-<p><strong>The peer range outlasts the import.</strong> ${T.coreRequired} manifests require ${npmLink(CORE.name)}, and ${T.loadCore} packages load it. ${Cap(oxford(by('either').map((m) => npmLink(m.name))))} type their router structurally, so nothing they ship names core, and each has a spec that runs it on a <code>${RUNTIME.name}</code> router. The dashed line from the shelf is the range all ${word(by('either').length)} still declare, ${word(SHELF_OPT)} of them optionally.</p>
+<p><strong>The peer range outlasts the import.</strong> ${T.coreRequired} manifests require ${npmLink(CORE.name)}, and ${T.loadCore} packages load it. ${Cap(oxford(STRUCTURAL.map((m) => npmLink(m.name))))} type their router structurally, and ${npmLink(LIT_SIGNALS.name)} takes its router's type from <code>${ACROSS.name}</code>. Nothing they ship names core, and each has a spec that runs it on a <code>${RUNTIME.name}</code> router. The dashed line from the shelf is the range all ${word(by('either').length)} still declare, ${word(SHELF_OPT)} of them optionally.</p>
 <p><strong>One brick lies across the channel.</strong> ${npmLink(ACROSS.name)} opens ${ACROSS.doors.length} doors: ${reaches(ACROSS, 'core').length} load core, ${oxford(reaches(ACROSS, 'runtime').map((d) => `<code>${d.door}</code>`))} load the runtime, and the other ${reaches(ACROSS).length} name a machine in their types alone, ${oxford(TYPED.map(([d, name]) => `<code>${d}</code> naming ${name}`))}. Its range on the runtime is optional, at <code>${ACROSS.peer.runtime.range}</code>, and ${npmLink(REG.name)} holds the one other, optional at the same range. Sheet 1 letters the same doors under the render loop, and sheet 11 prices them.</p>
-<p><strong>Seated bricks lean on core unequally.</strong> ${oxford(HEAVY.map((m) => `${npmLink(m.name)} takes ${m.js.core.names.length} names from core through ${reaches(m, 'core').length} of its ${m.doors.length} doors`))}, and the server is the one package that loads core and takes it as an optional peer. The ${word(by('types').length)} dashed bricks load nothing: ${oxford(LIT_TYPED.map((m) => npmLink(m.name)))} each name core in one declaration file, ${npmLink(NAV.name)} types its service with core's types, and ${npmLink(REG.name)} extends them, naming the runtime's as well at ${oxford(REG_RT.map((d) => `<code>${d}</code>`))}.</p>
+<p><strong>Seated bricks lean on core unequally.</strong> ${oxford(HEAVY.map((m) => `${npmLink(m.name)} takes ${m.js.core.names.length} names from core through ${reaches(m, 'core').length} of its ${m.doors.length} doors`))}, and the server is the one package that loads core and takes it as an optional peer. The ${word(by('types').length)} dashed bricks load nothing: ${npmLink(LIT_MOBX.name)} names core in one declaration file, ${npmLink(NAV.name)} types its service with core's types, and ${npmLink(REG.name)} extends them, naming the runtime's as well at ${oxford(REG_RT.map((d) => `<code>${d}</code>`))}.</p>
 <p><strong>Brick ${NAV.n} bridges one location back to core ${BRIDGE.core}.</strong> ${npmLink(RUNTIME.name)} opens its Navigation API location at <code>${BRIDGE.door}</code>, and <a href="${BRIDGE.readme}">its README</a> names it the counterpart to ${npmLink(NAV.name)}, the same location for core ${BRIDGE.core}. The plugin holds it on core: its manifest requires <code>${CORE.name}</code>, and its declarations name core. Neither package loads the other; the dashed line across the channel marks one location on two machines. ${Cap(word(BRIDGE.specs))} of the plugin's spec files run on a runtime router.</p>
 <p><strong>A build takes the doors it names.</strong> The runtime's plate is cut into ${word(PRICED.length)} lots, one per door, and its ${FREE.length} open studs are shared among them by gzip price, about ${STUD_BYTES} bytes a stud. The filled lots are the ${word(SUBSET.opens.length)} doors <code>${SUBSET.name}</code> opens: ${oxford(SUBSET.opens.map((d) => `<code>${d}</code>`))}. ${Cap(oxford(TAKERS.filter((c) => c !== SUBSET).map((c) => `<code>${c.name}</code> opens ${word(c.opens.length)}`)))}. A door counts when the consumer's own source names it, or when a <code>${ACROSS.name}</code> door it names loads it; the door schedule lists each one.</p>
 <p><strong>The consumers stand mostly on core.</strong> Of the ${T.consumers} consumers sheet 2E masses, ${carries('core')} declare core alone, ${carries('both')} declare both machines, ${carries('runtime')} ${carries('runtime') === 1 ? 'declares' : 'declare'} the runtime alone, and ${carries('none')} declare neither. <code>${HELLO[0].name}</code> is counted under both although its source imports only the runtime, because <code>${ACROSS.name}</code> requires the core peer.</p>

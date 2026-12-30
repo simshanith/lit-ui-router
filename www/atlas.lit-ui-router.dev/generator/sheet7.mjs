@@ -98,7 +98,7 @@ export const PLACED = [
   // eslint-ts-parser and lit-test-env on the 350 row; at y 452 it still hides none of them
   [12, '@tools/release',           'tools/release',                      'tool', 'halt',     0, 502, 'hosts published-diff — the one publish halt'],
   [13, '@tools/typedoc-plugin',    'tools/typedoc-plugin-lit-ui-router', 'tool', 'report', 486,  662, 'builds the API pages, gates nothing'],
-  [14, '@tools/dts-backtest',      'tools/dts-backtest',                 'tool', 'pr',       4, 412, `${DTS.srcFiles} file${DTS.srcFiles === 1 ? '' : 's'} · ${DTS.srcSloc} lines hold the TS 5.0 floor`],
+  [14, '@tools/dts-backtest',      'tools/dts-backtest',                 'tool', 'pr',       1, 412, `${DTS.srcFiles} file${DTS.srcFiles === 1 ? '' : 's'} · ${DTS.srcSloc} lines hold the TS 5.0 floor`],
   [15, '@tools/build_and_test',   'tools/build_and_test',               'tool', 'report', 239,  556, 'the branch CI gate and the bundle-stats upload'],
   // south of workers-builds, so road G runs west and then north between 40 and compat-guards
   [16, '@tools/shared',            'tools/shared',                       'tool', 'report', 200, 698, 'the library under the instruments'],
@@ -127,7 +127,7 @@ export const PLACED = [
   [35, '@tools/repo-checks',       'tools/repo-checks',                  'tool', 'pr',     440,  496, 'graph edges, inputs, versions, coverage, patches, deps'],
   // --- the effect pair, born 2026-09-11/12 (#721, #833) ----------------------------
   [36, 'sample-app-lit-effect',    'apps/sample-app-lit-effect',         'app',  'line',   881, 98, 'the effect demo — the fourth app shell the docs site serves'],
-  [37, 'lit-ui-router-effect',     'packages/lit-ui-router-effect',      'pkg',  'line',    30,  210, `the effect bindings · annex ${ratio('packages/lit-ui-router-effect')}×`],
+  [37, 'lit-ui-router-effect',     'packages/lit-ui-router-effect',      'pkg',  'line',    25,  210, `the effect bindings · annex ${ratio('packages/lit-ui-router-effect')}×`],
   // --- the prerender package, born 2026-09-14 (#806) -------------------------------
   [38, 'lit-ui-router-ssr',        'packages/lit-ui-router-ssr',         'pkg',  'line',   0, -162, `the prerender bridge · verdicts in, @lit-labs/ssr pages out · annex ${ratio('packages/lit-ui-router-ssr')}×`],
   // --- born 2026-10-01 (#1056): the yard's south-east corner, west of the shopfront's towers ---
@@ -546,7 +546,7 @@ ${lead(136 + DX, 521 + DY, g(12).x + g(12).s, g(12).y + g(12).s / 2, (g(12).ha +
 </svg>`;
 
 export const sheet7 = {
-  num: 7, id: 'census', rev: 'V',
+  num: 7, id: 'census', rev: 'W',
   title: 'THE MEASURED CITY',
   sub: `ALTITUDE 3½ — the same city as sheet 3, surveyed by mass · ${M.length} members in 4 districts, footprint ∝ √sloc, height ∝ authored files, spec mass drawn as an annex, gate severity in color · ${BASIS}`,
   scale: 'WHOLE WORKSPACE',

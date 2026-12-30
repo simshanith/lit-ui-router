@@ -11,12 +11,12 @@ traces are the platform's own: one trace per invocation, with spans for the hand
 calls it makes to bindings and `fetch`. The release ledger adds its own on top, named `ledger.*`
 and `GET <source>`, through the tracer its `worker/index.ts` provides; the others add none.
 
-| Worker         | Config                                                                                                                                                                                                       |
-| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| Docs site      | `observability` in [`lit-ui-router.dev/wrangler.jsonc`](./lit-ui-router.dev/wrangler.jsonc)                                                                                                                  |
-| Release ledger | `observability` in [`release-ledger.lit-ui-router.dev/wrangler.jsonc`](./release-ledger.lit-ui-router.dev/wrangler.jsonc)                                                                                    |
-| Release diffs  | `observability` in [`release-diffs.lit-ui-router.dev/cloudflare.config.ts`](./release-diffs.lit-ui-router.dev/cloudflare.config.ts)                                                                          |
-| Altitude Atlas | `observability` in [`atlas.lit-ui-router.dev/worker/wrangler.jsonc`](https://github.com/simshanith/lit-ui-router/blob/www/atlas/www/atlas.lit-ui-router.dev/worker/wrangler.jsonc) on the `www/atlas` branch |
+| Worker         | Config                                                                                                                                                                                                                   |
+| -------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Docs site      | `observability` in [`lit-ui-router.dev/wrangler.jsonc`](./lit-ui-router.dev/wrangler.jsonc)                                                                                                                              |
+| Release ledger | `observability` in [`release-ledger.lit-ui-router.dev/wrangler.jsonc`](./release-ledger.lit-ui-router.dev/wrangler.jsonc)                                                                                                |
+| Release diffs  | `observability` in [`release-diffs.lit-ui-router.dev/cloudflare.config.ts`](./release-diffs.lit-ui-router.dev/cloudflare.config.ts)                                                                                      |
+| Altitude Atlas | `observability` in [`atlas.lit-ui-router.dev/worker/cloudflare.config.ts`](https://github.com/simshanith/lit-ui-router/blob/www/atlas/www/atlas.lit-ui-router.dev/worker/cloudflare.config.ts) on the `www/atlas` branch |
 
 Sampling is the platform default; `head_sampling_rate` (`headSamplingRate` in
 `cloudflare.config.ts`) under `traces` lowers it. The three blocks on `main` are held equal by a test, so
@@ -57,7 +57,7 @@ Account changes go through the [`cf` CLI](./DEPLOY.md#cf-setup), with `--dry-run
   `last_complete` and `last_error` are the times of the last successful and last failed push,
   and `error_message` says why it failed.
 - **Rotate the key.** Make a new ingest key in Honeycomb, then run
-  `cf o11y destinations update honeycomb-traces --enabled --configuration-type logpush --configuration-url <endpoint> --configuration-headers @<file>`,
+  `cf o11y destinations update honeycomb-traces --enabled --configuration-type logpush --configuration-url <endpoint> --configuration-headers:file <file>`,
   where the file is a JSON object of the header. `cf` wants the type and the endpoint repeated
   whenever a header changes. Delete the old key in Honeycomb once `jobStatus` shows a push
   after the change. Keep the file out of the checkout and remove it afterwards.

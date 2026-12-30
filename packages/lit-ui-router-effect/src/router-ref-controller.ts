@@ -1,8 +1,11 @@
 import { SubscriptionRef } from 'effect';
 import { ReactiveControllerHost } from 'lit';
-import type { UIRouter } from '@uirouter/core';
 import { getScopedRouter, requestRouter } from 'lit-ui-router/context';
-import { routeRef, type TypedRouteSnapshot } from 'ui-router-effect';
+import {
+  routeRef,
+  type RouteRefRouter,
+  type TypedRouteSnapshot,
+} from 'ui-router-effect';
 
 import { warnMissingRouter } from './dev-warn.js';
 import { isFunction } from './predicates.js';
@@ -11,8 +14,9 @@ import { RefController, RefControllerOptions } from './ref-controller.js';
 /** Options for {@link RouterRefController}. */
 export interface RouterRefControllerOptions<T> extends RefControllerOptions<T> {
   /**
-   * Explicit router instance, or a thunk returning one. When omitted (or the
-   * thunk returns `undefined`), the controller takes the router an enclosing
+   * Explicit router instance, on either core, or a thunk returning one. When
+   * omitted (or the thunk returns `undefined`), the controller takes the router
+   * an enclosing
    * [`withRouterSync`](https://lit-ui-router.dev/reference/lit-ui-router/core/withRouterSync)
    * scoped at construction (a server render), and otherwise requests the
    * router from the nearest provider on `hostConnected` over
@@ -24,11 +28,11 @@ export interface RouterRefControllerOptions<T> extends RefControllerOptions<T> {
    * before the host connects. A thunk is resolved at construction and again on
    * each `hostConnected`; a router it returns replaces the one followed, as
    * {@link RouterRefController.setRouter} does. An explicit router is never
-   * replaced by one a provider hands over. A `lit-ui-router` that does not
-   * hand subscribers the router replacing its placeholder leaves a served
-   * page's host on the placeholder; hand such a host its router.
+   * replaced by one a provider hands over. `lit-ui-router` 1.16.0 does not
+   * hand subscribers the router replacing its placeholder, so a served
+   * page's host stays on it; hand such a host its router.
    */
-  router?: UIRouter | (() => UIRouter | undefined);
+  router?: RouteRefRouter | (() => RouteRefRouter | undefined);
 }
 
 /**
@@ -61,7 +65,9 @@ export class RouterRefController<T> extends RefController<
 > {
   // Shared with the discovery thunk, which can run before this constructor's body.
   private readonly followed: Followed;
-  private readonly resolveRouter: (() => UIRouter | undefined) | undefined;
+  private readonly resolveRouter:
+    | (() => RouteRefRouter | undefined)
+    | undefined;
 
   constructor(
     host: ReactiveControllerHost & Element,
@@ -115,7 +121,7 @@ export class RouterRefController<T> extends RefController<
    * updates; a disconnected one takes the router on its next `hostConnected`.
    * The router already followed is a no-op.
    */
-  setRouter(router: UIRouter): void {
+  setRouter(router: RouteRefRouter): void {
     if (router === this.followed.router) return;
     unsubscribe(this.followed);
     this.followed.router = router;
@@ -140,16 +146,19 @@ type Route = readonly [SubscriptionRef.SubscriptionRef<TypedRouteSnapshot>];
 
 /** The router a {@link RouterRefController} follows, and its discovery subscription. */
 interface Followed {
-  router: UIRouter | undefined;
+  router: RouteRefRouter | undefined;
   /** Drops the live subscription; a later answer's no-op never replaces it. */
   unsubscribe?: () => void;
   /** Rebinds to a router the provider hands over after the first answer. */
-  deliver?: (router: UIRouter) => void;
+  deliver?: (router: RouteRefRouter) => void;
   /** A handed-over router the next discovery binds instead of asking again. */
-  delivered?: UIRouter;
+  delivered?: RouteRefRouter;
 }
 
-function subscribe(host: Element, followed: Followed): UIRouter | undefined {
+function subscribe(
+  host: Element,
+  followed: Followed,
+): RouteRefRouter | undefined {
   unsubscribe(followed);
   let live = true;
   let answering = true;

@@ -27,7 +27,8 @@ const DOORS_IN = [
   ['./view', 'the elements alone', false],
   ['./runtime', 'on ui-router-runtime', true],
   ['./runtime/pure', 'registers nothing', false],
-  ['./runtime/tag-map', 'types for the tags', false],
+  ['./runtime/types', 'types for the tags', false],
+  ['./runtime/tag-map', 'the same types', false],
 ];
 const PRICED = JSON.parse(readFileSync(new URL('../data/census-doors.json', import.meta.url), 'utf8')).rows.filter((r) => r.pkg === 'lit-ui-router').map((r) => r.door);
 if ([...PRICED].sort().join() !== DOORS_IN.map(([d]) => d).sort().join()) throw new Error(`sheet 1: the strip letters ${DOORS_IN.length} doors, and census-doors.json carries [${PRICED}]`);
@@ -220,7 +221,7 @@ ${txt(x + 8, 769, sub, 'lblf')}`;
 </svg>`;
 
 export const sheet1 = {
-  num: 1, id: 'package', rev: 'K',
+  num: 1, id: 'package', rev: 'L',
   title: 'THE RENDER LOOP',
   sub: `ALTITUDE 1 — lit-ui-router ${LIT_V} · client render loop as one isometric circuit, DOM as stacked plates, and ${DOORS_IN.length} entry doors · version from census-files.json`,
   scale: 'ONE PACKAGE',
@@ -231,7 +232,7 @@ export const sheet1 = {
 <p><strong>The vertical axis carries off-route relations.</strong> Because the render cycle is flat, three relations move off-plane: (1) containment—the child <code>&lt;ui-view&gt;</code> stacks on its parent's roof; (2) propagation—<code>uiSrefTarget</code> events rise past the document's plates to the <code>uiSrefActive</code> watchtower, implementing link tracking through DOM bubbling without a central registry; and (3) instrumentation—<code>TransitionController</code> taps the transition hall from a skybridge without standing on the route.</p>
 <p><strong>The document rises as stacked DOM plates.</strong> Every other station is a solid block, while the document is drawn as a browser window whose DOM rises in stacked plates by depth—window → body → app shell → <code>&lt;ui-view&gt;</code> content → <code>&lt;a&gt;</code>—after Firefox's <a href="${HOME.tilt}">Tilt</a> inspector. Sheet 1A draws this window flat and dimensioned from the sample app's contacts page.</p>
 <p><strong>Views and links discover each other through DOM events.</strong> A nested view finds its parent through a <a href="${HOME.composed}">composed</a> context <a href="${HOME.customEvent}"><code>CustomEvent</code></a>, and each <code>uiSref</code> announces its <code>targetState</code> upward. The document tree acts as the dependency graph, keeping the entire client circuit inside one window.</p>
-<p><strong>${Cap(DOOR_WORD)} entry points separate registration from the pure API.</strong> The root entry registers custom elements as a side effect, while <code>./pure</code> exports the same API and registers nothing. <code>./runtime</code> and <code>./runtime/pure</code> are the same pair built on <code>ui-router-runtime</code> instead of <code>@uirouter/core</code>, and <code>./runtime/tag-map</code> types their tags. <code>./view</code> exports the two elements for either machine, registers nothing, and loads neither router; <code>lit-ui-router-ssr</code> renders through it. Sheet 2G stands the whole family on the two machines. <code>sideEffects</code> in <a href="${HOME.manifest}">the package manifest</a> names ${SIDE_FILES.length} files a bundler keeps when imported—${word(SIDE_FILES.length / 2)} modules and their <code>development</code> twins.</p>
+<p><strong>${Cap(DOOR_WORD)} entry points separate registration from the pure API.</strong> The root entry registers custom elements as a side effect, while <code>./pure</code> exports the same API and registers nothing. <code>./runtime</code> and <code>./runtime/pure</code> are the same pair built on <code>ui-router-runtime</code> instead of <code>@uirouter/core</code>, <code>./runtime/types</code> types their tags and the router context, and <code>./runtime/tag-map</code> is a second name for those types. <code>./view</code> exports the two elements for either machine, registers nothing, and loads neither router; <code>lit-ui-router-ssr</code> renders through it. Sheet 2G stands the whole family on the two machines. <code>sideEffects</code> in <a href="${HOME.manifest}">the package manifest</a> names ${SIDE_FILES.length} files a bundler keeps when imported—${word(SIDE_FILES.length / 2)} modules and their <code>development</code> twins.</p>
 <p><strong>A controller can stand in for the view element.</strong> <code>UiViewController</code> renders a routed view through <code>outlet()</code> inside a Lit host's own template, with no <code>&lt;ui-view&gt;</code> wrapper; <code>&lt;ui-view&gt;</code> is the recommended outlet, and the controller serves elements-free bundles and hosts shaped for <code>@lit-labs/router</code>.</p>`,
   key: [
     keyRow('<line x1="2" y1="9" x2="40" y2="9" class="sk2"/>', 'render loop (roads on the isometric grid)'),

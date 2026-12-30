@@ -20,6 +20,7 @@ export const FILE_LIMITS: ReadonlyMap<string, number> = new Map([
 
 // .gitignore's JS/TS entries; sibling lanes write and delete these mid-graph.
 const IGNORED_DIRS = new Set([
+  '.temp',
   '.cache',
   '.claude',
   '.cloudflare',
@@ -38,7 +39,6 @@ const IGNORED_DIRS = new Set([
 const IGNORED_DIR_PATHS = new Set([
   'apps/sample-app-lit-e2e/test-results',
   'tools/dts-backtest/.probe-scratch',
-  'www/lit-ui-router.dev/.vitepress/.temp',
   'www/lit-ui-router.dev/.vitepress/cache',
 ]);
 

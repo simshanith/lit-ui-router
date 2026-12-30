@@ -80,7 +80,7 @@ const PLACED = [
   [11, 'examples', 'examples', 'site', 795, 541],
   [12, '@tools/release', 'tools/release', 'tool', 0, 502],
   [13, '@tools/typedoc-plugin', 'tools/typedoc-plugin-lit-ui-router', 'tool', 486, 662],
-  [14, '@tools/dts-backtest', 'tools/dts-backtest', 'tool', 4, 412],
+  [14, '@tools/dts-backtest', 'tools/dts-backtest', 'tool', 1, 412],
   [15, '@tools/build_and_test', 'tools/build_and_test', 'tool', 239, 562],
   [16, '@tools/shared', 'tools/shared', 'tool', 200, 698],
   [17, '@tools/workers-builds', 'tools/workers-builds', 'tool', 220, 621],
@@ -102,7 +102,7 @@ const PLACED = [
   [34, '@tools/eslint', 'tools/eslint', 'tool', 514, 614],
   [35, '@tools/repo-checks', 'tools/repo-checks', 'tool', 440, 496],
   [36, 'sample-app-lit-effect', 'apps/sample-app-lit-effect', 'app', 881, 106],
-  [37, 'lit-ui-router-effect', 'packages/lit-ui-router-effect', 'pkg', 30, 210],
+  [37, 'lit-ui-router-effect', 'packages/lit-ui-router-effect', 'pkg', 25, 210],
   [38, 'lit-ui-router-ssr', 'packages/lit-ui-router-ssr', 'pkg', 0, -162],
   [39, '@tools/crap', 'tools/crap', 'tool', 560, 662],
   [40, '@tools/oxlint-anti-slop', 'tools/oxlint-anti-slop', 'tool', 0, 624],
@@ -485,7 +485,7 @@ const tree = (path) => `${REPO}/tree/main/${path}`;
 const blob = (path) => `${REPO}/blob/main/${path}`;
 
 export const sheet13 = {
-  num: 13, id: 'weathering', rev: 'U',
+  num: 13, id: 'weathering', rev: 'V',
   title: 'THE WEATHERING MAP',
   sub: `ALTITUDE t — the same city as sheet 7, surveyed in time · ${fmt(TOT_F)} files dated from the whole history · three construction seasons, ${MONTHS.length - ALIVE} silent months · ${BASIS}`,
   scale: 'WORKSPACE × TIME',

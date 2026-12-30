@@ -111,6 +111,9 @@ const APPS = [
   'sample-app-lit-e2e', 'sample-app-lit-effect', 'sample-app-lit-mobx', 'sample-app-lit-runtime', 'sample-app-lit-signals', 'sample-app-lit-vanilla',
   'sample-app-routes', 'sample-app-shared',
 ];
+// the apps' one lane that carries more than its script line: the route-size gate
+const APP_HEAVY = PLATE.rows.filter((r) => APPS.includes(r.pkg) && r.mass > 1);
+if (APP_HEAVY.map((r) => r.id).join() !== 'sample-app-shared#check:bundle') throw new Error(`sheet 3B: the apps' note names sample-app-shared#check:bundle as their one built command, and the plate says [${APP_HEAVY.map((r) => r.id)}]`);
 // the harbour holds the docs site, its two release workers and the frozen 1.x docs
 const WWW = ['@www/lit-ui-router.dev', '@www/release-diffs.lit-ui-router.dev', '@www/release-ledger.lit-ui-router.dev', '@www/v1.versions.lit-ui-router.dev'];
 const ROOT = BY_PKG.get('//') ?? [];
@@ -157,18 +160,18 @@ const M = [
   [14, '//#lint:complexity',    COL(2), ROW2, '//#lint:complexity', `one eslint line · the same ${fmt(SURFACE)}-file surface`],
   // --- the package quarters — one block per packages/ member ----------------------
   [15, 'lit-ui-router',         248,   30, 'lit-ui-router', 'guards + oxc-emit + bundle-probe bins behind every task'],
-  [16, 'lit-ui-router-mobx',    305.5, 30, 'lit-ui-router-mobx', `the lit2 and mobx6 guards ride ${numw(MOBX_GUARDED)} tasks`],
-  [17, 'nav-location-plugin',   395.5, 30, 'ui-router-navigation-location-plugin', NAV_SIZE_NOTE],
-  [18, 'ui-router-server',      333, 30, 'ui-router-server', 'node:test + runtime-globals lanes'],
-  [19, 'eslint-plugin',         426, 30, 'eslint-plugin-lit-ui-router', 'the fifth quarter — rules, docs, and oxlint lanes'],
+  [16, 'lit-ui-router-mobx',    307.5, 30, 'lit-ui-router-mobx', `the lit2 and mobx6 guards ride ${numw(MOBX_GUARDED)} tasks`],
+  [17, 'nav-location-plugin',   396.9, 30, 'ui-router-navigation-location-plugin', NAV_SIZE_NOTE],
+  [18, 'ui-router-server',      334.5, 30, 'ui-router-server', 'node:test + runtime-globals lanes'],
+  [19, 'eslint-plugin',         427, 30, 'eslint-plugin-lit-ui-router', 'the fifth quarter — rules, docs, and oxlint lanes'],
   // born 2026-09-12 (#833)
-  [20, 'lit-ui-router-effect',  457, 30, 'lit-ui-router-effect', 'the sixth quarter — the effect bindings, running every lane'],
+  [20, 'lit-ui-router-effect',  457.6, 30, 'lit-ui-router-effect', 'the sixth quarter — the effect bindings, running every lane'],
   // born 2026-09-14 (#806)
-  [21, 'lit-ui-router-ssr',     485, 30, 'lit-ui-router-ssr', 'the seventh quarter — the prerender bridge'],
+  [21, 'lit-ui-router-ssr',     485.8, 30, 'lit-ui-router-ssr', 'the seventh quarter — the prerender bridge'],
   // born 2026-10-12/13 (#1185): the row's east end, west of the release road's x 560 leg
-  [30, 'lit-ui-router-signals', 532.2, 30, 'lit-ui-router-signals', 'the eighth quarter — the signals bindings'],
-  [31, 'ui-router-signals',     557.3, 30, 'ui-router-signals', 'the ninth quarter — the framework-agnostic signal mirror'],
-  [32, 'ui-router-effect',      575.7,   30, 'ui-router-effect', 'the tenth quarter — the framework-agnostic route ref and Effect hooks'],
+  [30, 'lit-ui-router-signals', 532.7, 30, 'lit-ui-router-signals', 'the eighth quarter — the signals bindings'],
+  [31, 'ui-router-signals',     559, 30, 'ui-router-signals', 'the ninth quarter — the framework-agnostic signal mirror'],
+  [32, 'ui-router-effect',      576.9,   30, 'ui-router-effect', 'the tenth quarter — the framework-agnostic route ref and Effect hooks'],
   [33, '@repo/route-snapshot',   440,   78, '@repo/route-snapshot', `the eleventh quarter — private, ${numw(SNAP.length)} one-line lanes, nothing to build`],
   [34, 'ui-router-mobx',        504, 78, 'ui-router-mobx', 'the twelfth quarter — the framework-agnostic MobX store'],
   // the private and the small quarters stand in a second row south of the arteries, their badges south of them
@@ -197,7 +200,8 @@ const M = [
   // --- south of the river ---------------------------------------------------------
   [27, 'www — the harbor',     330,  205, WWW, `${numw(DOCS_API.length)} quarters ship docs:api here — its build waits on ${deg('@www/lit-ui-router.dev#build', 'deps')} nodes`],
   [28, 'examples — the plain',  420,  250, 'examples', `format:check:oxfmt hashes ${fmt(row('examples#format:check:oxfmt').inputs)}, lint:oxlint ${fmt(row('examples#lint:oxlint').inputs)}`],
-  [29, `apps (${APPS.length} sample pkgs)`, 150, 210, APPS, `${APPS.length} packages, every command one line`],
+  // south of the root yard and east of the guard house, clear of both in projection
+  [29, `apps (${APPS.length} sample pkgs)`, 228, 282, APPS, `${APPS.length} packages, every command one line but the route-size gate: ${cite(APP_HEAVY[0].id)} + ${cite(APP_HEAVY[0].id, 1)}`],
 ];
 // the root plots that watch the shared surface, in table order
 const NO = (name) => { const r = M.find(([, nm]) => nm === name); if (!r) throw new Error(`sheet 3B: no structure named ${name}`); return r[0]; };
@@ -302,7 +306,7 @@ const field = `<polygon points="${[p2(0, -100), p2(460, -100), p2(460, -65), p2(
 // ---- roads: the dependency arteries between districts ---------------------------
 const roads = [
   leg([[300, 60, 0], [300, 160, 0], [345, 160, 0], [345, 205, 0]], {}),                       // quarters -> docs
-  leg([[264, 60, 0], [264, 190, 0], [164, 190, 0], [164, 210, 0]], {}),                       // quarters -> apps
+  leg([[285, 60, 0], [285, 301, 0], [267, 301, 0]], {}),                                      // quarters -> apps
   // the two eastward arteries run south of the ssr quarter's flank and north of the second row; the release road turns up past the first row's east end
   leg([[388, 68, 0], [590, 68, 0], [590, 27, 0], [598, 27, 0]], { cls: 'sks' }),              // quarters -> release
   leg([[634, 104, 0], [608, 104, 0], [608, 114, 0], [420, 114, 0], [420, 84, 0], [386, 84, 0]], { cls: 'sks' }),            // typedoc -> quarters
@@ -406,7 +410,7 @@ ${txt(560, 740, `the harbor (${NO('www — the harbor')}): the site's build wait
 </svg>`;
 
 export const sheet3b = {
-  num: '3B', id: 'graphcity', rev: 'U',
+  num: '3B', id: 'graphcity', rev: 'V',
   title: 'THE WATCHED CITY',
   sub: `ALTITUDE 3 · ALTERNATE PLATE B — PR ci graph as a city · ${CI.real} real tasks in ${M.length} massed structures · ${fmt(TOT_I)} task-file hashes (footprint) · ${fmt(TOT_M)} command sloc (height) · ${fmt(PHANTOM)} phantom plots · ${BASIS} (census-mass3b.json)`,
   scale: 'THE CI TASK GRAPH',

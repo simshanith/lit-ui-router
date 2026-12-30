@@ -1,8 +1,8 @@
 # Census pipeline rework — design record
 
 **COMPLETE.** Initiatives I1–I8 all landed 2026-09-02/03; the cabinet has since been
-refreshed thirty-seven times and stands at `origin/main` @ **dd902ee0** (commit
-2026-12-30T05:04:09Z), 25 census plates all pinned to the same ref.
+refreshed thirty-eight times and stands at `origin/main` @ **05edf0b9** (commit
+2026-12-30T17:54:58Z), 25 census plates all pinned to the same ref.
 
 The architecture that came out of it: `generator/basis.mjs` materializes any ref once (`git
 archive` → tmpdir), one `scc --by-file` pass over that archive is the master per-file
@@ -537,6 +537,20 @@ sitting); order is dependency order.
   gz; nm 173,820 lines / 41,155 d.ts; mass3b 13,307 hashes over 235 real tasks and 3,029 command
   sloc; the ci graph 864 / 235 / 3,024 edges; steam 643 commits; weather 448 dated files; 7A 11,937
   of 19,307 metered sloc lit over 25 members.
+- 2026-12-30 — THE THIRTY-EIGHTH REFRESH, at `origin/main` @ 05edf0b9 (commit 2026-12-30T17:54:58Z), the
+  census plates re-run at the one ref after lit-ui-router 1.31.0, lit-ui-router-signals 0.7.0,
+  lit-ui-router-effect 0.12.0, and ui-router-runtime 0.9.1. NO MEMBER, BUILD, CONSUMER, OR SHELL WAS BORN. ONE
+  DOOR WAS: lit-ui-router opens `./runtime/types`, the name `./runtime/tag-map` now repeats. 20 family pins
+  trail npm.
+  What the refresh taught: A STAND IS A SEAT: two companions dropped core from their declarations, and sheet
+  2G's shelf had no room for them until it ran past core's far edge. ONE GATE CAN RAISE A FLAT BLOCK: the
+  route-size check gave the apps 208 lines of command, and on sheet 3B a slab became a tower in front of the
+  root yard, which no guard reports and the photograph does. THE A4 ROWS HAVE HALF A PIXEL: the first row takes
+  1,739.4 of 1,740 px at the zoom's floor.
+  THE NUMBERS: city 71 members, 893 src files / 101,319 sloc and 769 spec / 164,943; 15 published
+  packages; doors 79 at 1,466,465 min / 511,245 gz; the bundle 239,807 gz in 37 chunks; the deploy
+  5,528 files / 16,522,944 gz; the ci graph 1,840 nodes / 8,572 edges; mass3b 423 tasks; upstream 48
+  yards, 117 consignments; pins 74, 20 trailing; city.glb 359,844 bytes, plant.glb 733,108.
 - 2026-12-29 — THE THIRTY-SEVENTH REFRESH, at `origin/main` @ dd902ee0 (commit 2026-12-30T05:04:09Z), the
   census plates re-run at the one ref after lit-ui-router 1.30.0, ui-router-runtime 0.9.0, and
   ui-router-registry 0.12.0. NO MEMBER, DOOR, OR CONSUMER WAS BORN. ONE BUILD WAS: the docs site declares

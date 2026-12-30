@@ -10,8 +10,12 @@ import {
   withRouterSync,
 } from 'lit-ui-router/context';
 
-import { RefRuntime } from '../ref-controller.js';
-import { isInterrupted, serviceKey } from './effect-compat.js';
+import {
+  interrupted,
+  isInterrupted,
+  recordingRuntime,
+  serviceKey,
+} from './effect-compat.js';
 import { RouterRefController } from '../router-ref-controller.js';
 import { appendParentFirst } from '@tools/happy-dom/append.ts';
 import {
@@ -50,31 +54,6 @@ afterEach(() => {
 
 function createHost(): RouterRefHost {
   return document.createElement('router-ref-host');
-}
-
-/** Mounts the host inside a <ui-router> providing the given router. */
-/** A default runtime that keeps every fiber it forks. */
-function recordingRuntime(): RefRuntime & {
-  readonly fibers: Fiber.Fiber<unknown, unknown>[];
-} {
-  const fibers: Fiber.Fiber<unknown, unknown>[] = [];
-
-  return {
-    fibers,
-    runFork: (effect) => {
-      const fiber = Effect.runFork(effect);
-      fibers.push(fiber);
-
-      return fiber;
-    },
-    runSync: (effect) => Effect.runSync(effect),
-  };
-}
-
-async function interrupted(
-  fiber: Fiber.Fiber<unknown, unknown>,
-): Promise<boolean> {
-  return isInterrupted(await Effect.runPromise(Fiber.await(fiber)));
 }
 
 interface UpgradingProvider {
@@ -128,6 +107,7 @@ function upgradingProvider(
   };
 }
 
+/** Mounts the host inside a <ui-router> providing the given router. */
 async function mountInRouter(
   host: RouterRefHost,
   router: UIRouterLit,

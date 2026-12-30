@@ -20,11 +20,38 @@ npm install lit-ui-router-signals ui-router-signals signal-polyfill
 
 ## Features
 
-- **`RouterSignalController`**: watches the `RouterSignals` of a router given explicitly (or by a thunk resolved on each connect), scoped by `withRouterSync` for a server render, or supplied by the nearest provider over `context-request`. An explicit or scoped router is read at construction, so a host rendered on the server sees the same `.value` a browser would. `setRouter()` hands it a router later. Its selector receives `RouterSignals<Transition, Rejection>`, so `transition`, `pending` and `error` carry `@uirouter/core`'s types; annotate a selector declared on its own with that type.
+- **`RouterSignalController`**: watches the `RouterSignals` of a router given explicitly (or by a thunk resolved on each connect), scoped by `withRouterSync` for a server render, or supplied by the nearest provider over `context-request`. An explicit or scoped router is read at construction, so a host rendered on the server sees the same `.value` a browser would. `setRouter()` hands it a router later. Its selector receives `RouterSignals<Transition, Rejection>`, with the `Transition` and `Rejection` of the program's router: `@uirouter/core`'s, or [the runtime's](#on-ui-router-runtime). Annotate a selector declared on its own with the same two.
 - **`SignalController`**: the generic primitive. A `watchSelection` over a selector while the host is connected; `requestUpdate()` only when the selected value changes under `equals`.
 - **Lifecycle-safe**: watching starts in `hostConnected` and stops in `hostDisconnected`. The selector runs on every (re)connect, so sticky components never render stale values.
 
 Changes arrive in a microtask after the source `set()`: a watcher's notify callback may not read signals, so it schedules the read.
+
+### On `ui-router-runtime`
+
+`RouterSignalController` also follows a [`lit-ui-router/runtime`](https://lit-ui-router.dev/packages/ui-router-runtime) router, given directly, returned by a function, handed to `setRouter()`, or found from `<ui-router>`. A runtime app imports `lit-ui-router/runtime/types` once, which types the router for the whole program:
+
+```ts
+import 'lit-ui-router/runtime/types';
+import { LitElement } from 'lit';
+import { UIRouterLit } from 'lit-ui-router/runtime';
+import { RouterSignalController } from 'lit-ui-router-signals';
+
+const router = new UIRouterLit();
+
+class StateName extends LitElement {
+  private name = new RouterSignalController(
+    this,
+    (signals) => signals.transition.get()?.to().name,
+    { router },
+  );
+}
+```
+
+The `router` option, `setRouter()`, and the selector's `transition`, `pending` and `error` then carry the runtime's types, and a core router is a type error: [one router per program](https://lit-ui-router.dev/packages/lit-ui-router#one-router-per-typescript-program). Annotate a selector declared on its own with `RouterSignals<Transition, Rejection>`, both imported from `ui-router-runtime`.
+
+On `lit-ui-router` 1.26 to 1.30, import `lit-ui-router/runtime/tag-map` instead. No import types the router before 1.26. The controller works the same from 1.21, the first release with the runtime entry, but a router you give it needs a cast: `router: router as never`.
+
+Without the import, or before 1.26, the selector is typed for `@uirouter/core`. On a runtime router given with that cast or found from `<ui-router>`, reading a member only core has, such as `transition.get()?.dynamic()`, then compiles and throws.
 
 ## `@lit-labs/signals`
 

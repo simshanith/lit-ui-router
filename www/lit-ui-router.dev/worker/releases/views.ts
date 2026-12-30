@@ -6,15 +6,18 @@ import type { TemplateResult } from 'lit';
 import type { RoutedLitTemplate, UIRouterLit } from 'lit-ui-router/pure';
 import { uiViewSlot } from 'lit-ui-router-ssr/client';
 import * as v from 'valibot';
+import major from 'semver/functions/major.js';
 import { LAYOUT } from '@www/release-diffs.lit-ui-router.dev/layout';
 
 import {
   isPackageName,
+  type PackageName,
   packagePagePath,
   PACKAGES,
   ROLES,
 } from '../../catalog/packages.ts';
 import { API_REFERENCES } from '../../catalog/references.ts';
+import { SNAPSHOT_LINES } from '../snapshot.ts';
 import {
   adjacentIn,
   type DistTags,
@@ -756,15 +759,32 @@ const versionNotices = (
   }`;
 };
 
-/** The package's docs page and API reference, for a package the catalog lists. */
-const docsFacts = (name: string): TemplateResult | typeof nothing => {
+/** Where a version's docs are: its major's line when one is published, else the package's current pages. */
+function docsOf(
+  name: PackageName,
+  version: string,
+): { page: string; reference: string | null } {
+  const id = `${name}/v${major(version)}`;
+  const line = SNAPSHOT_LINES.find((listed) => listed.id === id);
+  const [page, reference] = line?.roots ?? [];
+
+  return page && reference
+    ? { page: page.slice(0, -1), reference }
+    : { page: packagePagePath(name), reference: API_REFERENCES[name] };
+}
+
+/** The docs page and API reference for the version's major, for a package the catalog lists. */
+const docsFacts = ({
+  name,
+  version,
+}: LedgerVersion): TemplateResult | typeof nothing => {
   if (!isPackageName(name)) return nothing;
 
-  const reference = API_REFERENCES[name];
+  const { page, reference } = docsOf(name, version);
 
   return html`<dt id="docs">Docs</dt>
     <dd>
-      <a href=${packagePagePath(name)}>Package page</a>${
+      <a href=${page}>Package page</a>${
         reference === null
           ? nothing
           : html`, <a href=${reference}>API reference</a>`
@@ -850,7 +870,7 @@ export const VersionView: RoutedLitTemplate<{
       <dd>${row.status}</dd>
       ${npmFacts(row, publishRun)} ${installFacts(row)} ${tagFacts(row)}
       ${ghFacts(row, note ? 'GitHub release' : 'Release notes')}
-      ${diffFacts(versions, row)} ${docsFacts(row.name)}
+      ${diffFacts(versions, row)} ${docsFacts(row)}
     </dl>
     ${versionPager(router, versions, row)}
   `;

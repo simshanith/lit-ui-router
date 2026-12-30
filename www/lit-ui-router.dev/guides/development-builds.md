@@ -20,7 +20,9 @@ build carries console warnings that the production build does not, and
 production build throws short codes. Neither is merely disabled in production —
 `import.meta.env.DEV` is substituted with a literal at emit time, so the guarded
 bodies fold out of `dist/*.js` entirely, message strings included. A production
-bundle cannot be made to print them.
+bundle cannot be made to print them. Each package's build checks this: every
+development warning must appear in `dist/development/`, and none in the
+production files.
 
 ## Which packages ship it
 
@@ -47,8 +49,8 @@ build is not missing a feature.
 
 Every entry point of `lit-ui-router` is covered, not just the root: `pure`,
 `register`, `ui-router.register`, `ui-view.register`, `context`, `view`,
-`runtime`, `runtime/pure`, and `runtime/tag-map` each carry their own
-`development` condition.
+`runtime`, `runtime/pure`, `runtime/types`, and `runtime/tag-map` each carry
+their own `development` condition.
 
 ## The second gate: lit's own build
 
@@ -237,10 +239,3 @@ including for code paths a production build will never warn about and a
 development run may never reach.
 
 [Linting](./linting) shows what the plugin catches and how to add it.
-
-## How the split is kept honest
-
-Every published package with two builds is verified at build time in both
-directions: every declared development warning appears in `dist/development/`,
-none appears in the production `dist/*.js`, and browser or Worker outputs never
-reference `process`.

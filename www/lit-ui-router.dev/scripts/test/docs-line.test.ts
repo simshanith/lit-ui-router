@@ -286,6 +286,119 @@ describe('a built package line', () => {
   });
 });
 
+describe('a built line of a package with custom elements', () => {
+  const name = 'lit-ui-router';
+  const reference = `reference/${name}/v1`;
+  const out = join(mkdtempSync(join(tmpdir(), 'docs-line-out-')), 'v1');
+
+  // An element only the tag defines, in a manifest too large for Vite to inline.
+  const manifest = {
+    modules: [
+      {
+        path: 'src/tag-view.ts',
+        declarations: [
+          {
+            name: 'TagView',
+            customElement: true,
+            summary: 'Shows a zebra.',
+            description: 'x'.repeat(5000),
+          },
+        ],
+        exports: [
+          {
+            kind: 'custom-element-definition',
+            name: 'tag-view',
+            declaration: { name: 'TagView' },
+          },
+        ],
+      },
+    ],
+  };
+
+  const page = (): Document =>
+    parseHtml(readFileSync(join(out, reference, 'elements.html'), 'utf8'));
+
+  before(async () => {
+    const tag = folder(
+      Object.fromEntries(
+        Object.entries({
+          [`packages/${name}.md`]: `# ${name}\n\n[Elements](/reference/${name}/elements)\n`,
+          [`reference/${name}/index.md`]: `# ${name}\n\n## Classes\n\n- [TagView](classes/TagView.md)\n`,
+          [`reference/${name}/classes/TagView.md`]: '# Class: TagView\n',
+          [`reference/${name}/typedoc-sidebar.json`]: '[]',
+          [`reference/${name}-elements.md`]:
+            '# Custom elements\n\n<!-- element-index -->\n\n<ElementApiViewer />\n',
+          'reference/index.md': '# Not on the line: aardvark\n',
+          [`reference/${name}-mobx/index.md`]: '# Not on the line: wombat\n',
+          [`node_modules/${name}/custom-elements.json`]:
+            JSON.stringify(manifest),
+        }).map(([file, text]) => [join(siteIn(''), file), text]),
+      ),
+    );
+
+    const [line] = snapshotLines({
+      others: [],
+      packages: { [name]: [{ id: 'v1' }] },
+    });
+
+    assert.ok(line);
+    await buildLine(
+      {
+        line: { package: name, id: 'v1', tag: `${name}@1.30.0`, router: 1 },
+        checkout: tag,
+        pins: {},
+      },
+      line,
+      out,
+    );
+  });
+
+  it("lists the tag's elements, each linking its class on the line", () => {
+    const main = getByRole(page().body, 'main');
+
+    assert.ok(main.textContent.includes('Shows a zebra.'));
+    assert.equal(hrefOf(main, 'TagView'), `/${reference}/classes/TagView`);
+  });
+
+  it('is linked from the package page, the reference index and the sidebar', () => {
+    const packagePage = parseHtml(
+      readFileSync(join(out, `packages/${name}/v1.html`), 'utf8'),
+    );
+
+    const index = parseHtml(
+      readFileSync(join(out, reference, 'index.html'), 'utf8'),
+    );
+
+    const sidebar = getByRole(page().body, 'navigation', {
+      name: 'Sidebar Navigation',
+    });
+
+    for (const [scope, link] of [
+      [getByRole(packagePage.body, 'main'), 'Elements'],
+      [getByRole(index.body, 'main'), 'Custom elements'],
+      [sidebar, 'Elements'],
+    ] as const)
+      assert.equal(hrefOf(scope, link), `/${reference}/elements`);
+  });
+
+  it("gives the viewer and the search index the tag's manifest", () => {
+    const assets = join(out, reference, 'assets');
+
+    const read = (pattern: string): string[] =>
+      globSync(pattern, { cwd: assets }).map((file) =>
+        readFileSync(join(assets, file), 'utf8'),
+      );
+
+    assert.deepEqual(read('custom-elements.*.json'), [
+      JSON.stringify(manifest),
+    ]);
+    const search = read('**/*localSearchIndex*.js').join('');
+
+    assert.ok(search.includes('zebra'));
+    assert.doesNotMatch(search, /aardvark|wombat/, "another page's text");
+  });
+});
+
 describe('installPins', () => {
   it("names the package's major, and each catalog peer's at its newest range", () => {
     assert.deepEqual(

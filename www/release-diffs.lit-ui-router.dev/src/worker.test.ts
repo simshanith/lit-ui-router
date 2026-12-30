@@ -31,14 +31,12 @@ const ROOT = join(import.meta.dirname, '..');
 // wrangler writes its bundles under <root>/.wrangler; keep them out of the tree turbo hashes.
 const SCRATCH = mkdtempSync(join(tmpdir(), 'release-diffs-'));
 
-const loaded = await loadAndParseConfig(join(ROOT, 'cloudflare.config.ts'), {
-  isPreview: false,
-  mode: undefined,
-});
+const { config } = await loadAndParseConfig(
+  join(ROOT, 'cloudflare.config.ts'),
+  { isPreview: false, mode: undefined },
+);
 
-if (!loaded.result.success) throw loaded.result.error;
-
-const production = convertToWranglerConfig(loaded.result.data);
+const production = convertToWranglerConfig(config);
 
 const server = createTestHarness({
   root: SCRATCH,

@@ -1,0 +1,10 @@
+{
+  // runtime-tag-map-runtime-first under the entry's other name; RuntimeTagMapCheck passes
+  "extends": "../../../tsconfig.src.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "skipLibCheck": true
+  },
+  "include": ["*.ts"],
+  "exclude": []
+}

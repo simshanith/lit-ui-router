@@ -4,6 +4,7 @@ import { join } from 'node:path';
 import type { DefaultTheme } from 'vitepress';
 import * as v from 'valibot';
 
+import { elementReference } from '../catalog/references.ts';
 import type { DocsLine } from './lines.ts';
 import { flattenGroups } from './reference-sidebar.ts';
 
@@ -41,7 +42,7 @@ export function readLineBuild(
 export const siteIn = (checkout: string): string =>
   join(checkout, 'www/lit-ui-router.dev');
 
-/** A line's sidebar, by its unversioned links: the package page, then its reference as the tag generated it. */
+/** A line's sidebar, by its unversioned links: the package page, then its custom elements page and its reference as the tag generated it. */
 export function lineSidebar(
   { package: name }: DocsLine,
   site: string,
@@ -53,6 +54,8 @@ export function lineSidebar(
     readFileSync(file, 'utf8'),
   ) as DefaultTheme.SidebarItem[];
 
+  const elements = elementReference(name);
+
   return [
     { text: 'Package', items: [{ text: name, link: `/packages/${name}` }] },
     {
@@ -62,7 +65,10 @@ export function lineSidebar(
           text: name,
           link: `/reference/${name}/`,
           collapsed: false,
-          items: flattenGroups(members),
+          items: [
+            ...(elements ? [{ text: 'Elements', link: elements.link }] : []),
+            ...flattenGroups(members),
+          ],
         },
       ],
     },
