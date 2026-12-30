@@ -85,7 +85,7 @@ The experimental `lit-ui-router/runtime` entry runs on `ui-router-runtime`, a mo
 npm install lit-ui-router lit @uirouter/core ui-router-runtime
 ```
 
-A runtime app installs `@uirouter/core` as a required peer but imports and bundles none of it. The [Hello World runtime example](./examples/helloworld-runtime/README.md#bundle-size) ships 26.8% less raw JavaScript and 17.9% less gzipped than the core example. The entry is experimental, so a minor release can break it; see [The experimental runtime entry](https://lit-ui-router.dev/packages/lit-ui-router#the-experimental-runtime-entry) for setup and [`ui-router-runtime`'s page](https://lit-ui-router.dev/packages/ui-router-runtime) for what differs from `@uirouter/core`.
+A runtime app installs `@uirouter/core` as a required peer but imports and bundles none of it. The [Hello World runtime example](./examples/helloworld-runtime/README.md#bundle-size) ships 26.7% less raw JavaScript and 17.7% less gzipped than the core example. The entry is experimental, so a minor release can break it; see [The experimental runtime entry](https://lit-ui-router.dev/packages/lit-ui-router#the-experimental-runtime-entry) for setup and [`ui-router-runtime`'s page](https://lit-ui-router.dev/packages/ui-router-runtime) for what differs from `@uirouter/core`.
 
 On the default path, import `UIRouterLit` into your project, register some states, and you're good to go!
 
