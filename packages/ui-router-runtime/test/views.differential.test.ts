@@ -14,7 +14,7 @@ import type {
   _ViewDeclaration as CoreViewDeclaration,
 } from '@uirouter/core';
 
-import type { PathNode } from '../src/path.ts';
+import type { PathNode, TreeChanges } from '../src/path.ts';
 import { UIRouter } from '../src/router.ts';
 import type { StateDeclaration, StateObject } from '../src/state-tree.ts';
 import { ViewService, viewsPlugin } from '../src/views.ts';
@@ -85,6 +85,10 @@ interface Harness {
       ): (() => void) | DecoratorFn | DecoratorFn[] | undefined;
     };
     readonly transitionService: {
+      onCreate(
+        criteria: { to?: string },
+        callback: (transition: { treeChanges(): TreeChanges }) => void,
+      ): () => void;
       onSuccess(criteria: { to?: string }, callback: () => void): () => void;
     };
     readonly stateService: {
@@ -862,6 +866,44 @@ describe('differential: view lifecycle', () => {
       return seen;
     },
   );
+});
+
+// Going to a.b.c, with the outermost `count` nodes reactivated as a sticky-states plugin does: out of `entering`, still in `to`.
+const pathsReactivating = async (h: Harness, count: number) => {
+  h.setupTestViews().registerViewsBuilder();
+
+  const { stateRegistry, stateService, transitionService, viewService } =
+    h.router;
+
+  for (const name of ['a', 'a.b', 'a.b.c'])
+    stateRegistry.register({ name, views: { $default: { tag: name } } });
+
+  transitionService.onCreate({ to: 'a.b.c' }, (transition) => {
+    const changes = transition.treeChanges();
+    Object.assign(changes, { entering: changes.entering.slice(count) });
+  });
+
+  await stateService.go('a.b.c');
+
+  return viewService._pluginapi
+    ._activeViewConfigs()
+    .map(({ path }) => path.map(({ state }) => state.name));
+};
+
+describe('differential: view config paths', () => {
+  const PATHS = [
+    ['', 'a'],
+    ['', 'a', 'a.b'],
+    ['', 'a', 'a.b', 'a.b.c'],
+  ];
+
+  for (const count of [0, 1, 2])
+    it(`end at the view's own state with ${count} ancestors reactivated`, async () => {
+      assert.deepEqual(
+        await runBoth((h) => pathsReactivating(h, count)),
+        PATHS.slice(count),
+      );
+    });
 });
 
 // Two views on home, a multi-config factory, and a view type without a factory.
