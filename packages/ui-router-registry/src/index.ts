@@ -14,7 +14,6 @@ export type {
   StatesOf,
   TargetArgs,
   TypedRouteSnapshot,
-  TypedRouteSnapshotBase,
   TypedStateService,
   UncheckedRef,
 } from './registry.js';

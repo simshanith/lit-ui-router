@@ -1060,11 +1060,24 @@ export interface TypedStateService extends StateService {
 // ---- the route snapshot the agnostic reactive packages share ---------------
 
 /**
- * The members every {@link TypedRouteSnapshot} has, whatever state is active.
- * An app rarely writes it: it is exported so that TypeScript can name it in
- * the declarations an app emits.
+ * A typed view of the route snapshot the reactive packages share. Unnarrowed
+ * it is one type, not a union per state; `includes(name)` narrows it to that
+ * state's subtree. Augmenting it by declaration merging isn't supported.
  */
-export interface TypedRouteSnapshotBase {
+export interface TypedRouteSnapshot {
+  /** The active state's declaration, if a transition has succeeded. */
+  readonly current:
+    | (IsRegistered extends true
+        ? StateDeclaration & {
+            /** The active state's name. */
+            readonly name: StateName;
+          }
+        : StateDeclaration)
+    | undefined;
+  /** The active state's params; none until `includes(name)` narrows the snapshot, once an app registers. */
+  readonly params: IsRegistered extends true
+    ? Readonly<Record<never, never>>
+    : RawParams;
   /** The transition that produced this snapshot. */
   readonly transition: Transition | undefined;
 
@@ -1077,7 +1090,11 @@ export interface TypedRouteSnapshotBase {
   ): boolean;
 }
 
-type SnapshotFor<N extends StateName> = TypedRouteSnapshotBase & {
+// `Pick`, not the whole interface: its unnarrowed `current` and `params` would intersect with these.
+type SnapshotFor<N extends StateName> = Pick<
+  TypedRouteSnapshot,
+  'includes' | 'transition'
+> & {
   /** The active state's declaration. */
   readonly current: StateDeclaration & {
     /** The active state's name. */
@@ -1086,30 +1103,6 @@ type SnapshotFor<N extends StateName> = TypedRouteSnapshotBase & {
   /** The active state's params, its ancestors' included. */
   readonly params: Readonly<ResolvedParamsOf<N>>;
 };
-
-/**
- * A typed view of the route snapshot the reactive packages share. Unnarrowed
- * it is one type, not a union per state; `includes(name)` narrows it to that
- * state's subtree.
- */
-export type TypedRouteSnapshot = IsRegistered extends true
-  ? TypedRouteSnapshotBase & {
-      /** The active state's declaration, if a transition has succeeded. */
-      readonly current:
-        | (StateDeclaration & {
-            /** The active state's name. */
-            readonly name: StateName;
-          })
-        | undefined;
-      /** No params until `includes(name)` narrows the snapshot. */
-      readonly params: Readonly<Record<never, never>>;
-    }
-  : TypedRouteSnapshotBase & {
-      /** The active state's declaration, if a transition has succeeded. */
-      readonly current: StateDeclaration | undefined;
-      /** The active state's params. */
-      readonly params: RawParams;
-    };
 
 type EachSnapshot<N> = N extends StateName ? SnapshotFor<N> : never;
 
