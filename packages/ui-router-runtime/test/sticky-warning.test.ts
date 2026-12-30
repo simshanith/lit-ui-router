@@ -24,7 +24,7 @@ const stickyPlugin =
   >;
 
 const WARNING =
-  "State 'inbox' declares `sticky`, but nothing copies that to the StateObject the sticky-states plugin reads, so the state exits. Install one of ui-router-runtime/compat's location plugins, or install viewsPlugin and add a state builder with stateRegistry.decorator() before you register the state";
+  "State 'inbox' declares `sticky`, but nothing copies that to the StateObject the sticky-states plugin reads, so it has no effect. Install one of ui-router-runtime/compat's location plugins, or install viewsPlugin and add a state builder with stateRegistry.decorator() before you register the state";
 
 const setup = (t: TestContext) => {
   const warn = t.mock.method(console, 'warn', () => undefined);
@@ -52,7 +52,7 @@ const compose = (): StateDeclaration => ({ name: 'compose' });
 
 // The published sticky-states plugin reads `sticky` from the StateObject, which only compat's locations and a state builder fill.
 describe('the warning for a sticky state that is not kept', () => {
-  it('logs once, as the state is first left', async (t) => {
+  it('logs once, as a transition first leaves the state', async (t) => {
     const { router, register, visit, warnings } = setup(t);
     router.plugin(memoryLocationPlugin);
     const sticky = router.plugin(stickyPlugin);
@@ -68,6 +68,24 @@ describe('the warning for a sticky state that is not kept', () => {
     await visit('inbox', 'compose');
     assert.deepEqual(warnings(), [WARNING]);
   });
+
+  for (const [end, result] of [
+    ['aborted', () => false],
+    ['redirected', (router: UIRouter) => router.stateService.target('inbox')],
+  ] as const)
+    it(`logs for a transition that is ${end} before it leaves the state`, async (t) => {
+      const { router, register, visit, warnings } = setup(t);
+      router.plugin(stickyPlugin);
+      register(inbox(), compose());
+      await visit('inbox');
+      router.transitionService.onBefore({ to: 'compose' }, () =>
+        result(router),
+      );
+
+      await visit('compose', 'compose');
+      assert.equal(router.globals.current.name, 'inbox');
+      assert.deepEqual(warnings(), [WARNING]);
+    });
 
   it('logs for a state registered before the state builder', async (t) => {
     const { router, register, visit, warnings } = setup(t);

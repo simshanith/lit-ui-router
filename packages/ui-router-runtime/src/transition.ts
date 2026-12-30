@@ -125,7 +125,7 @@ export class Transition extends TransitionHookRegistry<Transition> {
       ) {
         state._stickyWarned = true;
         console.warn(
-          `State '${state.name}' declares \`sticky\`, but nothing copies that to the StateObject the sticky-states plugin reads, so the state exits. Install one of ui-router-runtime/compat's location plugins, or install viewsPlugin and add a state builder with stateRegistry.decorator() before you register the state`,
+          `State '${state.name}' declares \`sticky\`, but nothing copies that to the StateObject the sticky-states plugin reads, so it has no effect. Install one of ui-router-runtime/compat's location plugins, or install viewsPlugin and add a state builder with stateRegistry.decorator() before you register the state`,
         );
       }
     }
