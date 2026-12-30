@@ -107,11 +107,28 @@
       ]
     },
     "check:knip": {
-      // No build edge and no dist/ in the key: knip follows a built dist/, so
-      // knip.config.ts must pass with and without one. Any manifest can
-      // gain a declaration, any source file an import, any config, task file
-      // or workflow a reference -- so the read-set is the repo, minus the
-      // trees that are not tracked at all
+      // knip follows imports into a built dist/ (JS, d.ts and JSON), so each
+      // package's emit is in the key; check:graph-edges holds this list
+      "dependsOn": [
+        "eslint-plugin-lit-ui-router#build",
+        "lit-ui-router#build",
+        "lit-ui-router-effect#build",
+        "lit-ui-router-mobx#build",
+        "lit-ui-router-signals#build",
+        "lit-ui-router-ssr#build",
+        "ui-router-devtools#build",
+        "ui-router-effect#build",
+        "ui-router-mobx#build",
+        "ui-router-navigation-location-plugin#build",
+        "ui-router-otel#build",
+        "ui-router-registry#build",
+        "ui-router-runtime#build",
+        "ui-router-server#build",
+        "ui-router-signals#build"
+      ],
+      // Any manifest can gain a declaration, any source file an import, any
+      // config, task file or workflow a reference -- so the read-set is the
+      // repo, minus the trees that are not tracked at all
       "inputs": [
         "$TURBO_DEFAULT$",
         "$TURBO_ROOT$/**/package.json",
