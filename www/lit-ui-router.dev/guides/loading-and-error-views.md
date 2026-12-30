@@ -278,11 +278,12 @@ tracker.
 
 ### Reading state data
 
-`ui-router-runtime` types a state's `data` as `unknown`, because any state can
-declare any shape and the router checks none of them; `@uirouter/core` types it
-`any`, which lets a misspelled field compile. The hook above checks the shape
-with a [valibot](https://valibot.dev/) schema, which compiles on both and
-returns the fields typed.
+Any state can declare any shape of `data`, and the router checks none of them.
+So `ui-router-runtime` types it `unknown` unless the app declares its type in
+the global `UIRouterAppTypes` interface; `@uirouter/core` types it `any`, which
+lets a misspelled field compile. The hook above checks the shape with a
+[valibot](https://valibot.dev/) schema, which compiles on both and returns the
+fields typed.
 
 `safeParse` fits data that may be missing or of another shape. Where a mismatch
 is a bug, `v.parse(ErrorData, trans.to().data)` returns the fields directly and
@@ -297,8 +298,9 @@ const data = trans.to().data as { errorState?: string } | undefined;
 if (!data?.errorState || data.errorState === trans.to().name) return;
 ```
 
-A rejection's `detail` is typed the same way in each package, and takes the same
-reads; `detail instanceof Error` is often check enough.
+A rejection's `detail` is always `unknown` in `ui-router-runtime` and `any` in
+`@uirouter/core`, and takes the same reads; `detail instanceof Error` is often
+check enough.
 
 ## Retry
 
