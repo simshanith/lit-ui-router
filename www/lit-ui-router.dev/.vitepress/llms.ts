@@ -16,7 +16,12 @@ import { ELEMENT_REFERENCES } from '../catalog/references.ts';
 import { changelogMarkdownPath } from './changelog.ts';
 import { RELEASES_PATH } from './release-stubs.ts';
 import { pageGlobs, surfaceOf } from './surfaces.ts';
-import { SITE_ORIGIN } from './versions.ts';
+import {
+  BUNDLED_MANIFEST,
+  packageLines,
+  SITE_ORIGIN,
+  type VersionManifest,
+} from './versions.ts';
 
 const LIVE_EXAMPLE = /^<LiveExample\s([^>]*?)\/>[ \t]*$/gm;
 
@@ -138,9 +143,31 @@ export function formatLintExamples(markdown: string): string {
   });
 }
 
+const OLDER_MAJOR_TIP =
+  /<llm-exclude>\n\n(::: tip Still on [\s\S]*?\n:::)\n\n<\/llm-exclude>/g;
+
+/** Keeps a package page's "Still on 1.x?" tip in its Markdown copy once the package has a line for it to name. */
+export function showOlderMajorTip(
+  markdown: string,
+  id: string,
+  manifest: VersionManifest = BUNDLED_MANIFEST,
+): string {
+  const name = /\/packages\/([^/]+)\.md$/.exec(id)?.[1];
+
+  return name && packageLines(manifest, name).length > 0
+    ? markdown.replace(OLDER_MAJOR_TIP, '$1')
+    : markdown;
+}
+
 /** Runs every docs-side Markdown pre-transform before `vitepress-plugin-llms` reads the page. */
-export function transformMarkdownForLlms(markdown: string, id: string): string {
-  return formatLintExamples(appendExampleSources(markdown, id));
+export function transformMarkdownForLlms(
+  markdown: string,
+  id: string,
+  manifest: VersionManifest = BUNDLED_MANIFEST,
+): string {
+  return formatLintExamples(
+    appendExampleSources(showOlderMajorTip(markdown, id, manifest), id),
+  );
 }
 
 /** Runs before the llms plugin's `pre` transform, which reads the source and strips `<llm-only>` from the HTML. */
@@ -226,9 +253,9 @@ const LLMS_TEMPLATE = `# {title}
 
 {description}
 
-{details}
+Base URL: ${SITE_ORIGIN}/
 
-## Table of Contents
+{details}
 
 {toc}## Releases
 
@@ -290,11 +317,14 @@ export function inPathOrder([tags, build]: [Plugin, Plugin]): [Plugin, Plugin] {
   ];
 }
 
-export function llmsPlugins(): Plugin[] {
+export function llmsPlugins(
+  sidebar: DefaultTheme.SidebarItem[] = SIDEBAR,
+): Plugin[] {
   return [
     liveExampleSourcesPlugin(),
     ...inPathOrder(
       llmstxt({
+        // oxlint-disable-next-line typescript/no-deprecated -- until the plugin gives page copies and llms-full.txt a base line, or removes `domain`
         domain: SITE_ORIGIN,
         customLLMsTxtTemplate: LLMS_TEMPLATE,
         customTemplateVariables: {
@@ -306,7 +336,7 @@ export function llmsPlugins(): Plugin[] {
         // Member pages the sidebar filter drops would otherwise land under "Other".
         ignoreFilesPerOutput: { llmsTxt: LLMS_TXT_IGNORE },
         // The catalog's own labels: config.ts marks up the package names for the rendered sidebar.
-        sidebar: llmsSidebar(SIDEBAR),
+        sidebar: llmsSidebar(sidebar),
       }),
     ),
   ];

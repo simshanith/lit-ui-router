@@ -165,7 +165,7 @@ const place = (g, sx, gy) => {
   g.left = sx; g.right = (u + x2 - y1) * C; g.ground = gy;
 };
 const HEAD = 104;          // the header band's foot
-const SEAM_W = 60;         // screen px across the seam between the two deploys
+const SEAM_W = 56;         // screen px across the seam between the two deploys
 const SLOT_MIN = 140;      // a role's lettering slot, screen px, where its block is narrower
 const GAP_MIN = 8;         // screen px between two slots
 const ZOOM_MIN = 0.69;     // the smallest fraction of sheet 9's ruler this sheet draws at
@@ -384,7 +384,7 @@ const HOME = {
 };
 
 export const sheetA4 = {
-  num: 'A4', id: 'self-shipped', rev: 'K',
+  num: 'A4', id: 'self-shipped', rev: 'L',
   head: 'APPENDIX A4 · META',
   appendix: true,
   title: 'THE ATLAS, SHIPPED',

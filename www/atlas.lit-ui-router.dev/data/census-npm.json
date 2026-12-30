@@ -1,7 +1,7 @@
 {
   "ref": "origin/main",
-  "sha": "8d9ea0c6",
-  "generatedAtTime": "2026-12-29T05:42:45.226Z",
+  "sha": "dd902ee0",
+  "generatedAtTime": "2026-12-30T06:01:55.911Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/census-npm.mjs",
   "used": "npm view <pkg> version time dist-tags (registry.npmjs.org)",
   "wasAssociatedWith": [
@@ -17,7 +17,7 @@
     {"name":"@uirouter/sticky-states","version":"1.5.1","published":"2019-10-08","created":"2017-05-03","tags":{"latest":"1.5.1"}},
     {"name":"@uirouter/dsr","version":"1.2.0","published":"2019-12-26","created":"2017-05-03","tags":{"latest":"1.2.0"}},
     {"name":"eslint-plugin-lit-ui-router","version":"1.4.0","published":"2026-12-27","created":"2026-09-01","tags":{"latest":"1.4.0"}},
-    {"name":"lit-ui-router","version":"1.29.1","published":"2026-12-28","created":"2026-01-01","tags":{"latest":"1.29.1"}},
+    {"name":"lit-ui-router","version":"1.30.0","published":"2026-12-30","created":"2026-01-01","tags":{"latest":"1.30.0"}},
     {"name":"lit-ui-router-effect","version":"0.11.0","published":"2026-12-29","created":"2026-09-13","tags":{"latest":"0.11.0"}},
     {"name":"lit-ui-router-mobx","version":"2.0.1","published":"2026-12-23","created":"2026-07-05","tags":{"latest":"2.0.1"}},
     {"name":"lit-ui-router-signals","version":"0.6.1","published":"2026-12-23","created":"2026-10-13","tags":{"latest":"0.6.1"}},
@@ -27,8 +27,8 @@
     {"name":"ui-router-effect","version":"0.7.0","published":"2026-12-28","created":"2026-10-13","tags":{"latest":"0.7.0"}},
     {"name":"ui-router-mobx","version":"0.5.0","published":"2026-12-20","created":"2026-10-15","tags":{"latest":"0.5.0"}},
     {"name":"ui-router-otel","version":"0.4.2","published":"2026-12-27","created":"2026-11-24","tags":{"latest":"0.4.2"}},
-    {"name":"ui-router-registry","version":"0.11.0","published":"2026-12-29","created":"2026-10-18","tags":{"latest":"0.11.0"}},
-    {"name":"ui-router-runtime","version":"0.8.0","published":"2026-12-27","created":"2026-12-10","tags":{"latest":"0.8.0"}},
+    {"name":"ui-router-registry","version":"0.12.0","published":"2026-12-30","created":"2026-10-18","tags":{"latest":"0.12.0"}},
+    {"name":"ui-router-runtime","version":"0.9.0","published":"2026-12-30","created":"2026-12-10","tags":{"latest":"0.9.0"}},
     {"name":"ui-router-server","version":"0.17.2","published":"2026-12-28","created":"2026-07-28","tags":{"latest":"0.17.2"}},
     {"name":"ui-router-signals","version":"0.5.0","published":"2026-12-20","created":"2026-10-13","tags":{"latest":"0.5.0"}}
   ]

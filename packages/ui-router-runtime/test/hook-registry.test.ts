@@ -2,7 +2,6 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
-  getEvents,
   HookRegistry,
   matchingHooks,
   matchState,
@@ -29,7 +28,9 @@ const tree = () => {
   return { states, changes };
 };
 
-const onStart = getEvents().find(({ name }) => name === 'onStart')!;
+const onStart = new HookRegistry()._pluginapi
+  ._getEvents()
+  .find(({ name }) => name === 'onStart')!;
 
 describe('runtime HookRegistry', () => {
   it('dispose deregisters every hook', () => {

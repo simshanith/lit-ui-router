@@ -1,10 +1,10 @@
 {
   "ref": "origin/main",
-  "sha": "8d9ea0c6",
-  "commitDate": "2026-12-28T21:34:39-08:00",
-  "generatedAtTime": "2026-12-29T06:06:39.061Z",
+  "sha": "dd902ee0",
+  "commitDate": "2026-12-29T21:04:09-08:00",
+  "generatedAtTime": "2026-12-30T06:02:33.376Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/census-loop.mjs",
-  "used": "git archive origin/main @ 8d9ea0c6 — packages/lit-ui-router/src/{core.ts,events.ts,routed-view.ts,sref-internals.ts,transition-controller.ts,ui-router.ts,ui-sref-active.ts,ui-sref.ts,ui-view.ts,view-registration.ts} read line by line; every evidence line checked against its expected text",
+  "used": "git archive origin/main @ dd902ee0 — packages/lit-ui-router/src/{core.ts,events.ts,routed-view.ts,sref-internals.ts,transition-controller.ts,ui-router.ts,ui-sref-active.ts,ui-sref.ts,ui-view.ts,view-registration.ts} read line by line; every evidence line checked against its expected text",
   "wasAssociatedWith": [
     "git"
   ],
@@ -45,7 +45,7 @@
     {"id":"ctx","from":"view","to":"document","kind":"event","carrier":"ui-router-context (composed) — the shell answers with its router","short":"ui-router-context","file":"packages/lit-ui-router/src/ui-router.ts","line":114,"text":"candidate.dispatchEvent(uiRouterContextEvent);\n\nreturn uiRouterContextEvent.detail.uiRouter ?? requestRouter(candidate);"},
     {"id":"nest","from":"child","to":"view","kind":"event","carrier":"ui-view-context (composed) — the parent adopts","short":"ui-view-context","file":"packages/lit-ui-router/src/events.ts","line":74,"text":"candidate.dispatchEvent(event);\n\nconst { parentView } = event.detail;"},
     {"id":"target","from":"link","to":"active","kind":"event","carrier":"uiSrefTarget (bubbles, composed)","short":"uiSrefTarget bubbles","file":"packages/lit-ui-router/src/ui-sref.ts","line":271,"text":"this.element.dispatchEvent(uiSrefTargetEvent(this.targetState, router));"},
-    {"id":"tap-active","from":"hall","to":"active","kind":"tap","carrier":"transitionService.onStart({}, onTransitionStart) → transitionStateChange","short":"onStart tap","file":"packages/lit-ui-router/src/ui-sref-active.ts","line":645,"text":"this.onTransitionStart,\n// SAFETY: hook registration returns its deregistration function\n(stub) => router.transitionService.onStart({}, stub) as deregisterFn,"},
+    {"id":"tap-active","from":"hall","to":"active","kind":"tap","carrier":"subscribeWeakly(onTransitionStart, …) on transitionService.onStart({}) → transitionStateChange","short":"onStart tap","file":"packages/lit-ui-router/src/ui-sref-active.ts","line":645,"text":"this.onTransitionStart,\n// SAFETY: hook registration returns its deregistration function\n(stub) => router.transitionService.onStart({}, stub) as deregisterFn,"},
     {"id":"tap-controller","from":"hall","to":"controller","kind":"tap","carrier":"transitionService[event](criteria, …) — default ['onSuccess']","short":"hook tap","file":"packages/lit-ui-router/src/transition-controller.ts","line":310,"text":"router.transitionService[event](criteria, (transition) =>\nthis.notify(transition, event),\n) as DeregisterFn,"}
   ],
   "walk": [

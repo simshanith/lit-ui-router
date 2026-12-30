@@ -6,6 +6,7 @@ import {
 } from '../../src/location-hash-history.ts';
 import { UIRouter } from '../../src/router.ts';
 import { urlRulesPlugin } from '../../src/url-rules.ts';
+import { entryCount } from './rollback-harness.ts';
 
 // The hash-history location on real History API writes: a frame with a <base href> that is not its path, so a reload can't take the runner with it, and the runner's own window for Back.
 
@@ -44,14 +45,6 @@ const openFrame = async (): Promise<Frame> => {
 
 const pause = (): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, 50));
-
-// history.length stops at 50 in Chromium, which a long run reaches; the Navigation API counts the frame's own entries.
-const entryCount = (win: Window): number => {
-  // Engines before the Navigation API have no win.navigation.
-  const navigation: Navigation | undefined = win.navigation;
-
-  return navigation ? navigation.entries().length : win.history.length;
-};
 
 const prefixless = { urlService: { config: { hashPrefix: () => '' } } };
 
@@ -113,9 +106,7 @@ describe('hash-history location in the browser', () => {
       await router.stateService.go('b');
       expect(location.hash).toBe('#/hash-history-probe/b');
       router.transitionService.onBefore({ from: 'b' }, () => false);
-      // Firefox drops a removed frame's entries from history.length late.
-      await pause();
-      const length = history.length;
+      const length = entryCount(window);
 
       for (const round of [1, 2]) {
         synced.length = 0;
@@ -129,7 +120,7 @@ describe('hash-history location in the browser', () => {
         // The rollback's pushState fires no popstate.
         await pause();
 
-        expect({ round, synced, length: history.length }).toEqual({
+        expect({ round, synced, length: entryCount(window) }).toEqual({
           round,
           synced: ['/hash-history-probe/a'],
           length,

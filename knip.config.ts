@@ -106,8 +106,6 @@ const workspaces = {
     // read by `cem analyze`, which knip has no plugin for
     entry: ['custom-elements-manifest.config.js'],
     ignoreDependencies: [
-      // imported by the emitted dist, not by src
-      '@oxc-project/runtime',
       // exact-pin alias pnpm dedupes the wide range onto (#454)
       'oxc-project-runtime',
     ],
@@ -116,8 +114,6 @@ const workspaces = {
   'packages/lit-ui-router-mobx': { entry: ['test-d/*.test-d.ts'] },
   'packages/lit-ui-router-signals': { entry: ['test-d/*.test-d.ts'] },
   'packages/lit-ui-router-ssr': {
-    // imported by the emitted dist, not by src
-    ignoreDependencies: ['@oxc-project/runtime'],
     // vite builds the fixture app from these by path, in vite-build.spec.ts
     entry: [
       'src/specs/vite-build/main.ts',
@@ -165,12 +161,6 @@ const workspaces = {
   'tools/lit-template-lint': {
     // checked by path in check.test.ts, never imported
     entry: ['src/fixtures/**/*.ts'],
-    // reached via createRequire(), which knip does not follow
-    ignoreDependencies: ['@vscode/web-custom-data'],
-  },
-  'tools/oxc-emit': {
-    // reached via createRequire(), which knip does not follow
-    ignoreDependencies: ['@ampproject/remapping'],
   },
   'tools/pnpm': { entry: ['src/**/*.test-d.ts'] },
   'tools/release': {
@@ -183,7 +173,13 @@ const workspaces = {
   },
   'www/lit-ui-router.dev': {
     // is-server.ts is the wrangler alias target for lit-html/is-server.js
-    entry: ['.vitepress/vite.config.ts', 'worker/is-server.ts'],
+    entry: [
+      '.vitepress/vite.config.ts',
+      'worker/is-server.ts',
+      // The VitePress root docs-line.ts builds a package's line from
+      'line/.vitepress/config.ts',
+      'line/.vitepress/theme/index.ts',
+    ],
     // copied out of node_modules/<name>/dist by path in the vite config
     ignoreDependencies: [
       'sample-app-lit-vanilla',

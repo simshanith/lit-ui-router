@@ -96,7 +96,7 @@ try {
       ev: { file: 'events.ts', line: 74, expect: 'candidate.dispatchEvent(', span: 3 } },
     { id: 'target', from: 'link', to: 'active', kind: 'event', carrier: 'uiSrefTarget (bubbles, composed)', short: 'uiSrefTarget bubbles',
       ev: { file: 'ui-sref.ts', line: 271, expect: 'this.element.dispatchEvent(uiSrefTargetEvent(this.targetState, router));' } },
-    { id: 'tap-active', from: 'hall', to: 'active', kind: 'tap', carrier: 'transitionService.onStart({}, onTransitionStart) → transitionStateChange', short: 'onStart tap',
+    { id: 'tap-active', from: 'hall', to: 'active', kind: 'tap', carrier: 'subscribeWeakly(onTransitionStart, …) on transitionService.onStart({}) → transitionStateChange', short: 'onStart tap',
       ev: { file: 'ui-sref-active.ts', line: 645, expect: 'this.onTransitionStart,', span: 3 } },
     { id: 'tap-controller', from: 'hall', to: 'controller', kind: 'tap', carrier: "transitionService[event](criteria, …) — default ['onSuccess']", short: 'hook tap',
       ev: { file: 'transition-controller.ts', line: 310, expect: 'router.transitionService[event](', span: 3 } },

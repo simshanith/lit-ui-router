@@ -140,6 +140,8 @@ const COMPAT = [
     ...RESOLVES,
     ...TRACE,
     'custom-url-matchers-plugin.js',
+    'path-utils.js',
+    'plugin-helpers.js',
     'compat.js',
   ]),
 ];
@@ -276,7 +278,7 @@ const COMBINATIONS: readonly Combination[] = [
         ...RESOLVES,
       ]),
     ],
-    ceiling: { min: 51.25, gzip: 19 },
+    ceiling: { min: 51.5, gzip: 19 },
   },
   {
     label: 'headless + memory location + url rules',
@@ -286,7 +288,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...MEMORY_LOCATION, ...URL_RULES],
-    ceiling: { min: 39, gzip: 14.75 },
+    ceiling: { min: 39.25, gzip: 14.75 },
   },
   {
     label: 'headless + memory location + url rules, by withPlugins',
@@ -326,7 +328,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...HASH_LOCATION, ...URL_RULES],
-    ceiling: { min: 40.5, gzip: 15.25 },
+    ceiling: { min: 40.75, gzip: 15.25 },
   },
   {
     label: 'headless + push-state location',
@@ -354,7 +356,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['navigationLocationPlugin', 'location-navigation'],
     ],
     modules: [...HEADLESS, ...NAVIGATION_LOCATION],
-    ceiling: { min: 31.25, gzip: 11.25 },
+    ceiling: { min: 31.25, gzip: 11.5 },
   },
   {
     label: 'headless + navigation location + url rules',
@@ -364,7 +366,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...NAVIGATION_LOCATION, ...URL_RULES],
-    ceiling: { min: 45.25, gzip: 16.75 },
+    ceiling: { min: 45.5, gzip: 16.75 },
   },
   {
     label: 'headless + navigation location + precommit',
@@ -374,7 +376,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['navigationPrecommit', 'location-navigation-precommit'],
     ],
     modules: [...HEADLESS, ...NAVIGATION_LOCATION, ...NAVIGATION_PRECOMMIT],
-    ceiling: { min: 33, gzip: 12 },
+    ceiling: { min: 33.25, gzip: 12 },
   },
   {
     label: 'headless + hash-history location',
@@ -393,7 +395,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...HASH_HISTORY_LOCATION, ...URL_RULES],
-    ceiling: { min: 40.5, gzip: 15.25 },
+    ceiling: { min: 40.75, gzip: 15.25 },
   },
   {
     label: 'headless + hash-navigation location',
@@ -428,7 +430,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...HASH_NAVIGATION_LOCATION, ...URL_RULES],
-    ceiling: { min: 45.5, gzip: 17 },
+    ceiling: { min: 45.75, gzip: 17 },
   },
   {
     label: 'headless + hash-navigation location + precommit',
@@ -529,7 +531,7 @@ const COMBINATIONS: readonly Combination[] = [
     imports: [['UIRouter', 'compat']],
     modules: COMPAT,
     // Url rules, lazy load and tracePlugin enter a compat bundle only through its location plugins; the trace singleton is the entry's own.
-    ceiling: { min: 27.5, gzip: 10.25 },
+    ceiling: { min: 28, gzip: 10.25 },
   },
   {
     label: 'compat + memory location',
@@ -538,7 +540,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 50.5, gzip: 18.75 },
+    ceiling: { min: 51, gzip: 19 },
   },
   {
     label: 'compat + hash location',
@@ -547,7 +549,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['hashLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 52, gzip: 19.25 },
+    ceiling: { min: 52.5, gzip: 19.5 },
   },
   {
     label: 'compat + push-state location',
@@ -556,7 +558,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['pushStateLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 52, gzip: 19.25 },
+    ceiling: { min: 52.5, gzip: 19.5 },
   },
   {
     label: 'compat + navigation location',
@@ -565,7 +567,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['navigationLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 56.75, gzip: 21 },
+    ceiling: { min: 57.25, gzip: 21.25 },
   },
   {
     label: 'headless + transition status',

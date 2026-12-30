@@ -4,8 +4,8 @@
  * `@uirouter/core` aliased to `ui-router-runtime/compat`.
  */
 import { DSRPlugin } from '@uirouter/dsr';
-import type { StateDeclaration } from 'ui-router-runtime';
 import { customUrlMatchersPlugin } from 'ui-router-runtime/custom-url-matchers';
+import { lazyLoadPlugin } from 'ui-router-runtime/lazy-load';
 import { hashLocationPlugin } from 'ui-router-runtime/location/hash';
 import {
   navigationLocationPlugin,
@@ -44,24 +44,15 @@ const locationInstallers: LocationInstallers<UIRouterLit> = {
   hash: (router) => router.plugin(hashLocationPlugin),
 };
 
-/** Each lazy module's states, loaded at boot in its own chunk. */
-// The app doesn't install lazyLoadPlugin yet, so no module waits for its url.
-const moduleStates = (): Promise<StateDeclaration[][]> =>
-  Promise.all([
-    import('./app/contacts/states.js').then((module) => module.states),
-    import('./app/prefs/states.js').then((module) => module.states),
-    import('./app/mymessages/states.js').then((module) => module.states),
-  ]);
-
-export async function configureRouter(router: UIRouterLit) {
-  const modules = moduleStates();
-
+export function configureRouter(router: UIRouterLit) {
   applyBaseHref();
 
   installLocation(router, locationInstallers);
 
   const { urlService, rules } = router.plugin(urlRulesPlugin);
   router.plugin(resolvesPlugin);
+  // Before appStates registers: a future state throws without it.
+  router.plugin(lazyLoadPlugin);
   router.plugin(onInvalidPlugin);
   // Upstream's plugin, on ui-router-runtime/compat; sticky states wait for #3050.
   router.plugin(DSRPlugin);
@@ -79,12 +70,7 @@ export async function configureRouter(router: UIRouterLit) {
 
   stateService.defaultErrorHandler(handleRouterError);
 
-  const states = [
-    ...appStates().filter((state) => !state.name?.endsWith('.**')),
-    ...(await modules).flat(),
-  ];
-
-  states.forEach((state) => stateRegistry.register(state));
+  appStates().forEach((state) => stateRegistry.register(state));
 
   addAppRules(rules, () => urlService.path());
   addAppHooks(router.transitionService);

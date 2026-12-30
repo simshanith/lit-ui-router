@@ -45,17 +45,15 @@ export function entrySidebar(
   pkg: string,
   modules: DefaultTheme.SidebarItem[],
 ): DefaultTheme.SidebarItem[] {
-  return (
-    liftModules(modules)
-      .map((module) => ({
-        ...module,
-        text: module.text === 'index' ? pkg : `${pkg}/${module.text}`,
-        collapsed: true,
-        items: module.items && flattenGroups(module.items),
-      }))
-      // root module first; stable sort keeps the subpaths in typedoc order
-      .sort((a, b) => Number(b.text === pkg) - Number(a.text === pkg))
-  );
+  return liftModules(modules)
+    .map((module) => ({
+      ...module,
+      text: module.text === 'index' ? pkg : `${pkg}/${module.text}`,
+      collapsed: true,
+      items: module.items && flattenGroups(module.items),
+    }))
+    // root module first; stable sort keeps the subpaths in typedoc order
+    .sort((a, b) => Number(b.text === pkg) - Number(a.text === pkg));
 }
 
 /** The sidebar key of a reference link: VitePress matches a page's path against it, so it ends at the folder. */

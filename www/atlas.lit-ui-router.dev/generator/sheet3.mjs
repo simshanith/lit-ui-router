@@ -100,7 +100,7 @@ if (!Array.isArray(PLATE.packages)) throw new Error('census-yard.json: no per-pa
   if (split !== members) throw new Error(`sheet 3: census-yard.json splits structure 1 over [${split}] and census-files.json lists [${members}] under packages/`);
 }
 // the lot's east edge is the head of the conveyor; LOT is [west, north, east, south] in plan units
-const LOT = [-287, -180, 228, 110];
+const LOT = [-287, -180, 228, 114];
 // each tower's north corner by member, placed by hand and sized by the census: the tall ones west, the low ones toward the conveyor
 const LOT_AT = {
   'packages/ui-router-server': [-276.5, -172],
@@ -506,7 +506,7 @@ ${txt(700, 830 + DY, 'apps/ + www/ — proving ground & shopfront', 'lblf')}
 </svg>`;
 
 export const sheet3 = {
-  num: 3, id: 'monorepo', rev: 'R',
+  num: 3, id: 'monorepo', rev: 'S',
   title: 'THE INSTRUMENT YARD',
   sub: `ALTITUDE 3 — ${PUBLISHED} publishable packages · ${TOOLS} tools · ${HANDOFF.turbo.distinctNames} turbo task names · ${TOT_F} authored files, ${fmt(TOT_L)} sloc across ${massed.length} massed structures, structure 1 a lot of ${TOWERS.length} package towers · ${COUNTED} (census-yard.json, scc Code lines) · task-manager inset from sheet 3A's plates`,
   scale: 'THE MONOREPO',

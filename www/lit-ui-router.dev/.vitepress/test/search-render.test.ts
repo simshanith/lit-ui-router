@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 
 import { createMarkdownRenderer } from 'vitepress';
 
+import { type Surface, SURFACES } from '../../catalog/surfaces.ts';
 import { renderForSearch } from '../search-render.ts';
 
 const md = await createMarkdownRenderer(dirname(import.meta.dirname));
@@ -206,5 +207,31 @@ describe('renderForSearch on an authored page', () => {
       'h2 Parameters #parameters',
     ]);
     assert.ok(text.includes('Defined in: prose'));
+  });
+});
+
+describe("renderForSearch on a package line's page", () => {
+  it('indexes it as its unversioned page, though the worker serves the line', async (t) => {
+    const rows: readonly Surface[] = SURFACES;
+
+    // SAFETY: `as const` is a type alone; a listed line adds this row to the catalog
+    const surfaces = rows as Surface[];
+
+    surfaces.push({
+      id: 'snapshot-lit-ui-router-mobx-v7',
+      paths: ['/reference/lit-ui-router-mobx/v7/*'],
+      renderer: 'worker',
+      sitemap: false,
+      llms: false,
+      search: false,
+      deadLinks: 'ignore',
+    });
+    t.after(() => surfaces.pop());
+
+    const at = (root: string) =>
+      render(classPage, `reference/lit-ui-router-mobx/${root}classes/A.md`);
+
+    assert.ok((await at('')).text.includes('Keeps its host in sync.'));
+    assert.deepEqual(await at('v7/'), await at(''));
   });
 });

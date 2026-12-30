@@ -25,10 +25,10 @@ catalog:
   '@commitlint/config-conventional': ^21.2.4
   '@commitlint/types': ^21.2.3
   '@custom-elements-manifest/analyzer': ^0.11.0
-  '@distilled.cloud/cloudflare': 1.0.0-rc.24
-  '@distilled.cloud/core': 1.0.0-rc.24
-  '@effect/sql-d1': ~4.2.1
-  '@iconify-json/lucide': ^1.2.168
+  '@distilled.cloud/cloudflare': 1.0.0-rc.25
+  '@distilled.cloud/core': 1.0.0-rc.25
+  '@effect/sql-d1': ~4.2.2
+  '@iconify-json/lucide': ^1.2.170
   '@lit-labs/signals': ^0.3.0
   '@lit-labs/ssr': ^4.1.0
   '@lit-labs/ssr-client': ^1.1.8
@@ -39,7 +39,7 @@ catalog:
   '@opentelemetry/exporter-trace-otlp-http': ^0.303.0
   '@opentelemetry/resources': ^3.1.1
   '@opentelemetry/sdk-trace': ^3.1.1
-  '@oxlint/plugins': 1.99.0
+  '@oxlint/plugins': 1.100.0
   '@pierre/diffs': 1.7.3
   '@pierre/trees': ^1.5.0
   '@playwright/cli': 0.1.23
@@ -59,7 +59,7 @@ catalog:
   '@types/negotiator': ^0.6.5
   '@types/node': ^24.19.5
   '@types/pacote': ^11.1.8
-  '@typescript-eslint/parser': ^8.77.0
+  '@typescript-eslint/parser': ^8.79.0
   '@types/semver': ^7.8.0
   '@types/webidl2': ^24.4.4
   '@uirouter/core': ^6.1.2
@@ -79,8 +79,8 @@ catalog:
   concurrently: ^10.1.0
   conventional-changelog: ^8.1.3
   crap4ts: 2.0.0-rc.5
-  diff: ^9.0.0
-  effect: ~4.2.1
+  diff: ^10.0.1
+  effect: ~4.2.2
   esbuild: ^0.28.2
   eslint: ^10.17.0
   eslint-doc-generator: ^3.7.1
@@ -88,33 +88,33 @@ catalog:
   eslint-plugin-eslint-plugin: ^7.6.2
   eslint-plugin-lit: ^2.4.0
   eslint-plugin-lit-a11y: ^5.1.3
-  eslint-plugin-oxlint: 1.99.0
-  eslint-plugin-package-json: ^1.15.1
-  eslint-plugin-pnpm: ^1.9.1
-  eslint-plugin-turbo: ^2.11.17
+  eslint-plugin-oxlint: 1.100.0
+  eslint-plugin-package-json: ^1.15.3
+  eslint-plugin-pnpm: ^1.10.0
+  eslint-plugin-turbo: ^2.11.18
   eslint-plugin-wc: ^3.1.1
-  everystate: ^0.4.13
+  everystate: ^0.4.14
   fast-check: ^5.0.1
-  fast-xml-parser: ^5.12.1
+  fast-xml-parser: ^5.12.2
   fast-xml-validator: ^1.4.4
   happy-dom: ^21.0.4
-  hono: ^5.0.4
+  hono: ^5.0.6
   husky: ^9.1.7
   jose: ^6.3.0
   jsonc-parser: ^3.3.1
-  knip: ^6.57.0
+  knip: ^6.59.0
   lit: ^3.3.3
   lit-dialog: ^2.0.1
   lodash-es: ^4.18.1
-  markdown-it: ^14.3.4
-  minisearch: ^7.2.0
-  mobx: ^7.1.8
+  markdown-it: ^14.4.1
+  minisearch: ^7.3.0
+  mobx: ^7.1.9
   negotiator: ^1.1.0
   oxc-minify: 0.161.0
   oxc-parser: 0.161.0
   oxc-transform: 0.161.0
-  oxfmt: 0.84.0
-  oxlint: 1.99.0
+  oxfmt: 0.85.0
+  oxlint: 1.100.0
   oxlint-tsgolint: 7.1.2000
   pacote: ^22.0.2
   parse5: ^8.1.1
@@ -131,12 +131,12 @@ catalog:
   signal-polyfill: ^0.2.3
   sitemap: ^10.0.0
   start-server-and-test: ^3.0.13
-  stylelint: ^18.2.0
+  stylelint: ^18.3.0
   stylelint-config-recommended: ^19.1.0
-  tinybench: ^6.2.5
-  turbo: ^2.11.17
+  tinybench: ^6.2.6
+  turbo: ^2.11.18
   typedoc: ^0.28.20
-  typedoc-plugin-markdown: ^4.14.1
+  typedoc-plugin-markdown: ^4.14.2
   typedoc-vitepress-theme: ^1.1.4
   typescript: ^7.1.2
   typescript-5.0: npm:typescript@5.0.4
@@ -146,15 +146,15 @@ catalog:
   urlpattern-polyfill: ^10.1.0
   valibot: ^1.6.0
   vite: ^8.4.1
-  vite-plugin-checker: ^1.1.0
+  vite-plugin-checker: ^1.2.0
   vite-plugin-static-copy: ^4.1.1
   vitepress: ^2.0.0-alpha.21
-  vitepress-plugin-llms: ^1.15.0
+  vitepress-plugin-llms: ^1.16.0
   vitest: ^5.1.2
   vue: ^3.5.48
-  vue-tsc: ^3.4.4
+  vue-tsc: ^3.4.5
   webidl2: ^24.5.0
-  wrangler: ^4.176.1
+  wrangler: ^4.177.0
   yaml: ^2.9.0
 
 catalogMode: prefer
@@ -178,7 +178,7 @@ catalogs:
     hono-floor: npm:hono@4.0.0
     mobx-floor: npm:mobx@6.0.0
     signal-polyfill-floor: npm:signal-polyfill@0.2.2
-    ui-router-runtime-floor: npm:ui-router-runtime@0.8.0
+    ui-router-runtime-floor: npm:ui-router-runtime@0.9.0
   peerFloorEffect:
     lit-ui-router-floor: npm:lit-ui-router@1.16.0
     ui-router-effect-floor: npm:ui-router-effect@0.7.0
@@ -211,7 +211,7 @@ catalogs:
     lit: '^2.0.0 || ^3.0.0'
     mobx: '^6.0.0 || ^7.0.0'
     signal-polyfill: ^0.2.2
-    ui-router-runtime: ^0.8.0
+    ui-router-runtime: ^0.9.0
     vite: '^7.0.0 || ^8.0.0'
   publishedPeerEffect:
     lit-ui-router: ^1.16.0
@@ -340,10 +340,10 @@ overrides:
   '@api-viewer/docs>lit': ^3.3.3
   '@cloudflare/config>zod': ^4.6.7
   '@codecov/bundler-plugin-core>zod': ^4.6.7
+  '@pierre/diffs>diff': 'catalog:'
   '@pierre/trees>@pierre/theming': ^1.0.2
   '@playwright/cli>playwright': 'catalog:'
   '@playwright/cli>playwright-core': 'catalog:'
-  'cloudflare>@types/node': 'catalog:'
   'd3-color@<3.1.0': ^3.1.0
   'dompurify@<3.4.17': ^3.4.17
   'eslint-plugin-lit-a11y>parse5': ^8.1.1

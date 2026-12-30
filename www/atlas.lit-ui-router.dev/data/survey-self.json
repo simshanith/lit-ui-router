@@ -1,10 +1,10 @@
 {
   "ref": "www/atlas",
-  "sha": "518a689d",
-  "commitDate": "2026-12-28T21:40:53-08:00",
-  "generatedAtTime": "2026-12-29T06:03:49.288Z",
+  "sha": "0683f848",
+  "commitDate": "2026-12-29T21:58:35-08:00",
+  "generatedAtTime": "2026-12-30T06:16:20.455Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/survey-self.mjs",
-  "used": "git archive www/atlas @ 518a689d",
+  "used": "git archive www/atlas @ 0683f848",
   "wasAssociatedWith": [
     "scc 4.0.0 (mise x aqua:boyter/scc)",
     "git"
@@ -13,15 +13,15 @@
   "tracked": 392,
   "rows": [
     {"member":"survey","name":"the survey office","ground":"generator/census*.mjs · basis.mjs · survey-*.mjs","srcFiles":33,"srcSloc":4065,"specFiles":0,"specSloc":0},
-    {"member":"drawing","name":"the drawing office","ground":"generator/ — every other module","srcFiles":79,"srcSloc":22650,"specFiles":0,"specSloc":0},
+    {"member":"drawing","name":"the drawing office","ground":"generator/ — every other module","srcFiles":79,"srcSloc":22653,"specFiles":0,"specSloc":0},
     {"member":"site","name":"the routed site","ground":"app/src/ — not app/src/generated/","srcFiles":23,"srcSloc":5529,"specFiles":0,"specSloc":0},
     {"member":"build","name":"the site build","ground":"app/* · app/test/ · worker/ — prerender, vite, artifact, lint config, the route bench, the Worker that serves it","srcFiles":5,"srcSloc":508,"specFiles":2,"specSloc":152}
   ],
   "excluded": [
-    {"rule":"data/ — the filed plates","files":28,"sloc":25133},
+    {"rule":"data/ — the filed plates","files":28,"sloc":25278},
     {"rule":"app/src/generated/ — written by build.mjs","files":16,"sloc":2675},
-    {"rule":"app/public/ — fragments, pictures, model, manifest","files":168,"sloc":38865},
-    {"rule":"*.md — README (generated), HISTORY and the other prose","files":15,"sloc":6592},
+    {"rule":"app/public/ — fragments, pictures, model, manifest","files":168,"sloc":39135},
+    {"rule":"*.md — README (generated), HISTORY and the other prose","files":15,"sloc":6663},
     {"rule":".agents/ · .claude/ · .claude-plugin/ — the skills and their manifest","files":4,"sloc":5}
   ],
   "offRuler": [

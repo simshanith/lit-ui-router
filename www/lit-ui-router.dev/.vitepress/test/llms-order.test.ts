@@ -4,11 +4,11 @@ import { tmpdir } from 'node:os';
 import path from 'node:path';
 import { after, describe, it } from 'node:test';
 
-import type { Rollup } from 'vite';
 import type { DefaultTheme } from 'vitepress';
 import llmstxt from 'vitepress-plugin-llms';
 
-import { inPathOrder, type LlmsHooks } from '../llms.ts';
+import { inPathOrder } from '../llms.ts';
+import { buildLlms, urlLines } from './llms-build.ts';
 
 const root = await mkdtemp(path.join(tmpdir(), 'llms-order-'));
 
@@ -21,17 +21,6 @@ const PAGES = [
   'c/classes/index.md',
 ];
 
-/** The fields of Vite's resolved config that the llms plugin reads. */
-interface FakeConfig {
-  base: string;
-  build: { ssr?: boolean };
-  vitepress: {
-    srcDir: string;
-    outDir: string;
-    userConfig: { themeConfig: DefaultTheme.Config };
-  };
-}
-
 /** Runs the llms plugin's build hooks over pages titled `title`, transformed in the given order, and returns llms-full.txt. */
 async function llmsFull(
   order: string[],
@@ -41,48 +30,14 @@ async function llmsFull(
     sidebar = [],
   }: { title?: string; sidebar?: DefaultTheme.SidebarItem[] } = {},
 ) {
-  const [tags, build] = inPathOrder(
-    llmstxt({
-      domain: 'https://lit-ui-router.dev',
-      generateLLMsTxt: false,
-      sidebar,
-    }),
+  await buildLlms(
+    inPathOrder(llmstxt({ generateLLMsTxt: false, sidebar })),
+    order.map((page) => [page, `# ${title}\n`] as const),
+    { srcDir: path.join(root, 'src'), outDir },
   );
-
-  const srcDir = path.join(root, 'src');
-
-  // SAFETY: the plugin reads only the fields of the resolved config that FakeConfig names
-  const configResolved = build.configResolved as (config: FakeConfig) => void;
-
-  // SAFETY: inPathOrder defines these hooks as plain functions
-  const transform = tags.transform as LlmsHooks['transform'];
-
-  // SAFETY: as above
-  const buildStart = build.buildStart as LlmsHooks['buildStart'];
-
-  // SAFETY: as above
-  const generateBundle = build.generateBundle as LlmsHooks['generateBundle'];
-
-  configResolved({
-    base: '/',
-    build: {},
-    vitepress: { srcDir, outDir, userConfig: { themeConfig: {} } },
-  });
-
-  buildStart();
-
-  for (const page of order) {
-    await transform(`# ${title}\n`, path.join(srcDir, page));
-  }
-
-  // SAFETY: the plugin reads no output option, and an empty bundle has no images to map
-  await generateBundle({} as Rollup.NormalizedOutputOptions, {}, true);
 
   return readFile(path.join(outDir, 'llms-full.txt'), 'utf8');
 }
-
-const urls = (full: string) =>
-  Array.from(full.matchAll(/^url: (.*)$/gm), ([, url]) => url);
 
 describe('inPathOrder', () => {
   it('writes same-titled pages in source-path order, whatever order Vite transforms them in', async () => {
@@ -93,10 +48,10 @@ describe('inPathOrder', () => {
       path.join(root, 'reverse'),
     );
 
-    assert.deepEqual(urls(forward), [
-      'https://lit-ui-router.dev/a/classes.md',
-      'https://lit-ui-router.dev/b/classes.md',
-      'https://lit-ui-router.dev/c/classes.md',
+    assert.deepEqual(urlLines(forward), [
+      '/a/classes.md',
+      '/b/classes.md',
+      '/c/classes.md',
     ]);
     assert.equal(reverse, forward);
   });
@@ -111,9 +66,6 @@ describe('inPathOrder', () => {
       options,
     );
 
-    assert.deepEqual(urls(full), [
-      'https://lit-ui-router.dev/pkg.md',
-      'https://lit-ui-router.dev/pkg/index.md',
-    ]);
+    assert.deepEqual(urlLines(full), ['/pkg.md', '/pkg/index.md']);
   });
 });

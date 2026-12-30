@@ -53,6 +53,12 @@ const RULES: (EdgeRule & { select: (member: Member) => boolean })[] = [
     why: 'check:pack, check:exports and check:published-diff hash packed packages through this edge, so an unlisted publishable package gets stale cached verdicts; add the line to tools/release/turbo.json',
   },
   {
+    consumer: '@tools/repo-checks#check:knip',
+    producerTask: 'build',
+    select: isTopLevelPackage,
+    why: "knip follows imports into each package's dist, so an unlisted package's stale dist can hide an unused dependency behind a cached pass; add the line to tools/repo-checks/turbo.json",
+  },
+  {
     consumer: '//#lint:templates',
     producerTask: 'build:types',
     select: (member) =>

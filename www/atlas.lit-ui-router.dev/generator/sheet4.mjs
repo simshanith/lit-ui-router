@@ -273,7 +273,7 @@ ${txt(BAY_CX + 18, 288 + DY, `all ${word(COMPANIONS.length)}`, 'lblf')}`;
 // ---- the devtools lot (this repo's instrument, below the spine east of the upstream instruments) ----
 const LOT_X = 1060, LOT_R = BAY_R, LOT_T = 322, LOT_B = 486;
 // the free-part lot: [x, top, right, bottom]
-const FREE_LOT = [465, 470, 962, 626];
+const FREE_LOT = [465, 470, 966, 630];
 {
   const upstreamR = Math.max(...INSTRUMENTS.map((m, i) => CENTERS[i] + Math.max(W(m[4]), 7 * `${m[0]} ${m[1]}`.length) / 2));
   if (LOT_X < BAY_X || LOT_T <= Math.max(RAIL_B, BAY_B)) throw new Error(`sheet 4: the devtools lot at x ${LOT_X}, y ${LOT_T} reaches into the adapters' span west of x ${BAY_X} or the bay above y ${BAY_B}`);
@@ -391,7 +391,7 @@ ${txt(1515, 546, `upstream adapters and instruments — files and sloc: no plate
 </svg>`;
 
 export const sheet4 = {
-  num: 4, id: 'family', rev: 'R',
+  num: 4, id: 'family', rev: 'S',
   title: 'THE FAMILY SPINE',
   sub: `ALTITUDE 4 — 1 core, 4 living adapters, 4 dormant instruments, ${COMPANIONS.length} companions, 1 instrument lot, and 1 free-part lot · massed by authored source, gated on @uirouter/core range · versions ${REGISTRY} · mass ${COUNTED}`,
   scale: 'UI-ROUTER ECOSYSTEM',

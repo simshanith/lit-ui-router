@@ -29,18 +29,31 @@ export function versionMenuEnabled(env: Env): boolean {
   throw new Error(`${VERSION_MENU_FLAG} must be 1 or 0, not ${raw}`);
 }
 
-/** The top nav VitePress gets: the entries, then the version menu on a build that shows the version banner, or when the switch is on. */
+/** The version menu's nav entry; `linedOnly` hides it on every page but those of a package with a line. */
+export interface VersionMenuEntry {
+  component: string;
+  props?: { linedOnly: true };
+}
+
+/** The menu a build of the current version gets without the switch: on the pages of packages with a line, and none until one has. */
+export const currentMenu = (manifest: VersionManifest): VersionMenuEntry[] =>
+  Object.keys(manifest.packages).length > 0
+    ? [{ component: VERSION_MENU, props: { linedOnly: true } }]
+    : [];
+
+/** The top nav VitePress gets: the entries, then the version menu on a build that shows the version banner, or when the switch is on, else `currentMenu`. */
 export function withVersionMenu<Entry>(
   nav: readonly Entry[],
   env: Env,
   banner: BannerKind,
-): (Entry | { component: string })[] {
+  manifest: VersionManifest,
+): (Entry | VersionMenuEntry)[] {
   // Read first, so a bad value fails a snapshot's build too.
   const enabled = versionMenuEnabled(env);
 
   return enabled || banner !== 'none'
     ? [...nav, { component: VERSION_MENU }]
-    : [...nav];
+    : [...nav, ...currentMenu(manifest)];
 }
 
 /** Sets the top nav from the build's resolved base: `--base` lands after config.ts is read. */
@@ -63,6 +76,7 @@ export function versionMenuPlugin(
         nav,
         env,
         bannerKind(manifest, versionOf(manifest, site.base)),
+        manifest,
       );
     },
   };

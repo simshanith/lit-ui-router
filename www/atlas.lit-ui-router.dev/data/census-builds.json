@@ -1,10 +1,10 @@
 {
   "ref": "origin/main",
-  "sha": "8d9ea0c6",
-  "commitDate": "2026-12-28T21:34:39-08:00",
-  "generatedAtTime": "2026-12-29T06:05:23.192Z",
+  "sha": "dd902ee0",
+  "commitDate": "2026-12-29T21:04:09-08:00",
+  "generatedAtTime": "2026-12-30T06:16:31.905Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/census-builds.mjs",
-  "used": "git archive origin/main @ 8d9ea0c6 — apps/*, www/lit-ui-router.dev and examples/<embeds.ts key>/package.json declarations, closed over family peers; withAtlas adds git archive www/atlas @ 518a689d — www/atlas.lit-ui-router.dev/app/package.json; family and runtimes from census-couplings.json",
+  "used": "git archive origin/main @ dd902ee0 — apps/*, www/lit-ui-router.dev and examples/<embeds.ts key>/package.json declarations, closed over family peers; withAtlas adds git archive www/atlas @ 0683f848 — www/atlas.lit-ui-router.dev/app/package.json; family and runtimes from census-couplings.json",
   "wasAssociatedWith": [
     "git"
   ],
@@ -25,7 +25,7 @@
       "ui-router-navigation-location-plugin": 3,
       "ui-router-otel": 1,
       "ui-router-registry": 11,
-      "ui-router-runtime": 3,
+      "ui-router-runtime": 4,
       "ui-router-server": 6,
       "ui-router-signals": 4
     }
@@ -39,7 +39,7 @@
     {"name":"sample-app-lit-vanilla","dir":"apps/sample-app-lit-vanilla","kind":"sample-app","pinned":["lit-ui-router","ui-router-registry"],"parts":["lit-ui-router","ui-router-registry"],"runtimes":["@uirouter/core","lit"],"runtimesByPeer":["@uirouter/core","lit"]},
     {"name":"sample-app-routes","dir":"apps/sample-app-routes","kind":"sample-app","pinned":["ui-router-server"],"parts":["ui-router-server"],"runtimes":[],"runtimesByPeer":["@uirouter/core","hono","vite"]},
     {"name":"sample-app-shared","dir":"apps/sample-app-shared","kind":"sample-app","pinned":["lit-ui-router","ui-router-devtools","ui-router-navigation-location-plugin","ui-router-otel","ui-router-registry","ui-router-runtime","ui-router-server"],"parts":["lit-ui-router","ui-router-devtools","ui-router-navigation-location-plugin","ui-router-otel","ui-router-registry","ui-router-runtime","ui-router-server"],"runtimes":["@opentelemetry/api","@uirouter/core","lit","vite"],"runtimesByPeer":["@opentelemetry/api","@uirouter/core","hono","lit","vite"]},
-    {"name":"@www/lit-ui-router.dev","dir":"www/lit-ui-router.dev","kind":"docs-site","pinned":["lit-ui-router","lit-ui-router-ssr","ui-router-devtools","ui-router-server"],"parts":["lit-ui-router","lit-ui-router-ssr","ui-router-devtools","ui-router-server"],"runtimes":["@lit-labs/ssr","@lit-labs/ssr-client","@uirouter/core","hono","lit","vite"],"runtimesByPeer":["@lit-labs/ssr","@lit-labs/ssr-client","@uirouter/core","hono","lit","vite"]},
+    {"name":"@www/lit-ui-router.dev","dir":"www/lit-ui-router.dev","kind":"docs-site","pinned":["lit-ui-router","lit-ui-router-ssr","ui-router-devtools","ui-router-runtime","ui-router-server"],"parts":["lit-ui-router","lit-ui-router-ssr","ui-router-devtools","ui-router-runtime","ui-router-server"],"runtimes":["@lit-labs/ssr","@lit-labs/ssr-client","@uirouter/core","hono","lit","vite"],"runtimesByPeer":["@lit-labs/ssr","@lit-labs/ssr-client","@uirouter/core","hono","lit","vite"]},
     {"name":"helloworld","dir":"examples/helloworld","kind":"example","pinned":["lit-ui-router"],"parts":["lit-ui-router"],"runtimes":["@uirouter/core","lit"],"runtimesByPeer":["@uirouter/core","lit"]},
     {"name":"helloworld-buildless","dir":"examples/helloworld-buildless","kind":"example","pinned":["lit-ui-router"],"parts":["lit-ui-router"],"runtimes":["@uirouter/core","lit"],"runtimesByPeer":["@uirouter/core","lit"]},
     {"name":"helloworld-nudeps","dir":"examples/helloworld-nudeps","kind":"example","pinned":["lit-ui-router"],"parts":["lit-ui-router"],"runtimes":["@uirouter/core","lit"],"runtimesByPeer":["@uirouter/core","lit"]},
@@ -77,18 +77,18 @@
     {"parts":["ui-router-navigation-location-plugin","ui-router-registry","ui-router-signals"],"pinned":[["ui-router-navigation-location-plugin","ui-router-registry","ui-router-signals"]],"runtimes":["@uirouter/core","signal-polyfill"],"runtimesByPeer":["@uirouter/core","signal-polyfill"],"consumers":["uirouter-react"]},
     {"parts":["lit-ui-router","lit-ui-router-effect","ui-router-effect","ui-router-registry"],"pinned":[["lit-ui-router","lit-ui-router-effect","ui-router-effect","ui-router-registry"]],"runtimes":["@uirouter/core","effect","lit"],"runtimesByPeer":["@uirouter/core","effect","lit"],"consumers":["sample-app-lit-effect"]},
     {"parts":["lit-ui-router","lit-ui-router-signals","ui-router-registry","ui-router-signals"],"pinned":[["lit-ui-router","lit-ui-router-signals","ui-router-registry"]],"runtimes":["@uirouter/core","lit","signal-polyfill"],"runtimesByPeer":["@uirouter/core","lit","signal-polyfill"],"consumers":["sample-app-lit-signals"]},
-    {"parts":["lit-ui-router","lit-ui-router-ssr","ui-router-devtools","ui-router-server"],"pinned":[["lit-ui-router","lit-ui-router-ssr","ui-router-devtools","ui-router-server"]],"runtimes":["@lit-labs/ssr","@lit-labs/ssr-client","@uirouter/core","hono","lit","vite"],"runtimesByPeer":["@lit-labs/ssr","@lit-labs/ssr-client","@uirouter/core","hono","lit","vite"],"consumers":["@www/lit-ui-router.dev"]},
     {"parts":["lit-ui-router","lit-ui-router-effect","ui-router-devtools","ui-router-effect","ui-router-registry"],"pinned":[["lit-ui-router","lit-ui-router-effect","ui-router-devtools","ui-router-effect","ui-router-registry"]],"runtimes":["@uirouter/core","effect","lit"],"runtimesByPeer":["@uirouter/core","effect","lit"],"consumers":["hellogalaxy-effect"]},
+    {"parts":["lit-ui-router","lit-ui-router-ssr","ui-router-devtools","ui-router-runtime","ui-router-server"],"pinned":[["lit-ui-router","lit-ui-router-ssr","ui-router-devtools","ui-router-runtime","ui-router-server"]],"runtimes":["@lit-labs/ssr","@lit-labs/ssr-client","@uirouter/core","hono","lit","vite"],"runtimesByPeer":["@lit-labs/ssr","@lit-labs/ssr-client","@uirouter/core","hono","lit","vite"],"consumers":["@www/lit-ui-router.dev"]},
     {"parts":["lit-ui-router","ui-router-devtools","ui-router-navigation-location-plugin","ui-router-otel","ui-router-registry","ui-router-runtime","ui-router-server"],"pinned":[["lit-ui-router","ui-router-devtools","ui-router-navigation-location-plugin","ui-router-otel","ui-router-registry","ui-router-runtime","ui-router-server"]],"runtimes":["@opentelemetry/api","@uirouter/core","lit","vite"],"runtimesByPeer":["@opentelemetry/api","@uirouter/core","hono","lit","vite"],"consumers":["sample-app-shared"]}
   ],
   "basis": {
     "atlasApp": {
       "ref": "www/atlas",
-      "sha": "518a689d",
-      "commitDate": "2026-12-28T21:40:53-08:00",
+      "sha": "0683f848",
+      "commitDate": "2026-12-29T21:58:35-08:00",
       "dir": "www/atlas.lit-ui-router.dev/app"
     },
-    "note": "www/atlas.lit-ui-router.dev/app is on www/atlas @ 518a689d, off the cabinet's tree; the second reading adds it"
+    "note": "www/atlas.lit-ui-router.dev/app is on www/atlas @ 0683f848, off the cabinet's tree; the second reading adds it"
   },
   "withAtlas": {
     "totals": {
@@ -108,7 +108,7 @@
         "ui-router-navigation-location-plugin": 3,
         "ui-router-otel": 2,
         "ui-router-registry": 12,
-        "ui-router-runtime": 4,
+        "ui-router-runtime": 5,
         "ui-router-server": 7,
         "ui-router-signals": 4
       }
@@ -122,7 +122,7 @@
       {"name":"sample-app-lit-vanilla","dir":"apps/sample-app-lit-vanilla","kind":"sample-app","pinned":["lit-ui-router","ui-router-registry"],"parts":["lit-ui-router","ui-router-registry"],"runtimes":["@uirouter/core","lit"],"runtimesByPeer":["@uirouter/core","lit"]},
       {"name":"sample-app-routes","dir":"apps/sample-app-routes","kind":"sample-app","pinned":["ui-router-server"],"parts":["ui-router-server"],"runtimes":[],"runtimesByPeer":["@uirouter/core","hono","vite"]},
       {"name":"sample-app-shared","dir":"apps/sample-app-shared","kind":"sample-app","pinned":["lit-ui-router","ui-router-devtools","ui-router-navigation-location-plugin","ui-router-otel","ui-router-registry","ui-router-runtime","ui-router-server"],"parts":["lit-ui-router","ui-router-devtools","ui-router-navigation-location-plugin","ui-router-otel","ui-router-registry","ui-router-runtime","ui-router-server"],"runtimes":["@opentelemetry/api","@uirouter/core","lit","vite"],"runtimesByPeer":["@opentelemetry/api","@uirouter/core","hono","lit","vite"]},
-      {"name":"@www/lit-ui-router.dev","dir":"www/lit-ui-router.dev","kind":"docs-site","pinned":["lit-ui-router","lit-ui-router-ssr","ui-router-devtools","ui-router-server"],"parts":["lit-ui-router","lit-ui-router-ssr","ui-router-devtools","ui-router-server"],"runtimes":["@lit-labs/ssr","@lit-labs/ssr-client","@uirouter/core","hono","lit","vite"],"runtimesByPeer":["@lit-labs/ssr","@lit-labs/ssr-client","@uirouter/core","hono","lit","vite"]},
+      {"name":"@www/lit-ui-router.dev","dir":"www/lit-ui-router.dev","kind":"docs-site","pinned":["lit-ui-router","lit-ui-router-ssr","ui-router-devtools","ui-router-runtime","ui-router-server"],"parts":["lit-ui-router","lit-ui-router-ssr","ui-router-devtools","ui-router-runtime","ui-router-server"],"runtimes":["@lit-labs/ssr","@lit-labs/ssr-client","@uirouter/core","hono","lit","vite"],"runtimesByPeer":["@lit-labs/ssr","@lit-labs/ssr-client","@uirouter/core","hono","lit","vite"]},
       {"name":"helloworld","dir":"examples/helloworld","kind":"example","pinned":["lit-ui-router"],"parts":["lit-ui-router"],"runtimes":["@uirouter/core","lit"],"runtimesByPeer":["@uirouter/core","lit"]},
       {"name":"helloworld-buildless","dir":"examples/helloworld-buildless","kind":"example","pinned":["lit-ui-router"],"parts":["lit-ui-router"],"runtimes":["@uirouter/core","lit"],"runtimesByPeer":["@uirouter/core","lit"]},
       {"name":"helloworld-nudeps","dir":"examples/helloworld-nudeps","kind":"example","pinned":["lit-ui-router"],"parts":["lit-ui-router"],"runtimes":["@uirouter/core","lit"],"runtimesByPeer":["@uirouter/core","lit"]},
@@ -161,8 +161,8 @@
       {"parts":["ui-router-navigation-location-plugin","ui-router-registry","ui-router-signals"],"pinned":[["ui-router-navigation-location-plugin","ui-router-registry","ui-router-signals"]],"runtimes":["@uirouter/core","signal-polyfill"],"runtimesByPeer":["@uirouter/core","signal-polyfill"],"consumers":["uirouter-react"]},
       {"parts":["lit-ui-router","lit-ui-router-effect","ui-router-effect","ui-router-registry"],"pinned":[["lit-ui-router","lit-ui-router-effect","ui-router-effect","ui-router-registry"]],"runtimes":["@uirouter/core","effect","lit"],"runtimesByPeer":["@uirouter/core","effect","lit"],"consumers":["sample-app-lit-effect"]},
       {"parts":["lit-ui-router","lit-ui-router-signals","ui-router-registry","ui-router-signals"],"pinned":[["lit-ui-router","lit-ui-router-signals","ui-router-registry"]],"runtimes":["@uirouter/core","lit","signal-polyfill"],"runtimesByPeer":["@uirouter/core","lit","signal-polyfill"],"consumers":["sample-app-lit-signals"]},
-      {"parts":["lit-ui-router","lit-ui-router-ssr","ui-router-devtools","ui-router-server"],"pinned":[["lit-ui-router","lit-ui-router-ssr","ui-router-devtools","ui-router-server"]],"runtimes":["@lit-labs/ssr","@lit-labs/ssr-client","@uirouter/core","hono","lit","vite"],"runtimesByPeer":["@lit-labs/ssr","@lit-labs/ssr-client","@uirouter/core","hono","lit","vite"],"consumers":["@www/lit-ui-router.dev"]},
       {"parts":["lit-ui-router","lit-ui-router-effect","ui-router-devtools","ui-router-effect","ui-router-registry"],"pinned":[["lit-ui-router","lit-ui-router-effect","ui-router-devtools","ui-router-effect","ui-router-registry"]],"runtimes":["@uirouter/core","effect","lit"],"runtimesByPeer":["@uirouter/core","effect","lit"],"consumers":["hellogalaxy-effect"]},
+      {"parts":["lit-ui-router","lit-ui-router-ssr","ui-router-devtools","ui-router-runtime","ui-router-server"],"pinned":[["lit-ui-router","lit-ui-router-ssr","ui-router-devtools","ui-router-runtime","ui-router-server"]],"runtimes":["@lit-labs/ssr","@lit-labs/ssr-client","@uirouter/core","hono","lit","vite"],"runtimesByPeer":["@lit-labs/ssr","@lit-labs/ssr-client","@uirouter/core","hono","lit","vite"],"consumers":["@www/lit-ui-router.dev"]},
       {"parts":["lit-ui-router","ui-router-devtools","ui-router-navigation-location-plugin","ui-router-otel","ui-router-registry","ui-router-runtime","ui-router-server"],"pinned":[["lit-ui-router","ui-router-devtools","ui-router-navigation-location-plugin","ui-router-otel","ui-router-registry","ui-router-runtime","ui-router-server"]],"runtimes":["@opentelemetry/api","@uirouter/core","lit","vite"],"runtimesByPeer":["@opentelemetry/api","@uirouter/core","hono","lit","vite"],"consumers":["sample-app-shared"]},
       {"parts":["eslint-plugin-lit-ui-router","lit-ui-router","lit-ui-router-effect","lit-ui-router-ssr","ui-router-devtools","ui-router-effect","ui-router-otel","ui-router-registry","ui-router-runtime","ui-router-server"],"pinned":[["eslint-plugin-lit-ui-router","lit-ui-router","lit-ui-router-effect","lit-ui-router-ssr","ui-router-devtools","ui-router-effect","ui-router-otel","ui-router-registry","ui-router-runtime","ui-router-server"]],"runtimes":["@lit-labs/ssr","@lit-labs/ssr-client","@opentelemetry/api","effect","eslint","lit","vite"],"runtimesByPeer":["@lit-labs/ssr","@lit-labs/ssr-client","@opentelemetry/api","@uirouter/core","effect","eslint","hono","lit","vite"],"consumers":["altitude-atlas-app"]}
     ]

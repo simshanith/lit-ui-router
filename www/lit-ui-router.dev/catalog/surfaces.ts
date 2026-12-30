@@ -93,6 +93,21 @@ export const SURFACES = [
     deadLinks: 'ignore',
   },
   {
+    // The adapter's 1.x line: its page and its reference, served from the snapshot bucket like /v1/.
+    id: 'snapshot-lit-ui-router-mobx-v1',
+    paths: [
+      '/packages/lit-ui-router-mobx/v1',
+      '/packages/lit-ui-router-mobx/v1/*',
+      '/reference/lit-ui-router-mobx/v1',
+      '/reference/lit-ui-router-mobx/v1/*',
+    ],
+    renderer: 'worker',
+    sitemap: false,
+    llms: false,
+    search: false,
+    deadLinks: 'ignore',
+  },
+  {
     // The unreleased docs' alias: the worker redirects the whole prefix to the same path at the root.
     id: 'main-alias',
     paths: ['/main', '/main/*'],

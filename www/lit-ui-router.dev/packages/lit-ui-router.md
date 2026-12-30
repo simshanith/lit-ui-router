@@ -168,12 +168,11 @@ render(
 
 That is the router setup of the
 [`helloworld-runtime`](https://github.com/simshanith/lit-ui-router/tree/main/examples/helloworld-runtime)
-example. Its production JavaScript is 104,746 bytes (35,046 gzipped), against
-143,134 bytes (42,668 gzipped) for
+example. Its production JavaScript is about a quarter smaller raw, and roughly a
+sixth smaller gzipped, than that of
 [`helloworld`](https://github.com/simshanith/lit-ui-router/tree/main/examples/helloworld)
-on the root entry. That is 26.8% less raw and 17.9% less gzipped. Both bundles
-include `lit` and each app's own code. Both were measured with `lit-ui-router`
-1.29.0 and `ui-router-runtime` 0.8.0. The example's README has the
+on the root entry. Both bundles include `lit` and each app's own code. The
+example's README has the exact, versioned
 [measurement](https://github.com/simshanith/lit-ui-router/blob/main/examples/helloworld-runtime/README.md#bundle-size).
 
 The entry is experimental: a minor release can break it, and the release note
@@ -199,7 +198,7 @@ runtime entry if you want tree-shaking with a modern bundler.
 | --------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
 | Installed by default  | `@uirouter/core`'s whole router: URL rules, resolves, lazy loading, views, and trace are built in.                                                                                      | The views plugin only, on `ui-router-runtime`'s headless router (state tree, transition pipeline, and `StateService`).                                                                                                           |
 | The app adds          | A location plugin.                                                                                                                                                                      | A location plugin and `urlRulesPlugin`, plus `resolvesPlugin` and `lazyLoadPlugin` when states use them. Registering a state with `resolve`, `lazyLoad`, or a future state (`name.**`) throws if the matching plugin is missing. |
-| Bundle size           | 143,134 bytes (42,668 gzipped) for the `helloworld` example's production JavaScript, `lit` included.                                                                                    | 104,746 bytes (35,046 gzipped) for `helloworld-runtime`: 26.8% less raw and 17.9% less gzipped. See the [measurement](https://github.com/simshanith/lit-ui-router/blob/main/examples/helloworld-runtime/README.md#bundle-size).  |
+| Bundle size           | The baseline: the `helloworld` example's production JavaScript, `lit` included.                                                                                                         | About a quarter smaller raw and roughly a sixth smaller gzipped for `helloworld-runtime`. See the [measurement](https://github.com/simshanith/lit-ui-router/blob/main/examples/helloworld-runtime/README.md#bundle-size).        |
 | Stability             | A break bumps the major; a narrowed peer range ships in a minor. See the [release rules](https://github.com/simshanith/lit-ui-router/blob/main/docs/RELEASE.md#choosing-the-increment). | Experimental: a minor release can break it, and the release note names the entry. `ui-router-runtime` is 0.x, so its minor releases can break too.                                                                               |
 | Divergences from core | None: the router is `@uirouter/core`'s.                                                                                                                                                 | Differences from core and unsupported features are listed on [`ui-router-runtime`'s page](/packages/ui-router-runtime).                                                                                                          |
 | Runs in production    | The docs site's release pages, server-rendered on `lit-ui-router/pure`, and its [sample apps](/sample-app).                                                                             | [The Altitude Atlas](https://atlas.lit-ui-router.dev), built on `lit-ui-router/runtime/pure`.                                                                                                                                    |

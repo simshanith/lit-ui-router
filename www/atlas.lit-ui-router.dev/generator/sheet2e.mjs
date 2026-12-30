@@ -658,7 +658,7 @@ ${ART}
 </svg>`;
 
 export const sheet2e = {
-  num: '2E', id: 'companions-consumers', rev: 'J',
+  num: '2E', id: 'companions-consumers', rev: 'K',
   title: 'THE CONSUMER BUILDS',
   sub: `ALTITUDE 2 — SIBLING PLATE, THE CONSUMERS: ${fmt(CAB.consumers)} consumers in the cabinet’s tree and the atlas app as bricks at sheet 2’s mold, each seated on the family parts it pins · census-consumers.json, both readings, @ ${CONS.sha}`,
   scale: SHEET2E_SCALE,

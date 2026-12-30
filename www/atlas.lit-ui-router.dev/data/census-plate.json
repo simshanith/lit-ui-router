@@ -1,20 +1,20 @@
 {
   "ref": "origin/main",
-  "sha": "8d9ea0c6",
-  "commitDate": "2026-12-28T21:34:39-08:00",
-  "generatedAtTime": "2026-12-29T05:50:19.873Z",
+  "sha": "dd902ee0",
+  "commitDate": "2026-12-29T21:04:09-08:00",
+  "generatedAtTime": "2026-12-30T06:03:49.990Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/census-plate.mjs",
-  "used": "git archive origin/main @ 8d9ea0c6 + pnpm install --frozen-lockfile --silent (mise-provisioned pnpm)",
+  "used": "git archive origin/main @ dd902ee0 + pnpm install --frozen-lockfile --silent (mise-provisioned pnpm)",
   "wasAssociatedWith": [
-    "turbo 2.11.17",
+    "turbo 2.11.18",
     "pnpm (mise-provisioned)"
   ],
   "pipelines": {
     "ci": {
       "nodes": 1840,
       "real": 422,
-      "edges": 8479,
-      "realEdges": 485,
+      "edges": 8512,
+      "realEdges": 490,
       "chain": 18,
       "realChain": 8,
       "cacheFalse": [],
@@ -2460,8 +2460,8 @@
     "ci:main": {
       "nodes": 1913,
       "real": 430,
-      "edges": 9010,
-      "realEdges": 486,
+      "edges": 9044,
+      "realEdges": 491,
       "chain": 18,
       "realChain": 8,
       "cacheFalse": [],
@@ -4998,7 +4998,7 @@
     "build": {
       "nodes": 261,
       "real": 61,
-      "edges": 1087,
+      "edges": 1088,
       "realEdges": 61,
       "chain": 15,
       "realChain": 8,
@@ -5496,10 +5496,10 @@
       }
     },
     "lint": {
-      "nodes": 232,
-      "real": 114,
-      "edges": 2037,
-      "realEdges": 244,
+      "nodes": 307,
+      "real": 133,
+      "edges": 2306,
+      "realEdges": 245,
       "chain": 14,
       "realChain": 6,
       "cacheFalse": [],
@@ -5524,15 +5524,15 @@
         },
         {
           "name": "build",
-          "nodes": 3,
+          "nodes": 39,
           "real": 0,
-          "pkgs": 3
+          "pkgs": 39
         },
         {
           "name": "build:js",
-          "nodes": 3,
-          "real": 0,
-          "pkgs": 3
+          "nodes": 39,
+          "real": 16,
+          "pkgs": 39
         },
         {
           "name": "types:worker",
@@ -5695,6 +5695,24 @@
           "nodes": 1,
           "real": 1,
           "pkgs": 1
+        },
+        {
+          "name": "build:custom-elements",
+          "nodes": 1,
+          "real": 1,
+          "pkgs": 1
+        },
+        {
+          "name": "build:schema",
+          "nodes": 1,
+          "real": 1,
+          "pkgs": 1
+        },
+        {
+          "name": "build:tokens",
+          "nodes": 1,
+          "real": 1,
+          "pkgs": 1
         }
       ],
       "cells": {
@@ -5714,36 +5732,50 @@
           "lint:zizmor": "r"
         },
         "@repo/dev-gate": {
+          "build": "p",
+          "build:js": "p",
           "build:types": "p",
           "lint": "p",
           "lint:oxlint": "r"
         },
         "@repo/route-snapshot": {
+          "build": "p",
+          "build:js": "p",
           "build:types": "p",
           "lint": "p",
           "lint:oxlint": "r"
         },
         "@repo/router-events": {
+          "build": "p",
+          "build:js": "p",
           "build:types": "p",
           "lint": "p",
           "lint:oxlint": "r"
         },
         "@repo/router-types": {
+          "build": "p",
+          "build:js": "p",
           "build:types": "p",
           "lint": "p",
           "lint:oxlint": "r"
         },
         "@repo/router-url": {
+          "build": "p",
+          "build:js": "p",
           "build:types": "p",
           "lint": "p",
           "lint:oxlint": "r"
         },
         "@repo/state-params": {
+          "build": "p",
+          "build:js": "p",
           "build:types": "p",
           "lint": "p",
           "lint:oxlint": "r"
         },
         "@repo/transition-status": {
+          "build": "p",
+          "build:js": "p",
           "build:types": "p",
           "lint": "p",
           "lint:oxlint": "r"
@@ -5761,11 +5793,15 @@
           "lint:oxlint": "r"
         },
         "@tools/build_and_test": {
+          "build": "p",
+          "build:js": "p",
           "build:types": "p",
           "lint": "p",
           "lint:oxlint": "r"
         },
         "@tools/bundle-probe": {
+          "build": "p",
+          "build:js": "p",
           "build:types": "p",
           "lint": "p",
           "lint:oxlint": "r"
@@ -5792,11 +5828,15 @@
           "lint:oxlint": "r"
         },
         "@tools/compat-guards": {
+          "build": "p",
+          "build:js": "p",
           "build:types": "p",
           "lint": "p",
           "lint:oxlint": "r"
         },
         "@tools/crap": {
+          "build": "p",
+          "build:js": "p",
           "build:types": "p",
           "lint": "p",
           "lint:oxlint": "r"
@@ -5819,16 +5859,22 @@
           "lint:oxlint": "r"
         },
         "@tools/eslint-ts-parser": {
+          "build": "p",
+          "build:js": "p",
           "build:types": "p",
           "lint": "p",
           "lint:oxlint": "r"
         },
         "@tools/happy-dom": {
+          "build": "p",
+          "build:js": "p",
           "build:types": "p",
           "lint": "p",
           "lint:oxlint": "r"
         },
         "@tools/lcov-rebase": {
+          "build": "p",
+          "build:js": "p",
           "build:types": "p",
           "lint": "p",
           "lint:oxlint": "r"
@@ -5843,6 +5889,8 @@
           "lint:oxlint": "r"
         },
         "@tools/lit-test-env": {
+          "build": "p",
+          "build:js": "p",
           "build:types": "p",
           "lint": "p",
           "lint:oxlint": "r"
@@ -5852,6 +5900,8 @@
           "lint:oxlint": "r"
         },
         "@tools/oxc-emit": {
+          "build": "p",
+          "build:js": "p",
           "build:types": "p",
           "lint": "p",
           "lint:oxlint": "r"
@@ -5861,6 +5911,8 @@
           "lint:oxlint": "p"
         },
         "@tools/pnpm": {
+          "build": "p",
+          "build:js": "p",
           "build:types": "p",
           "lint": "p",
           "lint:oxlint": "r"
@@ -5875,6 +5927,8 @@
           "lint:oxlint": "r"
         },
         "@tools/release-config": {
+          "build": "p",
+          "build:js": "p",
           "build:types": "p",
           "lint": "p",
           "lint:oxlint": "r"
@@ -5897,6 +5951,8 @@
           "lint:oxlint": "r"
         },
         "@tools/router-oracle": {
+          "build": "p",
+          "build:js": "p",
           "build:types": "p",
           "lint": "p",
           "lint:oxlint": "r"
@@ -5913,6 +5969,8 @@
           "lint:oxlint": "r"
         },
         "@tools/typedoc-plugin-lit-ui-router": {
+          "build": "p",
+          "build:js": "r",
           "build:types": "r",
           "lint": "p",
           "lint:oxlint": "r"
@@ -5923,6 +5981,8 @@
           "lint:oxlint": "r"
         },
         "@tools/wintercg-globals": {
+          "build": "p",
+          "build:js": "p",
           "build:types": "p",
           "lint": "p",
           "lint:oxlint": "r"
@@ -5954,6 +6014,8 @@
           "lint:oxlint": "r"
         },
         "eslint-plugin-lit-ui-router": {
+          "build": "p",
+          "build:js": "r",
           "build:types": "r",
           "lint": "p",
           "lint:docs": "r",
@@ -5967,26 +6029,37 @@
           "lint:oxlint": "r"
         },
         "lit-ui-router": {
+          "build": "p",
+          "build:custom-elements": "r",
+          "build:js": "r",
           "build:types": "r",
           "lint": "p",
           "lint:oxlint": "r"
         },
         "lit-ui-router-effect": {
+          "build": "p",
+          "build:js": "r",
           "build:types": "r",
           "lint": "p",
           "lint:oxlint": "r"
         },
         "lit-ui-router-mobx": {
+          "build": "p",
+          "build:js": "r",
           "build:types": "r",
           "lint": "p",
           "lint:oxlint": "r"
         },
         "lit-ui-router-signals": {
+          "build": "p",
+          "build:js": "r",
           "build:types": "r",
           "lint": "p",
           "lint:oxlint": "r"
         },
         "lit-ui-router-ssr": {
+          "build": "p",
+          "build:js": "r",
           "build:types": "r",
           "lint": "p",
           "lint:oxlint": "r"
@@ -6030,46 +6103,66 @@
           "lint:oxlint": "r"
         },
         "ui-router-devtools": {
+          "build": "p",
+          "build:js": "r",
+          "build:schema": "r",
+          "build:tokens": "r",
           "build:types": "r",
           "lint": "p",
           "lint:oxlint": "r"
         },
         "ui-router-effect": {
+          "build": "p",
+          "build:js": "r",
           "build:types": "r",
           "lint": "p",
           "lint:oxlint": "r"
         },
         "ui-router-mobx": {
+          "build": "p",
+          "build:js": "r",
           "build:types": "r",
           "lint": "p",
           "lint:oxlint": "r"
         },
         "ui-router-navigation-location-plugin": {
+          "build": "p",
+          "build:js": "r",
           "build:types": "r",
           "lint": "p",
           "lint:oxlint": "r"
         },
         "ui-router-otel": {
+          "build": "p",
+          "build:js": "r",
           "build:types": "r",
           "lint": "p",
           "lint:oxlint": "r"
         },
         "ui-router-registry": {
+          "build": "p",
+          "build:js": "r",
           "build:types": "r",
           "lint": "p",
           "lint:oxlint": "r"
         },
         "ui-router-runtime": {
+          "build": "p",
+          "build:js": "r",
           "build:types": "r",
           "lint": "p",
           "lint:oxlint": "r"
         },
         "ui-router-server": {
+          "build": "p",
+          "build:js": "r",
           "build:types": "r",
           "lint": "p",
           "lint:oxlint": "r"
         },
         "ui-router-signals": {
+          "build": "p",
+          "build:js": "r",
           "build:types": "r",
           "lint": "p",
           "lint:oxlint": "r"
@@ -14545,6 +14638,7 @@
     [1209,1204],
     [1210,1204],
     [1211,829],
+    [1211,901],
     [1211,1217],
     [1212,1211],
     [1212,1214],
@@ -14632,6 +14726,7 @@
     [1268,481],
     [1268,482],
     [1268,829],
+    [1268,901],
     [1268,1102],
     [1268,1114],
     [1268,1116],
@@ -14905,6 +15000,7 @@
     [1296,481],
     [1296,482],
     [1296,829],
+    [1296,901],
     [1296,1302],
     [1296,1424],
     [1296,1435],
@@ -14971,6 +15067,7 @@
     [1322,481],
     [1322,482],
     [1322,829],
+    [1322,901],
     [1322,1328],
     [1322,1449],
     [1322,1460],
@@ -15037,6 +15134,7 @@
     [1348,481],
     [1348,482],
     [1348,829],
+    [1348,901],
     [1348,1354],
     [1348,1498],
     [1348,1509],
@@ -15103,6 +15201,7 @@
     [1374,481],
     [1374,482],
     [1374,829],
+    [1374,901],
     [1374,1102],
     [1374,1114],
     [1374,1116],
@@ -15622,6 +15721,7 @@
     [1601,481],
     [1601,482],
     [1601,829],
+    [1601,901],
     [1601,1102],
     [1601,1114],
     [1601,1116],
@@ -15705,6 +15805,7 @@
     [1629,481],
     [1629,482],
     [1629,829],
+    [1629,901],
     [1629,1296],
     [1629,1303],
     [1629,1309],
@@ -15802,6 +15903,7 @@
     [1655,481],
     [1655,482],
     [1655,829],
+    [1655,901],
     [1655,1322],
     [1655,1329],
     [1655,1335],
@@ -15882,6 +15984,7 @@
     [1681,481],
     [1681,482],
     [1681,829],
+    [1681,901],
     [1681,1576],
     [1681,1587],
     [1681,1589],
@@ -15945,6 +16048,7 @@
     [1707,481],
     [1707,482],
     [1707,829],
+    [1707,901],
     [1707,1576],
     [1707,1587],
     [1707,1589],
@@ -16008,6 +16112,7 @@
     [1733,481],
     [1733,482],
     [1733,829],
+    [1733,901],
     [1733,1424],
     [1733,1435],
     [1733,1437],
@@ -16179,6 +16284,13 @@
     [1759,481],
     [1759,482],
     [1759,829],
+    [1759,901],
+    [1759,1102],
+    [1759,1114],
+    [1759,1116],
+    [1759,1117],
+    [1759,1118],
+    [1759,1119],
     [1759,1268],
     [1759,1276],
     [1759,1282],
@@ -16301,6 +16413,17 @@
     [1761,488],
     [1761,489],
     [1761,490],
+    [1761,1104],
+    [1761,1113],
+    [1761,1122],
+    [1761,1123],
+    [1761,1124],
+    [1761,1125],
+    [1761,1126],
+    [1761,1127],
+    [1761,1128],
+    [1761,1129],
+    [1761,1130],
     [1761,1271],
     [1761,1280],
     [1761,1289],
@@ -16421,6 +16544,7 @@
     [1777,83],
     [1777,158],
     [1777,483],
+    [1777,1120],
     [1777,1287],
     [1777,1392],
     [1777,1474],
@@ -16452,6 +16576,7 @@
     [1786,481],
     [1786,482],
     [1786,829],
+    [1786,901],
     [1786,1102],
     [1786,1114],
     [1786,1116],
@@ -16604,6 +16729,7 @@
     [1814,481],
     [1814,482],
     [1814,829],
+    [1814,901],
     [1814,1348],
     [1814,1355],
     [1814,1361],

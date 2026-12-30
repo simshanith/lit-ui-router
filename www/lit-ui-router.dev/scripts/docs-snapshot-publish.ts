@@ -11,8 +11,10 @@ import { readJsonc } from '@tools/shared/jsonc.ts';
 import * as v from 'valibot';
 
 import {
+  bakedFile,
   canonicalOf,
   htmlPath,
+  isNotFoundPage,
   lineFiles,
   listPrefixes,
   manifestPath,
@@ -22,8 +24,8 @@ import {
   ownsKey,
   readSnapshotManifest,
   snapshotDigest,
-  snapshotPackage,
   snapshotPages,
+  snapshotRoot,
   snapshotTag,
   type SnapshotManifest,
   uploadPlan,
@@ -32,7 +34,7 @@ import { contentTypeOf, SNAPSHOT_LINES } from '../worker/snapshot.ts';
 
 // Uploads a baked snapshot (docs-snapshot.ts) to the docs snapshot bucket with cf, then writes the
 // manifest the repo keeps in its place: catalog/snapshots/<id>.json.
-// Usage: docs-snapshot-publish.ts [version-id] [--dry-run], default v1. --dry-run lists the bucket
+// Usage: docs-snapshot-publish.ts [version-id | <package>/v<N>] [--dry-run], default v1. --dry-run lists the bucket
 // and prints what it would upload and write, without uploading or writing.
 
 const PACKAGE = join(import.meta.dirname, '..');
@@ -194,13 +196,9 @@ const main = async (): Promise<void> => {
     return;
   }
 
-  const root = join(workspaceRoot, snapshotPackage(id), 'dist');
-  const dir = join(root, id);
+  const root = join(workspaceRoot, snapshotRoot(id));
 
-  if (
-    !existsSync(join(dir, 'index.html')) ||
-    !existsSync(join(root, '_redirects'))
-  ) {
+  if (!existsSync(join(root, bakedFile(line)))) {
     console.error(
       `docs-snapshot-publish.ts: ${relative(workspaceRoot, root)} holds no baked snapshot: run docs-snapshot.ts ${id}`,
     );
@@ -212,12 +210,12 @@ const main = async (): Promise<void> => {
   const pages: Record<string, string> = {};
   const missing: string[] = [];
 
-  for (const file of await snapshotPages(dir)) {
-    if (file === '404.html') continue;
-    const canonical = canonicalOf(readFileSync(join(dir, file), 'utf8'));
+  for (const file of await snapshotPages(root)) {
+    if (isNotFoundPage(file)) continue;
+    const canonical = canonicalOf(readFileSync(join(root, file), 'utf8'));
 
     if (canonical === undefined) missing.push(file);
-    else pages[`/${id}${htmlPath(file)}`] = canonical;
+    else pages[htmlPath(file)] = canonical;
   }
 
   if (missing.length > 0) {

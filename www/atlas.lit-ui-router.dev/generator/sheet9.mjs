@@ -62,7 +62,7 @@ const PLAN = {
   // the demo payload: the vendored packages a no-bundler example copies in front of the vacant lot, then a front row of
   // the examples at the west corner, clear of the html tower's silhouette, with the static data and the images
   'examples': [16, 446],
-  'vendored': [20, 126],
+  'vendored': [16, 122],
   'images': [190, 446],
   'static data': [132, 446],
   // the site: the html tower and the diff client along the back, the Markdown mirror in front of the tower, the chunks in front of the client
@@ -270,7 +270,7 @@ ${txt(VB_W - 40, 26, `SCALE — 1 px of height = ${KB_PER_PX} KB gzipped`, 'lbls
 </svg>`;
 
 export const sheet9 = {
-  num: 9, id: 'shipped', rev: 'Q',
+  num: 9, id: 'shipped', rev: 'R',
   title: 'THE SHIPPED CITY',
   sub: `ALTITUDE 2¾ — what the browser downloads · lit-ui-router.dev, one deploy · ${fmt(PLATE.totals.files)} files in ${all.length} districts, ${MB(PLATE.totals.gzBytes)} on the wire, footprint from file count and height from gzipped bytes — ${BASIS}`,
   scale: 'ONE DEPLOY',

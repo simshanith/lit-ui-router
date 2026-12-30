@@ -1,6 +1,7 @@
-import { useData } from 'vitepress';
+import { type DefaultTheme, useData } from 'vitepress';
 import { computed, onMounted, shallowRef } from 'vue';
 
+import type { DocsLine } from '../lines.ts';
 import {
   BUNDLED_MANIFEST,
   fetchManifest,
@@ -11,6 +12,13 @@ import {
 const manifest = shallowRef<VersionManifest>(BUNDLED_MANIFEST);
 
 let refresh: Promise<void> | undefined;
+
+/** The package line this build holds; undefined in a build of a whole site. */
+export function useDocsLine() {
+  const { theme } = useData<DefaultTheme.Config & { docsLine?: DocsLine }>();
+
+  return computed(() => theme.value.docsLine);
+}
 
 /** The version manifest, bundled first and then the live `/versions.json`, and the version this build serves. */
 export function useVersions() {

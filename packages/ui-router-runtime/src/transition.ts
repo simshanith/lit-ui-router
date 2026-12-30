@@ -81,7 +81,7 @@ export class Transition extends TransitionHookRegistry<Transition> {
 
   /** Throws for an invalid target, and rethrows an `onCreate` hook's throw. */
   constructor(fromPath: Path, targetState: TargetState, router: UIRouter) {
-    super();
+    super(router.transitionService._types);
     this.promise = this.#deferred.promise;
     this.router = router;
     this.#targetState = targetState;
@@ -137,6 +137,12 @@ export class Transition extends TransitionHookRegistry<Transition> {
   }
 
   /** The param values along the `to` path (or another path), frozen. */
+  params(pathname?: PathTypeName): Readonly<RawParams>;
+  /** The same values as `T`, which the caller asserts; nothing checks it. */
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- core's overload
+  params<T>(pathname?: PathTypeName): T;
+  /** Restated last, so `ReturnType<params>` reads the param values. */
+  params(pathname?: PathTypeName): Readonly<RawParams>;
   params(pathname: PathTypeName = 'to'): Readonly<RawParams> {
     return Object.freeze(paramValues(this.#treeChanges[pathname]));
   }
@@ -155,7 +161,7 @@ export class Transition extends TransitionHookRegistry<Transition> {
   treeChanges(): TreeChanges;
   /** One tree-change path. */
   treeChanges(pathname: keyof TreeChanges): Path;
-  treeChanges(pathname?: keyof TreeChanges): TreeChanges | Path {
+  treeChanges(pathname?: keyof TreeChanges): TreeChanges | Path | undefined {
     return pathname ? this.#treeChanges[pathname] : this.#treeChanges;
   }
 

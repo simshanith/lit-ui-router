@@ -89,10 +89,10 @@ export const PLACED = [
   [6,  'sample-app-lit-vanilla',   'apps/sample-app-lit-vanilla',        'app',  'line',   955, 10, 'the plain-lit demo'],
   [7,  'sample-app-lit-mobx',      'apps/sample-app-lit-mobx',           'app',  'line',   955, 90, 'the mobx demo'],
   [8,  'sample-app-routes',        'apps/sample-app-routes',             'app',  'line',   921, 150, 'the shared route table, server-side too'],
-  [9,  'sample-app-lit-e2e',       'apps/sample-app-lit-e2e',            'app',  'pr',     801, 151, 'playwright · drives the docs build · its runtime suite serves №70 itself'],
+  [9,  'sample-app-lit-e2e',       'apps/sample-app-lit-e2e',            'app',  'pr',     801, 153, 'playwright · drives the docs build · its runtime suite serves №70 itself'],
   // --- www/ + examples/ — the shopfront ---------------------------------------
-  [10, 'docs',                     'www/lit-ui-router.dev',              'site', 'line',   795, 351, 'VitePress and its serving worker'],
-  [11, 'examples',                 'examples',                           'site', 'line',   795, 501, 'stackblitz-ready copies, own lockfiles'],
+  [10, 'docs',                     'www/lit-ui-router.dev',              'site', 'line',   795, 355, 'VitePress and its serving worker'],
+  [11, 'examples',                 'examples',                           'site', 'line',   795, 509, 'stackblitz-ready copies, own lockfiles'],
   // --- tools/ — the instrument yard --------------------------------------------
   // south-west off 20, 430, where the 150 px tower stands in front of dts-backtest,
   // eslint-ts-parser and lit-test-env on the 350 row; at y 452 it still hides none of them
@@ -150,8 +150,8 @@ export const PLACED = [
   [50, 'ui-router-registry',       'packages/ui-router-registry',        'pkg',  'line',   645, -250, `typed state names and params · types only · annex ${ratio('packages/ui-router-registry')}×`],
   // the yard's south-east lot, east of ci-logs' annex and south of bundle-probe's
   [51, '@tools/release-ledger',    'tools/release-ledger',               'tool', 'report', 392, 656, 'the ledger\'s model — one fold over npm and GitHub'],
-  [52, 'release-diffs',            'www/release-diffs.lit-ui-router.dev', 'site', 'line',  983, 520, 'npm diff between two published versions, cached in R2 after first build'],
-  [53, 'release-ledger',           'www/release-ledger.lit-ui-router.dev', 'site', 'line', 917, 260, 'OIDC claims in, a D1 ledger of every release out'],
+  [52, 'release-diffs',            'www/release-diffs.lit-ui-router.dev', 'site', 'line',  983, 526, 'npm diff between two published versions, cached in R2 after first build'],
+  [53, 'release-ledger',           'www/release-ledger.lit-ui-router.dev', 'site', 'line', 917, 264, 'OIDC claims in, a D1 ledger of every release out'],
   // --- born 2026-11-01/09 (#1793, #1840, #1956, #1769, #1663) ---------------------------
   [54, '@repo/transition-status',  'packages/shared/transition-status',  'pkg',  'line',   645, -329, `private · the newest transition's status, inlined into each agnostic core by oxc-emit · annex ${ratio('packages/shared/transition-status')}×`],
   // the yard's middle, on the lot build_and_test held before the summary left it
@@ -172,7 +172,7 @@ export const PLACED = [
   // the yard's south edge, south of ci-logs' annex and west of the release ledger's
   [64, '@tools/changelog',         'tools/changelog',                    'tool', 'report', 380,  702, 'the published packages\' CHANGELOG.md files, read and written for the release tool'],
   // --- born 2026-11-16 (#2167): the shopfront's south-east lot, under the release diffs ---
-  [65, 'v1.versions',              'www/v1.versions.lit-ui-router.dev',  'site', 'line',   983, 576, 'the frozen 1.x docs, served at /v1/'],
+  [65, 'v1.versions',              'www/v1.versions.lit-ui-router.dev',  'site', 'line',   983, 580, 'the frozen 1.x docs, served at /v1/'],
   // --- born 2026-12-10 (#2688, #2689, #2690): the runtime north of the devtools, the shared url code south of the server's annex, the oracle at the yard's south-east corner ---
   [66, 'ui-router-runtime',        'packages/ui-router-runtime',         'pkg',  'line',      215, -426, `the dependency-free router runtime, @uirouter/core's object model · annex ${ratio('packages/ui-router-runtime')}×`],
   [67, '@repo/router-url',         'packages/shared/router-url',         'pkg',  'line',   622, -193, `private · the url matcher and helpers the server and the runtime share, inlined by oxc-emit · annex ${ratio('packages/shared/router-url')}×`],
@@ -546,7 +546,7 @@ ${lead(136 + DX, 521 + DY, g(12).x + g(12).s, g(12).y + g(12).s / 2, (g(12).ha +
 </svg>`;
 
 export const sheet7 = {
-  num: 7, id: 'census', rev: 'U',
+  num: 7, id: 'census', rev: 'V',
   title: 'THE MEASURED CITY',
   sub: `ALTITUDE 3½ — the same city as sheet 3, surveyed by mass · ${M.length} members in 4 districts, footprint ∝ √sloc, height ∝ authored files, spec mass drawn as an annex, gate severity in color · ${BASIS}`,
   scale: 'WHOLE WORKSPACE',

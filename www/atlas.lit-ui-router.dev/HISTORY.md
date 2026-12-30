@@ -233,6 +233,7 @@ The cover carries no `sub` line and no REV of its own. Its history lives in two 
 
 **Record notes**
 
+- 2026-12-29, the thirty-seventh cabinet, no rev clause (rev stays K), at origin/main @ dd902ee0: lit-ui-router is 1.30.0, 43 files / 5,486 sloc. All 52 citations hold where they stood.
 - 2026-12-28, the thirty-sixth cabinet, no rev clause (rev stays K), at origin/main @ 8d9ea0c6: lit-ui-router is 1.29.1, 43 files / 5,486 sloc (was 1.29.0, 42 / 5,427). Fifteen cited lines moved in the source and `census-loop.mjs` follows them by content; the perch's registration is cited at `ui-sref-active.ts:645`, inside a `subscribeWeakly(...)` call, and its lettered carrier still reads `transitionService.onStart({}, onTransitionStart)`.
 - 2026-12-27, the thirty-fifth cabinet, REV K at origin/main @ 5fe33ad0: The user: "time for a cabinet refresh". lit-ui-router 1.29.0 opens `./view`, so the strip letters ten doors (was nine): seven onto @uirouter/core and three onto ui-router-runtime, each by its emitted js or, where that loads neither, its declarations. The strip's pitch is its 1,280 px rule divided by the door count (was a fixed 142.5).
 - 2026-12-24, the thirty-fourth cabinet, no rev clause (rev stays J), at origin/main @ a0c1418d: the subject line reads lit-ui-router 1.27.0; nine doors and no drawn change.
@@ -304,8 +305,15 @@ The cover carries no `sub` line and no REV of its own. Its history lives in two 
 
 > REV D 2026-12-22: UiViewController stands on the view’s own station
 
+### REV E — 2026-12-29
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV E 2026-12-29: the perch’s registration leg reads as the source does, through `subscribeWeakly`
+
 **Record notes**
 
+- 2026-12-29, the thirty-seventh cabinet, REV E at origin/main @ dd902ee0: The leg from the perch to the transition hall letters `subscribeWeakly(onTransitionStart, …) on transitionService.onStart({})`, the call at `ui-sref-active.ts:645` (was `transitionService.onStart({}, onTransitionStart)`). `census-loop.mjs` carries the text; the cited line is unchanged.
 - 2026-12-24, the thirty-fourth cabinet, no rev clause (rev stays D), at origin/main @ a0c1418d: 30 cites, 12 legs, and 12 steps hold at the new line numbers.
 - 2026-12-22, the lane's keys, no rev clause: the arrows step the lane once a node is pinned or the stage is pressed, and Escape clears the pin; the sheet walk keeps the arrows until then. The touch hint wraps inside the bar.
 - 2026-12-22, the thirty-third cabinet, REV D at origin/main @ 04eaefe6: The walk reads 10 source files (was 8): `view-registration.ts` carries the hooks both the element and the controller register. 30 cites, 12 legs, and 12 steps hold.
@@ -475,6 +483,7 @@ resolved →
 
 **Record notes**
 
+- 2026-12-29, the thirty-seventh cabinet, no rev clause (rev stays R), at origin/main @ dd902ee0: ui-router-runtime 0.9.0 is 54 files / 7,798 sloc (was 52 / 7,590) and stands 18 courses.
 - 2026-12-28, the thirty-sixth cabinet, REV R at origin/main @ 8d9ea0c6: The user: "ok refresh state; dogfood latest and refresh cabinet". ui-router-effect 0.7.0 runs transition hooks and resolves as Effects (#2517): 12 files / 2,335 sloc (was 6 / 897), a 2×4 of 4 courses (was a 2×3 of 2). Four bricks are 2×4s (1, 4, 6, and 8) and the navigation plugin alone is a 2×3; the massing note and its guard say so. Brick 8's line names `onBefore()` through `onError()`, `redirect()`, `abort()`, and `resolve()` beside `routeRef()`, `stateScope()`, and `go()`. Brick 1 is 15 courses (was 14), so brick 4's shelf stands two courses lower (was three). lit-ui-router-effect 0.11.0 peers ui-router-effect `^0.7.0`.
 - 2026-12-27, the thirty-fifth cabinet, no rev clause (rev stays Q), at origin/main @ 5fe33ad0: The user, on this sheet: "especially 2 brick assembly -- brick composotions grew a dimension now can be core or runtime, and runtime is super tree-shakeable so can bundle highly customized subset". No drawing change: the runtime stands 18 courses (52 files / 7,590 sloc), brick 6 ten, and `FREE_TAKERS` peer it `^0.8.0`. Drawing the second dimension is an open design decision; sheet 2G carries the two machines and sheet 11 the runtime's twenty doors.
 - 2026-12-24, the thirty-fourth cabinet, REV Q at origin/main @ a0c1418d: The runtime's 17 courses stand under the scale line because the sheet's head grows with the tallest stack. `FREE_TAKERS` names two packages (was one): lit-ui-router and ui-router-registry, each at `^0.7.0` optionally. `CORE_OPTIONAL` names ui-router-server, ui-router-effect, ui-router-devtools, and ui-router-otel off the plate. Brick 8 is 6 files / 792 sloc on a 2×3 (was 4 / 115 on a 1×1) and hovers lower, so the LOCATION SEAT shows. The registry is a 2×4 of three courses, and the lint plugin six.
@@ -829,8 +838,15 @@ No `sub` clause; the sheet enters the set at rev A.
 
 > REV J 2026-12-24: the sample app on the runtime pins the registry, so TYPED RUNTIME stands as build X
 
+### REV K — 2026-12-29
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV K 2026-12-29: the docs site pins the runtime, so build VII opens and nine builds renumber
+
 **Record notes**
 
+- 2026-12-29, the thirty-seventh cabinet, REV K at origin/main @ dd902ee0: The user: "atlas is ready for another bump, deploy, cabinet refresh, deploy round". The docs site declares ui-router-runtime and stands in a build of its own, VII, SSR SERVER RUNTIME; build V, SSR SERVER, holds the two examples. The plate draws 15 builds and the atlas app's (was 14), and the builds after the new one renumber by consumer count. `ssr-server-runtime.glb` is 97,052 bytes and joins the build models; `ssr-server.glb` is 81,788 (was 91,900).
 - 2026-12-28, the thirty-sixth cabinet, no rev clause (rev stays J), at origin/main @ 8d9ea0c6: Brick 8 is a 2×4 of 4 courses on every model that carries it, and brick 1 stands 15 courses. sample-app-lit-effect pins ui-router-effect (was a peer taken through the binding), so the manifests of builds II and V differ in what they pin (was II, IV, and V). The atlas app is read at www/atlas @ 518a689d.
 - 2026-12-24, the thirty-fourth cabinet, REV J at origin/main @ a0c1418d: 13 builds, 14 with the atlas app, over 28 consumers. `sample-app-lit-runtime` leaves the RUNTIME build for one of its own.
 - 2026-12-22, the scene's bar, no rev clause: `/builds/` fits a 320 px screen: its slider shrinks with the bar.
@@ -933,8 +949,15 @@ No `sub` clause; the sheet enters the set at rev A.
 
 > REV J 2026-12-24: the runtime’s sample app hovers over the runtime with two cords from one stud
 
+### REV K — 2026-12-29
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV K 2026-12-29: the docs site sits on brick 15 in a build of its own
+
 **Record notes**
 
+- 2026-12-29, the thirty-seventh cabinet, REV K at origin/main @ dd902ee0: 28 consumers, 220 authored files / 22,139 sloc on 161 studs (was 217 / 21,760 on 158). The docs site stands on the runtime with cords to bricks 1, 4, and 6 (was seated on the ssr build), and the builds follow sheet 2C's numbers.
 - 2026-12-28, the thirty-sixth cabinet, no rev clause (rev stays J), at origin/main @ 8d9ea0c6: 28 consumers, 217 authored files / 21,760 sloc on 158 studs (was 22,000 on 160). sample-app-lit-effect pins a fourth family part, ui-router-effect, and is 10 files / 503 sloc (was 9 / 473). hellogalaxy-effect is 1 file / 857 sloc, a 2×3 (was 2 / 1,139, a 2×4): its own Effect plugin left for the package's hooks.
 - 2026-12-27, the thirty-fifth cabinet, no rev clause (rev stays J), at origin/main @ 5fe33ad0: 28 consumers (was 27) over 19 builds (was 18): the `uirouter-react` example (#3143) carries the navigation plugin, the registry, and ui-router-signals. The number words run to thirty.
 - 2026-12-24, the thirty-fourth cabinet, REV J at origin/main @ a0c1418d: 40 cords. The app is one stud and pins three parts, so its cap has fewer studs than cords: both leave one round plate, by the rule that lets two cords share a plate on a pinned part.
@@ -1011,8 +1034,15 @@ No `sub` clause; the sheet enters the set at rev A.
 
 > REV H 2026-12-24: the pins recounted: 21 trail latest, 17 of them lit-ui-router
 
+### REV I — 2026-12-29
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV I 2026-12-29: the stacks regroup under sheet 2C’s fifteen builds
+
 **Record notes**
 
+- 2026-12-29, the thirty-seventh cabinet, REV I at origin/main @ dd902ee0: 74 pins before the atlas app's (was 73), 28 from the tree and 46 from lockfiles. None trails npm's latest (was 27): every example moved to the 2026-12-29 round. The docs site's stack gains a ui-router-runtime course and stands alone in build VII.
 - 2026-12-28, the thirty-sixth cabinet, no rev clause (rev stays H), at origin/main @ 8d9ea0c6: 73 pins before the atlas app's (was 72), 27 from the tree and 46 from lockfiles. 27 trail npm's latest (was none): the examples' lockfiles hold the 2026-12-26 round under lit-ui-router 1.29.1, ui-router-registry 0.11.0, ui-router-server 0.17.2, and lit-ui-router-ssr 0.18.0. The atlas app pins the latest of each at www/atlas @ 518a689d and trails none.
 - 2026-12-27, the thirty-fifth cabinet, no rev clause (rev stays H), at origin/main @ 5fe33ad0: 72 pins before the atlas app's (was 69), 26 from the tree and 46 from lockfiles; none trails its package (was 16), the examples having moved to the 2026-12-26 release round (#3143). The atlas app pins ui-router-runtime 0.8.0 and no core. The number words run to thirty.
 - 2026-12-24, the thirty-fourth cabinet, REV H at origin/main @ a0c1418d: 79 pins with the atlas app (was 77): 26 from the tree and 53 from a lockfile. 21 trail (was 49).
@@ -1068,8 +1098,15 @@ No `sub` clause; the sheet enters the set at rev A.
 
 > REV F 2026-12-28: the shelf respaces for ui-router-effect’s 2×4; the bridge note follows the README’s sentence
 
+### REV G — 2026-12-29
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV G 2026-12-29: the docs site is the third consumer on both machines; the lots re-stud at 0.9.0’s door sizes
+
 **Record notes**
 
+- 2026-12-29, the thirty-seventh cabinet, REV G at origin/main @ dd902ee0: Of 28 consumers and the atlas app, 22 declare core alone (was 23), 3 both machines (was 2), 2 the runtime alone, and 2 neither. ui-router-runtime 0.9.0 has 20 doors; `.` is 8,593 gz (was 8,569) and `./compat` 26,231 (was 25,429). 63 of its spec files are counted (was 60).
 - 2026-12-28, the thirty-sixth cabinet, REV F at origin/main @ 8d9ea0c6: ui-router-effect is a 2×4 and overhung its ground, so the shelf's six seats respace along its file. The runtime's README names `navigationLocationPlugin` "the runtime's counterpart to" the navigation plugin, "the Navigation API location plugin for `@uirouter/core` 6"; `census-machines.mjs` reads that sentence and the note says "names it the counterpart". 9 of ui-router-effect's spec files run on a runtime router (was 6).
 - 2026-12-27, REV E at origin/main @ 5fe33ad0: The user: "brick composotions grew a dimension now can be core or runtime, and runtime is super tree-shakeable so can bundle highly customized subset", and "yes" to drawing it here. The runtime's plate carries a lot per door, 20 lots on its 118 open studs shared by gzip price from `census-doors.json`, and the studs of five lots are filled: the doors `helloworld-runtime` opens. `census-machines.mjs` records the runtime doors each consumer's source names and the ones each `lit-ui-router` door loads; a door schedule lists every door against the four consumers that open any. The core callout's leader lands on the open plate, and the runtime callout stands 26 px higher for two more lines.
 - 2026-12-27, the thirty-fifth cabinet, REV D at origin/main @ 5fe33ad0: lit-ui-router-ssr 0.17.0 renders through `lit-ui-router/view`, and its emitted js loads neither machine: value is 1 (was 2), either 6 (was 5), and two packages load core (was 3). The shelf seats six in one file. Two consumers declare the runtime alone (was one), sample-app-lit-runtime and the atlas's own app; the callout and the note take the count and its grammar from the plate. 9 runtime releases (was 8).
@@ -1209,8 +1246,15 @@ resolved →
 
 > REV R 2026-12-28: the private towers and the stores repack around ui-router-effect’s wider tower
 
+### REV S — 2026-12-29
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV S 2026-12-29: the packages lot runs four units further south for the runtime’s tower
+
 **Record notes**
 
+- 2026-12-29, the thirty-seventh cabinet, REV S at origin/main @ dd902ee0: packages/ is 316 files and 46,439 lines (was 314 and 46,231). ui-router-runtime's tower overran the lot's south edge by 1.6 units, so the edge stands at 114 (was 110). Sample apps: 97 files / 5,034 sloc.
 - 2026-12-28, the thirty-sixth cabinet, REV R at origin/main @ 8d9ea0c6: packages/ is 314 files and 46,231 lines (was 306 and 44,459). ui-router-effect's tower overran the lot by 27.3 units east, so it stands at the row's west end beside the registry, and the private towers stand east of it, widest first; ui-router-mobx, ui-router-signals, the navigation plugin, and the otel instrument step to clear lots. Sample apps: 97 files / 5,044 sloc.
 - 2026-12-27, the thirty-fifth cabinet, REV Q at origin/main @ 5fe33ad0: packages/ is 306 files and 44,459 lines (was 300 and 43,713). `@repo/state-params` (#3104, 1 file / 18 sloc) takes a tower in the private row between the router types and the dev gate. dts-backtest is 35 files / 1,577 sloc (was 22 / 1,146) and stands 12 units west; the sample apps stand 3 east, clear of the harness's roof; the server's tower stands 2.5 east and the effect and mobx bindings 3.5 and 1.9, so no letter crosses a neighbor's edge.
 - 2026-12-24, the thirty-fourth cabinet, REV P at origin/main @ a0c1418d: packages/ is 300 files and 43,713 lines (was 261 and 37,886); the ci graph is 1,814 nodes. The lot's south edge stands at 110 (was 94.5), and the towers after the runtime step east.
@@ -1552,6 +1596,7 @@ resolved →
 
 **Record notes**
 
+- 2026-12-29, the thirty-seventh cabinet, no rev clause (rev stays U), at origin/main @ dd902ee0: 422 real tasks of 1,840 nodes; 50,884 task-file hashes (was 50,459) under 8,475 lines of command. The root surface is 2,742 files (was 2,721).
 - 2026-12-28, the thirty-sixth cabinet, REV U at origin/main @ 8d9ea0c6: 422 real tasks of 1,840 nodes; 50,459 task-file hashes (was 49,520). The ssr bridge's quarter grew to 45.6 units and met lit-ui-router-signals, so the three quarters east of it respace and `@tools/release` stands 6 east. The root surface is 2,721 files. The tenth quarter reads "the framework-agnostic route ref and Effect hooks".
 - 2026-12-27, the thirty-fifth cabinet, REV T at origin/main @ 5fe33ad0: 422 real tasks of 1,840 nodes (was 417 of 1,814). `@repo/state-params` is the twenty-second quarter, four real tasks. The first row respaces from lit-ui-router east, for the flagship, the server, and the ssr bridge each grew; ui-router-mobx steps down to the second row and `@repo/router-url` to the third beside the router types.
 - 2026-12-24, the thirty-fourth cabinet, REV S at origin/main @ a0c1418d: 417 real tasks (was 416) of 1,814 nodes and 47,080 task-file hashes (was 42,925). The harbor waits on 37 nodes, and the deepest real run is eight steps.
@@ -1699,8 +1744,15 @@ No `sub` clause at this rev; its record is the 2026-10-15 line under Record note
 
 > REV R 2026-12-28: the sheet stands eight pixels wider; the bay’s middle column takes its widest block’s width
 
+### REV S — 2026-12-29
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV S 2026-12-29: the free part’s lot and the sheet stand four pixels taller
+
 **Record notes**
 
+- 2026-12-29, the thirty-seventh cabinet, REV S at origin/main @ dd902ee0: ui-router-runtime's block grew to 54 files / 7,798 sloc and overran its lot, so the lot runs to (966, 630) (was (962, 626)). 22 packages, 461 files, 52,640 lines.
 - 2026-12-28, the thirty-sixth cabinet, REV R at origin/main @ 8d9ea0c6: ui-router-effect's block is 130.5 px wide, past the bay's 145-px column with its lettering, so the middle column is sized from its widest block, the bay ends at x 1,553 (was 1,545), and the sheet is 1,563 wide (was 1,555). The spine starts at x 292 (was 293) for lit-ui-router's 5,486 sloc. 22 packages, 459 files, 52,432 lines; the bay adds 15,697 lines (was 13,984). The effect bridge reads "the renderer-free route ref and hooks".
 - 2026-12-27, the thirty-fifth cabinet, REV Q at origin/main @ 5fe33ad0: lit-ui-router is 5,427 sloc and its block 3.7 px wider, so the spine starts at x 293 (was 296) and the four adapters keep their 72 px. The runtime is 52 files, 114.4 px tall, and its lot ends at y 626 (was 622).
 - 2026-12-24, the thirty-fourth cabinet, REV P at origin/main @ a0c1418d: 22 packages, 49,932 lines (was 44,955). The bay and the free lot grow for the server and the runtime.
@@ -1947,8 +1999,15 @@ resolved →
 
 > REV U 2026-12-28: ui-router-effect’s annex takes the product’s south-east corner; the instrument yard stands forty-eight units south
 
+### REV V — 2026-12-29
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV V 2026-12-29: the shopfront stands four units south; the e2e rig and the release workers step clear
+
 **Record notes**
 
+- 2026-12-29, the thirty-seventh cabinet, REV V at origin/main @ dd902ee0: The user: "atlas is ready for another bump, deploy, cabinet refresh, deploy round". 885 source files / 101,076 sloc and 756 spec / 164,011 (was 880 / 100,483 and 745 / 162,715). 71 members. The docs site is 68 files / 9,008 sloc under an annex of 66 / 12,373 (was 65 / 8,619), and the district keeps its air from the apps by standing 4 units south; the examples, the release workers, and the frozen 1.x docs step with it, and the e2e rig stands at (801, 153). ui-router-runtime's annex is 89 files / 29,239 (was 82 / 28,468).
 - 2026-12-28, the thirty-sixth cabinet, REV U at origin/main @ 8d9ea0c6: The user: "ok refresh state; dogfood latest and refresh cabinet". 880 source files / 100,483 sloc and 745 spec / 162,715 (was 872 / 98,949 and 716 / 154,598). 71 members. ui-router-effect is 12 files / 2,335 sloc under an annex of 21 files / 11,529 (was 6 / 897 under 14 / 6,062); it stands at (483, 236), ui-router-mobx at (190, 225), and lit-ui-router, the signals binding, the two stores west of it, the devtools, and the otel instrument step clear of the grown annexes. The yard's 36 members stand 48 units south, their lettering and the release callout with them; the e2e rig stands at (801, 151). №43's note reads "the framework-agnostic route ref and Effect hooks".
 - 2026-12-27, the thirty-fifth cabinet, REV T at origin/main @ 5fe33ad0: The user: "time for a cabinet refresh". 872 source files / 98,949 sloc and 716 spec / 154,598 (was 844 / 97,434 and 659 / 147,970). 71 members (was 70): №72 `@repo/state-params` (#3104, private, 1 file / 18 sloc). ui-router-effect's annex is 6,062 spec sloc (was 4,910) and no longer fit between the server's annex and the yard, so the yard's 36 members stand 14 units south, their lettering with them; the navigation plugin, ui-router-mobx, and ui-router-effect stand 16 west, lit-ui-router 4 south, the server and lit-ui-router-signals 4 east, and the release ledger 2 south. examples is 73 files and overtops @tools/release's 69, so the callout reads "the tallest tool on the sheet", chosen off the plate. №45's guard reads the signals demo as the fifth shell by position, since the docs site serves a sixth.
 - 2026-12-24, the thirty-fourth cabinet, REV S at origin/main @ a0c1418d: 844 source files / 97,434 sloc and 659 spec / 147,970 (was 796 / 90,217 and 555 / 120,686). Three annexes pass @tools/release, so its callout reads "the tallest source block here". The city's top is set by its highest roof (`ROOF`) as well as by its district corner. The apps and the shopfront stand 41 units further east.
@@ -2147,8 +2206,15 @@ resolved →
 
 > REV S 2026-12-28: ui-router-effect’s shadow gains the hook types; the plan is sheet 7’s
 
+### REV T — 2026-12-29
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV T 2026-12-29: the plan is sheet 7’s; the shopfront stands four units south
+
 **Record notes**
 
+- 2026-12-29, the thirty-seventh cabinet, REV T at origin/main @ dd902ee0: 54 of 71 metered, 71,238 of 88,942 sloc lit (was 70,714 of 88,339). Published packages meter 99.8% of 37,162 lines.
 - 2026-12-28, the thirty-sixth cabinet, REV S at origin/main @ 8d9ea0c6: 54 of 71 metered, 70,714 of 88,339 sloc lit (was 69,194 of 86,847). ui-router-effect's shadow is the barrel, the hook types, and the route types; its note reads "the SubscriptionRef and the hooks lit; barrel and two type modules in shadow". Published packages meter 99.8% of 36,825 lines.
 - 2026-12-27, the thirty-fifth cabinet, REV R at origin/main @ 5fe33ad0: 54 of 71 metered, 69,194 of 86,847 sloc lit (was 53 of 70, 68,471 of 85,795). The server's shadow gains `ssr-router.ts`, the structural router types, beside the prerender worker thread and the simulate hook types; its note reads "in shadow: the prerender worker thread and two type modules". №72 carries a note.
 - 2026-12-24, the thirty-fourth cabinet, REV Q at origin/main @ a0c1418d: 53 of 70 metered, 68,471 of 85,795 sloc lit (was 61,690 of 78,760). The sheet widens with the shopfront's lettering, and the badge of 61 steps out from under the runtime's annex.
@@ -2376,8 +2442,15 @@ resolved →
 
 > REV T 2026-12-28: the yard’s lettering and its two callouts follow the yard south
 
+### REV U — 2026-12-29
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV U 2026-12-29: the plan is sheet 7’s; the shopfront stands four units south
+
 **Record notes**
 
+- 2026-12-29, the thirty-seventh cabinet, REV U at origin/main @ dd902ee0: The docs site, the examples, the release workers, the frozen 1.x docs, and the e2e rig stand where sheet 7 puts them.
 - 2026-12-28, the thirty-sixth cabinet, REV T at origin/main @ 8d9ea0c6: The plan is sheet 7's. The yard's lettering, the happy-dom callout, and the typedoc plugin's callout stand 42 px west and 24 down with the yard; three line pairs open a pixel so no letter touches the line above.
 - 2026-12-27, the thirty-fifth cabinet, REV S at origin/main @ 5fe33ad0: The plan is sheet 7's. The yard's lettering stands 14 px west and the typedoc plugin's callout 12 west and 10 down, under its plant.
 - 2026-12-24, the thirty-fourth cabinet, REV R at origin/main @ a0c1418d: 1,292 commits in the window (was 1,204). 60 real build tasks in 256 nodes. The plant's top follows sheet 7's `ROOF`.
@@ -2524,6 +2597,7 @@ resolved →
 
 **Record notes**
 
+- 2026-12-29, the thirty-seventh cabinet, no rev clause (rev stays L), at origin/main @ dd902ee0: 49 packages, 293,849 lines of code and 150,622 of declarations (was 293,721 and 150,441).
 - 2026-12-28, the thirty-sixth cabinet, no rev clause (rev stays L), at origin/main @ 8d9ea0c6: 49 packages, 293,721 lines of code and 150,441 of declarations (was 293,610 and 150,410). lit-ui-router 1.29.1 and ui-router-server 0.17.2 stand in the closure.
 - 2026-12-27, the thirty-fifth cabinet, REV L at origin/main @ 5fe33ad0: 49 packages. The workspace district starts at x 22 (was 10): a wrapped row stood 7.4 px past the frame's left edge.
 - 2026-12-24, the thirty-fourth cabinet, REV K at origin/main @ a0c1418d: 49 packages, 291,916 lines of code (was 288,405) and 149,183 of d.ts (was 146,821).
@@ -2689,8 +2763,15 @@ resolved →
 
 > REV Q 2026-12-28: the routed apps’ label holds inside the frame, under the outline’s west corner
 
+### REV R — 2026-12-29
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV R 2026-12-29: the vendored slab steps clear of the html pages
+
 **Record notes**
 
+- 2026-12-29, the thirty-seventh cabinet, REV R at origin/main @ dd902ee0: 5,524 files (was 5,441) and 16,510,400 gz (was 16,357,549). The html pages grew into the vendored slab, which stands at (16, 122) (was (20, 126)). The six routed apps total 514 KB.
 - 2026-12-28, the thirty-sixth cabinet, REV Q at origin/main @ 8d9ea0c6: 5,441 files (was 5,280) and 16,357,549 gz (was 15,823,119). The six routed apps total 514 KB (was 499). The apps' outline runs 8 past `app: full-stack`, 8 files (was 7), and its west corner stands under a label's width from the frame; "the routed apps" stood 2.9 px past the frame's left edge, so the label keeps 8 px of the frame and drops under the corner.
 - 2026-12-27, the thirty-fifth cabinet, REV P at origin/main @ 5fe33ad0: 5,280 files (was 5,239) and 15,823,119 gz (was 15,504,633). The docs site serves a sixth shell, `/full-stack-app` (#2698), the vanilla app's third build. `census-shipped.mjs` walks it and files its 3 files / 29,503 gz as `app: full-stack`, last in the first-claim order; before it knew the shell the three chunks filed as unclassified and the sheet threw.
 - 2026-12-24, the thirty-fourth cabinet, REV O at origin/main @ a0c1418d: 5,239 files (was 4,770) and 15,504,633 gz (was 14,149,804). The note reads which side is heavier from the plate (`HEAVY_SIDE`).
@@ -2826,6 +2907,7 @@ resolved →
 
 **Record notes**
 
+- 2026-12-29, the thirty-seventh cabinet, no rev clause (rev stays K), at origin/main @ dd902ee0: The bundle is 239,811 gz in 37 chunks (was 239,821).
 - 2026-12-28, the thirty-sixth cabinet, no rev clause (rev stays K), at origin/main @ 8d9ea0c6: The bundle is 239,821 gz in 37 chunks (was 239,626). lit-ui-router is 11.2 KB of it in 27 modules (was 11.1 in 26); door `.` prices at 14,323 gz and the app pulls 11,461.
 - 2026-12-27, the thirty-fifth cabinet, REV K at origin/main @ 5fe33ad0: The bundle is 239,626 gz in 37 chunks (was 238,877). The strip prices `./view` at 5,959 gz and wraps past nine doors to two rows; the two lines under it drop with the second row.
 - 2026-12-24, the thirty-fourth cabinet, REV J at origin/main @ a0c1418d: The bundle was 234,555 gz in 38 chunks.
@@ -2999,6 +3081,7 @@ No `sub` clause at this rev; its record is the 2026-10-18 line under Record note
 
 **Record notes**
 
+- 2026-12-29, the thirty-seventh cabinet, no rev clause (rev stays V), at origin/main @ dd902ee0: 78 doors at 1,466,135 min / 511,099 gz (was 1,464,078 / 510,276).
 - 2026-12-28, the thirty-sixth cabinet, REV V at origin/main @ 8d9ea0c6: 78 doors at 1,464,078 min / 510,276 gz (was 1,448,551 / 504,157). ui-router-effect's door is 18,438 min / 6,641 gz (was 9,071 / 3,616) and its face says what 0.7.0 exports. The four single-door quarters each cost under half of the flagship's door (was under a third); the fraction is read from the plate. The flagship index is 14,323 gz, so the server index stands 4,045 under it.
 - 2026-12-27, the thirty-fifth cabinet, REV U at origin/main @ 5fe33ad0: 78 doors at 1,448,551 min / 504,157 gz (was 76 at 1,416,779 / 493,611). New: lit-ui-router's `./view` (18,823 min / 5,959 gz) in front of the register pair, and the runtime's `./go-after-abort` (102 bytes), its twentieth. The flagship's two tall doors stand 2 units west and its index 4 south. ui-router-effect's door is 3,616 gz, over a quarter of the flagship's 14,175, so the single-door paragraph takes its fraction from the plate (`ALONE_UNDER`) and reads "under a third".
 - 2026-12-24, the thirty-fourth cabinet, REV T at origin/main @ a0c1418d: 64 doors at the last cabinet. New: the runtime's `./custom-url-matchers`, `./installed`, `./lazy-load`, `./location/hash-history`, `./location/hash-navigation`, `./location/navigation-precommit`, `./trace`, and `./transition-status`; the devtools' `./map` and `./tokens`; the registry's `./runtime`; the server's `./strategies/simulate-router`. The quarters widen to hold them. The adapter callout counts three (was four), because the Vite plugin carries its prerender build step.
@@ -3142,6 +3225,7 @@ resolved →
 
 **Record notes**
 
+- 2026-12-29, the thirty-seventh cabinet, no rev clause (rev stays L), at origin/main @ dd902ee0: 1,840 nodes, 422 real; 8,512 edges, 490 joining two real tasks (was 8,479 and 485). `lint` carries 307 nodes, 133 real (was 232 and 114): `check:knip` waits on the builds.
 - 2026-12-28, the thirty-sixth cabinet, no rev clause (rev stays L), at origin/main @ 8d9ea0c6: 1,840 nodes, 422 real; 8,479 edges, 485 joining two real tasks (was 8,445 and 483). 217 task definitions, 59 at the root (was 216 and 58): `gate` (#3193).
 - 2026-12-24, the thirty-fourth cabinet, REV L at origin/main @ a0c1418d: 417 real, 8,264 edges, 474 of them real to real (was 416, 8,164, and 458). The longest real run is eight build steps.
 - 2026-12-22, the thirty-third cabinet, REV K at origin/main @ 04eaefe6: 1,813 nodes over 73 names (was 1,738 over 71), 416 real, 458 real edges, 18 deep (was 15). The chain is computed from `graphEdges`, so no traced list can go stale. The ci:main overlay adds 72 nodes for 8 tasks, `test:engines` in six packages.
@@ -3365,8 +3449,15 @@ resolved →
 
 > REV T 2026-12-28: the product district and the yard move as sheet 7’s do
 
+### REV U — 2026-12-29
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV U 2026-12-29: the shopfront stands six units south, clear of the proving ground’s lettering
+
 **Record notes**
 
+- 2026-12-29, the thirty-seventh cabinet, REV U at origin/main @ dd902ee0: 1,641 dated files (was 1,625) and 6,777 touches. The docs annex raised the district's frame until its title met the apps' second line, so the docs site, the examples, the two release workers, and the frozen 1.x docs stand 6 units south; the examples step 4 more and release-diffs 2 more for air.
 - 2026-12-28, the thirty-sixth cabinet, REV T at origin/main @ 8d9ea0c6: 1,625 dated files (was 1,588). lit-ui-router, the signals binding, the devtools, the otel instrument, ui-router-effect, and ui-router-mobx stand where sheet 7 puts them, and ui-router-signals stands under ui-router-mobx, clear of the masonry callout. The yard stands 32 units south, on sheet 7's rows, and its lettering with it; the e2e rig stands at (801, 160).
 - 2026-12-27, the thirty-fifth cabinet, REV S at origin/main @ 5fe33ad0: №72 `@repo/state-params` is placed. lit-ui-router, the server, lit-ui-router-signals, the navigation plugin, ui-router-mobx, ui-router-signals, and ui-router-effect move as on sheet 7, and the e2e rig stands 4 units south of the effect demo.
 - 2026-12-24, the thirty-fourth cabinet, REV R at origin/main @ a0c1418d: 1,503 dated files (was 1,351), 1,464 of them from the summer.
@@ -3783,8 +3874,15 @@ _No REV clauses in the copy: the sub carries the graph size only. REV B (2026-10
 
 > REV K 2026-12-27: the docs deploy’s sixth shell takes a lot
 
+### REV L — 2026-12-29
+
+**REV clause** (the record’s own; the `sub` carries no REV clause):
+
+> REV L 2026-12-29: the seam between the two deploys is fifty-six pixels
+
 **Record notes**
 
+- 2026-12-29, the thirty-seventh cabinet, REV L at origin/main @ dd902ee0: The docs deploy is 5,524 files / 16,123 KB gzipped and the atlas deploy 288 files / 11,257 KB at www/atlas @ 0683f848 (was 5,441 / 15,974 and 288 / 11,241 @ 518a689d). At 0.69× the ruler the first row wanted 1,743 of its 1,740 px, so the seam gives 4 (was 60); the zoom's floor stands.
 - 2026-12-28, the thirty-sixth cabinet, no rev clause (rev stays K), at origin/main @ 8d9ea0c6: The docs deploy is 5,441 files / 15,974 KB gzipped and the atlas deploy 288 files / 11,241 KB at www/atlas @ 518a689d (was 5,280 / 15,452 and 287 / 11,131 @ 7a5cc463). The lots draw at 0.69× the ruler (was 0.7×), the largest hundredth at which both rows fit.
 - 2026-12-27, the thirty-fifth cabinet, REV K at origin/main @ 5fe33ad0: `app: full-stack` stands in the front row of the docs deploy's lots, beside `app: hash`.
 - 2026-11-16, sheet 9's ruler, no rev clause (rev stays F): sheet 9's `HT()` reads 12 KB per px (was 4.2), and this sheet reads it back: heights stand at the plan's scale, 0.75×, and the frame is 1560 × 2186. No guard threw.
@@ -3980,6 +4078,7 @@ Two source comments in `city-scene.mjs` describe how `revBlock` files a rev's ba
 
 **Record notes**
 
+- 2026-12-29, the thirty-seventh cabinet, no rev clause, at origin/main @ dd902ee0: `city.glb` is 359,840 bytes (was 359,844), `plant.glb` 732,732 (was 731,700), and `bricks.glb` 679,752; the runtime slice is 235,300 (was 223,000). Each is inside its budgets. The models take sheet 7's plan.
 - 2026-12-28, the thirty-sixth cabinet, no rev clause, at origin/main @ 8d9ea0c6: `city.glb` is 359,844 bytes (was 359,884) and `plant.glb` 731,700 (was 728,932); `bricks.glb` is 679,752 (was 668,800), and the server and stores slices are 402,964 and 201,024 (was 380,364 and 181,312). Each is inside its budgets. The models take sheet 7's plan, so ui-router-effect, ui-router-mobx, and the yard stand where the sheet puts them.
 - 2026-12-27, the thirty-fifth cabinet, no rev clause, at origin/main @ 5fe33ad0: `city.glb` is 359,884 bytes (was 356,032) and `plant.glb` 728,932 (was 722,300), each inside its budgets. Member 1's annex is 84 spec files and overtops its cap by 126 units, so the shade leaves 1.9 of the cap's 117.9 units (was 30 of 116). That is under the fifth `pinX` asks, and the pin keeps the center, behind the annex at the home pose. `check-scenes` stops there on `/city` and on `/plant`: "under member 1's pin lands on cap-annex".
 - 2026-12-24, the thirty-fourth cabinet, no rev clause, at origin/main @ a0c1418d: `city.glb` is 356,032 bytes, 38,562 brotli of 40,960, at 5,087 bytes a member of 5,632. The binary stands its positions by material and kind, and two primitives quantized alike read one run; every vertex is the vertex it was. A pin keeps to the lit strip of a cap the annex shades: member 1's strip is 30 units of 116, and the pin stands 22 in. The 7 slices weigh 137,025 brotli across 682 rooms (was 545), 201 bytes a room (was 216) of 240: the set's budget counts by the room, where it was 131,072 bytes together, on the owner's "proceed" to 240 bytes a room.

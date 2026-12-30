@@ -1,16 +1,16 @@
 {
   "ref": "origin/main",
-  "sha": "8d9ea0c6",
-  "commitDate": "2026-12-28T21:34:39-08:00",
-  "generatedAtTime": "2026-12-29T05:42:33.356Z",
+  "sha": "dd902ee0",
+  "commitDate": "2026-12-29T21:04:09-08:00",
+  "generatedAtTime": "2026-12-30T06:01:42.039Z",
   "wasGeneratedBy": "www/atlas.lit-ui-router.dev/generator/census-yard.mjs",
-  "used": "www/atlas.lit-ui-router.dev/data/census-files.json @ 8d9ea0c6",
+  "used": "www/atlas.lit-ui-router.dev/data/census-files.json @ dd902ee0",
   "wasAssociatedWith": [],
   "orphans": [
 
   ],
   "rows": [
-    {"instrument":"src — packages/*/src","files":314,"sloc":46231},
+    {"instrument":"src — packages/*/src","files":316,"sloc":46439},
     {"instrument":"build — @tools/oxc-emit","files":7,"sloc":548},
     {"instrument":"pack — packPublishTarball","files":12,"sloc":448},
     {"instrument":"published-diff","files":6,"sloc":710},
@@ -24,12 +24,12 @@
     {"instrument":"tests — vitest harness","files":13,"sloc":1651},
     {"instrument":"anti-slop — vendored oxlint rules","files":35,"sloc":3665},
     {"instrument":"lint & probe fleet","files":65,"sloc":9471},
-    {"instrument":"repo checks — graph edges, task inputs, knip, patches","files":15,"sloc":1747},
+    {"instrument":"repo checks — graph edges, task inputs, knip, patches","files":15,"sloc":1753},
     {"instrument":"bootstrap — pre-install manifest reads","files":3,"sloc":59},
     {"instrument":"@tools/shared","files":17,"sloc":769},
     {"instrument":"typedoc plugin","files":3,"sloc":363},
     {"instrument":"e2e — playwright","files":3,"sloc":151},
-    {"instrument":"sample apps","files":97,"sloc":5044}
+    {"instrument":"sample apps","files":97,"sloc":5034}
   ],
   "packages": [
     {"member":"packages/eslint-plugin-lit-ui-router","name":"eslint-plugin-lit-ui-router","private":false,"files":16,"sloc":2556},
@@ -51,7 +51,7 @@
     {"member":"packages/ui-router-mobx","name":"ui-router-mobx","private":false,"files":3,"sloc":198},
     {"member":"packages/ui-router-otel","name":"ui-router-otel","private":false,"files":8,"sloc":780},
     {"member":"packages/ui-router-registry","name":"ui-router-registry","private":false,"files":7,"sloc":941},
-    {"member":"packages/ui-router-runtime","name":"ui-router-runtime","private":false,"files":52,"sloc":7590},
+    {"member":"packages/ui-router-runtime","name":"ui-router-runtime","private":false,"files":54,"sloc":7798},
     {"member":"packages/ui-router-server","name":"ui-router-server","private":false,"files":51,"sloc":6881},
     {"member":"packages/ui-router-signals","name":"ui-router-signals","private":false,"files":4,"sloc":169}
   ]

@@ -12,6 +12,8 @@ import {
 } from '../../../catalog/footer.ts';
 import { FLAMES_MARK } from '../../../catalog/mark.ts';
 import type { NavLink } from '../../../catalog/navigation.ts';
+import { exitBase } from '../../lines.ts';
+import { useDocsLine } from '../use-versions.ts';
 
 const { frontmatter } = useData();
 
@@ -28,7 +30,11 @@ const anchor = ({ link, target }: NavLink) =>
 const external = { target: '_blank', rel: 'noopener' };
 
 // The header logo's destination: this build's own home, under its base.
-const home = withBase('/');
+const line = useDocsLine();
+
+const home = computed(() =>
+  line.value ? exitBase(line.value) : withBase('/'),
+);
 </script>
 
 <template>

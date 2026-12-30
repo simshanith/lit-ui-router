@@ -511,6 +511,41 @@ const matcherSpec: CoreSpec = {
     },
     {
       label:
+        'urlService.config.type() takes a definition function, as urlMatcherFactory.type() does',
+      run(
+        { stateRegistry, stateService, urlMatcherFactory, urlService },
+        trace,
+      ) {
+        const definition: ParamTypeDefinition = {
+          encode: (value: string) => `v${value}`,
+          decode: (value: string) => value.slice(1),
+          is: () => true,
+          equals: Object.is,
+        };
+
+        trace.attempt('href', () => {
+          urlService.config.type(
+            'prefixed',
+            // SAFETY: core takes the definition from the function when one is given.
+            {} as ParamTypeDefinition,
+            () => definition,
+          );
+          urlMatcherFactory.$get();
+          stateRegistry.register({ name: 'c', url: '/c/{id:prefixed}' });
+
+          return stateService.href('c', { id: '1' });
+        });
+      },
+      expected: ['href "/c/v1"'],
+      diverges: {
+        why: '#2920',
+        trace: [
+          "href threw Error Injected type definitions are not supported by the runtime (type 'prefixed')",
+        ],
+      },
+    },
+    {
+      label:
         'urlMatcherFactory typed parameters should reject duplicate definitions',
       run({ urlMatcherFactory }, trace) {
         const definition: ParamTypeDefinition = {

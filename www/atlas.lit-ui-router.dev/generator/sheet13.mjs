@@ -76,8 +76,8 @@ const PLACED = [
   [7, 'sample-app-lit-mobx', 'apps/sample-app-lit-mobx', 'app', 955, 90],
   [8, 'sample-app-routes', 'apps/sample-app-routes', 'app', 921, 150],
   [9, 'sample-app-lit-e2e', 'apps/sample-app-lit-e2e', 'app', 801, 160],
-  [10, 'docs', 'www/lit-ui-router.dev', 'site', 795, 381],
-  [11, 'examples', 'examples', 'site', 795, 531],
+  [10, 'docs', 'www/lit-ui-router.dev', 'site', 795, 387],
+  [11, 'examples', 'examples', 'site', 795, 541],
   [12, '@tools/release', 'tools/release', 'tool', 0, 502],
   [13, '@tools/typedoc-plugin', 'tools/typedoc-plugin-lit-ui-router', 'tool', 486, 662],
   [14, '@tools/dts-backtest', 'tools/dts-backtest', 'tool', 4, 412],
@@ -117,8 +117,8 @@ const PLACED = [
   [49, '@repo/dev-gate', 'packages/shared/dev-gate', 'pkg', 645, -392],
   [50, 'ui-router-registry', 'packages/ui-router-registry', 'pkg', 645, -250],
   [51, '@tools/release-ledger', 'tools/release-ledger', 'tool', 392, 656],
-  [52, 'release-diffs', 'www/release-diffs.lit-ui-router.dev', 'site', 983, 550],
-  [53, 'release-ledger', 'www/release-ledger.lit-ui-router.dev', 'site',  1023, 288],
+  [52, 'release-diffs', 'www/release-diffs.lit-ui-router.dev', 'site', 983, 558],
+  [53, 'release-ledger', 'www/release-ledger.lit-ui-router.dev', 'site',  1023, 294],
   [54, '@repo/transition-status', 'packages/shared/transition-status', 'pkg', 645, -329],
   [55, '@tools/turbo-summary', 'tools/turbo-summary', 'tool', 236, 468],
   [56, '@tools/postcss-lit-html', 'tools/postcss-lit-html', 'tool', 520, 702],
@@ -132,7 +132,7 @@ const PLACED = [
   [63, '@repo/router-events', 'packages/shared/router-events', 'pkg', 141, -274],
   // west of sheet 7's lot, clear of the typedoc plugin's callout
   [64, '@tools/changelog', 'tools/changelog', 'tool', 105, 702],
-  [65, 'v1.versions', 'www/v1.versions.lit-ui-router.dev', 'site', 983, 606],
+  [65, 'v1.versions', 'www/v1.versions.lit-ui-router.dev', 'site', 983, 612],
   // north of the devtools, as on sheet 7
   [66, 'ui-router-runtime', 'packages/ui-router-runtime', 'pkg', 215, -426],
   [67, '@repo/router-url', 'packages/shared/router-url', 'pkg', 622, -193],
@@ -485,7 +485,7 @@ const tree = (path) => `${REPO}/tree/main/${path}`;
 const blob = (path) => `${REPO}/blob/main/${path}`;
 
 export const sheet13 = {
-  num: 13, id: 'weathering', rev: 'T',
+  num: 13, id: 'weathering', rev: 'U',
   title: 'THE WEATHERING MAP',
   sub: `ALTITUDE t — the same city as sheet 7, surveyed in time · ${fmt(TOT_F)} files dated from the whole history · three construction seasons, ${MONTHS.length - ALIVE} silent months · ${BASIS}`,
   scale: 'WORKSPACE × TIME',

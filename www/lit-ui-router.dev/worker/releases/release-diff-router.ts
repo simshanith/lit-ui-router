@@ -1,6 +1,9 @@
 // The diff page's client router: the release route table under pushState, owning the page's preset and naming its data routes.
-import { BrowserLocationConfig, pushStateLocationPlugin } from '@uirouter/core';
-import { UIRouterLit } from 'lit-ui-router/pure';
+import { UIRouter } from 'ui-router-runtime';
+import { withPlugins } from 'ui-router-runtime/installed';
+import { pushStateLocationPlugin } from 'ui-router-runtime/location/push-state';
+import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+import { viewsPlugin } from 'ui-router-runtime/views';
 import { applyUrlConfig } from 'ui-router-server/url-config';
 import { LAYOUT } from '@www/release-diffs.lit-ui-router.dev/layout';
 
@@ -38,21 +41,18 @@ export interface DiffRouter {
 
 /** A router for the page of `pair`, its states registered and not yet listening. */
 export const diffRouter = (pair: PairParams): DiffRouter => {
-  const router = applyUrlConfig(new UIRouterLit(), urlConfig);
+  const router = withPlugins(
+    new UIRouter(),
+    // The route table is mount-relative, as the server routes it.
+    [pushStateLocationPlugin, { baseHref: `${RELEASES_MOUNT}/` }],
+    urlRulesPlugin,
+    // applyUrlConfig's trailingSlash needs the registry's decorator(), which this plugin installs.
+    viewsPlugin,
+  );
 
-  router.plugin(pushStateLocationPlugin);
+  applyUrlConfig(router, urlConfig);
 
-  const { locationConfig } = router;
-
-  if (!(locationConfig instanceof BrowserLocationConfig))
-    throw new Error(
-      'pushStateLocationPlugin installed no BrowserLocationConfig',
-    );
-
-  // The route table is mount-relative, as the server routes it.
-  locationConfig.baseHref(`${RELEASES_MOUNT}/`);
-
-  // Fresh declarations: core mutates registrations.
+  // Fresh declarations: the router keeps each and may write its `data`.
   for (const route of releaseRoutes)
     router.stateRegistry.register({ ...route });
 
@@ -78,14 +78,19 @@ export const diffRouter = (pair: PairParams): DiffRouter => {
         { location: 'replace' },
       );
     },
-    dataUrl: ({ name, ...params }) =>
-      new URL(
-        router.stateService.href(
-          `${COMPARE}.${name}`,
-          { ...pair, layout: LAYOUT, ...params },
-          { inherit: false },
-        ),
-        location.origin,
-      ),
+    dataUrl: ({ name, ...params }) => {
+      const state = `${COMPARE}.${name}`;
+
+      const href = router.stateService.href(
+        state,
+        { ...pair, layout: LAYOUT, ...params },
+        { inherit: false },
+      );
+
+      // Null for an unknown state or a value its url rejects; new URL(null) would ask for `/null`.
+      if (href === null) throw new Error(`no url for ${state}`);
+
+      return new URL(href, location.origin);
+    },
   };
 };

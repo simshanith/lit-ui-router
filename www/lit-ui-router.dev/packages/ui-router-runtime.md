@@ -479,6 +479,7 @@ The runtime's classes leave out some of `@uirouter/core`'s members to keep clien
 | `Rejection.isRejectionPromise`                                                                                              | `isRejectionPromise` from the root entry                                                                                                                                                                     |
 | `router.trace`, and the `trace` singleton                                                                                   | `tracePlugin` from `ui-router-runtime/trace`, with a tracer for each router                                                                                                                                  |
 | `StateService#onInvalid()`                                                                                                  | `onInvalidPlugin` from `ui-router-runtime/on-invalid`                                                                                                                                                        |
+| `transitionService._pluginapi._definePathType()`, `_defineEvent()`                                                          | compat only                                                                                                                                                                                                  |
 | `StateObject#parameters()`                                                                                                  | `stateParameters(state)` from the root entry                                                                                                                                                                 |
 | `StateObject#parameter()`                                                                                                   | `stateParameter(state, id)` from the root entry                                                                                                                                                              |
 | `StateObject#is()`, `fqn()`, `root()`, `$$state()`                                                                          | compat only; `state.self.$$state()` works without it                                                                                                                                                         |
@@ -499,7 +500,7 @@ The queues keep `onEvict()` without compat, bound to each queue as core's is, so
 
 `TransitionPromise`, on compat and the root entry, is typed as what `go()`, `transitionTo()` and `reload()` return, on core too: a promise of the state's declaration, with no `transition` when the target names no state. Core's type of that name says it resolves with a `StateObject` and always has a `transition`.
 
-Compat also exports two names from core that the root entry leaves out: `isFunction`, and the `StateOrName` type.
+Compat also exports names from core that the root entry leaves out: `isFunction`, the `StateOrName` type, and those a plugin written for core imports. Those are `defaultTransOpts`, `TransitionHookPhase`, `TransitionHookScope`, `PathUtils`, `UIRouterPluginBase`, the `HookRegOptions` type, and the helpers `anyTrueR`, `assertMap`, `extend`, `identity`, `inArray`, `isArray`, `isString`, `not`, `pushTo`, `removeFrom`, `tail` and `uniqR`. `PathUtils` has the functions the router itself uses; core's `equals()`, `subPath()`, `makeTargetState()` and `applyViewConfigs()` are left out.
 
 Each of compat's location plugins also makes its router's states read through to their declarations, custom properties included, so a hook criterion such as `{ to: (state) => Boolean(state.redirectTo) }` matches as on core. As in core, a later change to the declaration shows on the state, `abstract` included; a value set on the state hides the declaration's; `'redirectTo' in state` is `true`; and `state instanceof StateObject` is `false`. The properties the router builds itself, such as `views` and `resolvables`, never come from the declaration. Install the location before you register states: on a router with `viewsPlugin` and a `decorator()` builder, a state registered or queued earlier keeps the copy of its declaration the runtime made for the builder. Importing compat alone changes no router: one with another entry's location, or none, keeps `state.self` for these, and there `state.abstract` is the value the state registered with.
 
@@ -532,6 +533,52 @@ Core's `trace` is one object: the singleton you import and every router's `route
 ::: warning
 Compat's types reach the whole TypeScript program: one import of `ui-router-runtime/compat` anywhere, even `import type`, types these members on the root entry's classes everywhere. They exist at runtime only once compat's module has run, so an app that reaches them must import `ui-router-runtime/compat` for its side effects, not just its types.
 :::
+
+### Sticky states
+
+The published `@uirouter/sticky-states` plugin runs on a compat router as it is. It imports `@uirouter/core`, so alias that name to compat. In Vite:
+
+```js
+resolve: { alias: { '@uirouter/core': 'ui-router-runtime/compat' } }
+```
+
+In `tsconfig.json`, where `skipLibCheck` is needed because the plugin's own typings give four errors without it:
+
+```json
+{
+  "compilerOptions": {
+    "skipLibCheck": true,
+    "paths": {
+      "@uirouter/core": ["./node_modules/ui-router-runtime/dist/compat.d.ts"]
+    }
+  }
+}
+```
+
+Don't skip the alias. Without it this sample still looks right, but the bundle also holds the real `@uirouter/core`, and `sticky.exitSticky()` resolves without exiting anything.
+
+```ts
+import { memoryLocationPlugin, UIRouter } from 'ui-router-runtime/compat';
+import { StickyStatesPlugin } from '@uirouter/sticky-states';
+
+const router = new UIRouter();
+router.plugin(memoryLocationPlugin);
+const sticky = router.plugin(StickyStatesPlugin);
+
+router.stateRegistry.register({ name: 'inbox', sticky: true });
+router.stateRegistry.register({ name: 'compose' });
+
+await router.stateService.go('inbox');
+await router.stateService.go('compose');
+sticky.inactives(); // inbox, kept
+```
+
+- **The paths and events a plugin defines belong to its router.** Other routers in the process, on a server or in a test, keep their own.
+- **Import compat in the module that creates the router,** as the sample does. The plugin's own import can run too late, even with the alias. A router created before compat loads never gets `_definePathType()` and `_defineEvent()`, and installing the plugin on it throws `_definePathType is not a function`.
+- **It needs one of compat's location plugins,** installed before the first transition. The plugin reads `sticky`, `onInactivate` and `onReactivate` from the `StateObject`; without one, no state is sticky.
+- **`transitionService.onInactivate()` and `onReactivate()` exist once the plugin is installed,** so compat types both as optional.
+- **`defaultTransOpts` is one object for every router, as in core.** Once the plugin is installed on one, each router's transitions carry an empty `exitSticky` option, which only the plugin reads.
+- **A hook on a last-state path that its plugin never sets doesn't run.** Core runs it once, with no state on that path. The sticky-states plugin always sets its paths.
 
 ## Development and production builds
 

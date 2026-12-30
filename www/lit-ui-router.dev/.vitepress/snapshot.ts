@@ -1,35 +1,71 @@
 import { createHash } from 'node:crypto';
-import { existsSync, globSync, readFileSync, statSync } from 'node:fs';
+import {
+  copyFileSync,
+  existsSync,
+  globSync,
+  mkdirSync,
+  readFileSync,
+  rmSync,
+  statSync,
+} from 'node:fs';
 import { readFile, rm, writeFile } from 'node:fs/promises';
-import { join, sep } from 'node:path';
+import { basename, dirname, join, sep } from 'node:path';
 import type { RedirectLine } from 'ui-router-server/prerender';
 import * as v from 'valibot';
 
 import { SURFACES } from '../catalog/surfaces.ts';
 import {
   isSnapshotRow,
+  notFoundKeys,
   type SnapshotLine,
+  snapshotLines,
   WORKER_MOUNTS,
 } from '../worker/snapshot.ts';
+import { versionMenu } from './lines.ts';
 import {
   isDynamic,
   matchRedirect,
   redirectsFileBody,
   servedFiles,
 } from './redirects.ts';
+import { surfaceOf } from './surfaces.ts';
 import {
   BUNDLED_MANIFEST,
+  packageLines,
   SITE_ORIGIN,
   type VersionManifest,
 } from './versions.ts';
 
-/** The tag a frozen site-wide snapshot is built from, as the version manifest records it. */
-export const snapshotTag = (id: string): string | undefined =>
-  BUNDLED_MANIFEST.others.find((other) => other.id === id)?.tag;
+/** A package line's id, `<package>/v<N>`, as its package and line; undefined for a site-wide version's. */
+export function splitLineId(
+  id: string,
+): { package: string; line: string } | undefined {
+  const [name, line] = id.split('/');
+
+  return name && line ? { package: name, line } : undefined;
+}
+
+/** The tag a line is built from, as the version manifest records it. */
+export function snapshotTag(
+  id: string,
+  manifest: VersionManifest = BUNDLED_MANIFEST,
+): string | undefined {
+  const line = splitLineId(id);
+
+  return line
+    ? packageLines(manifest, line.package).find((l) => l.id === line.line)?.tag
+    : manifest.others.find((other) => other.id === id)?.tag;
+}
 
 /** The `www/` package whose gitignored `dist/` holds a baked snapshot before its upload. */
 export const snapshotPackage = (id: string): string =>
   `www/${id}.versions.lit-ui-router.dev`;
+
+/** The gitignored folder, from the workspace root, that holds a line's bake, laid out as the bucket is. */
+export const snapshotRoot = (id: string): string =>
+  splitLineId(id)
+    ? `www/lit-ui-router.dev/line/dist/${id}`
+    : `${snapshotPackage(id)}/dist`;
 
 /** Built files a snapshot drops: the root serves the live copies, and the worker serves the mounts. */
 export const PRUNED = [
@@ -126,6 +162,10 @@ export async function snapshotPages(dir: string): Promise<string[]> {
 export const htmlPath = (file: string): string =>
   `/${file.replace(/(^|\/)index\.html$/, '$1').replace(/\.html$/, '')}`;
 
+/** Whether a page file is a 404 page, which has no canonical link. */
+export const isNotFoundPage = (file: string): boolean =>
+  basename(file) === '404.html';
+
 /** Finishes a fresh build in place: drops the pruned files, sends its links into the worker's mounts to the root, and keeps its embeds on its own examples. */
 export async function finishSnapshot(
   dir: string,
@@ -174,12 +214,94 @@ export function canonicalPath(
   path: string,
   outDir: string,
   redirects: readonly RedirectLine[],
+  fallback = '/',
 ): string {
   if (isServed(outDir, path)) return path;
 
   const moved = matchRedirect(redirects, path)?.location.split(/[?#]/)[0];
 
-  return moved && isServed(outDir, moved) ? moved : '/';
+  return moved && isServed(outDir, moved) ? moved : fallback;
+}
+
+/** The latest page a package line's page points its canonical at: the same page in the unversioned docs, else the package's. */
+export function lineCanonicalPath(
+  path: string,
+  outDir: string,
+  redirects: readonly RedirectLine[],
+): string {
+  const [latest] = versionMenu(BUNDLED_MANIFEST, path).entries;
+
+  if (!latest) throw new Error(`${path}: not a page of a package line`);
+
+  return canonicalPath(latest.href, outDir, redirects, latest.fallback);
+}
+
+/** Finishes a package line's build in place: its 404 page at each of its roots, and no file the line doesn't own. */
+export function finishLine(dir: string, line: SnapshotLine): void {
+  for (const root of line.roots) {
+    const [key = ''] = notFoundKeys(root, root);
+
+    mkdirSync(join(dir, dirname(key)), { recursive: true });
+    copyFileSync(join(dir, '404.html'), join(dir, key));
+  }
+
+  const owned = new Set(lineFiles(dir, line));
+
+  for (const file of globSync('**/*', { cwd: dir }))
+    if (
+      statSync(join(dir, file)).isFile() &&
+      !owned.has(file.split(sep).join('/'))
+    )
+      rmSync(join(dir, file));
+}
+
+const ROOT_URL = /<[^>]*?\s(?:href|src)="(\/(?!\/)[^"?#]*)/g;
+
+/** Links and sources on a package line's pages that name nothing: no file of the line, no page of a published site-wide version, nothing the main site serves. */
+export async function lineLinkProblems(
+  dir: string,
+  outDir: string,
+  redirects: readonly RedirectLine[],
+): Promise<string[]> {
+  const versions = BUNDLED_MANIFEST.others.flatMap(({ id, path }) =>
+    existsSync(manifestPath(id))
+      ? [{ path, pages: readSnapshotManifest(id).pages }]
+      : [],
+  );
+
+  const answers = (path: string): boolean => {
+    const version = versions.find((other) => path.startsWith(other.path));
+
+    // A snapshot's manifest lists its pages alone, not its built examples.
+    if (version)
+      return (
+        Object.hasOwn(version.pages, path) ||
+        path.startsWith(`${version.path}examples/`)
+      );
+
+    return (
+      isServed(dir, path) ||
+      isServed(outDir, path) ||
+      matchRedirect(redirects, path) !== null ||
+      surfaceOf(path).renderer === 'worker'
+    );
+  };
+
+  const problems = new Set<string>();
+
+  for (const file of await snapshotPages(dir)) {
+    const page = htmlPath(file);
+    const html = await readFile(join(dir, file), 'utf8');
+
+    // The banner's link, whose click falls back when today's docs dropped the page.
+    const latest = versionMenu(BUNDLED_MANIFEST, page).entries[0]?.href;
+
+    for (const [, path = ''] of html.matchAll(ROOT_URL))
+      if (path !== latest && !answers(path))
+        problems.add(`${page}: ${path} is no page`);
+  }
+
+  return [...problems];
 }
 
 const CANONICAL = /<link rel="canonical"[^>]*>\n?/g;
@@ -207,11 +329,12 @@ export async function bakeCanonicals(
   dir: string,
   outDir: string,
   redirects: readonly RedirectLine[],
+  latestOf = canonicalPath,
 ): Promise<void> {
   for (const file of await snapshotPages(dir)) {
-    if (file === '404.html') continue;
+    if (isNotFoundPage(file)) continue;
     const path = join(dir, file);
-    const latest = canonicalPath(htmlPath(file), outDir, redirects);
+    const latest = latestOf(htmlPath(file), outDir, redirects);
 
     await writeFile(
       path,
@@ -324,7 +447,13 @@ export const MAIN_INDEXES = [
   'llms-full.txt',
 ] as const;
 
-/** Indexes in `outDir` that name a URL under one of the manifest's other versions. */
+/** What precedes a root-relative URL the llms plugin lists; a page body in llms-full.txt may link a snapshot. */
+const RELATIVE_LISTING = {
+  'llms.txt': String.raw`\]\(`,
+  'llms-full.txt': '^url: ',
+};
+
+/** Indexes in `outDir` that name a URL under one of the manifest's other versions or package lines. */
 export async function indexProblems(
   manifest: VersionManifest,
   outDir: string,
@@ -334,9 +463,20 @@ export async function indexProblems(
   for (const file of MAIN_INDEXES) {
     const text = await readFile(join(outDir, file), 'utf8');
 
-    for (const { path } of manifest.others) {
-      if (text.includes(`${SITE_ORIGIN}${path}`))
-        problems.push(`${file}: lists ${SITE_ORIGIN}${path}`);
+    const listed = [
+      escapeRegExp(SITE_ORIGIN),
+      ...(file === 'sitemap-pages.xml' ? [] : [RELATIVE_LISTING[file]]),
+    ].join('|');
+
+    for (const root of snapshotLines(manifest).flatMap(({ roots }) => roots)) {
+      // A package page's URL is its bare root, with `.md` in llms.txt.
+      const pattern = new RegExp(
+        `(?:${listed})${escapeRegExp(root.slice(0, -1))}(?![\\w-])`,
+        'm',
+      );
+
+      if (pattern.test(text))
+        problems.push(`${file}: lists ${SITE_ORIGIN}${root}`);
     }
   }
 
@@ -366,6 +506,10 @@ export const ownsKey = (line: SnapshotLine, key: string): boolean =>
       `/${key}`.startsWith(prefix) ||
       `/${key}` === `${prefix.slice(0, -1)}.html`,
   );
+
+/** The file a finished bake holds, from its root: a package line's own page, or the rules written last to a site-wide one. */
+export const bakedFile = ({ site, roots: [root = ''] }: SnapshotLine): string =>
+  site ? '_redirects' : `${root.slice(1, -1)}.html`;
 
 /** The files under a built root that a line serves, as bucket keys. */
 export function lineFiles(root: string, line: SnapshotLine): string[] {

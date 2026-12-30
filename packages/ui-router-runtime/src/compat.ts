@@ -26,7 +26,18 @@ import type { NavigationLocationPluginOptions } from './location-navigation.ts';
 import type { UrlChangeEvent } from './url-service.ts';
 import { Queue, removeFrom } from './globals.ts';
 import { handleInvalid, onInvalid } from './invalid-target.ts';
-import { matchState } from './hook-registry.ts';
+import {
+  HANDLE_RESULT,
+  HookRegistry,
+  matchState,
+  REJECT_ERROR,
+} from './hook-registry.ts';
+import type {
+  HookPluginApi,
+  HookRegistration,
+  TransitionEventType,
+  TransitionStateHookFn,
+} from './hook-registry.ts';
 import { Param, stateParameter, stateParameters } from './params.ts';
 import type { Path } from './path.ts';
 import {
@@ -50,9 +61,10 @@ import {
   StateObject,
 } from './state-tree.ts';
 import { isTargetStateDef, TargetState } from './target-state.ts';
-import type { RawParams } from './target-state.ts';
+import type { RawParams, TransitionOptions } from './target-state.ts';
 import { Trace, tracePlugin, transitionString } from './trace-plugin.ts';
 import { Transition } from './transition.ts';
+import { defaultTransOpts as runtimeDefaultTransOpts } from './transition-service.ts';
 import type { TransitionCompare } from './transition.ts';
 import type { StateDeclaration, StateOrName } from './state-tree.ts';
 import {
@@ -150,6 +162,11 @@ declare module './transition.js' {
     is(compare: Transition | TransitionCompare): boolean;
     /** Core's `paramsChanged()`: the `to` values of the params whose values change. */
     paramsChanged(): RawParams;
+    /** The same values as `T`, which the caller asserts; nothing checks it. */
+    // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- core's overload
+    paramsChanged<T>(): T;
+    /** Restated last, so `ReturnType<paramsChanged>` reads the param values. */
+    paramsChanged(): RawParams;
     /** Core's `dynamic()`: whether only dynamic params change, so no state enters or exits. */
     dynamic(): boolean;
     /** Core's `originalTransition()`: the first transition of this one's redirect chain. */
@@ -195,6 +212,84 @@ declare module './params.js' {
     readonly replace: readonly Replace[];
     /** Core's debug string for the param. */
     toString(): string;
+  }
+}
+
+declare module './hook-registry.js' {
+  interface EventNames {
+    /** An event a plugin defines. */
+    [name: string]: true;
+  }
+
+  interface HookPluginApi<T> {
+    /** Core's `_definePathType()`: adds a tree-change path to this router, for hook criteria to name. */
+    _definePathType(name: string, hookScope: TransitionHookScope): void;
+    /** Core's `_defineEvent()`: adds an event to this router, with its registration method on the transition service and on each later transition. */
+    _defineEvent(
+      name: string,
+      hookPhase: TransitionHookPhase,
+      hookOrder: number,
+      criteriaMatchPath: PathType,
+      reverseSort?: boolean,
+      getResultHandler?: GetResultHandler,
+      getErrorHandler?: GetErrorHandler,
+      synchronous?: boolean,
+    ): void;
+  }
+}
+
+// What `@uirouter/sticky-states` adds: its own typings augment core's modules, which the runtime doesn't have.
+declare module './hook-registry.js' {
+  interface PathTypes {
+    /** The sticky-states plugin's path of the states being inactivated. */
+    inactivating?: PathType;
+    /** The sticky-states plugin's path of the states being reactivated. */
+    reactivating?: PathType;
+  }
+}
+
+declare module './path.js' {
+  interface TreeChanges {
+    /** Set by the sticky-states plugin: the nodes being inactivated. */
+    readonly inactivating?: Path;
+    /** Set by the sticky-states plugin: the nodes being reactivated, with the `to` path's param values. */
+    readonly reactivating?: Path;
+  }
+}
+
+declare module './state-tree.js' {
+  interface StateDeclaration {
+    /** Read by the sticky-states plugin: whether the state is kept, inactive, when a transition leaves it for one outside it. */
+    sticky?: boolean;
+    /** Runs as the sticky-states plugin inactivates this state. */
+    onInactivate?: TransitionStateHookFn;
+    /** Runs as the sticky-states plugin reactivates this state. */
+    onReactivate?: TransitionStateHookFn;
+  }
+
+  interface StateObject {
+    /** Read from the declaration. */
+    sticky?: StateDeclaration['sticky'];
+    /** Read from the declaration. */
+    onInactivate?: StateDeclaration['onInactivate'];
+    /** Read from the declaration. */
+    onReactivate?: StateDeclaration['onReactivate'];
+  }
+}
+
+declare module './target-state.js' {
+  interface TransitionOptions {
+    /** Read by the sticky-states plugin: the inactive states to exit. */
+    exitSticky?: StateOrName | StateOrName[];
+  }
+}
+
+declare module './transition-service.js' {
+  interface TransitionService {
+    /** Registers a hook that runs for each state being inactivated; there once the sticky-states plugin is installed. */
+    onInactivate?: HookRegistration<Transition, TransitionStateHookFn>;
+    /** Registers a hook that runs for each state being reactivated; there once the sticky-states plugin is installed. */
+    onReactivate?: HookRegistration<Transition, TransitionStateHookFn>;
   }
 }
 
@@ -279,6 +374,55 @@ patch(Transition.prototype, {
   },
   toString(this: Transition): string {
     return transitionString(this);
+  },
+});
+
+const { _makeEvent: makeEvent } = HookRegistry.prototype;
+
+patch(HookRegistry.prototype, {
+  // The constructor makes its last event with `_pluginapi` set: the methods go on then, once.
+  _makeEvent(this: HookRegistry<Transition>, event: TransitionEventType): void {
+    makeEvent.call(this, event);
+    const api: Partial<HookPluginApi<Transition>> | undefined = this._pluginapi;
+
+    if (!api || api._defineEvent) return;
+
+    Object.assign(api, {
+      _definePathType: (name, scope) => {
+        Object.assign(this._types.paths, { [name]: { name, scope } });
+      },
+      _defineEvent: (
+        name,
+        hookPhase,
+        hookOrder,
+        criteriaMatchPath,
+        reverseSort = false,
+        getResultHandler = HANDLE_RESULT,
+        getErrorHandler = REJECT_ERROR,
+        synchronous = false,
+      ) => {
+        const type: TransitionEventType = {
+          name,
+          hookPhase,
+          hookOrder,
+          criteriaMatchPath,
+          reverseSort,
+          synchronous,
+          getResultHandler,
+          getErrorHandler,
+        };
+
+        const { events } = this._types;
+
+        events.push(type);
+        events.sort(
+          (left, right) =>
+            left.hookPhase - right.hookPhase ||
+            left.hookOrder - right.hookOrder,
+        );
+        this._makeEvent(type);
+      },
+    } satisfies Partial<HookPluginApi<Transition>>);
   },
 });
 
@@ -559,6 +703,32 @@ export type {
 export type { StateOrName } from './state-tree.ts';
 
 export { PathNode } from './path.ts';
+
+/** Core's `defaultTransOpts`, shared by every router: a key a plugin adds is an option each transition then carries. */
+export const defaultTransOpts: TransitionOptions = runtimeDefaultTransOpts;
+
+export { TransitionHookPhase, TransitionHookScope } from './hook-registry.ts';
+
+export type { HookRegOptions } from './hook-registry.ts';
+
+export { isString } from './params.ts';
+
+export * as PathUtils from './path-utils.ts';
+
+export {
+  anyTrueR,
+  assertMap,
+  extend,
+  identity,
+  inArray,
+  isArray,
+  not,
+  pushTo,
+  removeFrom,
+  tail,
+  UIRouterPluginBase,
+  uniqR,
+} from './plugin-helpers.ts';
 
 export type {
   InstalledLocation,
