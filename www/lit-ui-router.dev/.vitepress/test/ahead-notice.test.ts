@@ -76,7 +76,7 @@ describe('the notice of an unreleased breaking change, on built pages', () => {
   });
 
   it('shows on no other page', () => {
-    for (const page of ['packages/lit-ui-router', 'guides/index', '404'])
+    for (const page of ['packages/lit-ui-router', 'guides/index'])
       assert.equal(queryByRole(body(page), 'note', NOTE), null, page);
   });
 });

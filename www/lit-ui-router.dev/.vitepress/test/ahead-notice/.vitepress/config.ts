@@ -15,7 +15,10 @@ const themeConfig = {
   aheadLines: { 'ui-router-server': 'v1' },
 };
 
-const srcDir = process.env.AHEAD_NOTICE_PAGES ?? '';
+// The folder of pages the test writes.
+const PAGES = 'AHEAD_NOTICE_PAGES';
+
+const srcDir = process.env[PAGES] ?? '';
 
 export default defineConfig({
   ...main,

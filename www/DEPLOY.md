@@ -287,9 +287,9 @@ A breaking change can sit on `main` before npm has it. To say so on the package'
    notice that links the same page on the line. A version number can't say this, since it doesn't
    move until the release PR.
 
-The release PR moves the version to the next major, or the next minor in 0.x, which ends the notice
-with no further edit. Remove the flag by hand if the break is reverted, and when the line is next
-re-baked or its status becomes `frozen`.
+The notice shows while the package's version on `main` is the one in the line's tag, so the release PR
+ends it with no further edit, whichever number it moves. Remove the flag by hand if the break is
+reverted, and before the line is re-baked at the new release: left on, it brings the notice back.
 
 A build that is not the current version, such as the `/v1/` snapshot, shows the version banner and
 has the version menu in its top nav. The banner names the version and links the same page in the

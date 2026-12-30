@@ -114,10 +114,6 @@ export function homeOf(place: Place, target: LineTarget): string {
   return place.package ? `/packages/${place.package}` : '/';
 }
 
-/** The versions a breaking change ends: a major, or a minor in 0.x. */
-const seriesOf = (version: string): string | undefined =>
-  /^0\.\d+|^\d+/.exec(version)?.[0];
-
 /** The packages with a breaking change on `main` and not on npm, each with the line of its latest release; `versions` are this checkout's. */
 export const aheadLines = (
   manifest: VersionManifest,
@@ -127,9 +123,8 @@ export const aheadLines = (
     Object.keys(manifest.packages).flatMap((name) => {
       const [line] = packageLines(manifest, name);
 
-      // The release PR moves the version, which ends the notice before anyone clears the flag.
-      return line?.mainAhead &&
-        seriesOf(versions[name] ?? '') === seriesOf(lineVersion(line))
+      // Any release from `main` carries the change, so the release PR ends the notice before anyone clears the flag.
+      return line?.mainAhead && versions[name] === lineVersion(line)
         ? [[name, line.id] as const]
         : [];
     }),

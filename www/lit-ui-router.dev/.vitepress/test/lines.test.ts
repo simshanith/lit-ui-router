@@ -86,30 +86,13 @@ describe('the notice of an unreleased breaking change', () => {
     });
   });
 
-  it('ends with the release PR, which moves the version', () => {
-    assert.equal(notice('/packages/ui-router-server', '2.0.0'), undefined);
-  });
-
-  it('ends with the minor that ships the change in 0.x', () => {
-    const early: VersionManifest = {
-      ...manifest,
-      packages: {
-        'ui-router-server': [
-          {
-            id: 'v0',
-            tag: 'ui-router-server@0.17.1',
-            status: 'current',
-            mainAhead: true,
-          },
-        ],
-      },
-    };
-
-    const path = '/packages/ui-router-server';
-
-    assert.equal(notice(path, '0.17.2', early)?.label, '0.x');
-    assert.equal(notice(path, '0.18.0', early), undefined);
-    assert.equal(notice(path, '1.0.0', early), undefined);
+  it('ends with the release PR, whichever number it moves', () => {
+    for (const version of ['1.2.1', '1.3.0', '2.0.0'])
+      assert.equal(
+        notice('/packages/ui-router-server', version),
+        undefined,
+        version,
+      );
   });
 
   it('needs the flag: a current line alone means main is at its major', () => {
