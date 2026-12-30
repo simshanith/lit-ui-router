@@ -384,15 +384,10 @@ patch(Transition.prototype, {
 
     return (
       !this.options().reload &&
-      exiting.length === 0 &&
-      entering.length === 0 &&
-      to.some((node, index) =>
-        Param.changed(
-          node.paramSchema,
-          node.paramValues,
-          from[index].paramValues,
-        ).some((param) => param.dynamic),
-      )
+      // A sticky state can replace another with none entering or exiting.
+      this.$to() === this.$from() &&
+      entering.length + exiting.length === 0 &&
+      to.some((node, index) => !node.equals(from[index]))
     );
   },
   originalTransition(this: Transition): Transition {

@@ -608,6 +608,7 @@ export const isDynamic = (transition: Transition): boolean => {
 
   return (
     !transition.options().reload &&
+    transition.$to() === transition.$from() &&
     entering.length + exiting.length === 0 &&
     to.some((node, index) => !node.equals(from[index]))
   );
@@ -628,7 +629,7 @@ export const paramsChanged = (transition: Transition): RawParams => {
 };
 ```
 
-Once a transition has started, `entering.length + exiting.length === 0` alone is `dynamic()`, unless `reload` names a state outside the current path. Before that, it's also `true` for a transition the router is about to ignore, as no param changed.
+Once a transition has started, `entering.length + exiting.length === 0` alone is `dynamic()`, unless `reload` names a state outside the current path or one [sticky state](#sticky-states) replaces another. Before that, it's also `true` for a transition the router is about to ignore, as no param changed.
 
 ### What compat changes
 
