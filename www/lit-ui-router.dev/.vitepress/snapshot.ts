@@ -447,6 +447,12 @@ export const MAIN_INDEXES = [
   'llms-full.txt',
 ] as const;
 
+/** What precedes a root-relative URL the llms plugin lists; a page body in llms-full.txt may link a snapshot. */
+const RELATIVE_LISTING = {
+  'llms.txt': String.raw`\]\(`,
+  'llms-full.txt': '^url: ',
+};
+
 /** Indexes in `outDir` that name a URL under one of the manifest's other versions or package lines. */
 export async function indexProblems(
   manifest: VersionManifest,
@@ -457,12 +463,20 @@ export async function indexProblems(
   for (const file of MAIN_INDEXES) {
     const text = await readFile(join(outDir, file), 'utf8');
 
-    for (const root of snapshotLines(manifest).flatMap(({ roots }) => roots)) {
-      const url = `${SITE_ORIGIN}${root}`;
+    const listed = [
+      escapeRegExp(SITE_ORIGIN),
+      ...(file === 'sitemap-pages.xml' ? [] : [RELATIVE_LISTING[file]]),
+    ].join('|');
 
+    for (const root of snapshotLines(manifest).flatMap(({ roots }) => roots)) {
       // A package page's URL is its bare root, with `.md` in llms.txt.
-      if (new RegExp(`${escapeRegExp(url.slice(0, -1))}(?![\\w-])`).test(text))
-        problems.push(`${file}: lists ${url}`);
+      const pattern = new RegExp(
+        `(?:${listed})${escapeRegExp(root.slice(0, -1))}(?![\\w-])`,
+        'm',
+      );
+
+      if (pattern.test(text))
+        problems.push(`${file}: lists ${SITE_ORIGIN}${root}`);
     }
   }
 

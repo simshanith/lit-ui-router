@@ -506,6 +506,29 @@ describe('indexProblems', () => {
       `llms.txt: lists ${SITE_ORIGIN}/packages/lit-ui-router-mobx/v1/`,
     ]);
   });
+
+  it('flags the root-relative URLs the llms plugin lists, not a link in a page body', async () => {
+    const page = '/packages/lit-ui-router-mobx/v1';
+
+    const listed = outDir({
+      'sitemap-pages.xml': '',
+      'llms.txt': `- [A](${page}.md): a`,
+      'llms-full.txt': `---\nurl: ${page}.md\n---\n`,
+    });
+
+    assert.deepEqual(await indexProblems(LINED, listed), [
+      `llms.txt: lists ${SITE_ORIGIN}${page}/`,
+      `llms-full.txt: lists ${SITE_ORIGIN}${page}/`,
+    ]);
+
+    const linked = outDir({
+      'sitemap-pages.xml': '',
+      'llms.txt': '- [A](/packages/lit-ui-router-mobx.md): a',
+      'llms-full.txt': `---\nurl: /packages/lit-ui-router-mobx.md\n---\n\nSee the [1.x version](${page}).\n`,
+    });
+
+    assert.deepEqual(await indexProblems(LINED, linked), []);
+  });
 });
 
 describe('the snapshot upload', () => {

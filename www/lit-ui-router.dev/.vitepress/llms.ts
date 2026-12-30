@@ -253,9 +253,9 @@ const LLMS_TEMPLATE = `# {title}
 
 {description}
 
-{details}
+{baseUrl}
 
-## Table of Contents
+{details}
 
 {toc}## Releases
 
@@ -322,7 +322,7 @@ export function llmsPlugins(): Plugin[] {
     liveExampleSourcesPlugin(),
     ...inPathOrder(
       llmstxt({
-        domain: SITE_ORIGIN,
+        baseUrl: SITE_ORIGIN,
         customLLMsTxtTemplate: LLMS_TEMPLATE,
         customTemplateVariables: {
           details: LLMS_DETAILS,

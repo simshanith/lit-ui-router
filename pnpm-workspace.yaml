@@ -149,7 +149,7 @@ catalog:
   vite-plugin-checker: ^1.2.0
   vite-plugin-static-copy: ^4.1.1
   vitepress: ^2.0.0-alpha.21
-  vitepress-plugin-llms: ^1.15.0
+  vitepress-plugin-llms: ^1.16.0
   vitest: ^5.1.2
   vue: ^3.5.48
   vue-tsc: ^3.4.5
