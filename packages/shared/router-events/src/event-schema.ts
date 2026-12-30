@@ -73,7 +73,7 @@ export interface TransitionOptionsInfo {
 }
 
 export interface LocationInfo {
-  kind: 'hash' | 'pushState' | 'memory' | 'other';
+  kind: 'hash' | 'pushState' | 'navigation' | 'memory' | 'other';
   plugin: string | null;
   baseHref: string;
   hashPrefix: string;

@@ -52,7 +52,7 @@ const configEvent = v.looseObject({
   ...base,
   type: v.literal('config'),
   location: v.looseObject({
-    kind: open(['hash', 'pushState', 'memory', 'other'], 'other'),
+    kind: open(['hash', 'pushState', 'navigation', 'memory', 'other'], 'other'),
     plugin: v.nullable(v.string()),
     baseHref: v.string(),
     hashPrefix: v.string(),

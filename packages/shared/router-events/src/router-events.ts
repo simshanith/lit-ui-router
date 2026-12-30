@@ -259,6 +259,8 @@ const locationKind = (plugin: string | null): LocationInfo['kind'] => {
 
   if (/pushstate/i.test(plugin)) return 'pushState';
 
+  if (/navigation/i.test(plugin)) return 'navigation';
+
   if (/memory/i.test(plugin)) return 'memory';
 
   return 'other';
