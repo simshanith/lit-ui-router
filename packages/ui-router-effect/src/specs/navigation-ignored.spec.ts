@@ -679,6 +679,111 @@ describe.each(harnesses)('go ignored for a newer one on $name', (harness) => {
       }
     });
 
+    describe('when the router cannot compare the target of a plain navigation', () => {
+      /** At `p`, whose `day` is `null`: the `date` type's `equals` throws on it. */
+      async function atNullDate() {
+        const router = asCore(await setup(harness));
+        const { promise, resolve: release } = deferred();
+        const onError = vi.fn();
+        const errorHandler = vi.fn();
+        router.stateRegistry.register({
+          name: 'p',
+          url: '/p?{day:date}',
+          params: { day: { value: null, dynamic: true } },
+        });
+        await router.stateService.go('p');
+        router.stateService.defaultErrorHandler(errorHandler);
+        router.transitionService.onError({ to: 'p' }, onError);
+        router.transitionService.onBefore({ to: 'x' }, () => promise);
+
+        /** What a caller of `stateService.go` sees. */
+        const navigate = async (day?: Date) => {
+          let settled: Promise<unknown>;
+
+          try {
+            settled = router.stateService.go('p', { day });
+          } catch (error) {
+            return `throws ${String(error)}`;
+          }
+
+          const outcome = await settled.then(() => 'resolves', String);
+
+          return [
+            outcome.replace(/\$id: \d+/, '$id'),
+            `onError ${onError.mock.calls.length}`,
+            `defaultErrorHandler ${errorHandler.mock.calls.length}`,
+            `at ${router.globals.current.name}`,
+          ].join('; ');
+        };
+
+        return { router, navigate, release };
+      }
+
+      it.each([
+        ['to the same value', undefined],
+        ['to a date', DAY],
+      ])('rejects it as without a running go, %s', async (_, day) => {
+        const alone = await (await atNullDate()).navigate(day);
+        const { router, navigate, release } = await atNullDate();
+        const running = report(go(router, 'x'));
+
+        expect(await navigate(day)).toBe(alone);
+        expect(alone).toMatch(
+          /^Transition Rejection.*getFullYear.*; onError 1; defaultErrorHandler 1; at p$/,
+        );
+        release();
+        expect(await running).toBe('success at x');
+      });
+
+      it('rejects one that repeats the running go, as it does a repeat of a plain navigation', async () => {
+        const outcomes = [];
+
+        for (const start of ['stateService.go', 'go']) {
+          const router = asCore(await setup(harness));
+          const { promise, resolve: release } = deferred();
+          router.stateRegistry.register({
+            name: 'p',
+            url: '/p?{day:date}',
+            params: { day: null },
+          });
+          await router.stateService.go('p');
+          router.transitionService.onStart({ to: 'x' }, () => promise);
+
+          const running =
+            start === 'go'
+              ? report(go(router, 'x'))
+              : router.stateService.go('x').then(() => 'success at x');
+
+          await tick();
+          const repeat = router.stateService.go('x');
+          await expect(repeat).rejects.toHaveProperty(
+            'detail.message',
+            expect.stringContaining('getFullYear'),
+          );
+          release();
+          outcomes.push(await running);
+        }
+
+        expect(outcomes).toEqual(['success at x', 'success at x']);
+      });
+
+      it('counts it as another navigation for the followers of an interrupted go', async () => {
+        const { router, navigate } = await atNullDate();
+        const held = deferred();
+        router.stateRegistry.register({ name: 'p.k' });
+        router.transitionService.onStart({ to: 'p.k' }, () => held.promise);
+        const owner = Effect.runFork(go(router, 'p.k', { day: DAY }));
+        const follower = report(go(router, 'p.k', { day: DAY }));
+        await tick();
+        await Effect.runPromise(Fiber.interrupt(owner));
+
+        expect(await navigate()).toContain('getFullYear');
+        held.resolve();
+        expect(await follower).toBe('TransitionAborted');
+        expect(router.globals.current.name).toBe('p');
+      });
+    });
+
     it('fails when the router moved to a value the type cannot compare', async () => {
       const router = asCore(await setup(harness));
       const { promise, resolve: release } = deferred();

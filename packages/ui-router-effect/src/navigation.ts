@@ -53,6 +53,16 @@ interface IgnorableTransition extends GoTransition {
 const ignoredReason = (transition: GoTransition) =>
   (transition as IgnorableTransition)._ignoredReason();
 
+/** Whether `created` repeats the transition in flight. Never throws: an error in an `onCreate` hook reaches the caller of `stateService.go`. */
+function repeatsPending(created: GoTransition): boolean {
+  try {
+    return ignoredReason(created) === 'SameAsPending';
+  } catch {
+    // The `date` type throws on `null`; the router's own check then rejects the navigation.
+    return false;
+  }
+}
+
 /**
  * Whether the router is at the state and parameters `transition` leads to. As in
  * the router's ignore check, neither the state nor the values are looked up again:
@@ -788,11 +798,7 @@ function runTrackedTransition(
 
   const deregisters = [
     router.transitionService.onCreate({}, (created) => {
-      if (
-        created.redirectedFrom() ||
-        ignoredReason(created) === 'SameAsPending'
-      )
-        return;
+      if (created.redirectedFrom() || repeatsPending(created)) return;
 
       navigatedElsewhere ||= isElsewhere(latest);
       latest = created;
