@@ -147,9 +147,11 @@ describe('differential: _definePathType() and _defineEvent()', () => {
         return _getEvents(phase);
       };
 
-      api._defineEvent = (name, ...rest) => {
+      const mine: typeof _defineEvent = (name, ...rest) => {
         _defineEvent(`${name}2`, ...rest);
       };
+
+      api._defineEvent = mine;
 
       transitionService._pluginapi._defineEvent(
         'onX',
@@ -162,13 +164,24 @@ describe('differential: _definePathType() and _defineEvent()', () => {
 
       const same = transitionService._pluginapi === api;
 
-      return { same, defined: 'onX2' in transitionService, runs };
+      return {
+        same,
+        defined: 'onX2' in transitionService,
+        // Defining an event leaves the replacement in place.
+        kept: api._defineEvent === mine,
+        runs,
+      };
     };
 
     const actual = await calls(compatRuntime);
 
     assert.deepEqual(actual, await calls(coreOracle));
-    assert.deepEqual(actual, { same: true, defined: true, runs: 1 });
+    assert.deepEqual(actual, {
+      same: true,
+      defined: true,
+      kept: true,
+      runs: 1,
+    });
   });
 
   it('leave _getEvents() with no event for a null phase', () => {
