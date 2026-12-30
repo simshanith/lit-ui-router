@@ -107,7 +107,7 @@ export const wrapped = <const S extends readonly RouteDeclaration[]>(
   rows: S,
 ): MountConfig<StateRoutes<S>> => ({ routes: routesFromStates(rows) });
 
-// These two compiled before the parameter took any data. Rebuilding the data type breaks the first; an overload breaks the second.
+// Rebuilding the data type breaks the first of these; an overload breaks the second.
 export const wrappedRow = <R extends RouteDeclaration>(
   row: R,
 ): Pick<R, Extract<keyof R, keyof RouteDeclaration>> =>
@@ -116,3 +116,67 @@ export const wrappedRow = <R extends RouteDeclaration>(
 export const asFunction: (
   rows: readonly RouteDeclaration[],
 ) => readonly RouteDeclaration[] = routesFromStates;
+
+export type MountOf<T> =
+  T extends StateRoutes<infer S> ? MountConfig<S> : never;
+
+export type TitleOf<T> =
+  T extends StateRoutes<infer S>
+    ? NonNullable<S[number]['data']>['title']
+    : never;
+
+export const asStateRoutes = <const S extends readonly RouteDeclaration[]>(
+  rows: S,
+): StateRoutes<S> => rows;
+
+// Each of these compiled before the parameter took any data, and no longer does.
+type Rows = Parameters<typeof routesFromStates>[0];
+
+declare const parameterRows: Rows;
+
+// @ts-expect-error the parameter's rows as RouteDeclarations
+export const rowsAsRoutes: readonly RouteDeclaration[] = parameterRows;
+
+// @ts-expect-error a field of the parameter's data
+export type ParameterTitle = NonNullable<Rows[number]['data']>['title'];
+
+export const fieldOf = <
+  R extends RouteDeclaration,
+  K extends Extract<keyof R, keyof RouteDeclaration>,
+>(
+  row: R,
+  key: K,
+): R[K] =>
+  // @ts-expect-error a generic field of a generic row
+  routesFromStates([row])[0][key];
+
+const narrower = <const S extends readonly RouteDeclaration[]>(
+  rows: S,
+): StateRoutes<S> => routesFromStates(rows);
+
+// @ts-expect-error a narrower function as the function's type
+export const typedStub: typeof routesFromStates = narrower;
+
+export class Build {
+  toRoutes = routesFromStates;
+}
+
+export class NarrowerBuild extends Build {
+  // @ts-expect-error a narrower function as an override
+  override toRoutes = narrower;
+}
+
+declare const stubOf: <F>(target: F) => { returns: (stub: F) => void };
+
+// @ts-expect-error a narrower function through a stub helper
+stubOf(routesFromStates).returns(narrower);
+
+let build = routesFromStates;
+
+// @ts-expect-error a narrower function assigned to a variable
+build = narrower;
+
+export { build };
+
+// An unused `@ts-expect-error` over this call is an error too.
+export const interfaceRow = routesFromStates([{ name: 'a', data: appData }]);

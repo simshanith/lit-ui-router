@@ -29,7 +29,7 @@
   ],
   "intentionallyNotExported": [
     "ActiveViewConfig",
-    "OpenData",
+    "SharedRoutes",
     "SharedState",
     "SsrHook",
     "SsrHookCriteria",

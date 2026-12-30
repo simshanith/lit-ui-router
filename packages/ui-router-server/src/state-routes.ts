@@ -35,8 +35,20 @@ type OpenData<R> = [R] extends [RouteDeclaration]
       ? Pick<RouteDeclaration, 'data'>
       : unknown;
 
-/** The routes {@link routesFromStates} returns: each state narrowed to its {@link RouteDeclaration} fields. */
-export type StateRoutes<S extends readonly SharedState[]> = {
+/**
+ * The routes {@link routesFromStates} returns: each state narrowed to its
+ * {@link RouteDeclaration} fields. For states whose `data` is typed by a named
+ * interface or is `unknown`, use `ReturnType<typeof routesFromStates<typeof states>>`.
+ */
+export type StateRoutes<S extends readonly RouteDeclaration[]> = {
+  readonly [K in keyof S]: Pick<
+    S[K],
+    Extract<keyof S[K], keyof RouteDeclaration>
+  >;
+};
+
+// StateRoutes for data of any type; widening StateRoutes itself breaks code that infers from it.
+type SharedRoutes<S extends readonly SharedState[]> = {
   readonly [K in keyof S]: Pick<
     S[K],
     Extract<keyof S[K], keyof RouteDeclaration>
@@ -110,7 +122,7 @@ const toRoute = (state: SharedState): RouteDeclaration => {
  */
 export function routesFromStates<const S extends readonly SharedState[]>(
   states: S,
-): StateRoutes<S> {
+): SharedRoutes<S> {
   // SAFETY: toRoute copies each state's RouteDeclaration fields, in order.
-  return states.map(toRoute) as StateRoutes<S>;
+  return states.map(toRoute) as SharedRoutes<S>;
 }

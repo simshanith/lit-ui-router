@@ -192,11 +192,14 @@ declare const dataStates: readonly [
   { readonly name: 'unknown'; readonly data?: unknown },
 ];
 
-type DataRoutes = StateRoutes<typeof dataStates>;
+type DataRoutes = ReturnType<typeof routesFromStates<typeof dataStates>>;
 
-export const takesAnyData: Equal<
-  ReturnType<typeof routesFromStates<typeof dataStates>>,
-  DataRoutes
+// @ts-expect-error StateRoutes doesn't name rows with such data
+export type NamesAnyData = StateRoutes<typeof dataStates>;
+
+export const namesFittingData: Equal<
+  ReturnType<typeof routesFromStates<typeof states>>,
+  StateRoutes<typeof states>
 > = true;
 
 export const fitsMount: DataRoutes extends readonly RouteDeclaration[]
