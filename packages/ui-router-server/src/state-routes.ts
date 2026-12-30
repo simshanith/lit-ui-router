@@ -35,11 +35,7 @@ type OpenData<R> = [R] extends [RouteDeclaration]
       ? Pick<RouteDeclaration, 'data'>
       : unknown;
 
-/**
- * The routes {@link routesFromStates} returns: each state narrowed to its
- * {@link RouteDeclaration} fields. For states whose `data` is typed by a named
- * interface or is `unknown`, use `ReturnType<typeof routesFromStates<typeof states>>`.
- */
+/** The routes {@link routesFromStates} returns: each state narrowed to its {@link RouteDeclaration} fields. */
 export type StateRoutes<S extends readonly RouteDeclaration[]> = {
   readonly [K in keyof S]: Pick<
     S[K],

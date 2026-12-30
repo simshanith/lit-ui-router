@@ -150,6 +150,17 @@ export const fieldOf = <
   // @ts-expect-error a generic field of a generic row
   routesFromStates([row])[0][key];
 
+// The rewrite of it that compiles.
+export const fieldAs = <
+  R extends RouteDeclaration,
+  K extends Extract<keyof R, keyof RouteDeclaration>,
+>(
+  row: R,
+  key: K,
+): R[K] =>
+  // SAFETY: a returned row keeps the type of each field it keeps.
+  routesFromStates([row])[0][key] as R[K];
+
 const narrower = <const S extends readonly RouteDeclaration[]>(
   rows: S,
 ): StateRoutes<S> => routesFromStates(rows);
