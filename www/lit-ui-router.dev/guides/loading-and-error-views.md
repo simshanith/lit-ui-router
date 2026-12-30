@@ -233,15 +233,25 @@ const contactsErrorState = {
 The hook sends a failed transition to the error state its target inherits,
 with the failed target as a param:
 
-```ts
+```ts check
 import { RejectType } from '@uirouter/core';
+import type { UIRouterLit } from 'lit-ui-router';
+import * as v from 'valibot';
+
+declare const router: UIRouterLit;
+
+const ErrorData = v.object({ errorState: v.string() });
 
 router.transitionService.onError({}, (trans) => {
   if (trans.error()?.type !== RejectType.ERROR) return;
 
-  const errorState: unknown = trans.to().data?.errorState;
+  // A state that names no error state is an ordinary case.
+  const data = v.safeParse(ErrorData, trans.to().data);
+  if (!data.success) return;
+
+  const { errorState } = data.output;
   // The error state inherits its own name, so its failure stops here.
-  if (typeof errorState !== 'string' || errorState === trans.to().name) return;
+  if (errorState === trans.to().name) return;
 
   void router.stateService.go(
     errorState,
@@ -265,6 +275,30 @@ Failed transitions also reach the
 [`defaultErrorHandler`](https://ui-router.github.io/core/docs/latest/classes/_state_stateservice_.stateservice.html#defaulterrorhandler),
 which logs them to the console. Replace it to send failures to an error
 tracker.
+
+### Reading state data
+
+`ui-router-runtime` types a state's `data` as `unknown`, because any state can
+declare any shape and the router checks none of them; `@uirouter/core` types it
+`any`, which lets a misspelled field compile. The hook above checks the shape
+with a [valibot](https://valibot.dev/) schema, which compiles on both and
+returns the fields typed.
+
+`safeParse` fits data that may be missing or of another shape. Where a mismatch
+is a bug, `v.parse(ErrorData, trans.to().data)` returns the fields directly and
+throws otherwise; in a hook that runs before the transition succeeds, that throw
+fails the transition.
+
+A cast is the short form. It checks nothing at runtime, so it suits `data` that
+only your own states declare:
+
+```ts
+const data = trans.to().data as { errorState?: string } | undefined;
+if (!data?.errorState || data.errorState === trans.to().name) return;
+```
+
+A rejection's `detail` is typed the same way in each package, and takes the same
+reads; `detail instanceof Error` is often check enough.
 
 ## Retry
 

@@ -164,7 +164,8 @@ work:
 router.plugin(navigationLocationPlugin, {
   intercept: (event) => {
     const { transition } = event.info.uiRouter.globals;
-    if (transition?.to().data?.keepScroll) {
+    const data = transition?.to().data as { keepScroll?: boolean } | undefined;
+    if (data?.keepScroll) {
       return { scroll: 'manual' };
     }
     return {
@@ -180,7 +181,9 @@ router.plugin(navigationLocationPlugin, {
 
 The <a href="/app" target="_self">sample app</a> runs this example in
 [`router.config.ts`](https://github.com/simshanith/lit-ui-router/blob/main/apps/sample-app-shared/src/router.config.ts),
-flagging its message and contact detail states with `keepScroll`.
+flagging its message and contact detail states with `keepScroll`. The cast types
+the state's `data`, which
+[a schema can check instead](/guides/loading-and-error-views#reading-state-data).
 
 See
 [Scroll handling](https://developer.chrome.com/docs/web-platform/navigation-api#scroll_handling)
@@ -221,7 +224,10 @@ router.plugin(navigationLocationPlugin, {
   interceptTraverse: (event) => ({
     scroll: 'manual',
     async handler(transition) {
-      if (!transition?.to().data?.keepScroll) {
+      const data = transition?.to().data as
+        | { keepScroll?: boolean }
+        | undefined;
+      if (!data?.keepScroll) {
         await new Promise(requestAnimationFrame);
         event.scroll();
       }
