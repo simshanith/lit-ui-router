@@ -25,6 +25,7 @@ import {
   indexProblems,
   lineFiles,
   listPrefixes,
+  manifestPath,
   markerBody,
   markerKey,
   md5Of,
@@ -36,6 +37,7 @@ import {
   snapshotPackage,
   snapshotPages,
   snapshotRedirects,
+  snapshotRoot,
   snapshotTag,
   unversionWorkerLinks,
   uploadPlan,
@@ -45,7 +47,11 @@ import {
 } from '../snapshot.ts';
 import { lineAt, snapshotLines, WORKER_MOUNTS } from '../../worker/snapshot.ts';
 import { pageUrl, surfaceOf } from '../surfaces.ts';
-import { BUNDLED_MANIFEST, SITE_ORIGIN } from '../versions.ts';
+import {
+  BUNDLED_MANIFEST,
+  SITE_ORIGIN,
+  type VersionManifest,
+} from '../versions.ts';
 import { pageSources } from './page-sources.ts';
 
 const site = join(import.meta.dirname, '../..');
@@ -115,6 +121,34 @@ describe('the version manifest', () => {
         assert.equal(surface.search, false, url);
       }
     }
+  });
+});
+
+const LINED: VersionManifest = {
+  ...BUNDLED_MANIFEST,
+  packages: {
+    'lit-ui-router-mobx': [
+      { id: 'v1', tag: 'lit-ui-router-mobx@1.5.1', status: 'frozen' },
+    ],
+  },
+};
+
+describe("a package line's snapshot", () => {
+  it("takes its tag from the package's lines", () => {
+    assert.equal(
+      snapshotTag('lit-ui-router-mobx/v1', LINED),
+      'lit-ui-router-mobx@1.5.1',
+    );
+    assert.equal(snapshotTag('lit-ui-router-mobx/v2', LINED), undefined);
+    assert.equal(snapshotTag('ui-router-mobx/v1', LINED), undefined);
+  });
+
+  it('is baked in a folder of its own', () => {
+    assert.equal(snapshotRoot('v1'), `${snapshotPackage('v1')}/dist`);
+    assert.notEqual(
+      snapshotRoot('lit-ui-router-mobx/v1'),
+      snapshotRoot('ui-router-mobx/v1'),
+    );
   });
 });
 
@@ -309,6 +343,15 @@ describe('canonicalProblems', () => {
   });
 });
 
+describe('the committed manifests', () => {
+  it('cover every listed version and package line, at its tag', () => {
+    for (const { id } of snapshotLines(BUNDLED_MANIFEST)) {
+      assert.ok(existsSync(manifestPath(id)), `${id}: not published`);
+      assert.equal(readSnapshotManifest(id).tag, snapshotTag(id), id);
+    }
+  });
+});
+
 describe('the committed 1.x manifest', () => {
   const manifest = readSnapshotManifest('v1');
 
@@ -448,6 +491,19 @@ describe('indexProblems', () => {
 
     assert.deepEqual(await indexProblems(BUNDLED_MANIFEST, dir), [
       `sitemap-pages.xml: lists ${SITE_ORIGIN}/v1/`,
+    ]);
+  });
+
+  it("flags a package line's page and reference, not the unversioned ones or another major's", async () => {
+    const dir = outDir({
+      'sitemap-pages.xml': `<loc>${SITE_ORIGIN}/reference/lit-ui-router-mobx/v1/classes/A</loc>`,
+      'llms.txt': `- [A](${SITE_ORIGIN}/packages/lit-ui-router-mobx/v1.md)`,
+      'llms-full.txt': `url: ${SITE_ORIGIN}/packages/lit-ui-router-mobx.md\nurl: ${SITE_ORIGIN}/packages/lit-ui-router-mobx/v10.md`,
+    });
+
+    assert.deepEqual(await indexProblems(LINED, dir), [
+      `sitemap-pages.xml: lists ${SITE_ORIGIN}/reference/lit-ui-router-mobx/v1/`,
+      `llms.txt: lists ${SITE_ORIGIN}/packages/lit-ui-router-mobx/v1/`,
     ]);
   });
 });

@@ -7,9 +7,11 @@ import { versionMenu } from '../../lines.ts';
 import { pagePath, SITE_ORIGIN } from '../../versions.ts';
 import { goToVersionPage, isPlainClick, useVersions } from '../use-versions.ts';
 
-const { screenMenu, menu } = defineProps<{
+const { screenMenu, menu, linedOnly } = defineProps<{
   screenMenu?: boolean;
   menu?: boolean;
+  /** Shows the menu only on the pages of a package with a line. */
+  linedOnly?: boolean;
 }>();
 
 const { page, site } = useData();
@@ -40,16 +42,31 @@ const entries = computed(() =>
   })),
 );
 
+const shown = computed(
+  () =>
+    entries.value.length > 1 &&
+    (!linedOnly || state.value.linedPackage !== undefined),
+);
+
+const releases = computed(() => {
+  const { linedPackage } = state.value;
+
+  return linedPackage
+    ? [{ text: 'Releases', link: `/releases/${linedPackage}/` }]
+    : [];
+});
+
 // A listed group (mobile screen, overflow menu) needs the context the bar's flyout gets from its place.
 const item = computed(() => ({
   text:
     screenMenu || menu ? `Version: ${state.value.label}` : state.value.label,
-  items: entries.value.map(({ label, link }) => ({
-    text: label,
-    link,
-    target: '_self',
-    noIcon: true,
-  })),
+  items: [
+    ...entries.value.map(({ label, link }) => ({ text: label, link })),
+    ...releases.value.map(({ text, link }) => ({
+      text,
+      link: new URL(link, origin.value).href,
+    })),
+  ].map((entry) => ({ ...entry, target: '_self', noIcon: true })),
 }));
 
 function onClick(event: MouseEvent) {
@@ -66,7 +83,7 @@ function onClick(event: MouseEvent) {
 
 <template>
   <VPNavMenuGroup
-    v-if="entries.length > 1"
+    v-if="shown"
     class="VersionMenu"
     :item
     :screen="screenMenu"

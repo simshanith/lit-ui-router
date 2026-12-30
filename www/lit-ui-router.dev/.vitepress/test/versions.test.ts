@@ -1,9 +1,11 @@
 import assert from 'node:assert/strict';
+import { globSync, readFileSync } from 'node:fs';
+import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
+import { workspaceRoot } from '@tools/bootstrap/root.ts';
 import * as v from 'valibot';
 
-import { PACKAGES } from '../../catalog/packages.ts';
 import {
   BUNDLED_MANIFEST,
   bannerKind,
@@ -31,7 +33,21 @@ const manifest: VersionManifest = {
   packages: {},
 };
 
-const names = PACKAGES.map(({ name }) => name);
+const Named = v.object({ name: v.string(), version: v.string() });
+
+/** Each package's version in this checkout. */
+const released = Object.fromEntries(
+  globSync('packages/*/package.json', { cwd: workspaceRoot }).map((file) => {
+    const { name, version } = v.parse(
+      Named,
+      JSON.parse(readFileSync(join(workspaceRoot, file), 'utf8')),
+    );
+
+    return [name, version];
+  }),
+);
+
+const versions = { 'ui-router-server': '1.2.0' };
 
 const serverLines = [
   { id: 'v0', tag: 'ui-router-server@0.9.0', status: 'frozen' },
@@ -55,7 +71,7 @@ describe('the bundled manifest', () => {
   });
 
   it('lists only sound package lines', () => {
-    assert.deepEqual(lineProblems(BUNDLED_MANIFEST, names), []);
+    assert.deepEqual(lineProblems(BUNDLED_MANIFEST, released), []);
   });
 });
 
@@ -164,15 +180,15 @@ describe('packageLines', () => {
 
 describe('lineProblems', () => {
   it('passes lines in either order', () => {
-    assert.deepEqual(lineProblems(withLines(serverLines), names), []);
+    assert.deepEqual(lineProblems(withLines(serverLines), versions), []);
     assert.deepEqual(
-      lineProblems(withLines([...serverLines].reverse()), names),
+      lineProblems(withLines([...serverLines].reverse()), versions),
       [],
     );
   });
 
   it('names a package outside the catalog', () => {
-    assert.deepEqual(lineProblems(withLines(serverLines, 'effect'), names), [
+    assert.deepEqual(lineProblems(withLines(serverLines, 'effect'), versions), [
       'effect: not a catalog package',
     ]);
   });
@@ -184,7 +200,7 @@ describe('lineProblems', () => {
           { id: 'v0', tag: 'ui-router-server@1.0.0', status: 'frozen' },
           { id: 'v1', tag: 'lit-ui-router@1.9.0', status: 'current' },
         ]),
-        names,
+        versions,
       ),
       [
         'ui-router-server v1: tag lit-ui-router@1.9.0 is not ui-router-server@1.x',
@@ -200,7 +216,7 @@ describe('lineProblems', () => {
           { id: 'v0', tag: 'ui-router-server@0.9.0', status: 'current' },
           { id: 'v0', tag: 'ui-router-server@0.8.0', status: 'frozen' },
         ]),
-        names,
+        versions,
       ),
       ['ui-router-server v0: listed twice'],
     );
@@ -213,7 +229,7 @@ describe('lineProblems', () => {
           { ...serverLines[0], status: 'current' },
           { ...serverLines[1], status: 'frozen' },
         ]),
-        names,
+        versions,
       ),
       [
         'ui-router-server v1: the newest line is not current',
@@ -222,8 +238,17 @@ describe('lineProblems', () => {
     );
   });
 
+  it('takes a frozen newest line once the package is at a later major', () => {
+    const frozen = withLines([serverLines[0]]);
+
+    assert.deepEqual(lineProblems(frozen, { 'ui-router-server': '1.0.0' }), []);
+    assert.deepEqual(lineProblems(frozen, { 'ui-router-server': '0.9.1' }), [
+      'ui-router-server v0: the newest line is not current',
+    ]);
+  });
+
   it('names a package listed with no line', () => {
-    assert.deepEqual(lineProblems(withLines([]), names), [
+    assert.deepEqual(lineProblems(withLines([]), versions), [
       'ui-router-server: lists no line',
     ]);
   });

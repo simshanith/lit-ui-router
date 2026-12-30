@@ -52,13 +52,23 @@ const leavesSite = (dir: string | undefined, url: string): dir is string =>
   RELATIVE.test(url) &&
   relative(SITE, dir).startsWith('..');
 
+/** The checkout an included README sits in, and where its files are read. */
+interface Repo {
+  root: string;
+  url: string;
+}
+
 /** A relative link out of a file included from outside the site, as that file's URL in the repository. */
-function repoUrl(dir: string | undefined, url: string): string | undefined {
+function repoUrl(
+  dir: string | undefined,
+  url: string,
+  repo: Repo,
+): string | undefined {
   if (!leavesSite(dir, url)) return undefined;
 
   const [, path = '', rest = ''] = /^([^?#]*)(.*)$/.exec(url) ?? [];
 
-  return `${REPO_FILE_URL}/${relative(workspaceRoot, join(dir, path))}${rest}`;
+  return `${repo.url}/${relative(repo.root, join(dir, path))}${rest}`;
 }
 
 /**
@@ -67,7 +77,10 @@ function repoUrl(dir: string | undefined, url: string): string | undefined {
  * repository points at the repository, and a relative image is bundled from
  * beside the README.
  */
-export function readmeLinks(md: MarkdownRenderer): void {
+export function readmeLinks(
+  md: MarkdownRenderer,
+  repo: Repo = { root: workspaceRoot, url: REPO_FILE_URL },
+): void {
   const htmlBlock = md.renderer.rules.html_block;
   const linkOpen = md.renderer.rules.link_open;
   const image = md.renderer.rules.image;
@@ -126,9 +139,9 @@ export function readmeLinks(md: MarkdownRenderer): void {
         if (site.reload && token.attrIndex('target') < 0)
           token.attrSet('target', '_self');
       } else {
-        const repo = repoUrl(dir, href);
+        const file = repoUrl(dir, href, repo);
 
-        if (repo) token.attrSet('href', repo);
+        if (file) token.attrSet('href', file);
       }
     }
 

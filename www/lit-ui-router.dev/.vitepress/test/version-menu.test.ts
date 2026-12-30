@@ -21,6 +21,17 @@ const site = join(import.meta.dirname, '../..');
 
 const WITH_MENU = [...NAV, { component: VERSION_MENU }];
 
+const UNLINED: VersionManifest = { ...BUNDLED_MANIFEST, packages: {} };
+
+const LINED: VersionManifest = {
+  ...BUNDLED_MANIFEST,
+  packages: {
+    'lit-ui-router-mobx': [
+      { id: 'v1', tag: 'lit-ui-router-mobx@1.5.1', status: 'frozen' },
+    ],
+  },
+};
+
 describe('the version menu switch', () => {
   it('is off when unset, empty or 0', () => {
     for (const env of [
@@ -51,13 +62,13 @@ describe('the version menu switch', () => {
 describe('the top nav', () => {
   it('is the catalog entries alone on the current version by default', () => {
     for (const env of [{}, { [VERSION_MENU_FLAG]: '0' }]) {
-      assert.deepEqual(withVersionMenu(NAV, env, 'none'), NAV);
+      assert.deepEqual(withVersionMenu(NAV, env, 'none', UNLINED), NAV);
     }
   });
 
   it('ends with the version menu on the current version when the switch is on', () => {
     assert.deepEqual(
-      withVersionMenu(NAV, { [VERSION_MENU_FLAG]: '1' }, 'none'),
+      withVersionMenu(NAV, { [VERSION_MENU_FLAG]: '1' }, 'none', LINED),
       WITH_MENU,
     );
   });
@@ -69,14 +80,22 @@ describe('the top nav', () => {
         { [VERSION_MENU_FLAG]: '0' },
         { [VERSION_MENU_FLAG]: '1' },
       ]) {
-        assert.deepEqual(withVersionMenu(NAV, env, banner), WITH_MENU);
+        assert.deepEqual(withVersionMenu(NAV, env, banner, LINED), WITH_MENU);
       }
     }
   });
 
+  it('ends with a menu for lined packages alone once a package has a line, with no switch', () => {
+    assert.deepEqual(withVersionMenu(NAV, {}, 'none', LINED), [
+      ...NAV,
+      { component: VERSION_MENU, props: { linedOnly: true } },
+    ]);
+  });
+
   it('fails a build of any version on a bad switch value', () => {
     assert.throws(
-      () => withVersionMenu(NAV, { [VERSION_MENU_FLAG]: 'yes' }, 'older'),
+      () =>
+        withVersionMenu(NAV, { [VERSION_MENU_FLAG]: 'yes' }, 'older', UNLINED),
       /WWW_VERSION_MENU must be 1 or 0, not yes/,
     );
   });
@@ -86,7 +105,7 @@ describe('the top nav', () => {
 function navAt(
   base: string,
   env: Record<string, string> = {},
-  manifest: VersionManifest = BUNDLED_MANIFEST,
+  manifest: VersionManifest = UNLINED,
 ): DefaultTheme.Config['nav'] {
   const themeConfig: DefaultTheme.Config = {};
   const { configResolved } = versionMenuPlugin(NAV, env, manifest);
@@ -115,10 +134,7 @@ describe('the version menu plugin', () => {
 
   it('treats a base the manifest does not list as the current version, as the banner does', () => {
     assert.deepEqual(navAt('/v0/'), NAV);
-    assert.deepEqual(
-      navAt('/v1/', {}, { ...BUNDLED_MANIFEST, others: [] }),
-      NAV,
-    );
+    assert.deepEqual(navAt('/v1/', {}, { ...UNLINED, others: [] }), NAV);
   });
 
   it('refuses a build that is not VitePress', () => {
