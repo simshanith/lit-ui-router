@@ -2,6 +2,24 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router/).
 
+## 1.30.0 (2026-12-30)
+
+<!-- notes-through: 362ac4e8af1d0ce1574bfe3a875a0c5ba5557285 -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router:** the ui-router-runtime peer narrows from ^0.8.0 to ^0.9.0.
+
+### Build System
+
+* **lit-ui-router:** narrow the ui-router-runtime peer to ^0.9.0 ([#3229](https://github.com/simshanith/lit-ui-router/issues/3229)) ([13a2514](https://github.com/simshanith/lit-ui-router/commit/13a25141f6c4d3ac7c9c99c9b56c6d4d0aeb84e2))
+
+### Documentation
+
+* **lit-ui-router:** state the runtime entry's size saving without versioned figures ([#3232](https://github.com/simshanith/lit-ui-router/issues/3232)) ([362ac4e](https://github.com/simshanith/lit-ui-router/commit/362ac4e8af1d0ce1574bfe3a875a0c5ba5557285))
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.30.0/) · [Diff from 1.29.1](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.29.1...1.30.0/)
+
 ## 1.29.1 (2026-12-28)
 
 <!-- notes-through: 5b81e83c32ee6c0501ed27f71c58a7af31d7287d -->
