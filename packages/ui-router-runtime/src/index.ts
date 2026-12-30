@@ -33,7 +33,7 @@ export type {
 
 export { StateObject, StateRegistry } from './state-tree.ts';
 
-export type { StateDeclaration } from './state-tree.ts';
+export type { StateData, StateDeclaration } from './state-tree.ts';
 
 export { isTargetStateDef, TargetState } from './target-state.ts';
 

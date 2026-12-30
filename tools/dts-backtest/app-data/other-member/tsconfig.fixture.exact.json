@@ -1,0 +1,9 @@
+{
+  // skipLibCheck: ui-router-runtime's `Resolvable` declaration fails its own check under this option.
+  "extends": "../../tsconfig.fixture.json",
+  "compilerOptions": {
+    "exactOptionalPropertyTypes": true,
+    "skipLibCheck": true
+  },
+  "include": ["*.ts"]
+}
