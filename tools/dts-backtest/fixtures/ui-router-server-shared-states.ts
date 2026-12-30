@@ -18,6 +18,13 @@ type Equal<A, B> = 0 extends 1 & A
     ? true
     : false;
 
+// True for the identical type alone: `Equal` misses an added index signature.
+type Same<A, B> =
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- the deferred T is the identity check
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+    ? true
+    : false;
+
 interface AppData {
   title?: string;
   requiresAuth?: boolean;
@@ -56,6 +63,19 @@ export const dataReads: [
   Equal<(typeof routes)[2]['data'], { readonly title: 'Inline' }>,
 ] = [true, true, true];
 
+// A row whose data already fits a mount keeps its type untouched.
+type InlineRow = Pick<(typeof states)[2], 'name' | 'url' | 'data'>;
+
+export const inlineRow: Same<(typeof routes)[2], InlineRow> = true;
+
+// @ts-expect-error a misspelt field on such a row
+export type MisspeltInline = (typeof routes)[2]['data']['titel'];
+
+// The limit: on a row typed by an interface, a misspelt field reads as `unknown`.
+export const misspeltNamed = routes[0].data.titel;
+
+export const misspeltIsUnknown: Same<typeof misspeltNamed, unknown> = true;
+
 // Core's declaration and the registry's table, with an optional data field too.
 const coreStates = [
   { name: 'home', url: '/', data: appData },
@@ -86,3 +106,13 @@ export const rejected: readonly RouteDeclaration[] = nullable;
 export const wrapped = <const S extends readonly RouteDeclaration[]>(
   rows: S,
 ): MountConfig<StateRoutes<S>> => ({ routes: routesFromStates(rows) });
+
+// These two compiled before the parameter took any data. Rebuilding the data type breaks the first; an overload breaks the second.
+export const wrappedRow = <R extends RouteDeclaration>(
+  row: R,
+): Pick<R, Extract<keyof R, keyof RouteDeclaration>> =>
+  routesFromStates([row])[0];
+
+export const asFunction: (
+  rows: readonly RouteDeclaration[],
+) => readonly RouteDeclaration[] = routesFromStates;
