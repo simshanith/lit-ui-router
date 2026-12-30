@@ -77,7 +77,9 @@ npm install lit-ui-router lit @uirouter/core
 ```
 
 The app renders into a host element, `<div id="root">` in the starter's
-[`index.html`](https://github.com/simshanith/lit-ui-router/blob/main/examples/helloworld/index.html).
+[`index.html`](https://github.com/simshanith/lit-ui-router/blob/main/examples/helloworld/index.html),
+which also sets `:root { color-scheme: light dark; }` so the tutorial's
+`light-dark()` colors follow the system theme.
 The tutorial uses TypeScript decorators (`@customElement`, `@property`), so set
 `"experimentalDecorators": true` and `"useDefineForClassFields": false` in
 `tsconfig.json`; Vite's `lit-ts` template
@@ -108,7 +110,9 @@ npx tiged simshanith/lit-ui-router/examples/helloworld-runtime my-app
 ```
 
 The tutorial and the guides apply on either entry; the imports and the plugin
-setup differ. The `lit-ui-router` page has the
+setup differ, and the runtime leaves out
+[some of core's members](./packages/ui-router-runtime#core-members-on-compat).
+The `lit-ui-router` page has the
 [runtime quick start](./packages/lit-ui-router#quick-start-on-the-runtime-entry),
 a [comparison of the two entries](./packages/lit-ui-router#entry-points), and the
 [full setup](./packages/lit-ui-router#the-experimental-runtime-entry).

@@ -20,7 +20,9 @@ build carries console warnings that the production build does not, and
 production build throws short codes. Neither is merely disabled in production —
 `import.meta.env.DEV` is substituted with a literal at emit time, so the guarded
 bodies fold out of `dist/*.js` entirely, message strings included. A production
-bundle cannot be made to print them.
+bundle cannot be made to print them. Each package's build checks this: every
+development warning must appear in `dist/development/`, and none in the
+production files.
 
 ## Which packages ship it
 
