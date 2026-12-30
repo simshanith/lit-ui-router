@@ -61,6 +61,8 @@ export interface TransitionCompare {
 
 const MAX_REDIRECTS = 20;
 
+let starts = 0;
+
 /** One transition from a path to a target state: core's `Transition`. */
 export class Transition extends TransitionHookRegistry<Transition> {
   /** A unique id for the transition. */
@@ -78,6 +80,8 @@ export class Transition extends TransitionHookRegistry<Transition> {
   readonly #options: TransitionRunOptions;
   readonly #treeChanges: TreeChanges;
   #error: Rejection | undefined;
+  // Start order, which an async BEFORE hook can make differ from `$id`'s creation order.
+  #started = 0;
 
   /** Throws for an invalid target, and rethrows an `onCreate` hook's throw. */
   constructor(fromPath: Path, targetState: TargetState, router: UIRouter) {
@@ -256,11 +260,7 @@ export class Transition extends TransitionHookRegistry<Transition> {
    * `globals.transition`, then RUN hooks, then SUCCESS or ERROR hooks.
    */
   run(): Promise<StateDeclaration> {
-    const transitionSuccess = () => {
-      this.success = true;
-      this.#deferred.resolve(this.to());
-      runAllHooks(buildHooksForPhase(this, SUCCESS));
-    };
+    const { globals } = this.router;
 
     // As core's: invokeHooks normalizes every hook failure to a Rejection.
     const transitionError = (reason: Rejection) => {
@@ -270,12 +270,25 @@ export class Transition extends TransitionHookRegistry<Transition> {
       runAllHooks(buildHooksForPhase(this, ERROR));
     };
 
+    const transitionSuccess = () => {
+      const latest = globals.successfulTransitions.peekTail();
+
+      // One that started later can succeed after this one's last hook checked it was current.
+      if (latest && latest.#started > this.#started)
+        transitionError(Rejection.superseded(latest));
+      else {
+        this.success = true;
+        this.#deferred.resolve(this.to());
+        runAllHooks(buildHooksForPhase(this, SUCCESS));
+      }
+    };
+
     // Built after BEFORE, so a BEFORE hook can add RUN hooks to this transition.
     const runTransition = () =>
       invokeHooks(buildHooksForPhase(this, RUN), () => when(undefined));
 
     const startTransition = () => {
-      const { globals } = this.router;
+      this.#started = ++starts;
       globals.lastStartedTransitionId = this.$id;
       globals.transition = this;
       globals.transitionHistory.enqueue(this);
