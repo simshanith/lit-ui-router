@@ -1,7 +1,8 @@
 /**
  * The registry for a `ui-router-runtime` router: the root's types, with
- * `TypedStateService` over the runtime's `StateService`. States are still
- * registered on `ui-router-registry`: `declare module 'ui-router-registry'`.
+ * `TypedStateService` over the runtime's `StateService`. Register states with
+ * `declare module 'ui-router-registry'`, never on this entry: a program that
+ * augments both can lose the states registered here.
  * The root's `TypedRouteSnapshot` and `RegisteredRouteTypes` name core's
  * `Transition`, so they aren't here. It emits nothing.
  *

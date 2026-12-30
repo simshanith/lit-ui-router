@@ -107,7 +107,7 @@ const stateService: TypedStateService = router.stateService;
 const href: string | null = stateService.href('contacts');
 ```
 
-Register states on `ui-router-registry`, on either router. A file that imports only from `/runtime` sees them:
+Register states on `ui-router-registry` alone, on either router. A file that imports only from `/runtime` sees them:
 
 ```typescript
 import type { StatesOf } from 'ui-router-registry/runtime';
@@ -116,6 +116,8 @@ declare module 'ui-router-registry' {
   interface RegisteredStates extends StatesOf<typeof contactsStates> {}
 }
 ```
+
+When you move a file, change the specifier of its `import`, not of its `declare module`. Augmenting `ui-router-registry/runtime` isn't supported: in a program that also augments `ui-router-registry`, `StateName` can lose the states registered on `/runtime`, with no error where they are registered. Whether it does depends on file order.
 
 The methods return what the runtime's own do: `href` can be `null`, `is` and `includes` can be `undefined`, and `reload` returns a `TransitionPromise`. Without `urlRulesPlugin`, `href` is `null` for every state; with it, only for a state that has no url or doesn't exist. The view extends the runtime's `StateService`, so the two are assignable both ways, as they are on core.
 
