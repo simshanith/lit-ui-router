@@ -179,20 +179,7 @@ its own config, `playwright.runtime.config.ts`, whose `webServer` serves the app
 Under the umbrella the docs worker still starts beside it, and `--base-url` doesn't move it.
 
 It runs every app spec on three projects, one per location plugin: `runtime` (the app's own resolution),
-`runtime-pushstate` and `runtime-hash`. A spec that needs a feature an app may leave out carries its tag (`AppFeature`
-in `src/playwright/app/fixtures.ts`). A config's `omits` names each left-out feature with its reason, and the
-`skipOmitted` fixture skips a tagged spec there with that reason, so the report lists it as skipped. The runtime config
-omits none, so every app spec runs:
-
-```ts
-test(
-  'retains an unsent draft …',
-  { tag: ['@dsr', '@sticky-states'] },
-  async ({ page, visit }) => {
-    // …
-  },
-);
-```
+`runtime-pushstate` and `runtime-hash`.
 
 ## The wrangler dev server, and its crash history
 
