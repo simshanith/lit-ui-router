@@ -114,8 +114,8 @@ npx tiged simshanith/lit-ui-router/examples/helloworld-runtime my-app
 
 Its source is
 [`examples/helloworld-runtime`](https://github.com/simshanith/lit-ui-router/tree/main/examples/helloworld-runtime)
-on GitHub. Its production JavaScript is 104,746 bytes (35,046 gzipped) against
-143,134 (42,668 gzipped) for the core starter: 26.8% less raw and 17.9% less
+on GitHub. Its production JavaScript is 105,026 bytes (35,235 gzipped) against
+143,303 (42,822 gzipped) for the core starter: 26.7% less raw and 17.7% less
 gzipped, `lit` and app code included (see the starter's
 [README](https://github.com/simshanith/lit-ui-router/blob/main/examples/helloworld-runtime/README.md#bundle-size)
 for the versions and method).
