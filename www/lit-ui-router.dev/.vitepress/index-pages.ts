@@ -25,15 +25,6 @@ export const INDEX_MARKERS = {
 
 export type IndexMarker = keyof typeof INDEX_MARKERS;
 
-/** What writes each marker's list. */
-export type Indexes = Readonly<Record<IndexMarker, () => string>>;
-
-/** The lists for a docs site in another checkout: its elements come from the build and the reference there. */
-export const indexesIn = (site: string): Indexes => ({
-  ...INDEX_MARKERS,
-  '<!-- element-index -->': () => elementIndex(site),
-});
-
 // SAFETY: INDEX_MARKERS is a const literal, so its own keys are exactly IndexMarker
 const markers = Object.keys(INDEX_MARKERS) as IndexMarker[];
 
@@ -52,17 +43,14 @@ const FACETED_COMPONENTS: Partial<Record<IndexMarker, FacetedIndexEntry>> = {
 };
 
 /** Replaces each marker line with its generated Markdown list (and facet glossary for faceted indexes; used by local search and tests). */
-export function expandIndexes(
-  markdown: string,
-  indexes: Indexes = INDEX_MARKERS,
-): string {
+export function expandIndexes(markdown: string): string {
   return markers.reduce((page, marker) => {
     if (!page.includes(marker)) return page;
 
     const faceted = FACETED_COMPONENTS[marker];
 
     return page.replace(marker, () => {
-      const generated = indexes[marker]();
+      const generated = INDEX_MARKERS[marker]();
 
       if (!faceted) return generated;
 
@@ -72,17 +60,14 @@ export function expandIndexes(
 }
 
 /** Replaces each marker line for the VitePress build: faceted indexes render `<FacetedIndex />` in HTML and Markdown for LLMs. */
-export function expandIndexPages(
-  markdown: string,
-  indexes: Indexes = INDEX_MARKERS,
-): string {
+export function expandIndexPages(markdown: string): string {
   return markers.reduce((page, marker) => {
     if (!page.includes(marker)) return page;
 
     const faceted = FACETED_COMPONENTS[marker];
 
     return page.replace(marker, () => {
-      const generated = indexes[marker]();
+      const generated = INDEX_MARKERS[marker]();
 
       if (!faceted) return generated;
 
@@ -108,13 +93,13 @@ export function expandIndexPages(
 }
 
 /** Expands the markers before VitePress and the llms plugin read the page, so the HTML and the Markdown copies carry the lists. */
-export function indexPagesPlugin(indexes?: Indexes): Plugin {
+export function indexPagesPlugin(): Plugin {
   return {
     name: 'index-pages',
     enforce: 'pre',
     transform: {
       filter: { id: /\.md$/, code: MARKER },
-      handler: (code) => ({ code: expandIndexPages(code, indexes), map: null }),
+      handler: (code) => ({ code: expandIndexPages(code), map: null }),
     },
   };
 }

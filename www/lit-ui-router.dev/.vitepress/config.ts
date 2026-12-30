@@ -14,7 +14,7 @@ import { identityHead, SOCIAL_CARD } from './identity.ts';
 import { REDIRECTS } from '../catalog/redirects.ts';
 import { readmeLinks } from './readme-links.ts';
 import { redirectLines, writeRedirects } from './redirects.ts';
-import { localSearch } from './search-render.ts';
+import { renderForSearch } from './search-render.ts';
 import { SITE_SIDEBAR } from './sidebar.ts';
 import { writeSitemapIndex } from './sitemap.ts';
 import { deadLinkIgnores, surfaceOf } from './surfaces.ts';
@@ -97,7 +97,17 @@ const config = {
   },
   themeConfig: {
     logo: '/images/lit-ui-router.svg',
-    search: localSearch(),
+    search: {
+      // `config` is an un-annotated literal, so without `as const` the provider
+      // widens to `string` and the discriminated union rejects it at defineConfig.
+      provider: 'local' as const,
+      options: {
+        // API pages are reference tables; the excerpt is what makes a hit
+        // readable, so show it rather than the heading alone.
+        detailedView: true,
+        _render: renderForSearch,
+      },
+    },
     // A link's accessible name must contain its visible text (WCAG 2.5.3).
     notFound: { linkLabel: 'Take me home' },
     sidebar: SITE_SIDEBAR,

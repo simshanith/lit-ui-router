@@ -1,6 +1,6 @@
 import type { DefaultTheme, MarkdownEnv } from 'vitepress';
 
-import { expandIndexes, type Indexes } from './index-pages.ts';
+import { expandIndexes } from './index-pages.ts';
 import { stripLlmOnly } from './index-markdown.ts';
 import { withSearchAliases } from './search-aliases.ts';
 import { locate } from './lines.ts';
@@ -278,12 +278,11 @@ export function trimApiTokens(tokens: Token[]): Token[] {
 }
 
 /** Typedoc pages are indexed without their generated repetition. */
-const renderPage = async (
+const renderPage: SearchRender = async (
   src: string,
   env: MarkdownEnv,
   md: Markdown,
-  indexes?: Indexes,
-): Promise<string> => {
+) => {
   // A package line's page is indexed as its unversioned page is.
   const { page } = locate(BUNDLED_MANIFEST, pageUrl(env.relativePath));
   const { renderer, search } = surfaceOf(`/${page}`);
@@ -292,10 +291,7 @@ const renderPage = async (
 
   if (renderer !== 'typedoc') {
     // Search reads the source from disk, past the vite transform.
-    const html = await md.renderAsync(
-      stripLlmOnly(expandIndexes(src, indexes)),
-      env,
-    );
+    const html = await md.renderAsync(stripLlmOnly(expandIndexes(src)), env);
 
     return env.frontmatter?.search === false ? '' : html;
   }
@@ -312,23 +308,6 @@ const renderPage = async (
   );
 };
 
-/** Local search `_render`: each page, with its generated lists and the aliases of the names it uses. */
-export const searchRender =
-  (indexes?: Indexes): SearchRender =>
-  async (src, env, md) =>
-    withSearchAliases(await renderPage(src, env, md, indexes));
-
-/** `searchRender` for this checkout's pages. */
-export const renderForSearch: SearchRender = searchRender();
-
-/** The local search of a site whose pages hold `indexes`' lists. */
-export const localSearch = (
-  indexes?: Indexes,
-): NonNullable<DefaultTheme.Config['search']> => ({
-  provider: 'local',
-  options: {
-    // API pages are reference tables; the excerpt is what makes a hit readable, so show it rather than the heading alone.
-    detailedView: true,
-    _render: searchRender(indexes),
-  },
-});
+/** Local search `_render`: each page, with the aliases of the names it uses. */
+export const renderForSearch: SearchRender = async (src, env, md) =>
+  withSearchAliases(await renderPage(src, env, md));

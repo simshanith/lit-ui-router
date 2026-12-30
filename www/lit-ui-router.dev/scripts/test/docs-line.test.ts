@@ -5,7 +5,6 @@ import {
   mkdirSync,
   mkdtempSync,
   readFileSync,
-  realpathSync,
   symlinkSync,
   writeFileSync,
 } from 'node:fs';
@@ -320,20 +319,20 @@ describe('a built line of a package with custom elements', () => {
     parseHtml(readFileSync(join(out, reference, 'elements.html'), 'utf8'));
 
   before(async () => {
-    const tag = realpathSync(
-      folder(
-        Object.fromEntries(
-          Object.entries({
-            [`packages/${name}.md`]: `# ${name}\n\n[Elements](/reference/${name}/elements)\n`,
-            [`reference/${name}/index.md`]: `# ${name}\n\n## Classes\n\n- [TagView](classes/TagView.md)\n`,
-            [`reference/${name}/classes/TagView.md`]: '# Class: TagView\n',
-            [`reference/${name}/typedoc-sidebar.json`]: '[]',
-            [`reference/${name}-elements.md`]:
-              '# Custom elements\n\n<!-- element-index -->\n\n<ElementApiViewer />\n',
-            [`node_modules/${name}/custom-elements.json`]:
-              JSON.stringify(manifest),
-          }).map(([file, text]) => [join(siteIn(''), file), text]),
-        ),
+    const tag = folder(
+      Object.fromEntries(
+        Object.entries({
+          [`packages/${name}.md`]: `# ${name}\n\n[Elements](/reference/${name}/elements)\n`,
+          [`reference/${name}/index.md`]: `# ${name}\n\n## Classes\n\n- [TagView](classes/TagView.md)\n`,
+          [`reference/${name}/classes/TagView.md`]: '# Class: TagView\n',
+          [`reference/${name}/typedoc-sidebar.json`]: '[]',
+          [`reference/${name}-elements.md`]:
+            '# Custom elements\n\n<!-- element-index -->\n\n<ElementApiViewer />\n',
+          'reference/index.md': '# Not on the line: aardvark\n',
+          [`reference/${name}-mobx/index.md`]: '# Not on the line: wombat\n',
+          [`node_modules/${name}/custom-elements.json`]:
+            JSON.stringify(manifest),
+        }).map(([file, text]) => [join(siteIn(''), file), text]),
       ),
     );
 
@@ -393,9 +392,10 @@ describe('a built line of a package with custom elements', () => {
     assert.deepEqual(read('custom-elements.*.json'), [
       JSON.stringify(manifest),
     ]);
-    assert.ok(
-      read('**/*localSearchIndex*.js').some((index) => index.includes('zebra')),
-    );
+    const search = read('**/*localSearchIndex*.js').join('');
+
+    assert.ok(search.includes('zebra'));
+    assert.doesNotMatch(search, /aardvark|wombat/, "another page's text");
   });
 });
 
