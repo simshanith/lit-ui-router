@@ -14,7 +14,7 @@
     "effect": "^4.1.2",
     "lit": "^3.3.3",
     "lit-ui-router": "^1.30.0",
-    "lit-ui-router-effect": "^0.11.0",
+    "lit-ui-router-effect": "^0.12.0",
     "ui-router-devtools": "^0.5.1",
     "ui-router-effect": "^0.7.0"
   },

@@ -7,7 +7,7 @@ The elements, `uiSref` and `uiSrefActive` are the same ones, imported from `lit-
 - **The router starts headless.** `UIRouterLit` from the runtime entry installs only the views plugin. The app adds `hashNavigationLocationPlugin` for a location and `urlRulesPlugin` so states compile their urls, links get an `href` and the url follows each transition. `router.start()` listens to the location, so Back and Forward work as in `helloworld`.
 - **Hash urls on the Navigation API.** `hashNavigationLocationPlugin` from `ui-router-runtime/location/hash-navigation` keeps `helloworld`'s `#/hello` urls but writes them with `navigation.navigate()` and listens to `currententrychange`, where core's `hashLocationPlugin` sets `location.hash` and listens to `hashchange`. The app still needs no server rewrites, and an edit to the hash in the address bar still navigates. Core has no such location; `ui-router-runtime/location/hash` is the runtime's match for core's plugin.
 - **A fallback on the History API.** In a browser without the Navigation API, the `fallback` option installs `hashHistoryLocationPlugin`, which writes the same urls with `history.pushState` and `replaceState`.
-- **The app imports the tag map.** The runtime entry carries no `HTMLElementTagNameMap` entries for `<ui-router>` and `<ui-view>`, because they would clash with the root entry's in a program that loads both. `main.ts` imports `lit-ui-router/runtime/tag-map`, an empty module that declares them, so template type checkers know the two elements.
+- **The app imports the runtime's types.** The runtime entry carries no `HTMLElementTagNameMap` entries for `<ui-router>` and `<ui-view>`, because they would clash with the root entry's in a program that loads both. `main.ts` imports `lit-ui-router/runtime/types` once: an empty module that declares them, so template type checkers and `querySelector('ui-router')` see the runtime's elements. It also makes the router that `routerContext` from `lit-ui-router/context` carries the runtime's `UIRouterLit`, which this app doesn't use.
 - **No transition trace.** A runtime router has no `router.trace` until it installs `tracePlugin` from `ui-router-runtime/trace`. This app leaves the plugin out, so the `trace.enable('TRANSITION')` line is gone.
 
 `@uirouter/core` stays in `package.json` because `lit-ui-router` declares it as a required peer for the root entry. Nothing in this app imports it, and none of it is in the bundle.
@@ -24,7 +24,7 @@ The built JavaScript of each example's production build, in bytes:
 
 That is 26.7% less raw and 17.7% less gzipped. Both bundles include `lit` and each app's own code. The runtime app carries both of its location plugins; with `hashHistoryLocationPlugin` alone it is 98,940 bytes, or 33,179 gzipped.
 
-Measured on 2026-12-29 with `lit-ui-router` 1.30.0, `ui-router-runtime` 0.9.0, `@uirouter/core` 6.1.2, `lit` 3.3.3 and each example's locked Vite (8.4.1 and 8.4.4): `npm ci && npm run build` in each example, then `wc -c` and `gzip -9 -c | wc -c` (GNU gzip 1.12) on the one file in `dist/assets/`.
+Measured on 2026-12-30 with `lit-ui-router` 1.30.0 in `helloworld` and 1.31.0 in `helloworld-runtime`, `ui-router-runtime` 0.9.0, `@uirouter/core` 6.1.2, `lit` 3.3.3 and each example's locked Vite (8.4.1 and 8.4.4): `npm ci && npm run build` in each example, then `wc -c` and `gzip -9 -c | wc -c` (GNU gzip 1.12) on the one file in `dist/assets/`.
 
 ## Running
 

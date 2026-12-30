@@ -13,7 +13,7 @@ import {
   uiSrefActive,
   type LitStateDeclaration,
 } from 'lit-ui-router/runtime';
-import 'lit-ui-router/runtime/tag-map';
+import 'lit-ui-router/runtime/types';
 
 @customElement('app-root')
 export class AppRoot extends LitElement {
