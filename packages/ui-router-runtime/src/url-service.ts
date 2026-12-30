@@ -165,14 +165,12 @@ export class UrlConfig {
   type(
     name: string,
     definition?: ParamTypeDefinition,
+    definitionFn?: unknown,
   ): StateParamType | undefined | this {
-    const factory = this.#factory();
+    // @ts-expect-error -- the factory's overloads leave out the definition function, which it throws for
+    const type = this.#factory().type(name, definition, definitionFn);
 
-    if (definition === undefined) return factory.type(name);
-
-    factory.type(name, definition);
-
-    return this;
+    return definition === undefined ? type : this;
   }
 }
 
