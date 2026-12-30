@@ -13,7 +13,8 @@
 //   stage                 stage-site.mjs; stops unless the Adobe Fonts kit is on every page
 //   check                 the gate the deploy runs first: branch www/atlas, tree clean, HEAD on
 //                         origin, dist/city/index.html carries typekit and no Google font link
-//   deploy                check, then dist to the Worker in worker/wrangler.jsonc; prints its URL
+//   deploy [--dry-run]    check, then dist to the Worker in worker/cloudflare.config.ts; prints its
+//                         URL. --dry-run skips the check, builds the upload, and sends nothing
 //   verify [--page p --marker m --site url]   two live fetches must agree on the marker and on
 //                         typekit; nine status codes must match; /models/city.glb and a slice's model
 //                         must arrive br-encoded and decode to the tracked files; /package/lit-ui-router/
@@ -21,7 +22,7 @@
 //   artifact              the single-file build for the claude.ai Artifact
 //
 // Run from anywhere: every path is resolved from this file. The hook in
-// generator/ship-guard.mjs refuses a wrangler deploy that does not come through here.
+// generator/ship-guard.mjs refuses a cf or wrangler deploy that does not come through here.
 // docs/SHIPPING.md is the account of the whole run.
 import { execFileSync, spawnSync } from 'node:child_process';
 import { existsSync, mkdirSync, readFileSync, statSync, writeFileSync } from 'node:fs';
@@ -38,7 +39,9 @@ const DIST = join(ATLAS, 'dist');
 const STATE = join(ATLAS, 'tmp', 'ship');
 const BRANCH = 'www/atlas';
 const SITE = 'https://atlas.lit-ui-router.dev';
-const WORKER_CONFIG = join(ATLAS, 'worker', 'wrangler.jsonc');
+// cf reads the cloudflare.config.ts of the directory it runs in, and has no config flag
+const WORKER = join(ATLAS, 'worker');
+const CF = join(WORKER, 'node_modules', '.bin', 'cf');
 
 const [STEP, ...ARGV] = process.argv.slice(2);
 const flag = (name) => { const i = ARGV.indexOf(name); return i !== -1 ? ARGV[i + 1] : undefined; };
@@ -51,13 +54,13 @@ const run = (cmd, args, cwd) => {
   const r = spawnSync(cmd, args, { cwd, stdio: 'inherit', env: process.env });
   if (r.status !== 0) stop(`${cmd} ${args.join(' ')} exited ${r.status ?? r.signal}`);
 };
-// a child whose output is read; stdout is also echoed so the log carries it
-const read = (cmd, args, cwd) => {
+// a child whose stdout is read, with stderr after it when `both`; each is also echoed so the log carries it
+const read = (cmd, args, cwd, both = false) => {
   const r = spawnSync(cmd, args, { cwd, encoding: 'utf8', env: process.env, maxBuffer: 64 * 1024 * 1024 });
   process.stdout.write(r.stdout ?? '');
   process.stderr.write(r.stderr ?? '');
   if (r.status !== 0) stop(`${cmd} ${args.join(' ')} exited ${r.status ?? r.signal}`);
-  return r.stdout ?? '';
+  return (r.stdout ?? '') + (both ? (r.stderr ?? '') : '');
 };
 // a GET whose body is kept as it crossed the wire: fetch would decode it
 const wire = (url) => new Promise((resolve, reject) => {
@@ -176,12 +179,19 @@ const STEPS = {
   },
 
   deploy() {
+    if (!existsSync(CF)) stop('worker/node_modules has no cf; run npm ci in worker/ first');
+    if (has('--dry-run')) {
+      run(CF, ['deploy', '--dry-run'], WORKER);
+      say('dry run; nothing was uploaded');
+      return;
+    }
     const head = STEPS.check();
-    const out = read('pnpm', ['exec', 'wrangler', 'deploy', '--config', WORKER_CONFIG, '--message', head.slice(0, 8)], ATLAS);
+    // cf reports the deploy on stderr
+    const out = read(CF, ['deploy', '--message', head.slice(0, 8)], WORKER, true);
     const url = /https:\/\/altitude-atlas\.[a-z0-9-]+\.workers\.dev/.exec(out)?.[0];
-    if (!url) stop('no workers.dev URL in the wrangler output');
+    if (!url) stop('no workers.dev URL in the cf output');
     const version = /Current Version ID: ([0-9a-f-]+)/.exec(out)?.[1];
-    if (!version) stop('no version id in the wrangler output');
+    if (!version) stop('no version id in the cf output');
     remember({ deployed: head, deployment: url, version, at: new Date().toISOString() });
     say(`deployed ${head.slice(0, 8)} → ${url} · version ${version}`);
   },

@@ -103,13 +103,21 @@ are done by hand between the steps.
 
 ## The Worker
 
-The Worker `altitude-atlas`, described by [worker/wrangler.jsonc](../worker/wrangler.jsonc),
-serves the staged `dist/` as static assets, with its `_headers` and `_redirects`, at
-`atlas.lit-ui-router.dev`, the config's custom domain. The Worker's entry passes every request
+The Worker `altitude-atlas`, described by
+[worker/cloudflare.config.ts](../worker/cloudflare.config.ts), serves the staged `dist/` as
+static assets, with its `_headers` and `_redirects`, at `atlas.lit-ui-router.dev`, the config's
+custom domain. The Worker's entry passes every request
 to the assets, so a request has a trace, and the config names the account's trace destination.
 A whole `.glb` response leaves with `Content-Encoding` set to `br` or `gzip`, whichever the
 client accepts, and the runtime compresses it: `model/gltf-binary` is outside the types the
 edge compresses unasked.
+
+`worker/` is an npm package of its own, like `app/`: the `cf` CLI reads the
+`cloudflare.config.ts` of the directory it runs in and bundles with the wrangler installed
+beside it. A fresh checkout runs `npm --prefix <A>/worker ci` before its first deploy.
+[worker/wrangler.config.ts](../worker/wrangler.config.ts) names the assets directory, a build
+setting `cloudflare.config.ts` has no field for. `ship.mjs deploy --dry-run` builds the upload
+into `worker/.cloudflare/` and sends nothing.
 
 ## Records
 
@@ -157,8 +165,8 @@ edge compresses unasked.
   validates, commits, pushes and deploys. A subagent in a second worktree inherits the pin
   and loses git entirely.
 - **The ship guard.** [generator/ship-guard.mjs](../generator/ship-guard.mjs) is a Claude Code
-  PreToolUse hook on Bash. It denies a wrangler deploy that is not `ship.mjs deploy` and any
-  force-push to `www/atlas`. The repo root's `.claude/settings.json`, tracked and committed on
+  PreToolUse hook on Bash. It denies a `cf` or wrangler deploy that is not
+  `ship.mjs deploy` and any force-push to `www/atlas`. The repo root's `.claude/settings.json`, tracked and committed on
   `www/atlas`, wires it beside the allow rule
   `Bash(mise exec -- node www/atlas.lit-ui-router.dev/generator/ship.mjs:*)`, so every checkout
   of the branch carries both; no local settings file holds a deploy command. A denial is
