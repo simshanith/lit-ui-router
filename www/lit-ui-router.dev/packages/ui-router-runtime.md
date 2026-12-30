@@ -578,7 +578,6 @@ sticky.inactives(); // inbox, kept
 - **It needs one of compat's location plugins,** installed before the first transition. The plugin reads `sticky`, `onInactivate` and `onReactivate` from the `StateObject`; without one, no state is sticky.
 - **`transitionService.onInactivate()` and `onReactivate()` exist once the plugin is installed,** so compat types both as optional.
 - **`defaultTransOpts` is one object for every router, as in core.** Once the plugin is installed on one, each router's transitions carry an empty `exitSticky` option, which only the plugin reads.
-- **A view entered under a reactivated state gets a short path.** Its view config's path stops before the state itself ([issue 3049](https://github.com/simshanith/lit-ui-router/issues/3049)). In a `lit-ui-router` app, the entered component then doesn't get its own state's resolves, so one that depends on them renders empty. [PR 3219](https://github.com/simshanith/lit-ui-router/pull/3219) has the fix.
 - **A hook on a last-state path that its plugin never sets doesn't run.** Core runs it once, with no state on that path. The sticky-states plugin always sets its paths.
 
 ## Development and production builds

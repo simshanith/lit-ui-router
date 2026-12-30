@@ -274,10 +274,6 @@ const viewPaths: CoreSpecCase = {
     for (const name of ['P', 'other', 'P.C']) await stateService.go(name);
   },
   expected: ['path " > P"', 'path " > other"', 'path " > P > P.C"'],
-  diverges: {
-    why: '#3049',
-    trace: ['path " > P"', 'path " > other"', 'path " > P"'],
-  },
 };
 
 // Not in upstream's suite: a path of the last state alone that a plugin defines and never sets.
