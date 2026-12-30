@@ -404,7 +404,7 @@ describe('runtime router', () => {
           (target.type as (...args: unknown[]) => void)(name, {}, () => ({})),
         {
           name: 'Error',
-          message: `Injected type definitions are not supported by the runtime (type '${name}')`,
+          message: `Injected type definitions are not supported by the runtime: pass the finished definition as the second argument (type '${name}')`,
         },
       );
 

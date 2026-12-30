@@ -289,16 +289,6 @@ describe('runtime params', () => {
       { ids: { value: [], array: true } },
       'Array parameters',
     ],
-    [
-      'a replace config',
-      { r: { value: 'a', replace: [] } },
-      "'replace' configs",
-    ],
-    [
-      'a function default',
-      { f: { value: () => 'a' } },
-      'Function (injected) defaults',
-    ],
     ['an unknown type', { u: { type: 'nope' } }, "Unknown type 'nope' for 'u'"],
     [
       'an invalid squash policy',

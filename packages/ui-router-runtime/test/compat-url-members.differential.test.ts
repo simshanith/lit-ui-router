@@ -435,6 +435,10 @@ describe('the url members compat adds', () => {
       Object.freeze(
         Object.create(string, { pattern: { value: /a/, enumerable: true } }),
       ),
+      Object.create(string, {
+        name: { value: 'mine', enumerable: true },
+        pattern: { value: /a/, enumerable: true },
+      }),
     ] as compat.Param['type'][];
 
     derived.forEach((type, index) => {
@@ -451,6 +455,10 @@ describe('the url members compat adds', () => {
       assert.equal(Object.getPrototypeOf(type), string);
       assert.equal(type.equals, undefined);
       assert.equal(params.own.equals('1', 1), true);
+
+      // One whose only own key is `pattern` can't be told from an inline regexp's type, which is replaced.
+      if (index !== 2) assert.equal(params.own.type, type);
+
       assert.equal(params.inline.type.equals?.('1', 1), true);
       assert.equal(params.inline.type.pattern.source, '[a-z]+');
       assert.equal(params.inline.validates('1'), false);

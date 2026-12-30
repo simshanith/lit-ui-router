@@ -45,6 +45,7 @@ import {
   unwrapShorthand,
 } from './params.ts';
 import type { StateParamType } from './params.ts';
+import { completeParam, staticParams } from './param-declarations.ts';
 import type { Path } from './path.ts';
 import {
   isRejectionPromise,
@@ -81,7 +82,7 @@ import type {
   CustomUrlMatcherParam,
   ParamFactory,
 } from './custom-url-matchers-plugin.ts';
-import { UrlMatcher } from './url-matcher-factory.ts';
+import { UrlMatcher, UrlMatcherFactory } from './url-matcher-factory.ts';
 import type { ParamTypeDefinition } from './url-matcher-factory.ts';
 import { getReplace } from '@repo/router-url/compiled-param';
 import type { ArrayParamType, Replace } from '@repo/router-url/compiled-param';
@@ -476,6 +477,17 @@ patch(Param.prototype, {
   },
 });
 
+patch(Param.prototype, {
+  // On the param, for its pattern and `replace` to read.
+  _complete(this: Param, ...args: Parameters<Param['_complete']>) {
+    const _compiled = completeParam(...args);
+
+    patch(this, { _compiled });
+
+    return _compiled;
+  },
+});
+
 Object.defineProperty(Param.prototype, 'array', {
   configurable: true,
   get(this: Param) {
@@ -495,8 +507,11 @@ Object.defineProperty(Param.prototype, 'raw', {
 Object.defineProperty(Param.prototype, 'replace', {
   configurable: true,
   get(this: Param) {
-    // As the param was compiled: an array param's empty value is absent too.
-    return getReplace(this.isOptional || this.array, this.squash);
+    // Uncompleted when built before this module loaded; an array param's empty value is absent too.
+    return (
+      this._compiled?.replace ??
+      getReplace(this.isOptional || this.array, this.squash)
+    );
   },
 });
 
@@ -657,8 +672,54 @@ const addTypeEquals = (
   }
 };
 
+// Url params read their function defaults and `replace` lists off the pattern too, so each pattern takes its params' own.
+let completesUrlParams = false;
+
+const completeUrlParams = (): void => {
+  if (completesUrlParams) return;
+
+  completesUrlParams = true;
+  const { prototype } = UrlMatcherFactory;
+  const { _config: compilerConfig, _matcher: compileMatcher } = prototype;
+
+  patch(prototype, {
+    _config(
+      this: UrlMatcherFactory,
+      ...[params, config]: Parameters<typeof compilerConfig>
+    ) {
+      return compilerConfig.call(this, staticParams(params), config);
+    },
+    _matcher(
+      this: UrlMatcherFactory,
+      ...args: Parameters<typeof compileMatcher>
+    ) {
+      const built = compileMatcher.apply(this, args);
+      const own = built.parameters();
+      const [level] = built._levels;
+      const plain = [...level.pathParams, ...level.searchParams];
+      const compiled = own.map((param) => param._compiled!);
+
+      if (compiled.every((each, index) => each === plain[index])) return built;
+
+      return new UrlMatcher(
+        [
+          {
+            ...level,
+            pathParams: compiled.slice(0, level.pathParams.length),
+            searchParams: compiled.slice(level.pathParams.length),
+          },
+        ],
+        own,
+      );
+    },
+  });
+};
+
 // What core builds into every router and a location plugin adds here, once per router.
 const installCore = (router: UIRouter): void => {
+  // First: the url rules compile the states already registered.
+  completeUrlParams();
+
   const { stateRegistry } = router;
   const { rules } = router.plugin(urlRulesPlugin);
 
@@ -691,13 +752,7 @@ const installCore = (router: UIRouter): void => {
     });
     factory._matcher = (...args) => {
       const built = matcher(...args);
-      const [{ pathParams, searchParams }] = built._levels;
-      const compiled = [...pathParams, ...searchParams];
-
-      // A matcher's own params follow its pattern's: path, then search.
-      built.parameters().forEach((each, index) => {
-        markParam(each, compiled[index]);
-      });
+      built.parameters().forEach((each) => markParam(each, each._compiled!));
 
       return built;
     };

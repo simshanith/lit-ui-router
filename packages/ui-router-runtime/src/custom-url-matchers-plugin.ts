@@ -117,7 +117,8 @@ export const markParam = (
     },
     // compileParam always settles it: the declaration's, else the type's.
     raw: { value: Boolean(compiled.raw) },
-    replace: { value: compiled.replace },
+    // A compat param's own takes the declaration's `replace` too.
+    replace: { value: (param._compiled ?? compiled).replace },
   }) as CustomUrlMatcherParam;
 
 // A matcher of another kind sorts by the weights core reads off it: `_cache.weights`, '/' 1, static text 2, a param 3.
