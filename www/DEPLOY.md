@@ -654,7 +654,7 @@ the build recipe.
   the app too. It has no PR lane: the branch takes direct pushes.
 - **Site.** [atlas.lit-ui-router.dev](https://atlas.lit-ui-router.dev) is the Worker
   `altitude-atlas`, a Worker with static assets described by the tree's
-  [`worker/wrangler.jsonc`](https://github.com/simshanith/lit-ui-router/blob/www/atlas/www/atlas.lit-ui-router.dev/worker/wrangler.jsonc). A
+  [`worker/cloudflare.config.ts`](https://github.com/simshanith/lit-ui-router/blob/www/atlas/www/atlas.lit-ui-router.dev/worker/cloudflare.config.ts). A
   push deploys nothing: a deploy is run by hand from a checkout of the branch, through the steps
   of [`generator/ship.mjs`](https://github.com/simshanith/lit-ui-router/blob/www/atlas/www/atlas.lit-ui-router.dev/generator/ship.mjs), and its `verify` step checks the live
   site. [`docs/SHIPPING.md`](https://github.com/simshanith/lit-ui-router/blob/www/atlas/www/atlas.lit-ui-router.dev/docs/SHIPPING.md) on the branch holds the order.
