@@ -4,6 +4,7 @@
  * `@uirouter/core` aliased to `ui-router-runtime/compat`.
  */
 import { DSRPlugin } from '@uirouter/dsr';
+import { StickyStatesPlugin } from '@uirouter/sticky-states';
 import { customUrlMatchersPlugin } from 'ui-router-runtime/custom-url-matchers';
 import { lazyLoadPlugin } from 'ui-router-runtime/lazy-load';
 import { hashLocationPlugin } from 'ui-router-runtime/location/hash';
@@ -54,8 +55,9 @@ export function configureRouter(router: UIRouterLit) {
   // Before appStates registers: a future state throws without it.
   router.plugin(lazyLoadPlugin);
   router.plugin(onInvalidPlugin);
-  // Upstream's plugin, on ui-router-runtime/compat; sticky states wait for #3050.
+  // Upstream's plugins, on ui-router-runtime/compat.
   router.plugin(DSRPlugin);
+  router.plugin(StickyStatesPlugin);
   // Before appStates registers: the messagePermalink url is a urlPattern(), a matcher of another kind to the runtime.
   router.plugin(customUrlMatchersPlugin);
   router.plugin(urlPatternPlugin);
