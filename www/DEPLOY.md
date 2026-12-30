@@ -368,8 +368,11 @@ To add a line:
 6. `pnpm run docs:snapshot:publish <pkg>/vN --dry-run`, then without `--dry-run`, and commit
    `catalog/snapshots/<pkg>/vN.json`.
 
-Publish before the change that lists the line reaches `main`, or its pages are 404s until then. To
-re-bake a current line, change its `tag` and repeat from step 4.
+Publish before the change that lists the line reaches `main`, or its pages are 404s until then. A PR
+that adds a line fails the test `cover every listed version and package line, at its tag`
+(`.vitepress/test/snapshot.test.ts`) until the record the upload writes,
+`catalog/snapshots/<pkg>/vN.json`, is committed to it. To re-bake a current line, change its `tag`
+and repeat from step 4.
 
 ### Adding a site
 
