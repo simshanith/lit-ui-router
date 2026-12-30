@@ -125,7 +125,7 @@ catalog:
   postcss-lit: ^1.4.1
   publint: ^0.3.25
   release-it: ^21.3.0
-  rimraf: ^6.1.6
+  rimraf: ^6.1.7
   rolldown: ~1.3.4
   semver: ^7.8.6
   signal-polyfill: ^0.2.3
