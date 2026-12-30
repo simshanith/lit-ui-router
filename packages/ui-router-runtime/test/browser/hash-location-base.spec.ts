@@ -6,6 +6,7 @@ import {
 } from '../../src/location-hash.ts';
 import { UIRouter } from '../../src/router.ts';
 import { urlRulesPlugin } from '../../src/url-rules.ts';
+import { entryCount } from './rollback-harness.ts';
 
 // The hash location on a same-origin page whose <base href> is not its own path, in a frame of its own so a reload can't take the runner with it.
 
@@ -56,7 +57,7 @@ describe('hash location with a <base href> that is not the page path', () => {
   it('replaces in the same document, and encodes as a hash write does', async () => {
     const win = await openFrame();
     const service = new HashLocationService(prefixless, win);
-    const length = win.history.length;
+    const length = entryCount(win);
 
     const replaced = nextHashChange(win);
     expect(service.url('/b')).toBe('/b');
@@ -65,7 +66,7 @@ describe('hash location with a <base href> that is not the page path', () => {
     expect(win.loaded).toBe(true);
     expect(win.location.pathname).toBe(PAGE);
     expect(win.location.hash).toBe('#/b');
-    expect(win.history.length).toBe(length);
+    expect(entryCount(win)).toBe(length);
 
     const url = '#/x y/é?q=a b#h';
     service.url(url, false);
@@ -105,9 +106,7 @@ describe('hash location rollback', () => {
     await pushed;
     await vi.waitFor(() => expect(synced).toEqual(['/hash-probe/b']));
     router.transitionService.onBefore({ from: 'b' }, () => false);
-    // Firefox updates history.length after the hashchange.
-    await pause();
-    const length = win.history.length;
+    const length = entryCount(win);
 
     for (const round of [1, 2]) {
       synced.length = 0;
@@ -117,7 +116,7 @@ describe('hash location rollback', () => {
       // The rollback's own hashchange syncs nothing.
       await pause();
 
-      expect({ round, synced, length: win.history.length }).toEqual({
+      expect({ round, synced, length: entryCount(win) }).toEqual({
         round,
         synced: ['/hash-probe/a'],
         length,

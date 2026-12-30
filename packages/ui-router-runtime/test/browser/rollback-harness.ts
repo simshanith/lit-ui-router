@@ -41,6 +41,14 @@ export const hasNavigationAPI = 'navigation' in window;
 export const pause = (ms: number): Promise<void> =>
   new Promise((resolve) => setTimeout(resolve, ms));
 
+/** The window's history entries: `history.length` lags in Firefox, up or down, and stops at 50 in Chromium, which a long run reaches. */
+export function entryCount(win: Window): number {
+  // Engines before the Navigation API have no win.navigation.
+  const navigation: Navigation | undefined = win.navigation;
+
+  return navigation ? navigation.entries().length : win.history.length;
+}
+
 export function pathOf(href: string): string {
   const url = new URL(href);
 
