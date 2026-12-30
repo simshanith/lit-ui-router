@@ -43,6 +43,9 @@ import type { UIRouter } from './router.ts';
 // Core's full message, except in dist/ (production), which throws a short code: see the README's error codes.
 const DEV = import.meta.env?.DEV !== false;
 
+// ES2022 has no console.
+declare const console: { warn(...data: unknown[]): void };
+
 /** A transition's options, with core's `current` and `redirectedFrom` typed. */
 export interface TransitionRunOptions extends Omit<
   TransitionOptions,
@@ -105,6 +108,27 @@ export class Transition extends TransitionHookRegistry<Transition> {
       toPath,
       this.#options.reloadState,
     );
+
+    if (DEV) {
+      const { entering, exiting } = this.#treeChanges;
+      const state = exiting[0]?.state;
+
+      // Here, where the published plugin reads `sticky`: until then a compat location can still supply it.
+      if (
+        entering.length > 0 &&
+        state &&
+        // SAFETY: the plugin's own field, which only compat's types declare.
+        (state.self as { sticky?: boolean }).sticky &&
+        !('sticky' in state) &&
+        !state._stickyWarned &&
+        router.getPlugin('sticky-states')
+      ) {
+        state._stickyWarned = true;
+        console.warn(
+          `State '${state.name}' declares \`sticky\`, but nothing copies that to the StateObject the sticky-states plugin reads, so the state exits. Install one of ui-router-runtime/compat's location plugins, or install viewsPlugin and add a state builder with stateRegistry.decorator() before you register the state`,
+        );
+      }
+    }
 
     const created = invokeHooks(buildHooksForPhase(this, CREATE), () => null);
 

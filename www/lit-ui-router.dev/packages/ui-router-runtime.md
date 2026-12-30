@@ -713,7 +713,10 @@ sticky.inactives(); // inbox, kept
 
 - **The paths and events a plugin defines belong to its router.** Other routers in the process, on a server or in a test, keep their own.
 - **Import compat in the module that creates the router,** as the sample does. The plugin's own import can run too late, even with the alias. A router created before compat loads never gets `_definePathType()` and `_defineEvent()`, and installing the plugin on it throws `_definePathType is not a function`.
-- **It needs one of compat's location plugins,** installed before the first transition. The plugin reads `sticky`, `onInactivate` and `onReactivate` from the `StateObject`; without one, no state is sticky.
+- **It needs one of compat's location plugins, or a state builder.** The plugin reads `sticky`, `onInactivate` and `onReactivate` from the `StateObject`, which has only the declaration's fields that something puts there:
+  - Each of compat's location plugins does, for every state. Install it before the first transition.
+  - With `viewsPlugin`, any builder you add with `stateRegistry.decorator()` does, for the states you register after it. The location can then come from any entry, or be left out. `lit-ui-router/runtime`'s `UIRouterLit` adds a builder itself, so its states can be sticky as they are.
+  - With neither, no state is sticky. The development build warns the first time you leave one that declares `sticky`, once per state.
 - **`transitionService.onInactivate()` and `onReactivate()` exist once the plugin is installed,** so compat types both as optional.
 - **`defaultTransOpts` is one object for every router, as in core.** Once the plugin is installed on one, each router's transitions carry an empty `exitSticky` option, which only the plugin reads.
 - **A hook on a last-state path that its plugin never sets doesn't run.** Core runs it once, with no state on that path. The sticky-states plugin always sets its paths.

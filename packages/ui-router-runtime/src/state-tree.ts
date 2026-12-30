@@ -138,6 +138,8 @@ export class StateObject {
   data: StateData | undefined;
   /** The declaration's `abstract`; undefined when it declares none, as in core. */
   abstract: boolean | undefined;
+  /** @internal Set once the development build warns that nothing makes the state sticky. */
+  declare _stickyWarned?: boolean;
 
   constructor(self: StateDeclaration, name: string) {
     this.self = self;
