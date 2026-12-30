@@ -137,8 +137,16 @@ const sameValue = (
   param: SsrParam,
   left: RouterParams,
   right: RouterParams,
-): boolean =>
-  (param.equals ? param : param.type).equals!(left[param.id], right[param.id]);
+): boolean => {
+  const { id } = param;
+
+  try {
+    return (param.equals ? param : param.type).equals!(left[id], right[id]);
+  } catch {
+    // `date` throws on null, and a custom type may throw: an error here would leave `settle` waiting for its timeout.
+    return left[id] === right[id];
+  }
+};
 
 /** Whether `next` heads to the state and params `transition` heads to, config params included. */
 const headsTo = (transition: SsrTransition, next: SsrTransition): boolean => {

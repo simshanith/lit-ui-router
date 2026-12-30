@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import { parametersOf, urlParametersOf } from '@repo/state-params';
 import type {
   ParamTypeDefinition,
+  RawParams,
   StateDeclaration,
   StateObject,
   UIRouter,
@@ -205,6 +206,150 @@ describe('settle superseded on the way to its own state', () => {
   it('is answered by the later transition when every param is the same', async () => {
     const transition = await superseded('default');
     assert.equal(transition.params().cfg, 'default');
+  });
+});
+
+describe('settle compares params their type throws on', () => {
+  const day = new Date(2026, 11, 12);
+
+  // Core's `date` reads a method off each value, so it throws on null; `strict` throws on any.
+  const strict: ParamTypeDefinition = {
+    pattern: /.*/,
+    is: () => true,
+    encode: (value: string) => value,
+    decode: (value: string) => value,
+    equals: () => {
+      throw new TypeError('not comparable');
+    },
+  };
+
+  const reportRouter = (
+    type: string,
+    value: Date | string | null,
+  ): UIRouter => {
+    const router = makeRouter();
+    router.urlService.config.type('strict', strict);
+    router.stateRegistry.register({ name: 'home', url: '/' });
+    router.stateRegistry.register({
+      name: 'report',
+      url: '/report',
+      params: { day: { type, value } },
+    });
+
+    return router;
+  };
+
+  /** Settles `/report`, its first transition superseded by one to `home` and then by one to `report` with `params`. */
+  const leaveAndReturn = (router: UIRouter, params: RawParams = {}) => {
+    let first = true;
+    router.transitionService.onStart({ to: 'report' }, () => {
+      if (!first) return;
+
+      first = false;
+      void router.stateService.go('home').catch(() => {});
+      void router.stateService.go('report', params).catch(() => {});
+    });
+
+    return settle(router, '/report', { timeout: 200 });
+  };
+
+  const isSuperseded = (error: Error): boolean => {
+    // SAFETY: settle's cause is the transition's rejection, either router's.
+    const { type } = error.cause as { type: number };
+    assert.equal(type, 2);
+
+    return true;
+  };
+
+  for (const { title, type, value } of [
+    { title: 'a null date', type: 'date', value: null },
+    { title: 'a date', type: 'date', value: day },
+    { title: 'a value its own type throws on', type: 'strict', value: 'none' },
+  ]) {
+    it(`lands overlapping calls that leave ${title} and return to it`, async () => {
+      const router = reportRouter(type, value);
+      let entered!: () => void;
+      let release!: () => void;
+
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+
+      router.transitionService.onStart({}, () => {
+        entered();
+
+        return held;
+      });
+
+      // Resolves once the call's transition is in its hook, the call in an array so it isn't awaited here.
+      const running = (path: string) =>
+        new Promise<ReturnType<typeof settle<UIRouter>>[]>((resolve) => {
+          entered = () => resolve([call]);
+          const call = settle(router, path, { timeout: 200 });
+        });
+
+      const [first] = await running('/report');
+      const [left] = await running('/');
+      const second = assert.rejects(left, isSuperseded);
+      const [third] = await running('/report');
+      release();
+
+      assert.equal(await first, await third);
+      assert.equal((await first).params().day, value);
+      await second;
+    });
+
+    it(`lands a call whose hook leaves ${title} and returns to it`, async () => {
+      const transition = await leaveAndReturn(reportRouter(type, value));
+      assert.equal(transition.to().name, 'report');
+      assert.equal(transition.params().day, value);
+    });
+  }
+
+  for (const { title, type, value, other } of [
+    {
+      title: 'a date where it had null',
+      type: 'date',
+      value: null,
+      other: day,
+    },
+    {
+      title: 'another value its own type throws on',
+      type: 'strict',
+      value: 'none',
+      other: 'some',
+    },
+    {
+      // Loose equality would throw here too.
+      title: 'an object no primitive comes from',
+      type: 'strict',
+      value: 'none',
+      other: { __proto__: null },
+    },
+  ])
+    it(`rejects a call whose hook returns with ${title}`, async () => {
+      await assert.rejects(
+        leaveAndReturn(reportRouter(type, value), { day: other }),
+        isSuperseded,
+      );
+    });
+
+  it('lands two calls at once that leave a null date when a plugin empties the entered and exited paths', async () => {
+    const router = reportRouter('date', null);
+    await settle(router, '/report', { timeout: 200 });
+    router.transitionService.onCreate({}, (transition) => {
+      Object.assign(transition.treeChanges(), { entering: [], exiting: [] });
+    });
+
+    const landed = await Promise.all([
+      settle(router, '/', { timeout: 200 }),
+      settle(router, '/', { timeout: 200 }),
+    ]);
+
+    assert.deepEqual(
+      landed.map((transition) => transition.to().name),
+      ['home', 'home'],
+    );
   });
 });
 
