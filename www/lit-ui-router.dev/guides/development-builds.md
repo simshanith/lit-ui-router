@@ -237,10 +237,3 @@ including for code paths a production build will never warn about and a
 development run may never reach.
 
 [Linting](./linting) shows what the plugin catches and how to add it.
-
-## How the split is kept honest
-
-Every published package with two builds is verified at build time in both
-directions: every declared development warning appears in `dist/development/`,
-none appears in the production `dist/*.js`, and browser or Worker outputs never
-reference `process`.
