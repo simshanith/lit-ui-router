@@ -477,6 +477,7 @@ describe(
       assert.match(text, /These are the 1\.x docs/);
       assert.ok(text.includes(`${SITE_ORIGIN}/v1/guides/`));
       assert.ok(!text.includes(`${SITE_ORIGIN}/guides/`));
+      assert.ok(!text.includes('](/guides/'));
     });
   },
 );

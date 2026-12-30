@@ -253,7 +253,7 @@ const LLMS_TEMPLATE = `# {title}
 
 {description}
 
-{baseUrl}
+Base URL: ${SITE_ORIGIN}/
 
 {details}
 
@@ -322,7 +322,8 @@ export function llmsPlugins(): Plugin[] {
     liveExampleSourcesPlugin(),
     ...inPathOrder(
       llmstxt({
-        baseUrl: SITE_ORIGIN,
+        // oxlint-disable-next-line typescript/no-deprecated -- until the plugin gives page copies and llms-full.txt a base line, or removes `domain`
+        domain: SITE_ORIGIN,
         customLLMsTxtTemplate: LLMS_TEMPLATE,
         customTemplateVariables: {
           details: LLMS_DETAILS,

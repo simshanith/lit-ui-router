@@ -43,7 +43,6 @@ async function llmsFull(
 ) {
   const [tags, build] = inPathOrder(
     llmstxt({
-      baseUrl: 'https://lit-ui-router.dev',
       generateLLMsTxt: false,
       sidebar,
     }),
