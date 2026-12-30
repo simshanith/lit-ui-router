@@ -239,9 +239,9 @@ The docs lines live in one R2 bucket, `lit-ui-router-docs-snapshots`, which the 
 `DOCS_SNAPSHOTS` and serves itself (`worker/snapshot.ts`). The bucket mirrors the URL space: an
 object's key is its URL path without the leading slash, so `/v1/guides/` is `v1/guides/index.html`.
 A line's keys sit under the paths it owns: a site-wide version such as `v1` under `v1/`, and a
-package line (none is baked yet) at `packages/<pkg>/vN.html` and under `reference/<pkg>/vN/`. A
-publish also writes `_manifests/<line>.json`, the record of the upload, outside every line so the
-worker never serves it.
+package line such as `lit-ui-router-mobx/v1` at `packages/<pkg>/vN.html` and under
+`packages/<pkg>/vN/` and `reference/<pkg>/vN/`. A publish also writes `_manifests/<line>.json`, the
+record of the upload, outside every line so the worker never serves it.
 
 Which paths are lines comes from `public/versions.json`, bundled into the worker: each of
 `others` owns its `path`, and each package line its page and reference. Every root must also be in
@@ -270,10 +270,10 @@ fails if `sitemap-pages.xml`, `llms.txt` or `llms-full.txt` lists a `/v1/` URL.
 one list of docs versions, and its schema is `VersionManifest` in `.vitepress/versions.ts`. `others`
 holds the site-wide snapshots, each with the `tag` it is built from, and `packages` holds each
 package's lines by npm name: a line's id (`v0`, `v1`), the tag it was baked from and whether it is
-`current` or `frozen`. No package line is baked yet, so `packages` is empty. The version menu reads
-it through `.vitepress/lines.ts`: a package's page and reference list that package's lines, the
-guides list the site-wide versions, which `lit-ui-router`'s pages list too until it has a line of
-that major, and the menu is hidden where one entry or none is left: a package with no line, the
+`current` or `frozen`. The one package line is `lit-ui-router-mobx`'s frozen `v1`. The version menu
+reads it through `.vitepress/lines.ts`: a package's page and reference list that package's lines,
+the guides list the site-wide versions, which `lit-ui-router`'s pages list too until it has a line
+of that major, and the menu is hidden where one entry or none is left: a package with no line, the
 reactivity hubs and the package and reference indexes, the site page and the release stubs. A
 package with a line also gets a link to its release pages there. A build fetches the live manifest,
 so a frozen build lists what was baked after it: the published `/v1/` snapshot reads package lines
@@ -289,9 +289,9 @@ top nav (`versionMenuPlugin` in `.vitepress/version-menu.ts`) and not `config.ts
 reaches the build only after that file is read.
 
 On the current version the menu shows only on the pages of a package that has a line
-(`currentMenu` in `.vitepress/version-menu.ts`), so it is absent while `packages` is empty.
-`WWW_VERSION_MENU=1` in the build's environment shows it on every page with more than one entry; the site's `build` and `docs` tasks declare the variable in
-`turbo.json`. The switch governs the current version only: a snapshot's build has the menu whether
+(`currentMenu` in `.vitepress/version-menu.ts`). `WWW_VERSION_MENU=1` in the build's environment
+shows it on every page with more than one entry; the site's `build` and `docs` tasks declare the
+variable in `turbo.json`. The switch governs the current version only: a snapshot's build has the menu whether
 the variable is unset, `0` or `1`. Any other value fails either build.
 
 To produce, publish or replace the snapshot (mise and git required; `cf` logged in to the account):
@@ -368,8 +368,11 @@ To add a line:
 6. `pnpm run docs:snapshot:publish <pkg>/vN --dry-run`, then without `--dry-run`, and commit
    `catalog/snapshots/<pkg>/vN.json`.
 
-Publish before the change that lists the line reaches `main`, or its pages are 404s until then. To
-re-bake a current line, change its `tag` and repeat from step 4.
+Publish before the change that lists the line reaches `main`, or its pages are 404s until then. A PR
+that adds a line fails the test `cover every listed version and package line, at its tag`
+(`.vitepress/test/snapshot.test.ts`) until the record the upload writes,
+`catalog/snapshots/<pkg>/vN.json`, is committed to it. To re-bake a current line, change its `tag`
+and repeat from step 4.
 
 ### Adding a site
 

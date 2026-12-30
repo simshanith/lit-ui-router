@@ -1,0 +1,17 @@
+{
+  "tag": "lit-ui-router-mobx@1.5.1",
+  "files": 57,
+  "bytes": 2120698,
+  "sha256": "41976a3ba0adcf94bd0e540f9baf793cf85f8a8ae323d8a1b87d840b10a60c56",
+  "pages": {
+    "/packages/lit-ui-router-mobx/v1": "/packages/lit-ui-router-mobx",
+    "/reference/lit-ui-router-mobx/v1/classes/ReactionController": "/reference/lit-ui-router-mobx/classes/ReactionController",
+    "/reference/lit-ui-router-mobx/v1/classes/RouterReactionController": "/reference/lit-ui-router-mobx/classes/RouterReactionController",
+    "/reference/lit-ui-router-mobx/v1/classes/RouterStore": "/reference/lit-ui-router-mobx/classes/RouterStore",
+    "/reference/lit-ui-router-mobx/v1/classes/": "/reference/lit-ui-router-mobx/classes/",
+    "/reference/lit-ui-router-mobx/v1/": "/reference/lit-ui-router-mobx/",
+    "/reference/lit-ui-router-mobx/v1/interfaces/ReactionControllerOptions": "/reference/lit-ui-router-mobx/interfaces/ReactionControllerOptions",
+    "/reference/lit-ui-router-mobx/v1/interfaces/RouterReactionControllerOptions": "/reference/lit-ui-router-mobx/interfaces/RouterReactionControllerOptions",
+    "/reference/lit-ui-router-mobx/v1/interfaces/": "/reference/lit-ui-router-mobx/interfaces/"
+  }
+}

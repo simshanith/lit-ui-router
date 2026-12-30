@@ -10,5 +10,9 @@
   ],
   "deprecated": [],
   "hidden": [],
-  "packages": {}
+  "packages": {
+    "lit-ui-router-mobx": [
+      { "id": "v1", "tag": "lit-ui-router-mobx@1.5.1", "status": "frozen" }
+    ]
+  }
 }

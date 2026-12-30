@@ -58,6 +58,10 @@
       // The docs lines in versions.json, served from the snapshot bucket; a test holds the two together.
       "/v1",
       "/v1/*",
+      "/packages/lit-ui-router-mobx/v1",
+      "/packages/lit-ui-router-mobx/v1/*",
+      "/reference/lit-ui-router-mobx/v1",
+      "/reference/lit-ui-router-mobx/v1/*",
       // The unreleased docs' alias, redirected to the root.
       "/main",
       "/main/*",
