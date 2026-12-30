@@ -46,7 +46,7 @@ import { resolvesPlugin } from 'ui-router-runtime/resolves';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 import { viewsPlugin } from 'ui-router-runtime/views';
 // types routerContext, <ui-router> and <ui-view> for the runtime's router
-import type {} from 'lit-ui-router/runtime/tag-map';
+import type {} from 'lit-ui-router/runtime/types';
 import type { LitStateDeclaration, UIRouterLit as LitRouter } from 'lit-ui-router/runtime';
 import { withRouterSync } from 'lit-ui-router/context';
 import { UIRouterLit } from 'lit-ui-router/runtime/pure';

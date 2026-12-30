@@ -1,6 +1,6 @@
 import 'lit-ui-router-ssr/register';
 // types routerContext, <ui-router> and <ui-view> for the runtime's router
-import type {} from 'lit-ui-router/runtime/tag-map';
+import type {} from 'lit-ui-router/runtime/types';
 import { bootstrap } from 'lit-ui-router-ssr/client';
 import { onXrefClick } from './fragment.ts';
 import type { FocusDetail, XrefDetail } from './fragment.ts';
