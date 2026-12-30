@@ -17,7 +17,8 @@ its entry points — the import specifiers its `package.json` `exports` map
 offers — alongside its facets.
 
 The Effect, MobX and Signals bindings each come as two packages: a
-framework-agnostic one for `@uirouter/core`, and a Lit one for `lit-ui-router`.
+framework-agnostic one for a `@uirouter/core` or `ui-router-runtime` router, and
+a Lit one for `lit-ui-router`.
 The [Effect](/packages/effect), [MobX](/packages/mobx) and
 [Signals](/packages/signals) overviews say which to install.
 
