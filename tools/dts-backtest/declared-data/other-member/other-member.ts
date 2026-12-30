@@ -15,4 +15,5 @@ export const reads: ReadsAs<unknown> = [
   true,
   true,
   true,
+  true,
 ] satisfies AllTrue;

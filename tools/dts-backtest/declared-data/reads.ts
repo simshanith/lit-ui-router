@@ -48,7 +48,9 @@ export type ReadsAs<D> = [
   Equal<SimulateState['data'], D | undefined>,
   Equal<SimulateStateDeclaration['data'], D | undefined>,
   Equal<ReturnType<SimulateTransition['to']>['data'], D | undefined>,
+  // `exact` rejects it if `data` allows an explicit `undefined`.
+  SimulateStateDeclaration extends { data?: D } ? true : false,
 ];
 
 /** {@link ReadsAs} when every read does. */
-export type AllTrue = [true, true, true, true, true, true, true, true];
+export type AllTrue = [true, true, true, true, true, true, true, true, true];

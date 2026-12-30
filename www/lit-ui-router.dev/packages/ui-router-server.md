@@ -363,9 +363,23 @@ export const handle = createFetchHandler(router, {
 });
 ```
 
-An app can declare its state data's type once, in the global `UIRouterAppTypes` interface; these hooks
-then read `state?.data?.requiresAuth` without the cast. Undeclared, `data` is `unknown`. Nothing checks
-the mount's own `routes` against that type: a row whose `data` doesn't match it still compiles.
+An app can declare its state data's type once, in a file its `tsconfig.json` includes:
+
+```ts
+declare global {
+  interface UIRouterAppTypes {
+    data: { requiresAuth?: boolean };
+  }
+}
+
+export {};
+```
+
+These hooks then read `state?.data?.requiresAuth` without the cast. Without `declare global`, a file
+with an `import` or `export` declares an interface of its own, and `data` stays `unknown` with no
+error. Upgrade `ui-router-server`, `ui-router-runtime` and its companion packages together: an app that
+declares a type needs releases of each that read it. Nothing checks the mount's own `routes` against the
+type: a row whose `data` doesn't match it still compiles.
 
 `setup` runs once per pooled router, prewarm included, so it registers hooks
 and does no I/O. The `locals` option on the fetch, Hono, and Connect adapters
