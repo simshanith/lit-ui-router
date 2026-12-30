@@ -354,8 +354,8 @@ const paramChanged = (
   try {
     return !(type.equals ? type.equals(left, right) : left == right);
   } catch {
-    // `date` throws on null, and a custom type may throw: an error here would reject the observed navigation.
-    return left != right;
+    // An error here would reject the observed navigation; `!=` could throw again, converting an object.
+    return left !== right;
   }
 };
 /* oxlint-enable anti-slop/no-unknown-parameters */

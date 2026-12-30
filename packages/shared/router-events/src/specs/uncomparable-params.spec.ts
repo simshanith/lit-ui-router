@@ -3,6 +3,7 @@ import {
   memoryLocationPlugin,
   servicesPlugin,
   UIRouter as CoreRouter,
+  type ParamTypeDefinition,
 } from '@uirouter/core';
 import {
   memoryLocationPlugin as floorMemoryLocation,
@@ -64,28 +65,46 @@ const flush = () => new Promise<void>((resolve) => setTimeout(resolve, 0));
 const throwingType = {
   pattern: /.*/,
   is: () => true,
-  encode: String,
+  encode: () => 'value',
   decode: String,
   equals: () => {
     throw new TypeError('not comparable');
   },
 };
 
+const { equals: _equals, ...rest } = throwingType;
+
+const typeWithoutEquals: Partial<ParamTypeDefinition> = rest;
+
 type Guard = 'redirect' | 'abort' | 'none';
 
-const params = {
-  'a null date': {
-    day: { type: 'date', value: null, dynamic: true },
+const nullDate = { type: 'date', value: null, dynamic: true };
+
+const strict = { type: 'strict', value: 'none', dynamic: true };
+
+/** A param with its default, and the value a navigation gives it; the router can't compare the two. */
+const cases = {
+  'a null date to a date': { day: nullDate, to: DAY },
+  "a value its type's equals throws on": { day: strict, to: 'some' },
+  'a value whose valueOf throws': {
+    day: strict,
+    to: {
+      valueOf: () => {
+        throw new TypeError('no valueOf');
+      },
+    },
   },
-  "a value its custom type's equals throws on": {
-    day: { type: 'strict', value: 'none', dynamic: true },
+  'an object without a prototype': { day: strict, to: Object.create(null) },
+  'an object without a prototype, by a type without equals': {
+    day: { type: 'loose', value: 'none', dynamic: true },
+    to: Object.create(null),
   },
 };
 
 describe.each(cores)('observe on $name', ({ create }) => {
   /** At `p` with its default param, then to `p` with another value, past a guard. */
   const navigate = async (
-    declared: (typeof params)[keyof typeof params],
+    { day, to }: (typeof cases)[keyof typeof cases],
     guard: Guard,
     observed: boolean,
   ) => {
@@ -94,8 +113,13 @@ describe.each(cores)('observe on $name', ({ create }) => {
     const errorHandler = vi.fn();
     router.stateService.defaultErrorHandler(errorHandler);
     router.urlService.config.type('strict', throwingType);
+    router.urlService.config.type(
+      'loose',
+      // SAFETY: core's types require `equals`, but its default stands in for a missing one.
+      typeWithoutEquals as ParamTypeDefinition,
+    );
     router.stateRegistry.register({ name: 'login' });
-    router.stateRegistry.register({ name: 'p', params: declared });
+    router.stateRegistry.register({ name: 'p', params: { day } });
     await router.stateService.go('p');
 
     const hook = vi.fn(() => {
@@ -110,7 +134,7 @@ describe.each(cores)('observe on $name', ({ create }) => {
 
     if (observed) observe(router, (event) => events.push(event));
 
-    const outcome = await router.stateService.go('p', { day: DAY }).then(
+    const outcome = await router.stateService.go('p', { day: to }).then(
       () => 'resolves',
       // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a transition's rejection reason, which core types any
       (error: unknown) => String(error).replace(/\$id: \d+/, '$id'),
@@ -136,10 +160,10 @@ describe.each(cores)('observe on $name', ({ create }) => {
       return event.type === 'result' ? [event.outcome] : [];
     });
 
-  describe.each(Object.entries(params))('leaving %s', (_, declared) => {
+  describe.each(Object.entries(cases))('changing %s', (_, change) => {
     it('does not stop a guard from redirecting', async () => {
-      const alone = await navigate(declared, 'redirect', false);
-      const { seen, events } = await navigate(declared, 'redirect', true);
+      const alone = await navigate(change, 'redirect', false);
+      const { seen, events } = await navigate(change, 'redirect', true);
 
       expect(alone.seen).toMatchObject({ outcome: 'resolves', at: 'login' });
       expect(seen).toEqual(alone.seen);
@@ -152,8 +176,8 @@ describe.each(cores)('observe on $name', ({ create }) => {
     });
 
     it('does not turn an abort into an error', async () => {
-      const alone = await navigate(declared, 'abort', false);
-      const { seen, events } = await navigate(declared, 'abort', true);
+      const alone = await navigate(change, 'abort', false);
+      const { seen, events } = await navigate(change, 'abort', true);
 
       expect(alone.seen.outcome).toMatch(/abort/i);
       expect(seen).toEqual(alone.seen);
@@ -161,8 +185,8 @@ describe.each(cores)('observe on $name', ({ create }) => {
     });
 
     it('reports the navigation the router itself rejects', async () => {
-      const alone = await navigate(declared, 'none', false);
-      const { seen, events } = await navigate(declared, 'none', true);
+      const alone = await navigate(change, 'none', false);
+      const { seen, events } = await navigate(change, 'none', true);
 
       expect(alone.seen).toMatchObject({ at: 'p', guardCalls: 1, errors: 1 });
       expect(seen).toEqual(alone.seen);
@@ -177,7 +201,7 @@ describe.each(cores)('observe on $name', ({ create }) => {
       router.stateService.defaultErrorHandler(() => {});
       router.stateRegistry.register({
         name: 'p',
-        params: params['a null date'],
+        params: { day: nullDate },
       });
       await router.stateService.go('p');
 

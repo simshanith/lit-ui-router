@@ -219,9 +219,17 @@ describe('RouteSnapshot.includes on a null date', () => {
     },
   };
 
+  // Null stands for 'all'.
+  const nullIsAllType = {
+    ...throwingType,
+    equals: (left: string | null, right: string | null) =>
+      (left ?? 'all') === (right ?? 'all'),
+  };
+
   const states = [
     { name: 'day', params: { on: { type: 'date', value: null } } },
     { name: 'strict', params: { on: { type: 'strict', value: 'none' } } },
+    { name: 'scope', params: { on: { type: 'scope', value: null } } },
   ];
 
   const cores = [
@@ -232,6 +240,7 @@ describe('RouteSnapshot.includes on a null date', () => {
         router.plugin(servicesPlugin);
         router.plugin(memoryLocationPlugin);
         router.urlService.config.type('strict', throwingType);
+        router.urlService.config.type('scope', nullIsAllType);
         states.forEach((state) => router.stateRegistry.register({ ...state }));
 
         return router;
@@ -244,6 +253,7 @@ describe('RouteSnapshot.includes on a null date', () => {
         router.plugin(runtimeMemoryLocation);
         router.plugin(urlRulesPlugin);
         router.urlService?.config.type('strict', throwingType);
+        router.urlService?.config.type('scope', nullIsAllType);
         states.forEach((state) => router.stateRegistry.register({ ...state }));
 
         return router;
@@ -270,6 +280,22 @@ describe('RouteSnapshot.includes on a null date', () => {
       expect(snapshotRoute(router).includes('day', { on: asked })).toBe(
         expected,
       );
+      router.dispose();
+    });
+
+    it("keeps a custom type's own answer for null", async () => {
+      const router = create();
+      await router.stateService.go('scope');
+      const route = snapshotRoute(router);
+
+      for (const [on, expected] of [
+        ['all', true],
+        ['some', false],
+      ] as const) {
+        expect(router.stateService.includes('scope', { on })).toBe(expected);
+        expect(route.includes('scope', { on })).toBe(expected);
+      }
+
       router.dispose();
     });
 
