@@ -49,10 +49,10 @@ function misprints(text: string): string[] {
   if (exports.length === 0) throw new Error('the fixture emitted no exports');
 
   return exports.flatMap((declaration) => {
-    const printed = /\bdata\?: (.+?);?$/m.exec(declaration)?.[1] ?? 'nothing';
+    const printed = /\bdata\??: (.+?);?$/m.exec(declaration)?.[1] ?? 'nothing';
     const name = declaration.slice(0, declaration.indexOf(':'));
 
-    return printed === 'unknown' ? [] : [`${name}: data?: ${printed}`];
+    return printed === 'unknown' ? [] : [`${name}: data: ${printed}`];
   });
 }
 

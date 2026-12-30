@@ -68,8 +68,8 @@ read the registry they're registered in, are three more, one per table:
 
 The [declared-data consumers](./declared-data) each fill the global
 `UIRouterAppTypes` interface in one way, or leave it empty, and check what a
-state's `data` reads as through `ui-router-signals`, `ui-router-mobx` and
-`ui-router-effect`. Each runs under `strict`, with `exactOptionalPropertyTypes`
+state's `data` reads as through `ui-router-signals`, `ui-router-mobx`,
+`ui-router-effect` and `ui-router-server`'s simulate hooks. Each runs under `strict`, with `exactOptionalPropertyTypes`
 (`exact`) and without `strictNullChecks` (`loose`).
 
 The [`node10` program](./node10) runs on the TypeScript 5.x legs only. It checks

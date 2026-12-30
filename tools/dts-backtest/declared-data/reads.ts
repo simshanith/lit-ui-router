@@ -6,6 +6,12 @@ import {
   type StateEffectHook,
 } from 'ui-router-effect';
 import { RouterStore } from 'ui-router-mobx';
+import type {
+  SimulateRouter,
+  SimulateState,
+  SimulateStateDeclaration,
+  SimulateTransition,
+} from 'ui-router-server';
 import { RouterSignals } from 'ui-router-signals';
 
 type Equal<A, B> =
@@ -23,6 +29,8 @@ export const store = RouterStore.for(router);
 
 routeRef(router);
 
+export const simulate: SimulateRouter = router;
+
 type Signal = ReturnType<(typeof signals)['current']['get']>;
 
 type HookState = Parameters<StateEffectHook<never, never>>[1];
@@ -37,7 +45,10 @@ export type ReadsAs<D> = [
   Equal<HookState['data'], D | undefined>,
   // Still untyped: typing it is a change to ui-router-effect's own source.
   Equal<CriterionState['data'], unknown>,
+  Equal<SimulateState['data'], D | undefined>,
+  Equal<SimulateStateDeclaration['data'], D | undefined>,
+  Equal<ReturnType<SimulateTransition['to']>['data'], D | undefined>,
 ];
 
 /** {@link ReadsAs} when every read does. */
-export type AllTrue = [true, true, true, true, true];
+export type AllTrue = [true, true, true, true, true, true, true, true];

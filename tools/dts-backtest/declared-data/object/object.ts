@@ -12,4 +12,7 @@ export const reads: ReadsAs<{ title?: string }> = [
   true,
   true,
   true,
+  true,
+  true,
+  true,
 ] satisfies AllTrue;

@@ -3,6 +3,7 @@ import type { ObservableRouter as DevtoolsRouter } from 'ui-router-devtools';
 import type { RouteSnapshot, StateEffectHook } from 'ui-router-effect';
 import type { RouterStore } from 'ui-router-mobx';
 import type { ObservableRouter as OtelRouter } from 'ui-router-otel';
+import type { SimulateState, SimulateTransition } from 'ui-router-server';
 import type { RouterSignals, RouterStateDeclaration } from 'ui-router-signals';
 
 type HookState = Parameters<StateEffectHook<never, never>>[1];
@@ -26,4 +27,12 @@ export const devtoolsSpread = (router: DevtoolsRouter) => ({
 
 export const otelSpread = (router: OtelRouter) => ({
   ...router.globals.current,
+});
+
+export const simulateSpread = (state: SimulateState) => ({ ...state });
+
+export const simulateRest = ({ name: _name, ...rest }: SimulateState) => rest;
+
+export const simulateToSpread = (transition: SimulateTransition) => ({
+  ...transition.to(),
 });

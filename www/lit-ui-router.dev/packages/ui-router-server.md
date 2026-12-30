@@ -363,6 +363,10 @@ export const handle = createFetchHandler(router, {
 });
 ```
 
+An app can declare its state data's type once, in the global `UIRouterAppTypes` interface; these hooks
+then read `state?.data?.requiresAuth` without the cast. Undeclared, `data` is `unknown`. Nothing checks
+the mount's own `routes` against that type: a row whose `data` doesn't match it still compiles.
+
 `setup` runs once per pooled router, prewarm included, so it registers hooks
 and does no I/O. The `locals` option on the fetch, Hono, and Connect adapters
 runs only for a mount with `setup`, and only for a navigation that needs a

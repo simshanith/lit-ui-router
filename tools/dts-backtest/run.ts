@@ -148,6 +148,7 @@ const BASE_CONFIG = 'tsconfig.fixture.json';
 const DECLARED_DATA_DIRS = [
   'ui-router-effect',
   'ui-router-mobx',
+  'ui-router-server',
   'ui-router-signals',
 ].map(distDir);
 
