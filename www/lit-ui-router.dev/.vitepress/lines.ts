@@ -114,8 +114,12 @@ export function homeOf(place: Place, target: LineTarget): string {
   return place.package ? `/packages/${place.package}` : '/';
 }
 
-/** The packages whose next major is on `main` and not released, each with the line of its latest release; `versions` are this checkout's. */
-export const unreleasedMajors = (
+/** The versions a breaking change ends: a major, or a minor in 0.x. */
+const seriesOf = (version: string): string | undefined =>
+  /^0\.\d+|^\d+/.exec(version)?.[0];
+
+/** The packages with a breaking change on `main` and not on npm, each with the line of its latest release; `versions` are this checkout's. */
+export const aheadLines = (
   manifest: VersionManifest,
   versions: Readonly<Record<string, string | undefined>>,
 ): Record<string, string> =>
@@ -125,14 +129,14 @@ export const unreleasedMajors = (
 
       // The release PR moves the version, which ends the notice before anyone clears the flag.
       return line?.mainAhead &&
-        Number.parseInt(versions[name] ?? '', 10) === lineMajor(line.id)
+        seriesOf(versions[name] ?? '') === seriesOf(lineVersion(line))
         ? [[name, line.id] as const]
         : [];
     }),
   );
 
-/** What the unreleased-major notice says of a page, and the same page on the released line. */
-export interface UnreleasedNotice {
+/** What the notice of an unreleased breaking change says of a page, and the same page on the released line. */
+export interface AheadNotice {
   package: string;
   label: string;
   href: string;
@@ -140,11 +144,11 @@ export interface UnreleasedNotice {
 }
 
 /** The notice for an unversioned page of a package `unreleased` names; undefined on every other page. */
-export function unreleasedNotice(
+export function aheadNotice(
   manifest: VersionManifest,
   unreleased: Readonly<Record<string, string>>,
   path: string,
-): UnreleasedNotice | undefined {
+): AheadNotice | undefined {
   const place = locate(manifest, path);
   const { package: name, packageLine, siteLine } = place;
 

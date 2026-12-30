@@ -343,6 +343,10 @@ Three kinds of change ship in a minor:
   `⚠ BREAKING CHANGES` (see [Release notes](#release-notes)).
 - Any break in a 0.x package.
 
+When a break will sit on `main` unreleased for a while, the docs site can say so
+on that package's pages: see `mainAhead` in
+[www/DEPLOY.md](../www/DEPLOY.md).
+
 ### Standard Release
 
 1. **Start the version bump:**

@@ -7,8 +7,8 @@ import {
   lineLabel,
   locate,
   pageAt,
-  unreleasedMajors,
-  unreleasedNotice,
+  aheadLines,
+  aheadNotice,
   versionMenu,
   type LineTarget,
 } from '../lines.ts';
@@ -50,7 +50,7 @@ const links = (path: string, from = manifest, notFound = false): string[][] =>
     href,
   ]);
 
-describe('the unreleased-major notice', () => {
+describe('the notice of an unreleased breaking change', () => {
   /** The manifest once a breaking change to `ui-router-server` 1.x is on `main`. */
   const ahead: VersionManifest = {
     ...manifest,
@@ -69,11 +69,7 @@ describe('the unreleased-major notice', () => {
 
   /** The notice's link on a page, with `main`'s manifest at this version. */
   const notice = (path: string, version = '1.2.0', from = ahead) =>
-    unreleasedNotice(
-      from,
-      unreleasedMajors(from, { 'ui-router-server': version }),
-      path,
-    );
+    aheadNotice(from, aheadLines(from, { 'ui-router-server': version }), path);
 
   it("links the same page on the released line, from the package's page and its reference", () => {
     assert.deepEqual(notice('/packages/ui-router-server'), {
@@ -92,6 +88,28 @@ describe('the unreleased-major notice', () => {
 
   it('ends with the release PR, which moves the version', () => {
     assert.equal(notice('/packages/ui-router-server', '2.0.0'), undefined);
+  });
+
+  it('ends with the minor that ships the change in 0.x', () => {
+    const early: VersionManifest = {
+      ...manifest,
+      packages: {
+        'ui-router-server': [
+          {
+            id: 'v0',
+            tag: 'ui-router-server@0.17.1',
+            status: 'current',
+            mainAhead: true,
+          },
+        ],
+      },
+    };
+
+    const path = '/packages/ui-router-server';
+
+    assert.equal(notice(path, '0.17.2', early)?.label, '0.x');
+    assert.equal(notice(path, '0.18.0', early), undefined);
+    assert.equal(notice(path, '1.0.0', early), undefined);
   });
 
   it('needs the flag: a current line alone means main is at its major', () => {

@@ -17,7 +17,7 @@ import { redirectLines, writeRedirects } from './redirects.ts';
 import { renderForSearch } from './search-render.ts';
 import { SITE_SIDEBAR } from './sidebar.ts';
 import { writeSitemapIndex } from './sitemap.ts';
-import { unreleasedMajors } from './lines.ts';
+import { aheadLines } from './lines.ts';
 import { packageManifests } from './package-index.ts';
 import { deadLinkIgnores, surfaceOf } from './surfaces.ts';
 import { stripInlineSvgStyles } from './svg-style.ts';
@@ -110,7 +110,7 @@ const config = {
         _render: renderForSearch,
       },
     },
-    unreleasedMajors: unreleasedMajors(
+    aheadLines: aheadLines(
       BUNDLED_MANIFEST,
       Object.fromEntries(
         [...packageManifests()].map(([name, { version }]) => [name, version]),

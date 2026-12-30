@@ -24,7 +24,7 @@ const PackageLine = v.object({
   tag: v.pipe(v.string(), v.nonEmpty()),
   /** `current` holds the latest release and is re-baked each release round; `frozen` is an older major. */
   status: v.picklist(['current', 'frozen']),
-  /** Set while `main` holds a breaking change past this line and npm doesn't; no version number says so before the release PR. */
+  /** Set while `main` holds a breaking change that npm doesn't; no version number says so before the release PR. */
   mainAhead: v.optional(v.boolean()),
 });
 

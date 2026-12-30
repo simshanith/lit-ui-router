@@ -280,11 +280,16 @@ so a frozen build lists what was baked after it: the published `/v1/` snapshot r
 too, and its pages of a package list that package's lines once the manifest has one. A line's status
 is `current` while the package is at its major and may be `frozen` once it is at a later one.
 
-A breaking change can sit on `main` before its major is released. Set `"mainAhead": true` on the
-package's `current` line in the change that merges it: the unversioned pages of that package then
-show a notice that links the same page on the line. A version number can't say this, since it stays
-at the old major until the release PR. That PR moves it, which ends the notice with no further edit,
-and the flag goes when the line's status becomes `frozen`.
+A breaking change can sit on `main` before npm has it. To say so on the package's unversioned pages:
+
+1. Bake and publish a line at the package's newest release, listed as `current`.
+2. Set `"mainAhead": true` on that line in the change that merges the break. Those pages then show a
+   notice that links the same page on the line. A version number can't say this, since it doesn't
+   move until the release PR.
+
+The release PR moves the version to the next major, or the next minor in 0.x, which ends the notice
+with no further edit. Remove the flag by hand if the break is reverted, and when the line is next
+re-baked or its status becomes `frozen`.
 
 A build that is not the current version, such as the `/v1/` snapshot, shows the version banner and
 has the version menu in its top nav. The banner names the version and links the same page in the

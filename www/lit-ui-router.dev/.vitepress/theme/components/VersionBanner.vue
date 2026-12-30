@@ -11,7 +11,7 @@ import {
 import {
   lineLabel,
   lineVersion,
-  unreleasedNotice,
+  aheadNotice,
   versionMenu,
 } from '../../lines.ts';
 import { bannerKind, pagePath, sameVersionPage } from '../../versions.ts';
@@ -19,7 +19,7 @@ import {
   goToVersionPage,
   isPlainClick,
   useDocsLine,
-  useUnreleasedMajors,
+  useAheadLines,
   useVersions,
 } from '../use-versions.ts';
 
@@ -29,14 +29,16 @@ const { manifest, version } = useVersions();
 
 const line = useDocsLine();
 
-const unreleased = useUnreleasedMajors();
+const ahead = useAheadLines();
 
 const notice = computed(() =>
-  unreleasedNotice(
-    manifest.value,
-    unreleased.value,
-    `/${pagePath(page.value.relativePath)}`,
-  ),
+  page.value.isNotFound
+    ? undefined
+    : aheadNotice(
+        manifest.value,
+        ahead.value,
+        `/${pagePath(page.value.relativePath)}`,
+      ),
 );
 
 const kind = computed(() => {
@@ -114,8 +116,8 @@ function onClick(event: MouseEvent) {
       <a :href target="_self" @click="onClick">Go to latest</a>
     </p>
     <p v-else-if="kind === 'ahead' && notice">
-      These docs cover the next major version of {{ notice.package }}, which
-      isn't released yet.
+      These docs cover the next breaking release of {{ notice.package }}, which
+      isn't on npm yet.
       <a :href target="_self" @click="onClick">Go to {{ notice.label }}</a>
     </p>
     <p v-else-if="kind === 'unreleased'">
