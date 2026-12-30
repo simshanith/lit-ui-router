@@ -8,12 +8,13 @@
     "isolatedDeclarations": true
   },
   "include": ["src/**/*"],
-  // runtime-tag-map.ts redeclares the register modules' tags; its specs load it alone
+  // runtime-types.ts (runtime-tag-map.ts is its other name) redeclares the register modules' tags; its specs load it alone
   "exclude": [
     "node_modules",
     "dist",
     "**/*.spec.ts",
     "src/specs",
-    "src/runtime-tag-map.ts"
+    "src/runtime-tag-map.ts",
+    "src/runtime-types.ts"
   ]
 }

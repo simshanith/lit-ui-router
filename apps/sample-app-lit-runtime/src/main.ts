@@ -1,5 +1,5 @@
 // types <ui-router>, <ui-view> and routerContext for the runtime's router
-import type {} from 'lit-ui-router/runtime/tag-map';
+import type {} from 'lit-ui-router/runtime/types';
 import { registerAppModules } from 'sample-app-shared/app/global/appModules.js';
 import AppConfig from 'sample-app-lit-vanilla/app/global/appConfig.js';
 import AuthService from 'sample-app-lit-vanilla/app/global/authService.js';

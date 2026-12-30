@@ -4,7 +4,7 @@ import {
   type ContextRouter,
 } from 'lit-ui-router/context';
 import type { UIRouterLit, UIRouterLitWith } from 'lit-ui-router/runtime';
-import type {} from 'lit-ui-router/runtime/tag-map';
+import type {} from 'lit-ui-router/runtime/types';
 import type { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 
 type AppRouter = UIRouterLitWith<typeof urlRulesPlugin>;

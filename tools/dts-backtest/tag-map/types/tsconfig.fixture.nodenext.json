@@ -1,0 +1,5 @@
+{
+  // The same runtime/types consumer under node16/nodenext resolution (no bundler).
+  "extends": "../../tsconfig.fixture.nodenext.json",
+  "include": ["*.ts"]
+}

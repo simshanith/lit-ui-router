@@ -172,19 +172,27 @@ const CORELESS_DIRS = [
   'ui-router-server',
 ].map(distDir);
 
-// lit-ui-router/runtime/tag-map redeclares the root entry's tags, so its consumer gets its
+// lit-ui-router/runtime/types (or runtime/tag-map) redeclares the root entry's tags, so its consumer gets its
 // own program, and so does each consumer that loads both tag maps.
 const TAG_MAP_DIRS = ['lit-ui-router', 'ui-router-runtime'].map(distDir);
 
-const TAG_MAP_PROGRAMS = [
+const tagMapConfigs = (dirs: string[]) =>
+  dirs.flatMap((dir) => [
+    `tag-map/${dir}/tsconfig.fixture.json`,
+    `tag-map/${dir}/tsconfig.fixture.nodenext.json`,
+  ]);
+
+const TAG_MAP_PROGRAMS = tagMapConfigs([
   'runtime',
   'conflict',
   'root-first',
   'runtime-first',
+  'types',
+  'types-both-names',
+  'types-conflict',
+  'types-root-first',
+  'types-runtime-first',
   'registered',
-].flatMap((dir) => [
-  `tag-map/${dir}/tsconfig.fixture.json`,
-  `tag-map/${dir}/tsconfig.fixture.nodenext.json`,
 ]);
 
 // No lit-ui-router-ssr entry declares tag types, so each consumer that loads it gets them, or
@@ -293,13 +301,12 @@ const EMIT_CODES = { codes: [4023] };
 const EXPECTED_CODES = new Map<string, { codes: number[]; in?: string }>([
   ['routed/legacy/tsconfig.fixture.json', LEGACY_CODES],
   ['routed/legacy/tsconfig.fixture.nodenext.json', LEGACY_CODES],
-  ['tag-map/conflict/tsconfig.fixture.json', TAG_MAP_CONFLICT_CODES],
-  ['tag-map/conflict/tsconfig.fixture.nodenext.json', TAG_MAP_CONFLICT_CODES],
-  ['tag-map/root-first/tsconfig.fixture.json', TAG_MAP_ROOT_FIRST_CODES],
-  [
-    'tag-map/root-first/tsconfig.fixture.nodenext.json',
-    TAG_MAP_ROOT_FIRST_CODES,
-  ],
+  ...tagMapConfigs(['conflict', 'types-conflict']).map(
+    (config) => [config, TAG_MAP_CONFLICT_CODES] as const,
+  ),
+  ...tagMapConfigs(['root-first', 'types-root-first']).map(
+    (config) => [config, TAG_MAP_ROOT_FIRST_CODES] as const,
+  ),
   ...EMIT_PROGRAMS.map((config) => [config, EMIT_CODES] as const),
 ]);
 

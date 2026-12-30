@@ -32,7 +32,10 @@ consumers](./tag-map): `runtime` loads `lit-ui-router/runtime/tag-map`, and
 `conflict`, which also loads the root entry's tag map, must fail with the
 TS2717 redeclarations `EXPECTED_CODES` in `run.ts` names. `root-first` and
 `runtime-first` load both under `skipLibCheck: true`: `RuntimeTagMapCheck`
-must fail in the first and pass in the second. `registered` narrows the
+must fail in the first and pass in the second. `types` and the other `types-*`
+programs repeat these on `lit-ui-router/runtime/types`, the same declarations under
+the entry's other name, and `types-both-names` loads both names and must check
+clean. `registered` narrows the
 context's router to the app's own plugins. `ssr` hands a runtime router to every
 `lit-ui-router-ssr` entry but `vite` and `testing`, with no cast. `ssr-mixed`
 hands them a core router beside the runtime's tag map, and pins the error each

@@ -1,0 +1,5 @@
+{
+  // A runtime consumer of lit-ui-router/runtime/types, which no other fixture in its program loads.
+  "extends": "../../tsconfig.fixture.json",
+  "include": ["*.ts"]
+}

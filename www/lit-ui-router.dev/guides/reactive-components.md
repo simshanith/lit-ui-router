@@ -68,8 +68,9 @@ class UserMenu extends LitElement {
 ```
 
 An app on `lit-ui-router/runtime` imports `UIRouterLit` from there, and loads
-[`lit-ui-router/runtime/tag-map`](/packages/lit-ui-router#the-experimental-runtime-entry),
-which fills in `RouterContextTypes` so the key carries that router.
+[`lit-ui-router/runtime/types`](/packages/lit-ui-router#the-experimental-runtime-entry)
+(`lit-ui-router/runtime/tag-map` on 1.26 to 1.30), which fills in
+`RouterContextTypes` so the key carries that router.
 
 The [Hello Solar System (Signals)](/examples/#hello-solar-system-signals)
 example consumes it this way, beside a context of its own that hands routed

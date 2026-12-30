@@ -1,0 +1,10 @@
+{
+  // lit-ui-router/runtime/types and its earlier name, runtime/tag-map, in one program; must check clean
+  "extends": "../../../tsconfig.src.json",
+  "compilerOptions": {
+    "noEmit": true,
+    "skipLibCheck": false
+  },
+  "include": ["*.ts"],
+  "exclude": []
+}
