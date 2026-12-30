@@ -27,11 +27,8 @@ const port = Number(process.env.RUNTIME_E2E_PORT ?? 4177);
 
 const baseURL = `http://localhost:${port}/app-runtime/`;
 
-// The alpha's gaps: a spec tagged with one skips, giving this reason.
-const omits = {
-  '@sticky-states':
-    "@uirouter/sticky-states doesn't load on ui-router-runtime yet (#3050)",
-} satisfies Partial<Record<AppFeature, string>>;
+// A feature the app leaves out, with its reason: a spec tagged with one skips.
+const omits: Partial<Record<AppFeature, string>> = {};
 
 const chrome = devices['Desktop Chrome'];
 
