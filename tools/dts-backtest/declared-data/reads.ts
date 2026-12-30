@@ -35,7 +35,7 @@ export type ReadsAs<D> = [
   Equal<NonNullable<(typeof store)['current']>['data'], D | undefined>,
   Equal<NonNullable<RouteSnapshot['current']>['data'], D | undefined>,
   Equal<HookState['data'], D | undefined>,
-  // Untyped by design: declaration emit would print the slot's path in the criterion's inline type.
+  // Still untyped: typing it is a change to ui-router-effect's own source.
   Equal<CriterionState['data'], unknown>,
 ];
 
