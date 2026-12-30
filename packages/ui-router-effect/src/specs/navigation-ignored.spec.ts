@@ -969,6 +969,22 @@ describe.each(harnesses)('go ignored for a newer one on $name', (harness) => {
     ]);
   });
 
+  it('counts a navigation to the current state as another one for the followers of an interrupted go', async () => {
+    const router = await setup(harness);
+    const held = deferred();
+    router.transitionService.onStart({ to: 'x' }, () => held.promise);
+
+    const owner = Effect.runFork(go(router, 'x'));
+    const follower = report(go(router, 'x'));
+    await tick();
+    await Effect.runPromise(Fiber.interrupt(owner));
+    await router.stateService.go('home');
+    held.resolve();
+
+    expect(await follower).toBe('TransitionAborted');
+    expect(router.globals.current.name).toBe('home');
+  });
+
   it('succeeds at the current state while another navigation is in flight', async () => {
     const router = await setup(harness);
     const held = deferred();

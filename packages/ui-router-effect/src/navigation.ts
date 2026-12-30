@@ -58,7 +58,7 @@ function repeatsPending(created: GoTransition): boolean {
   try {
     return ignoredReason(created) === 'SameAsPending';
   } catch {
-    // The `date` type throws on `null`; the router's own check then rejects the navigation.
+    // The `date` type throws on `null`; the same check in `onBefore` rejects the navigation.
     return false;
   }
 }
