@@ -1,6 +1,11 @@
 // `String` objects as rendered pages, made by the real `hono/html`.
 import assert from 'node:assert/strict';
+import { mkdirSync, readFileSync, writeFileSync } from 'node:fs';
+import { mkdir, mkdtemp, rm, writeFile } from 'node:fs/promises';
+import { tmpdir } from 'node:os';
+import path from 'node:path';
 import { describe, it } from 'node:test';
+import type { TestContext } from 'node:test';
 
 import { getByText, queryByText } from '@testing-library/dom';
 import { parseHtml } from '@tools/lit-test-env/parse-html.ts';
@@ -11,8 +16,12 @@ import { Suspense } from 'hono/jsx/streaming';
 import { HtmlEscapedCallbackPhase, resolveCallback } from 'hono/utils/html';
 import type { HtmlEscapedString } from 'hono/utils/html';
 
-import { prerender } from '../src/prerender.ts';
-import type { PrerenderOptions } from '../src/prerender.ts';
+import { prerender, redirectPages } from '../src/prerender.ts';
+import type {
+  FileWriter,
+  PrerenderOptions,
+  RedirectPagesOptions,
+} from '../src/prerender.ts';
 
 const run = async (
   render: PrerenderOptions['render'],
@@ -212,4 +221,110 @@ describe('a String object as a rendered page', () => {
     assert.deepEqual(result.rules, []);
     assert.equal(result.tally.shell, 1);
   });
+});
+
+/** Writers over node's filesystem. */
+const writers = {
+  // As the prerender thread and `lit-ui-router-ssr` write by default.
+  'fs/promises writeFile': async (file, body) => {
+    await mkdir(path.dirname(file), { recursive: true });
+    await writeFile(file, body, 'utf8');
+  },
+  writeFileSync: (file, body) => {
+    mkdirSync(path.dirname(file), { recursive: true });
+    writeFileSync(file, body);
+  },
+} satisfies Record<string, FileWriter>;
+
+const memoryWrite: FileWriter = () => {};
+
+// Runs one redirect line through `page`; answers the bodies `write` received.
+const redirect = async (
+  page: RedirectPagesOptions['page'],
+  write = memoryWrite,
+  outDir = 'dist',
+): Promise<unknown[]> => {
+  const bodies: unknown[] = [];
+
+  await run(() => '', [], {
+    outDir,
+    extraRules: [{ from: '/old', to: '/about', status: 301 }],
+    rules: redirectPages({ page }),
+    write: async (file, body) => {
+      bodies.push(body);
+      await write(file, body);
+    },
+  });
+
+  return bodies;
+};
+
+const tempDir = async (t: TestContext): Promise<string> => {
+  const dir = await mkdtemp(path.join(tmpdir(), 'string-object-'));
+  t.after(() => rm(dir, { recursive: true, force: true }));
+
+  return dir;
+};
+
+describe('a String object as a redirect page', () => {
+  for (const [name, write] of Object.entries(writers)) {
+    for (const [label, page] of [
+      ['a hono/html result', () => html`<p>${unsafe}</p>`],
+      ['a promise of one', async () => html`<p>${Promise.resolve(unsafe)}</p>`],
+      // SAFETY: hono types its own String objects as strings too.
+      ['a plain one', () => Object('<p>a &amp; &lt;b&gt;</p>') as string],
+    ] as const)
+      it(`writes the text of ${label} through ${name}`, async (t) => {
+        const outDir = await tempDir(t);
+        const bodies = await redirect(page, write, outDir);
+        const text = readFileSync(path.join(outDir, 'old/index.html'), 'utf8');
+
+        // Strict equality: a primitive reached `write`, not the object.
+        assert.deepEqual(bodies, [text]);
+        getByText(parseHtml(text).body, unsafe, { selector: 'p' });
+      });
+
+    for (const [label, page] of [
+      ['Suspense content', suspended],
+      ['hono/css styles', styled],
+    ] as const)
+      it(`throws for unresolved ${label} before ${name} runs, naming the line and file`, async (t) => {
+        const received: string[] = [];
+        const outDir = await tempDir(t);
+
+        await assert.rejects(
+          redirect(
+            page,
+            async (file, body) => {
+              received.push(file);
+              await write(file, body);
+            },
+            outDir,
+          ),
+          {
+            message: `redirectPages: \`page\` returned unresolved content for '/old' (old/index.html): ${UNRESOLVED}`,
+            cause: new Error(UNRESOLVED),
+          },
+        );
+        assert.deepEqual(received, []);
+      });
+  }
+
+  it('writes an empty String object as an empty page', async () => {
+    assert.deepEqual(await redirect(() => raw('')), ['']);
+  });
+
+  // Outside the option's type: `write` gets the value as `page` returned it.
+  for (const [label, value] of [
+    ['a number', 7],
+    ['a Buffer', Buffer.from('<p>x</p>')],
+    ['undefined', undefined],
+    ['null', null],
+  ] as const)
+    it(`hands ${label} to write unchanged`, async () => {
+      // SAFETY: a value the type refuses, as untyped code may return.
+      const [body] = await redirect(() => value as never);
+
+      assert.equal(body, value);
+    });
 });
