@@ -2,6 +2,31 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router-mobx/).
 
+## 2.1.0 (2026-12-30)
+
+<!-- notes-through: e6a25992158fd4f10081c2503596611ea6a7749e -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router-mobx:** experimental runtime entry: in a program that loads
+  `lit-ui-router/runtime/types` (`lit-ui-router/runtime/tag-map` before
+  `lit-ui-router` 1.31), a `RouterReactionController` selector gets the
+  runtime's types instead of `@uirouter/core`'s. Code that types them as
+  core's, such as an annotated selector, no longer compiles: import these
+  types from `ui-router-runtime` instead. Nor does code that reads a member
+  only core has. The runtime's `Rejection` can have an undefined `message`,
+  so read it with `?.`. The runtime types the `data` of a transition's state
+  and the `detail` of a rejection as `unknown`, so cast them before reading a
+  member. A core router given to the controller there is a type error too.
+  Programs that neither load those types nor fill in `RouterContextTypes` are
+  unaffected.
+
+### Features
+
+* **lit-ui-router-mobx:** follow a lit-ui-router/runtime router ([#3253](https://github.com/simshanith/lit-ui-router/issues/3253)) ([375be4d](https://github.com/simshanith/lit-ui-router/commit/375be4d62abe8a699f133a27db2a405bf565a3d2)), closes [#2913](https://github.com/simshanith/lit-ui-router/issues/2913)
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-mobx/2.1.0/) · [Diff from 2.0.1](https://lit-ui-router.dev/releases/lit-ui-router-mobx/diff/2.0.1...2.1.0/)
+
 ## 2.0.1 (2026-12-23)
 
 <!-- notes-through: f7fb702988218660fae9d8e599fa3090fea1a6f6 -->
