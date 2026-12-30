@@ -211,3 +211,22 @@ it('follows a recorder set on an attached panel, and records itself once it is c
   expect(second.events.at(-1)?.type).toBe('result');
   second.stop();
 });
+
+it('redacts every param value when the redaction option has undefined params', async () => {
+  const router = makeRouter();
+  router.stateRegistry.register({ name: 'item', url: '/item/:id' });
+
+  const devtools = router.plugin(LazyDevtoolsPlugin, {
+    redaction: { params: undefined },
+  });
+
+  await router.stateService.go('item', { id: '7' });
+  const element = await mountInto(devtools, container());
+
+  expect(element.session()?.events).toContainEqual(
+    expect.objectContaining({
+      type: 'current',
+      params: expect.objectContaining({ id: '[redacted]' }),
+    }),
+  );
+});

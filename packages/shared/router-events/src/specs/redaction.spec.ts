@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 
-import type { RouterEvent, Session } from '../event-schema.ts';
+import type { Redaction, RouterEvent, Session } from '../event-schema.ts';
 import {
   combineRedaction,
   redactEvent,
@@ -89,6 +89,25 @@ describe('combineRedaction', () => {
       params: 'all',
       messages: true,
     });
+  });
+
+  it('reads undefined params as the default, and leaves the rest as given', () => {
+    // SAFETY: apps without exactOptionalPropertyTypes can pass an explicit undefined.
+    const unset = (key: keyof Redaction) =>
+      ({ [key]: undefined }) as Partial<Redaction>;
+
+    expect(redactionOf(unset('params'))).toEqual({
+      params: [],
+      messages: true,
+    });
+    expect(redactionOf({ ...unset('params'), messages: false })).toEqual({
+      params: [],
+      messages: false,
+    });
+    // Undefined messages drop them, so the default must not bring them back.
+    expect(redactionOf(unset('messages')).messages).toBeUndefined();
+    // Inherited keys are ignored, so they must not start to show values.
+    expect(redactionOf(Object.create({ params: 'all' })).params).toEqual([]);
   });
 });
 
