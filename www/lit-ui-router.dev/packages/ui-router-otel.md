@@ -24,6 +24,8 @@ tracer provider and exporter.
 npm install ui-router-otel @opentelemetry/api
 ```
 
+On `@uirouter/core`, list it in your own dependencies.
+
 Its peers are `@opentelemetry/api` and `@uirouter/core`, the second an optional one: nothing in the package imports it, in its JS or its types, so an app on `ui-router-runtime` alone installs no core. It has no other runtime dependency and adds no exporter. `DevtoolsSpanProcessor` sends spans to the devtools panel's Timeline. It reads the router through the same adapter as [`ui-router-devtools`](/packages/ui-router-devtools), private shared source ([`@repo/router-events`](https://github.com/simshanith/lit-ui-router/tree/main/packages/shared/router-events)) that the build inlines into `dist/shared/`, so neither package depends on the other. The devtools are for looking at the router while you develop; this package reports what the router does for your users. Nothing in it reads `window` or `document`, so it attaches to a headless router as well as a browser one.
 
 ## Usage
