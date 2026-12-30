@@ -205,7 +205,7 @@ These values are `any` in core and `unknown` here, on the root entry and on `ui-
 - `TransitionOptions#custom`, which hooks read from `transition.options()`
 - the result of `Param#value()`
 
-This is by design. The router can't know what an app stores in these values, and `any` switches off type checking for everything read from them. `unknown` makes the app say what it expects: type safety is worth more here than convenience, even though the casts aren't pretty.
+This is by design. The router can't know what an app stores in these values, and `any` switches off type checking for everything read from them. `unknown` makes the app say what it expects: type safety is worth more here than convenience.
 
 Setting these values needs no change. Code moved from core stops compiling where it reads a property from one, as in `transition.to().data?.title` and `rejection.detail.message`, or passes one on as another type, as in `const id: string = param.value(raw)`. Check the value first, with a schema library such as [valibot](https://valibot.dev/) or with `instanceof`:
 
