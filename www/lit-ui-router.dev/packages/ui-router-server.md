@@ -597,6 +597,39 @@ config stay on the mount, since they belong to the router, not a state. A
 state a mount would get wrong throws at the call: a function or `TargetState`
 `redirectTo`, which only the client can run.
 
+With `@uirouter/sticky-states` or `@uirouter/dsr` in the project, load the
+plugin's types before this package's. Both add fields to core's
+`StateDeclaration`, and in the other order TypeScript splits the type in two.
+State literals lose `sticky` (or `dsr`), and `stateRegistry.register()` loses
+`response`, `delegate` and `redirectStatusCode`:
+
+```text
+'sticky' does not exist in type 'StateDeclaration'.
+'response' does not exist in type '_StateDeclaration'.
+```
+
+Import the plugin's types in a file of their own, and list it under `files`,
+which TypeScript reads before `include`, in each tsconfig that loads both
+packages:
+
+```ts
+// src/state-types.ts: types only, so no server bundle gains the plugin
+import type {} from '@uirouter/sticky-states';
+```
+
+```json
+{
+  "files": ["src/state-types.ts"],
+  "include": ["src", "vite.config.ts"]
+}
+```
+
+An import above `ui-router-server` in one module isn't enough: import sorting
+can move it, and any file read earlier that imports `ui-router-server`, even
+with `import type`, loads that package first. An app's own
+`declare module '@uirouter/core'` splits the type the same way, and the
+`files` entry covers that too.
+
 An abstract state with a url prefixes its children's urls and is never
 matched itself, as in core: `/mission/log` gets the shell from
 `{ name: 'mission', url: '/mission', abstract: true }` and
