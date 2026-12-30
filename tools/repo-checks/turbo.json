@@ -107,7 +107,8 @@
       ]
     },
     "check:knip": {
-      // knip resolves imports from source, so no build edge. Any manifest can
+      // No build edge and no dist/ in the key: knip follows a built dist/, so
+      // knip.config.ts must pass with and without one. Any manifest can
       // gain a declaration, any source file an import, any config, task file
       // or workflow a reference -- so the read-set is the repo, minus the
       // trees that are not tracked at all
