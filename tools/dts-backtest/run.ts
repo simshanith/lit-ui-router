@@ -176,6 +176,12 @@ const CORELESS_DIRS = [
 // own program, and so does each consumer that loads both tag maps.
 const TAG_MAP_DIRS = ['lit-ui-router', 'ui-router-runtime'].map(distDir);
 
+// RouterSignalController types its router by what the program loads.
+const SIGNALS_RUNTIME_DIRS = [
+  ...TAG_MAP_DIRS,
+  ...['lit-ui-router-signals', 'ui-router-signals'].map(distDir),
+];
+
 const tagMapConfigs = (dirs: string[]) =>
   dirs.flatMap((dir) => [
     `tag-map/${dir}/tsconfig.fixture.json`,
@@ -281,6 +287,8 @@ const CONFIGS = new Map([
     config,
     SSR_RUNTIME_DIRS,
   ]),
+  ['tag-map/signals/tsconfig.fixture.json', SIGNALS_RUNTIME_DIRS],
+  ['tag-map/signals/tsconfig.fixture.nodenext.json', SIGNALS_RUNTIME_DIRS],
   ...EMIT_PROGRAMS.map((config): [string, string[]] => [config, []]),
   ...VIEW_PROGRAMS,
 ]);

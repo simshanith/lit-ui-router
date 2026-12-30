@@ -1818,6 +1818,9 @@ importers:
       typescript-7:
         specifier: 'catalog:'
         version: typescript@7.1.2
+      ui-router-runtime:
+        specifier: catalog:workspace
+        version: link:../ui-router-runtime
       ui-router-signals:
         specifier: catalog:workspace
         version: link:../ui-router-signals

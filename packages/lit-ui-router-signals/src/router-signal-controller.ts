@@ -1,11 +1,20 @@
 import { ReactiveController, ReactiveControllerHost } from 'lit';
-import type { Rejection, Transition, UIRouter } from '@uirouter/core';
 import { getScopedRouter, requestRouter } from 'lit-ui-router/context';
-import { RouterSignals, watchSelection } from 'ui-router-signals';
+import {
+  type RejectionOf,
+  RouterSignals,
+  type TransitionOf,
+  watchSelection,
+} from 'ui-router-signals';
 
 import { warnMissingRouter } from './dev-warn.js';
 import { isFunction } from './predicates.js';
 import { SignalControllerOptions } from './signal-controller.js';
+
+// Derived, not named: `lit-ui-router/context` before 1.26 has no `RouterContextTypes`.
+type ProgramRouter = NonNullable<ReturnType<typeof getScopedRouter>>;
+
+type ProgramTransition = TransitionOf<ProgramRouter>;
 
 /** Options for {@link RouterSignalController}. */
 export interface RouterSignalControllerOptions<
@@ -26,8 +35,12 @@ export interface RouterSignalControllerOptions<
    * each `hostConnected`; a router it returns replaces the one followed, as
    * {@link RouterSignalController.setRouter} does. An explicit router is never
    * replaced by one a provider hands over.
+   *
+   * Its type is the program's router: `@uirouter/core`'s `UIRouter`, or the
+   * `lit-ui-router/runtime` one in a program that loads
+   * `lit-ui-router/runtime/types` (`runtime/tag-map` on 1.26 to 1.30).
    */
-  router?: UIRouter | (() => UIRouter | undefined);
+  router?: ProgramRouter | (() => ProgramRouter | undefined);
 }
 
 /**
@@ -52,6 +65,12 @@ export interface RouterSignalControllerOptions<
  * }
  * ```
  *
+ * The selector's `transition`, `pending` and `error` carry the program's
+ * router's own types: `@uirouter/core`'s `Transition` and `Rejection`, or
+ * `ui-router-runtime`'s in a program that loads
+ * `lit-ui-router/runtime/types` (`runtime/tag-map` on `lit-ui-router` 1.26 to
+ * 1.30).
+ *
  * If no provider answers (and no explicit or scoped router is given), the
  * controller warns once in development and is a no-op until it reconnects
  * under one or is handed a router with
@@ -63,13 +82,13 @@ export class RouterSignalController<T> implements ReactiveController {
   value: T;
 
   /** The watched router signals; set once a router is known. */
-  signals?: RouterSignals<Transition, Rejection>;
+  signals?: RouterSignals<ProgramTransition, RejectionOf<ProgramTransition>>;
 
   /** A router given directly; discovery is skipped while one is set. */
-  private pinned?: UIRouter;
+  private pinned?: ProgramRouter;
 
   /** The router whose signals the controller reads. */
-  private followed?: UIRouter;
+  private followed?: ProgramRouter;
 
   private connected = false;
 
@@ -77,12 +96,12 @@ export class RouterSignalController<T> implements ReactiveController {
 
   private unsubscribe?: () => void;
 
-  private readonly resolveRouter?: () => UIRouter | undefined;
+  private readonly resolveRouter?: () => ProgramRouter | undefined;
 
   constructor(
     private readonly host: ReactiveControllerHost & Element,
     private readonly selector: (
-      route: RouterSignals<Transition, Rejection>,
+      route: RouterSignals<ProgramTransition, RejectionOf<ProgramTransition>>,
     ) => T,
     private readonly options: RouterSignalControllerOptions<T> = {},
   ) {
@@ -109,7 +128,7 @@ export class RouterSignalController<T> implements ReactiveController {
    * {@link RouterSignals} and updates; a disconnected one takes the router
    * on its next `hostConnected`. The router already followed is a no-op.
    */
-  setRouter(router: UIRouter): void {
+  setRouter(router: ProgramRouter): void {
     if (router === this.followed) return;
     this.dropSubscription();
     this.pinned = this.followed = router;
@@ -146,7 +165,7 @@ export class RouterSignalController<T> implements ReactiveController {
     this.unwatch = undefined;
   }
 
-  private seekRouter(): UIRouter | undefined {
+  private seekRouter(): ProgramRouter | undefined {
     let live = true;
     let seeking = true;
     let offered: (() => void) | undefined;
@@ -178,7 +197,7 @@ export class RouterSignalController<T> implements ReactiveController {
     this.unsubscribe = undefined;
   }
 
-  private watch(router: UIRouter): void {
+  private watch(router: ProgramRouter): void {
     this.followed = router;
     const signals = (this.signals = RouterSignals.for(router));
     this.unwatch = watchSelection(

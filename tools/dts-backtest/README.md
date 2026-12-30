@@ -35,8 +35,9 @@ TS2717 redeclarations `EXPECTED_CODES` in `run.ts` names. `root-first` and
 must fail in the first and pass in the second. `types` and the other `types-*`
 programs repeat these on `lit-ui-router/runtime/types`, the same declarations under
 the entry's other name, and `types-both-names` loads both names and must check
-clean. `registered` narrows the
-context's router to the app's own plugins. `ssr` hands a runtime router to every
+clean. `registered` narrows the context's router to the app's own plugins.
+`signals` adds `lit-ui-router-signals` to the `runtime` program. `ssr` hands a
+runtime router to every
 `lit-ui-router-ssr` entry but `vite` and `testing`, with no cast. `ssr-mixed`
 hands them a core router beside the runtime's tag map, and pins the error each
 such line reports. `ssr-narrowed` narrows the context's router to a core app's
