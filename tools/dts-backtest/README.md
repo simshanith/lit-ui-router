@@ -98,6 +98,11 @@ snapshot, whose inferred type is too long to serialize: it must fail with TS7056
 and `MIN_VERSION` skips it on the classic legs, which run out of memory or time on
 it.
 
+The [registry-data consumers](./registry-data) each declare the global
+`UIRouterAppTypes` in their own way, or not at all, and check what the registry's
+route snapshot reads a state's `data` as. Each also runs with
+`exactOptionalPropertyTypes` on and with `strictNullChecks` off.
+
 The [emit program](./emit) loads no package. It sets `declaration`, and it must
 fail with TS4023, an error only declaration emit reports. That proves every leg
 collects those errors, so any fixture that sets `declaration` also checks that

@@ -1059,20 +1059,42 @@ export interface TypedStateService extends StateService {
 
 // ---- the route snapshot the agnostic reactive packages share ---------------
 
+declare global {
+  // No doc comment: ui-router-runtime's copy has it, and an editor shows both.
+  // oxlint-disable-next-line typescript/no-empty-object-type -- filled in by declaration merging
+  interface UIRouterAppTypes {}
+}
+
+// Undeclared, this is core's own type, `data: any` included: an empty interface also extends `{ data?: infer D }`.
+// Unexported, as an app's emitted declarations would otherwise name this file.
+type SnapshotDeclaration = 'data' extends keyof UIRouterAppTypes
+  ? UIRouterAppTypes extends {
+      /** The declared type. */
+      data?: infer D;
+    }
+    ? Omit<StateDeclaration, 'data'> & {
+        /** The app's data for the state, as `UIRouterAppTypes` declares it. */
+        readonly data?: D;
+      }
+    : never
+  : StateDeclaration;
+
 /**
  * A typed view of the route snapshot the reactive packages share. Unnarrowed
  * it is one type, not a union per state; `includes(name)` narrows it to that
  * state's subtree. Augmenting it by declaration merging isn't supported.
+ * `SnapshotDeclaration`, the type of `current`, is core's `StateDeclaration`
+ * with the `data` an app declares in `UIRouterAppTypes`.
  */
 export interface TypedRouteSnapshot {
   /** The active state's declaration, if a transition has succeeded. */
   readonly current:
     | (IsRegistered extends true
-        ? StateDeclaration & {
+        ? SnapshotDeclaration & {
             /** The active state's name. */
             readonly name: StateName;
           }
-        : StateDeclaration)
+        : SnapshotDeclaration)
     | undefined;
   /** The active state's params; none until `includes(name)` narrows the snapshot, once an app registers. */
   readonly params: IsRegistered extends true
@@ -1096,7 +1118,7 @@ type SnapshotFor<N extends StateName> = Pick<
   'includes' | 'transition'
 > & {
   /** The active state's declaration. */
-  readonly current: StateDeclaration & {
+  readonly current: SnapshotDeclaration & {
     /** The active state's name. */
     readonly name: N;
   };

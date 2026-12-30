@@ -1,0 +1,4 @@
+{
+  "extends": "./tsconfig.fixture.json",
+  "compilerOptions": { "exactOptionalPropertyTypes": true }
+}
