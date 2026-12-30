@@ -2629,24 +2629,49 @@ describe('the version page navigation', () => {
     ]);
   });
 
-  it("links the package's docs page and API reference", async () => {
-    const doc = await page('/releases/lit-ui-router/1.9.0/');
-
+  const docsLinks = (doc: Document) => {
     // A definition takes no accessible name from its content, so its term finds it.
     const docs = getByText(doc.body, 'Docs', {
       selector: 'dt',
     }).nextElementSibling;
 
     assert.ok(docs);
+
+    // SAFETY: a dt's sibling in a parsed page is an HTML element.
+    return getAllByRole(docs as HTMLElement, 'link').map((link) => [
+      link.textContent,
+      link.getAttribute('href'),
+    ]);
+  };
+
+  it("links the package's docs page and API reference", async () => {
+    const doc = await page('/releases/lit-ui-router/1.9.0/');
+
+    assert.deepEqual(docsLinks(doc), [
+      ['Package page', '/packages/lit-ui-router'],
+      ['API reference', '/reference/lit-ui-router/'],
+    ]);
+  });
+
+  it("links a version to its major's docs line, and a later major to today's docs", async () => {
+    const ledger = ledgerOf('lit-ui-router-mobx', ['2.0.0', '1.5.1', '1.0.0']);
+
+    for (const version of ['1.5.1', '1.0.0'])
+      assert.deepEqual(
+        docsLinks(
+          await page(`/releases/lit-ui-router-mobx/${version}/`, ledger),
+        ),
+        [
+          ['Package page', '/packages/lit-ui-router-mobx/v1'],
+          ['API reference', '/reference/lit-ui-router-mobx/v1/'],
+        ],
+      );
+
     assert.deepEqual(
-      // SAFETY: a dt's sibling in a parsed page is an HTML element.
-      getAllByRole(docs as HTMLElement, 'link').map((link) => [
-        link.textContent,
-        link.getAttribute('href'),
-      ]),
+      docsLinks(await page('/releases/lit-ui-router-mobx/2.0.0/', ledger)),
       [
-        ['Package page', '/packages/lit-ui-router'],
-        ['API reference', '/reference/lit-ui-router/'],
+        ['Package page', '/packages/lit-ui-router-mobx'],
+        ['API reference', '/reference/lit-ui-router-mobx/'],
       ],
     );
   });
@@ -2703,9 +2728,10 @@ describe('the version page navigation', () => {
     const site = join(import.meta.dirname, '../..');
 
     for (const { name } of PACKAGES) {
-      const ledger = ledgerOf(name, ['1.0.0']);
+      // A major no package has a line of, so the version page links today's docs.
+      const ledger = ledgerOf(name, ['99.0.0']);
       const releases = await page(`/releases/${name}/`, ledger);
-      const version = await page(`/releases/${name}/1.0.0/`, ledger);
+      const version = await page(`/releases/${name}/99.0.0/`, ledger);
 
       const href = hrefOf(releases.body, `${name} package page`);
 
