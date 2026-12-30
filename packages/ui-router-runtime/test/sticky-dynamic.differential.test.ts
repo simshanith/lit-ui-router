@@ -71,6 +71,26 @@ const CASES: readonly Case[] = [
     ],
   },
   {
+    // A dynamic param changes in both, so only the state that enters or exits makes them not dynamic.
+    label: 'the same state is entered again, or another kept state exits',
+    sticky: true,
+    states: [
+      {
+        name: 'a',
+        sticky: true,
+        params: { id: '', tab: { value: '', dynamic: true } },
+      },
+      { name: 'b', sticky: true },
+    ],
+    steps: [
+      ['b', {}, false],
+      ['a', { id: '1' }, false],
+      ['a', { id: '2', tab: 'x' }, false], // enters only
+      ['a', { tab: 'y' }, false, { exitSticky: 'b' }], // exits only
+      ['a', { tab: 'z' }, true],
+    ],
+  },
+  {
     // The comparison reads the target's keys, so it differs one way round.
     label: 'an object param loses a key set to undefined',
     sticky: false,
