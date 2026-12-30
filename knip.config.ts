@@ -149,7 +149,7 @@ const workspaces = {
       'registry-runtime/*.ts',
       'compat/*.ts',
       'runtime-root/*.ts',
-      'coreless/*.ts',
+      'coreless/**/*.ts',
       'routed/**/*.ts',
       'tag-map/**/*.ts',
       'emit/*.ts',

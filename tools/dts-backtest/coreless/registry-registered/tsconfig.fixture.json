@@ -1,0 +1,6 @@
+{
+  // skipLibCheck: the registry's root, which ui-router-registry/runtime loads, imports core's types.
+  "extends": "../tsconfig.fixture.json",
+  "compilerOptions": { "skipLibCheck": true, "declaration": true },
+  "include": ["*.ts"]
+}

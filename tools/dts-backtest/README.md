@@ -25,7 +25,8 @@ consumer](./registered), which registers states and loads the
 `ui-router-registry` adapter entry points, is a second program with its own
 `tsconfig.fixture*.json` pair. So is the [`ui-router-registry/runtime`
 consumer](./registry-runtime), which registers states without importing the
-registry's root. So is the [compat consumer](./compat): importing
+registry's root; its `one-import.ts` registers nothing and still sees them. So is
+the [compat consumer](./compat): importing
 `ui-router-runtime/compat` types its members on the root entry's classes, so
 the base program checks the root surface alone. It emits declarations, so the url
 members' inferred types must be nameable. The [root-entry
@@ -58,7 +59,11 @@ holds a core router, and pins the errors each such line reports. The [coreless
 consumers](./coreless) load `ui-router-devtools`, `ui-router-effect`,
 `ui-router-mobx`, `ui-router-otel` and `ui-router-signals`, whose
 `@uirouter/core` peer is optional, on a `ui-router-runtime` router, with core
-unresolvable for every file in the program. The [routed consumers](./routed), whose `lit-ui-router` components
+unresolvable for every file in the program. `registry-registered` and
+`registry-unregistered` do the same for `ui-router-registry/runtime`, with
+`skipLibCheck` on because the registry's root, which the entry loads, imports
+core. A core type there would read as `any`, so they compare each type by
+identity. The [routed consumers](./routed), whose `lit-ui-router` components
 read the registry they're registered in, are three more, one per table:
 
 - `classes` and `templates` check `TypedLitStateDeclaration`. `MIN_VERSION`

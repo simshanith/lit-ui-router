@@ -127,7 +127,7 @@ type Registered =
   | (Register extends { states: infer S } ? S : never)
   | RegisteredStates[keyof RegisteredStates];
 
-type IsRegistered = [Registered] extends [never] ? false : true;
+export type IsRegistered = [Registered] extends [never] ? false : true;
 
 type Declarations = Declaration<Registered>;
 
