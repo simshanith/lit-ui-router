@@ -30,6 +30,30 @@ npm install lit-ui-router-effect ui-router-effect effect
 
 Both majors are supported (`effect@^3.22.0 || ^4.0.2`) and both are exercised in CI. The bindings' own API is identical on either. The examples below are written for Effect 4, whose `Equal.equals` compares plain objects structurally. On Effect 3 it compares them by reference, so wrap a selected object in `Data.struct(...)` for `equals: Equal.equals` to see two equal selections as unchanged.
 
+### On `ui-router-runtime`
+
+`RouterRefController` and `routeRef` take a [`lit-ui-router/runtime`](https://lit-ui-router.dev/packages/ui-router-runtime) router as well as a `lit-ui-router` one, given directly or found from `<ui-router>`:
+
+```typescript check
+import { html, LitElement } from 'lit';
+import { UIRouterLit } from 'lit-ui-router/runtime/pure';
+import { RouterRefController } from 'lit-ui-router-effect';
+
+const router = new UIRouterLit();
+
+class StateName extends LitElement {
+  private name = new RouterRefController(this, (route) => route.current?.name, {
+    router,
+  });
+
+  render() {
+    return html`${this.name.value}`;
+  }
+}
+```
+
+A runtime router needs `lit-ui-router` 1.21 or later, the first release with the runtime entry. The peer range, `lit-ui-router@^1.16.0`, starts lower because it also covers `@uirouter/core` routers. `@uirouter/core` is a required peer either way; a runtime app bundles none of it.
+
 ## Quick Start
 
 ```typescript check
@@ -86,7 +110,7 @@ new RouterRefController(host, selector, options?)
 ```
 
 - `selector: (route: TypedRouteSnapshot) => T` — the selected expression; the result is exposed as `.value`. `TypedRouteSnapshot` is the snapshot `routeRef` holds: typed when an app or a registry fills in `ui-router-effect`'s `RouteTypes`, a `RouteSnapshot` otherwise
-- `options.router` — explicit router instance, skipping context discovery; the route is then read at construction, so `.value` is live before the host connects. A thunk (`() => UIRouter | undefined`) is resolved at construction and again on every `hostConnected`; when it returns `undefined`, the controller discovers the router as if the option were omitted. Discovery subscribes, so on a page served by `lit-ui-router-ssr` the host follows `<ui-router>` from its placeholder router to the app's when `hydrateRoot()` sets it. A `lit-ui-router` that does not hand that router to subscribers leaves the host on the placeholder; hand such a host its router here or through `setRouter()`
+- `options.router` — explicit router instance, on either core, skipping context discovery; the route is then read at construction, so `.value` is live before the host connects. A thunk (`() => RouteRefRouter | undefined`) is resolved at construction and again on every `hostConnected`; when it returns `undefined`, the controller discovers the router as if the option were omitted. Discovery subscribes, so on a page served by `lit-ui-router-ssr` the host follows `<ui-router>` from its placeholder router to the app's when `hydrateRoot()` sets it. `lit-ui-router` 1.16.0 does not hand that router to subscribers, which leaves the host on the placeholder; hand such a host its router here or through `setRouter()`
 - `options.onChange` — effect invoked when the selected value changes (and once on every (re)connect); useful for resetting component state from route params
 - `options.equals` — comparer for precise, value-based change detection (`Equal.equals`, or any `(a, b) => boolean`); defaults to `Object.is`
 - `options.initialValue` — the value `.value` carries before the router is discovered: before `hostConnected`, and while a host has no router context
