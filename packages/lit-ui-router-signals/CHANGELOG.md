@@ -2,6 +2,31 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router-signals/).
 
+## 0.7.0 (2026-12-30)
+
+<!-- notes-through: 0f6d6a14cefe0f316d93311f15dabe77ec6e9c03 -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router-signals:** experimental runtime entry: in a program that loads
+  `lit-ui-router/runtime/types` (`lit-ui-router/runtime/tag-map` before
+  `lit-ui-router` 1.31), a `RouterSignalController` selector gets the
+  runtime's types instead of `@uirouter/core`'s. Code that types them as
+  core's, such as an annotated selector, no longer compiles: import these
+  types from `ui-router-runtime` instead. Nor does code that reads a member
+  only core has. The runtime's `Rejection` can have an undefined `message`,
+  so read it with `?.`. The runtime types the `data` of a transition's state
+  and the `detail` of a rejection as `unknown`, so cast them before reading a
+  member. A core router given to the controller there is a type error too.
+  Programs that neither load those types nor fill in `RouterContextTypes` are
+  unaffected.
+
+### Features
+
+* **lit-ui-router-signals:** follow a lit-ui-router/runtime router ([#3249](https://github.com/simshanith/lit-ui-router/issues/3249)) ([fe27323](https://github.com/simshanith/lit-ui-router/commit/fe27323a35cb093faa0d623d3fdcf22a053f7ca6)), closes [#2914](https://github.com/simshanith/lit-ui-router/issues/2914)
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-signals/0.7.0/) · [Diff from 0.6.1](https://lit-ui-router.dev/releases/lit-ui-router-signals/diff/0.6.1...0.7.0/)
+
 ## 0.6.1 (2026-12-23)
 
 <!-- notes-through: f7fb702988218660fae9d8e599fa3090fea1a6f6 -->
