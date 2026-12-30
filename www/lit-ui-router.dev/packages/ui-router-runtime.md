@@ -128,7 +128,7 @@ addRules(router);
 router.urlService.listen();
 ```
 
-`requireUrlService(router)` and `requireUrlRules(router)` are for code that is handed a plain router: each returns the service, or throws an error that says no url service or url rules plugin is installed.
+`requireUrlService(router)` and `requireUrlRules(router)` are for code that is handed a plain router, such as a hook or a `redirectTo` function, where `transition.router` has the plain type whatever the app installed. Each returns the service, or throws an error that says no url service or url rules plugin is installed.
 
 ```ts check
 import type { UIRouter } from 'ui-router-runtime';
@@ -136,6 +136,24 @@ import { requireUrlRules } from 'ui-router-runtime/installed';
 
 export const addFallback = (router: UIRouter) =>
   requireUrlRules(router).otherwise('/home');
+```
+
+In a hook and a `redirectTo`:
+
+```ts check
+import type { StateDeclaration, UIRouter } from 'ui-router-runtime';
+import { requireUrlService } from 'ui-router-runtime/installed';
+
+export const logUrls = (router: UIRouter) =>
+  router.transitionService.onSuccess({}, (transition) => {
+    console.log(requireUrlService(transition.router).url());
+  });
+
+export const home: StateDeclaration = {
+  name: 'home',
+  redirectTo: (transition) =>
+    requireUrlService(transition.router).search().tour ? 'tour' : undefined,
+};
 ```
 
 A plugin of your own joins in the same way: declare its member as optional on `UIRouter`, and carry a member of that name and type on the instance. `RouterWith` and `withPlugins` read it from there.
@@ -532,34 +550,87 @@ Install `tracePlugin` after `viewsPlugin` to log syncs from the start. Installed
 
 ## Core members on compat
 
-The runtime's classes leave out some of `@uirouter/core`'s members to keep client bundles small. Importing `ui-router-runtime/compat` puts each back, with core's behaviour, on the same classes the root entry exports:
+The runtime's classes leave out some of `@uirouter/core`'s members to keep client bundles small. Importing `ui-router-runtime/compat` puts each back, with core's behaviour, on the same classes the root entry exports. Without it, [write the replacement](#what-replaces-each-core-member).
 
-| Member                                                                                                                      | Without compat                                                                                                                                                                                               |
-| --------------------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `TargetState.isDef`                                                                                                         | `isTargetStateDef` from the root entry                                                                                                                                                                       |
-| `Rejection.isRejectionPromise`                                                                                              | `isRejectionPromise` from the root entry                                                                                                                                                                     |
-| `router.trace`, and the `trace` singleton                                                                                   | `tracePlugin` from `ui-router-runtime/trace`, with a tracer for each router                                                                                                                                  |
-| `StateService#onInvalid()`                                                                                                  | `onInvalidPlugin` from `ui-router-runtime/on-invalid`                                                                                                                                                        |
-| `transitionService._pluginapi._definePathType()`, `_defineEvent()`                                                          | compat only                                                                                                                                                                                                  |
-| `StateObject#parameters()`                                                                                                  | `stateParameters(state)` from the root entry                                                                                                                                                                 |
-| `StateObject#parameter()`                                                                                                   | `stateParameter(state, id)` from the root entry                                                                                                                                                              |
-| `StateObject#is()`, `fqn()`, `root()`, `$$state()`                                                                          | compat only; `state.self.$$state()` works without it                                                                                                                                                         |
-| `onEnter`, `redirectTo` and the declaration's other properties, read from the `StateObject`, with compat's location plugins | `state.self`                                                                                                                                                                                                 |
-| `stateRegistry.register()` of a class marked `__uiRouterState`, with compat's location plugins                              | throws; register `new Class()`                                                                                                                                                                               |
-| `StateMatcher#isRelative()`, `resolvePath()` on `stateRegistry.matcher`                                                     | compat only                                                                                                                                                                                                  |
-| `Transition#entering()`, `exiting()`, `retained()`                                                                          | `treeChanges('entering')` and the other paths, as path nodes                                                                                                                                                 |
-| `Transition#originalTransition()`                                                                                           | following `redirectedFrom()` to the first transition                                                                                                                                                         |
-| `Transition#is()`, `paramsChanged()`, `dynamic()`                                                                           | compat only                                                                                                                                                                                                  |
-| `Param#array`, `Param#raw`, `Param#replace`                                                                                 | compat only; all three are also on the params `customUrlMatchersPlugin`'s factory builds                                                                                                                     |
-| `urlMatcherFactory.isMatcher()`, `paramFactory.fromPath()` and `fromSearch()`, with compat's location plugins               | `customUrlMatchersPlugin` from `ui-router-runtime/custom-url-matchers`                                                                                                                                       |
-| `paramFactory.fromConfig()`, with compat's location plugins                                                                 | compat only                                                                                                                                                                                                  |
-| `UrlMatcher#parameter()`, with compat's location plugins                                                                    | `matcher.parameters()`, then `find()` by `id`                                                                                                                                                                |
-| `urlRuleFactory.compile()`, with compat's location plugins                                                                  | `urlMatcherFactory.compile()`                                                                                                                                                                                |
-| `equals()` on the built-in param types, with compat's location plugins                                                      | `Param#equals()`; `date`, `json` and `any` have their own `equals()`                                                                                                                                         |
-| `urlService.config._decodeParams`, with compat's location plugins                                                           | `customUrlMatchersPlugin` sets it for a matcher of another kind to read; only compat applies it to string urls                                                                                               |
-| `toString()` on `Transition`, `TargetState` and `Param`                                                                     | compat only                                                                                                                                                                                                  |
-| `Rejection#toString()`                                                                                                      | core's format in the development build, though a detail whose `toString()` is compat only, such as a superseding `Transition`, prints as `[object Object]`; the id, type and message in the production build |
-| `dequeue()`, `size()`, `remove()` and `peekHead()` on the globals' `transitionHistory` and `successfulTransitions` queues   | compat only                                                                                                                                                                                                  |
+### What replaces each core member
+
+Compat adds every member here but `router.urlService`, which a location or `urlRulesPlugin` installs. A replacement gives core's result, except where its row says otherwise.
+
+| Core member                                                                                                                 | Without compat                                                                                                                                                                                                 |
+| --------------------------------------------------------------------------------------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `router.urlService` in a hook or `redirectTo`, always there in core                                                         | `requireUrlService(transition.router)`: see [Installed services](#installed-services). The type is optional on compat too                                                                                      |
+| `Transition#dynamic()`                                                                                                      | `isDynamic(transition)`, [below](#dynamic-and-paramschanged)                                                                                                                                                   |
+| `Transition#paramsChanged()`                                                                                                | `paramsChanged(transition)`, [below](#dynamic-and-paramschanged)                                                                                                                                               |
+| `Transition#entering()`, `retained()`                                                                                       | `transition.treeChanges('entering').map((node) => node.state.self)`, or `'retained'`                                                                                                                           |
+| `Transition#exiting()`                                                                                                      | `transition.treeChanges('exiting').map((node) => node.state.self).reverse()`: core lists the deepest state first                                                                                               |
+| `Transition#is({ to, from })`                                                                                               | `new Glob('admin.**').matches(transition.$to().name)`, with `Glob` from the root entry; `$from()` for `from`                                                                                                   |
+| `Transition#is(other)`                                                                                                      | compare `to()` and `from()` with `===`. Core's matches any `from` when `other` starts at the root state                                                                                                        |
+| `Transition#originalTransition()`                                                                                           | follow `redirectedFrom()` until it returns `null`                                                                                                                                                              |
+| `TargetState.isDef`                                                                                                         | `isTargetStateDef` from the root entry                                                                                                                                                                         |
+| `Rejection.isRejectionPromise`                                                                                              | `isRejectionPromise` from the root entry                                                                                                                                                                       |
+| `router.trace`, and the `trace` singleton                                                                                   | `tracePlugin` from `ui-router-runtime/trace`, with a tracer for each router                                                                                                                                    |
+| `StateService#onInvalid()`                                                                                                  | `onInvalidPlugin` from `ui-router-runtime/on-invalid`                                                                                                                                                          |
+| `transitionService._pluginapi._definePathType()`, `_defineEvent()`                                                          | none: the events and paths are fixed                                                                                                                                                                           |
+| `StateObject#parameters()`                                                                                                  | `stateParameters(state)` from the root entry                                                                                                                                                                   |
+| `StateObject#parameter()`                                                                                                   | `stateParameter(state, id)` from the root entry                                                                                                                                                                |
+| `StateObject#is()`                                                                                                          | `===` for a state, `state.self ===` for a declaration, `state.name ===` for a name. Core's compares a name with `fqn()`, so `'a.b'` never matches                                                              |
+| `StateObject#fqn()`                                                                                                         | `state.name`. Core's repeats the parent of a dotted name, `'a.a.b'` for `a.b`, as `String(state)` does                                                                                                         |
+| `StateObject#root()`                                                                                                        | `state.path[0]`, or `router.stateRegistry.root()`                                                                                                                                                              |
+| `StateObject#$$state()`                                                                                                     | `state` itself, or `state.self.$$state()`                                                                                                                                                                      |
+| `onEnter`, `redirectTo` and the declaration's other properties, read from the `StateObject`, with compat's location plugins | `state.self`                                                                                                                                                                                                   |
+| `stateRegistry.register()` of a class marked `__uiRouterState`, with compat's location plugins                              | register `new Class()`; the class itself throws                                                                                                                                                                |
+| `StateMatcher#isRelative()` on `stateRegistry.matcher`                                                                      | `/^[.^]/.test(name)`                                                                                                                                                                                           |
+| `StateMatcher#resolvePath()` on `stateRegistry.matcher`                                                                     | `matcher.find(name, base)?.name` for a relative name. Core's also names a state that isn't registered                                                                                                          |
+| `Param#array`                                                                                                               | none on a state's param: read the declaration. `customUrlMatchersPlugin`'s factory puts it on the params it builds                                                                                             |
+| `Param#raw`                                                                                                                 | `param.type.raw`, the type's. A `raw` in the param's declaration shows only on compat, or on a param `customUrlMatchersPlugin`'s factory builds                                                                |
+| `Param#replace`                                                                                                             | none on a state's param; `customUrlMatchersPlugin`'s factory puts it on the params it builds                                                                                                                   |
+| `urlMatcherFactory.isMatcher()`, `paramFactory.fromPath()` and `fromSearch()`, with compat's location plugins               | `customUrlMatchersPlugin` from `ui-router-runtime/custom-url-matchers`                                                                                                                                         |
+| `paramFactory.fromConfig()`, with compat's location plugins                                                                 | none: a state builds its own, in `state.params`                                                                                                                                                                |
+| `UrlMatcher#parameter()`, with compat's location plugins                                                                    | `matcher.parameters().reverse().find((param) => param.id === id)`; `undefined`, not `null`, for an unknown id                                                                                                  |
+| `urlRuleFactory.compile()`, with compat's location plugins                                                                  | `urlMatcherFactory.compile()`                                                                                                                                                                                  |
+| `equals()` on the built-in param types, with compat's location plugins                                                      | `Param#equals()`; `date`, `json` and `any` have their own `equals()`                                                                                                                                           |
+| `urlService.config._decodeParams`, with compat's location plugins                                                           | none for string urls; `customUrlMatchersPlugin` sets it for a matcher of another kind to read                                                                                                                  |
+| `toString()` on `Transition`, `TargetState` and `Param`                                                                     | none: print the fields you need, such as `$id`, `from().name` and `to().name`                                                                                                                                  |
+| `Rejection#toString()`                                                                                                      | core's format in the development build, though a detail whose `toString()` only compat adds, such as a superseding `Transition`, prints as `[object Object]`; the id, type and message in the production build |
+| `peekHead()` and `size()` on the globals' `transitionHistory` and `successfulTransitions` queues                            | `peekTail()`: each queue holds one transition at most                                                                                                                                                          |
+| `dequeue()` and `remove()` on the same queues                                                                               | `clear()`, which returns what the queue held in an array                                                                                                                                                       |
+
+#### `dynamic()` and `paramsChanged()`
+
+Both give core's result in any hook:
+
+```ts check
+import { Param, type RawParams, type Transition } from 'ui-router-runtime';
+
+/** Core's `transition.dynamic()`. */
+export const isDynamic = (transition: Transition): boolean => {
+  const { from, to, entering, exiting } = transition.treeChanges();
+
+  return (
+    !transition.options().reload &&
+    entering.length + exiting.length === 0 &&
+    to.some((node, index) => !node.equals(from[index]))
+  );
+};
+
+/** Core's `transition.paramsChanged()`. */
+export const paramsChanged = (transition: Transition): RawParams => {
+  const { from, to } = transition.treeChanges();
+  const after = transition.params();
+
+  return Object.fromEntries(
+    Param.changed(
+      [...to, ...from].flatMap((node) => node.paramSchema),
+      transition.params('from'),
+      after,
+    ).map(({ id }) => [id, after[id]]),
+  );
+};
+```
+
+Once a transition has started, `entering.length + exiting.length === 0` alone is `dynamic()`, unless `reload` names a state outside the current path. Before that, it's also `true` for a transition the router is about to ignore, as no param changed.
+
+### What compat changes
 
 The queues keep `onEvict()` without compat, bound to each queue as core's is, so a plugin can listen for evicted transitions. It returns a function that removes the listener, where core's returns the listener itself.
 
