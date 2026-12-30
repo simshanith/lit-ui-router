@@ -314,16 +314,39 @@ export const mvJs = (fit, text) => `  // a token's color as the page resolves it
     var c = tokenRgb(value);
     return c ? 'rgb(' + c.map(function (v) { return Math.round(gam(v) * 255); }).join(', ') + ')' : String(value).trim();
   }
+  // a line layer lies a hair off its wall, and the depth buffer's step grows with the camera's distance, so the depth
+  // test is biased toward each layer, the frames over the hatch; glTF carries no such bias, so it is set on the viewer's materials
+  var laid = null, laidN = 0;
+  function layerOf(name) {
+    return name.indexOf('hatch') === 0 || name === 'grid' ? 1 : name.indexOf('frame') === 0 || name.indexOf('edge') === 0 ? 2 : 0;
+  }
+  function lay(mv) {
+    if (laid === mv.model) return Promise.resolve();
+    laid = mv.model;
+    laidN = 0;
+    return Promise.all(mv.model.materials.map(function (m) {
+      var k = layerOf(m.name);
+      if (!k) return undefined;
+      return m.ensureLoaded().then(function () {
+        var key = Object.getOwnPropertySymbols(m).filter(function (s) { return s.description === 'correlatedObjects'; })[0];
+        if (!key || !m[key]) return;
+        m[key].forEach(function (t) { t.polygonOffset = true; t.polygonOffsetFactor = -k; t.polygonOffsetUnits = -4 * k; t.needsUpdate = true; });
+        laidN++;
+      });
+    }));
+  }
   // rows of [material, linear rgb, alpha]; a material only an inactive variant or a line wears loads lazily
   function paint(mv, rows) {
     if (!mv.model) return Promise.resolve();
-    return Promise.all(rows.map(function (row) {
-      var m = mv.model.getMaterialByName(row[0]);
-      if (!m || !row[1]) return undefined;
-      return m.ensureLoaded().then(function () {
-        m.pbrMetallicRoughness.setBaseColorFactor([row[1][0], row[1][1], row[1][2], row[2] === undefined ? 1 : row[2]]);
-      });
-    })).then(function () { return undefined; });
+    return lay(mv).then(function () {
+      return Promise.all(rows.map(function (row) {
+        var m = mv.model.getMaterialByName(row[0]);
+        if (!m || !row[1]) return undefined;
+        return m.ensureLoaded().then(function () {
+          m.pbrMetallicRoughness.setBaseColorFactor([row[1][0], row[1][1], row[1][2], row[2] === undefined ? 1 : row[2]]);
+        });
+      }));
+    }).then(function () { return undefined; });
   }
   // calls fn on every theme turn, the attribute's or the color scheme's; returns the disconnect
   function onTheme(fn, on) {

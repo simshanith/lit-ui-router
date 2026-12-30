@@ -194,8 +194,8 @@ ${txt(280, 674, 'SEE 1A', 'lbls', 'end')}
 ${txt(355, 272, 'popstate / navigate', 'lbls', 'middle')}
 ${txt(560, 398, 'match → run', 'lbls', 'middle')}
 <line x1="575" y1="390" x2="596" y2="360" class="skf"/>
-${txt(700, 540, 'viewconfigs activate', 'lbls', 'end')}
-<line x1="704" y1="536" x2="722" y2="513" class="skf"/>
+${txt(700, 538, 'viewconfigs activate', 'lbls', 'end')}
+<line x1="704" y1="534" x2="722" y2="513" class="skf"/>
 ${txt(652, 551, 'state.component / template', 'lbls', 'end')}
 <line x1="658" y1="556" x2="713" y2="596" class="skf"/>
 ${txt(452, 592, 'directives commit', 'lbls', 'middle')}

@@ -613,6 +613,7 @@ const BODY = `${FOCUS_JS}${mvJs({ corners: PARTS_CORNERS, fold: PARTS_FOLD })}  
     pinned: function () { return pinN; },
     hovered: function () { return litN; },
     lane: function () { return lane; },
+    layers: function () { return laidN; },
     orbit: function () { return mv.getCameraOrbit().toString(); },
     fov: function () { return mv.getFieldOfView(); },
     scale: scale,

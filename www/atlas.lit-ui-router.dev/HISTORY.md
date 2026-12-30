@@ -241,6 +241,7 @@ The cover carries no `sub` line and no REV of its own. Its history lives in two 
 
 **Record notes**
 
+- 2026-12-30, the lettering opened, no rev clause: The user: "clear some text-on-text overlaps". "viewconfigs activate" and its leader move up 2 px, clear of the line below. The sheet's text-on-text count is 0 (was 1).
 - 2026-12-30, the thirty-eighth cabinet, REV L at origin/main @ 05edf0b9: lit-ui-router is 1.31.0, 44 files / 5,488 sloc. The strip gains `./runtime/types` (was ten doors), and `./runtime/tag-map` reads as a second name for the same types. All 52 citations hold where they stood.
 - 2026-12-29, the thirty-seventh cabinet, no rev clause (rev stays K), at origin/main @ dd902ee0: lit-ui-router is 1.30.0, 43 files / 5,486 sloc. All 52 citations hold where they stood.
 - 2026-12-28, the thirty-sixth cabinet, no rev clause (rev stays K), at origin/main @ 8d9ea0c6: lit-ui-router is 1.29.1, 43 files / 5,486 sloc (was 1.29.0, 42 / 5,427). Fifteen cited lines moved in the source and `census-loop.mjs` follows them by content; the perch's registration is cited at `ui-sref-active.ts:645`, inside a `subscribeWeakly(...)` call, and its lettered carrier still reads `transitionService.onStart({}, onTransitionStart)`.
@@ -492,6 +493,7 @@ resolved →
 
 **Record notes**
 
+- 2026-12-30, the lettering opened, no rev clause: The user: "clear some text-on-text overlaps". Seven two-line callouts stand 14 px apart (was 12), the bridge's third line follows, and the navigation plugin's name moves up 1 px. The sheet's text-on-text count is 0 (was 8).
 - 2026-12-30, the thirty-eighth cabinet, no rev clause (rev stays R), at origin/main @ 05edf0b9: lit-ui-router is 1.31.0, lit-ui-router-effect 0.12.0 at 297 sloc (was 288), lit-ui-router-signals 0.7.0 at 182 (was 175), and ui-router-runtime 0.9.1 at 7,806 (was 7,798). No brick changes its mold.
 - 2026-12-29, the thirty-seventh cabinet, no rev clause (rev stays R), at origin/main @ dd902ee0: ui-router-runtime 0.9.0 is 54 files / 7,798 sloc (was 52 / 7,590) and stands 18 courses.
 - 2026-12-28, the thirty-sixth cabinet, REV R at origin/main @ 8d9ea0c6: The user: "ok refresh state; dogfood latest and refresh cabinet". ui-router-effect 0.7.0 runs transition hooks and resolves as Effects (#2517): 12 files / 2,335 sloc (was 6 / 897), a 2×4 of 4 courses (was a 2×3 of 2). Four bricks are 2×4s (1, 4, 6, and 8) and the navigation plugin alone is a 2×3; the massing note and its guard say so. Brick 8's line names `onBefore()` through `onError()`, `redirect()`, `abort()`, and `resolve()` beside `routeRef()`, `stateScope()`, and `go()`. Brick 1 is 15 courses (was 14), so brick 4's shelf stands two courses lower (was three). lit-ui-router-effect 0.11.0 peers ui-router-effect `^0.7.0`.
@@ -3835,6 +3837,7 @@ _No REV clauses in the copy: the sub carries the graph size only. REV B (2026-10
 
 **Record notes**
 
+- 2026-12-30, the lettering opened, no rev clause: The user: "clear some text-on-text overlaps". Each data channel's two lines stand 14 px apart on a 29 px row (was 12 on 27), and the reference strip's captions run on 13 px (was 11). The sheet's text-on-text count is 0 (was 27).
 - 2026-12-22, the thirty-third cabinet, REV C at origin/main @ 04eaefe6: Copy only: spelling, serial commas, and em-dash spacing follow `docs/COPY.md`.
 - 2026-12-08, no rev clause (rev stays B): prose rewritten to `docs/COPY.md` (plain caption of one or two sentences, run-in heads stating each paragraph's claim, American spelling, Oxford commas, unspaced em-dashes in running prose); replaced the stale unverified 'across 27 buildings' in `aria-label` with 'per building and per city sheet' to match the drawn cost notes.
 - 2026-10-28, the design pass, REV B: The user: "let's do the fixes" (the diagram-design review). The in-figure title box (THE SPRITE STUDY — … and its META line) is gone: the sheet title and sub stand above the figure. The right-hand lines stay, since only the figure says them; the viewBox is unchanged at 1560 × 1530.
@@ -3926,7 +3929,7 @@ _No REV clauses in the copy: the sub carries the graph size only. REV B (2026-10
 
 ## Sheet A4 — THE ATLAS, SHIPPED
 
-- **file** `www/atlas.lit-ui-router.dev/generator/sheetA4.mjs` · **id** `self-shipped` · **current rev** J
+- **file** `www/atlas.lit-ui-router.dev/generator/sheetA4.mjs` · **id** `self-shipped` · **current rev** M
 - **basis** (source): `data/census-shipped.json` for the docs deploy and `data/survey-shipped.json` for the atlas, two grounds named on the plate
 - **subject line / lead** (resolved, present-state — not history):
 
@@ -3970,6 +3973,7 @@ _No REV clauses in the copy: the sub carries the graph size only. REV B (2026-10
 
 **Record notes**
 
+- 2026-12-30, the first row recomposed, REV M: The user: "recompose A4". At the thirty-eighth cabinet the role row needed 1,739.4 of its 1,740 px at the 0.69× floor. The docs deploy's narrowest role, the routed apps, stands on open ground before the documentation site's east wall, past that role's lettering and under the wall's foot, and takes width only where its slot runs past the wall's east corner. The sheet draws at 0.74× sheet 9's ruler; `ZOOM_MIN`, the slot floor, and the gaps are as they were. The module throws if the routed apps stop being the docs deploy's narrowest role.
 - 2026-12-30, the thirty-eighth cabinet, no rev clause (rev stays L), at origin/main @ 05edf0b9: The docs deploy is 5,528 files / 16,136 KB gzipped and the atlas deploy 289 files / 11,308 KB at www/atlas @ 24f09ffd (was 5,524 / 16,123 and 288 / 11,257 @ 0683f848). At 0.69× the ruler the first row takes 1,739.4 of its 1,740 px.
 - 2026-12-29, the thirty-seventh cabinet, REV L at origin/main @ dd902ee0: The docs deploy is 5,524 files / 16,123 KB gzipped and the atlas deploy 288 files / 11,257 KB at www/atlas @ 0683f848 (was 5,441 / 15,974 and 288 / 11,241 @ 518a689d). At 0.69× the ruler the first row wanted 1,743 of its 1,740 px, so the seam gives 4 (was 60); the zoom's floor stands.
 - 2026-12-28, the thirty-sixth cabinet, no rev clause (rev stays K), at origin/main @ 8d9ea0c6: The docs deploy is 5,441 files / 15,974 KB gzipped and the atlas deploy 288 files / 11,241 KB at www/atlas @ 518a689d (was 5,280 / 15,452 and 287 / 11,131 @ 7a5cc463). The lots draw at 0.69× the ruler (was 0.7×), the largest hundredth at which both rows fit.
@@ -4167,6 +4171,7 @@ Two source comments in `city-scene.mjs` describe how `revBlock` files a rev's ba
 
 **Record notes**
 
+- 2026-12-30, the line layers win the depth test, no rev clause: The user: "patterning is back". The hatch broke into patches again once the reader zoomed out. The viewer sets its depth range from the camera's distance, the home pose stands 29,900 units out (was 23,500 on 2026-11-13), and the hatch lies 0.5 units off its wall. `generator/mv-kit.mjs` biases the depth test toward the hatch, the frames, the edges, and the grid on the viewer's own materials, the frames over the hatch, so the layers hold at any distance; glTF carries no such bias. `HATCH_PROUD`, `PROUD`, the camera, and `city.glb` are as they were. `check-scenes.mjs` counts the biased materials on the city.
 - 2026-12-30, the thirty-eighth cabinet, no rev clause, at origin/main @ 05edf0b9: `city.glb` is 359,844 bytes (was 359,840) and `plant.glb` 733,108 (was 732,732); `bricks.glb` stays at 679,752. The element slice is 240,924 and the runtime slice 236,660. Each is inside its budgets. The models take sheet 7's plan.
 - 2026-12-29, the thirty-seventh cabinet, no rev clause, at origin/main @ dd902ee0: `city.glb` is 359,840 bytes (was 359,844), `plant.glb` 732,732 (was 731,700), and `bricks.glb` 679,752; the runtime slice is 235,300 (was 223,000). Each is inside its budgets. The models take sheet 7's plan.
 - 2026-12-28, the thirty-sixth cabinet, no rev clause, at origin/main @ 8d9ea0c6: `city.glb` is 359,844 bytes (was 359,884) and `plant.glb` 731,700 (was 728,932); `bricks.glb` is 679,752 (was 668,800), and the server and stores slices are 402,964 and 201,024 (was 380,364 and 181,312). Each is inside its budgets. The models take sheet 7's plan, so ui-router-effect, ui-router-mobx, and the yard stand where the sheet puts them.
@@ -4245,6 +4250,7 @@ Two source comments in `city-scene.mjs` describe how `revBlock` files a rev's ba
 
 **Record notes**
 
+- 2026-12-30, the line layers win the depth test, no rev clause: The user: "patterning is back". The hatch broke into patches again once the reader zoomed out. The viewer sets its depth range from the camera's distance, the home pose stands 29,900 units out (was 23,500 on 2026-11-13), and the hatch lies 0.5 units off its wall. `generator/mv-kit.mjs` biases the depth test toward the hatch, the frames, the edges, and the grid on the viewer's own materials, the frames over the hatch, so the layers hold at any distance; glTF carries no such bias. `plant.glb` is as it was. `check-scenes.mjs` counts the biased materials on the city.
 - 2026-12-24, the thirty-fourth cabinet, no rev clause, at origin/main @ a0c1418d: `plant.glb` is 722,300 bytes, 112,460 brotli of 114,688, at 10,319 bytes a member of 11,264; laid out as at the thirty-third cabinet it came to 116,044. Where an annex shades the center of a cap, the pin stands over the plant's lead stack, the tallest part of its crown.
 - 2026-12-22, REV D: the members panel's SLICES group and the routed link down (see City), from the same body in `city-scene.mjs`. `plant.glb` is byte-identical (sha256 a72d606ec3b546af…).
 - 2026-12-22, REV C: a published member's panel links to its family's slice (see City), from the same body in `city-scene.mjs`. `plant.glb` is byte-identical (sha256 a72d606ec3b546af…).

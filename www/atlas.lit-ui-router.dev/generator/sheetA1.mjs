@@ -344,8 +344,8 @@ function band(s, b) {
   const names = s.ladder.map((name, i) => txt(cx(i), top + 224, name, 'lblb', 'middle')).join('\n');
   const subs = s.sub.map((t, i) => txt(cx(i), top + 238, t, 'lblf', 'middle')).join('\n');
   const chans = s.channels.map(([what, how], i) => [
-    txt(SX + 14, top + 88 + i * 27, what, 'lbl'),
-    txt(SX + 14, top + 100 + i * 27, how, 'lblf'),
+    txt(SX + 14, top + 88 + i * 29, what, 'lbl'),
+    txt(SX + 14, top + 102 + i * 29, how, 'lblf'),
   ].join('\n')).join('\n');
   return `<g>
 ${box(60, top, 640, 40, 'skf fnone')}
@@ -425,7 +425,7 @@ function refCard(x, y, r) {
   ].join('\n');
   return [
     `<a href="${r.href}" target="_blank" rel="noreferrer" aria-label="${r.alt}">${card}</a>`,
-    lines(x, capY, wrap(r.teach, 38), 'lblf', 'start', 11),
+    lines(x, capY, wrap(r.teach, 38), 'lblf', 'start', 13),
     txt(x, capY + 47, r.credit, 'lbls'),
   ].join('\n');
 }

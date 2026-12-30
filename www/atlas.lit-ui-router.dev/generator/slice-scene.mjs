@@ -571,6 +571,7 @@ const BODY = `${FOCUS_JS}${mvJs({ corners: PARTS_CORNERS, fold: PARTS_FOLD }, tr
     pinned: function () { return pinK; },
     hovered: function () { return litK; },
     lane: function () { return lane; },
+    layers: function () { return laidN; },
     orbit: function () { return mv.getCameraOrbit().toString(); },
     fov: function () { return mv.getFieldOfView(); },
     density: density,

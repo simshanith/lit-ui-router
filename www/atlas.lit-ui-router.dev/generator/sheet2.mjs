@@ -470,19 +470,19 @@ ${badge(562, 30, 3, 'ska fp', 'lbla')}
 ${txt(546, 34, `${B(3).name} ${B(3).ver}`, 'lblb', 'end')}
 ${txt(546, 46, stats(B(3)), 'lblf', 'end')}
 ${txt(546, 58, 'SEATS ON BRICK 1 — F · seekRouter()', 'lbla', 'end')}
-${txt(546, 70, `AND PEERS BRICK ${REACH('K')[1]} — K · RouterStore.for()`, 'lbla', 'end')}
+${txt(546, 72, `AND PEERS BRICK ${REACH('K')[1]} — K · RouterStore.for()`, 'lbla', 'end')}
 
 ${badge(534, 94, 7, 'ska fp', 'lbla')}
 ${txt(516, 88, `${B(7).name} ${B(7).ver}`, 'lblb', 'end')}
 ${txt(516, 100, stats(B(7)), 'lblf', 'end')}
 ${txt(516, 112, 'SEATS ON BRICK 1 — F · seekRouter()', 'lbla', 'end')}
-${txt(516, 124, `AND PEERS BRICK ${REACH('J')[1]} — J · RouterSignals.for()`, 'lbla', 'end')}
+${txt(516, 126, `AND PEERS BRICK ${REACH('J')[1]} — J · RouterSignals.for()`, 'lbla', 'end')}
 
 ${badge(466, 142, 5, 'ska fp', 'lbla')}
 ${txt(450, 146, `${B(5).name} ${B(5).ver}`, 'lblb', 'end')}
 ${txt(450, 158, stats(B(5)), 'lblf', 'end')}
 ${txt(450, 170, 'SEATS ON BRICK 1 — F · seekRouter()', 'lbla', 'end')}
-${txt(450, 182, `AND PEERS BRICK ${REACH('I')[1]} — I · routeRef()`, 'lbla', 'end')}
+${txt(450, 184, `AND PEERS BRICK ${REACH('I')[1]} — I · routeRef()`, 'lbla', 'end')}
 
 <!-- brick 1's block stands at its flank's middle; everything from here down stands with the plate -->
 <g transform="translate(0 ${DY / 2})">
@@ -490,12 +490,12 @@ ${badge(490, 244, 1, 'ska fp', 'lbla')}
 ${txt(466, 216, `${B(1).name} ${B(1).ver}`, 'lblb', 'end')}
 ${txt(466, 228, stats(B(1)), 'lblf', 'end')}
 ${txt(466, 240, 'STUDS A · B · D', 'lbla', 'end')}
-${txt(466, 252, 'extends UIRouter · carries F · G', 'lbla', 'end')}
+${txt(466, 254, 'extends UIRouter · carries F · G', 'lbla', 'end')}
 
 </g>
 <g transform="translate(0 ${DY})">
 ${badge(320, 372, 2, 'ska fp', 'lbla')}
-${txt(328, 392, 'ui-router-navigation-', 'lblb', 'end')}
+${txt(328, 391, 'ui-router-navigation-', 'lblb', 'end')}
 ${txt(328, 405, `location-plugin ${B(2).ver}`, 'lblb', 'end')}
 ${txt(328, 417, stats(B(2)), 'lblf', 'end')}
 ${txt(328, 429, 'STUD A — the LOCATION SEAT', 'lblr', 'end')}
@@ -515,7 +515,7 @@ ${badge(718, 642, 9, 'ska fp', 'lbla')}
 ${txt(734, 646, `${B(9).name} ${B(9).ver}`, 'lblb')}
 ${txt(734, 658, stats(B(9)), 'lblf')}
 ${txt(734, 670, 'STUDS C · E — on the plate itself', 'lbla')}
-${txt(734, 682, 'carries J — RouterSignals.for()', 'lbla')}
+${txt(734, 684, 'carries J — RouterSignals.for()', 'lbla')}
 
 </g>
 ${badge(744, 118, 6, 'ska fp', 'lbla')}
@@ -523,15 +523,15 @@ ${badge(744, 118, 6, 'ska fp', 'lbla')}
 ${txt(1118, 13, `${B(6).name} ${B(6).ver}`, 'lblb', 'end')}
 ${txt(1118, 25, stats(B(6)), 'lblf', 'end')}
 ${txt(1118, 37, 'SEATS ON BRICK 1 — G · context-request', 'lbla', 'end')}
-${txt(1118, 49, 'AND ON BRICK 4 — H · createServerRouter()', 'lbla', 'end')}
-${txt(1118, 61, 'the bridge — a drop line onto each assembly', 'lblf', 'end')}
+${txt(1118, 51, 'AND ON BRICK 4 — H · createServerRouter()', 'lbla', 'end')}
+${txt(1118, 64, 'the bridge — a drop line onto each assembly', 'lblf', 'end')}
 
 <g transform="translate(0 ${DY})">
 ${badge(974, 472, 4, 'ska fp', 'lbla')}
 ${txt(990, 476, `${B(4).name} ${B(4).ver}`, 'lblb')}
 ${txt(990, 488, stats(B(4)), 'lblf')}
 ${txt(990, 500, 'STUDS A′ · D′ — on a plate of its own', 'lbla')}
-${txt(990, 512, 'carries H — createServerRouter()', 'lbla')}
+${txt(990, 514, 'carries H — createServerRouter()', 'lbla')}
 
 <!-- the plate itself -->
 ${txt(40, 558, `${CORE[0]} ${CORE[1]} — THE BASEPLATE`, 'lblb')}

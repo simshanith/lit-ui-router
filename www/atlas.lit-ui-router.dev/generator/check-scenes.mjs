@@ -442,6 +442,9 @@ try {
 
     // the clip: ground at 0, the caps at the end
     check(JSON.stringify(await page.evaluate(() => window.__cityScene.animations())) === '["rise"]', 'availableAnimations is ["rise"]');
+    // the hatch, the frames and the edges lie a hair off their walls: without the viewer's depth bias they fight at a far pose
+    const layers = await page.evaluate(() => window.__cityScene.layers());
+    check(layers > 0, `the depth test favours ${layers} line-layer materials over their walls`);
     const row1 = CITY.find((b) => b.n === 1);
     await page.evaluate(() => window.__cityScene.pose(0));
     const low = (await pinAt(page, 1)).y3;

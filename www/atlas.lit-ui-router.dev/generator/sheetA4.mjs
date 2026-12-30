@@ -174,10 +174,32 @@ const ROLE_ROW = GROUPS.filter((g) => g.kind === 'role');
 const CITY_ROW = GROUPS.filter((g) => g.kind === 'city');
 const west = (row) => row.filter((g) => g.deploy === 'docs');
 const east = (row) => row.filter((g) => g.deploy === 'atlas');
-const slot = (g) => Math.max(g.w, g.kind === 'role' ? SLOT_MIN : 0);
+const baseSlot = (g) => Math.max(g.w, g.kind === 'role' ? SLOT_MIN : 0);
 // the atlas's last role is its narrowest block: it stands in front of the other two, on the docs roles' ground line, and takes no width of its own
 const FRONT = GROUPS.filter((g) => g.kind === 'role' && g.deploy === 'atlas').at(-1);
-const across = (row) => row.filter((g) => g !== FRONT);
+// the docs deploy's last role is its narrowest block: it stands on open ground before the east wall of the role beside it, under that wall's foot
+const TUCK = west(ROLE_ROW).at(-1), LEE = west(ROLE_ROW).at(-2);
+const LEE_CLEAR = 40;      // screen px between the tucked block's roof, badge included, and the wall's foot above it
+const wire = (m) => `${fmt(m.f)} files · ${KB(m.gz)} gzipped`;
+const wrap = (words, width) => words.reduce((lines, w) => {
+  const last = lines.at(-1);
+  if (last && `${last} · ${w}`.length * 6.3 <= width) lines[lines.length - 1] = `${last} · ${w}`;
+  else lines.push(w);
+  return lines;
+}, []);
+const linesOf = (g) => wrap(g.districts, baseSlot(g) + 28);
+// lettering widths at the faces' drawn advance, not the wrap's wider allowance
+const letterHalf = (g) => Math.max(g.name.length * 7.2, wire(g.masses[0]).length * 5.2, ...linesOf(g).map((l) => l.length * 5.2)) / 2;
+// how far east of the lee block's near corner the tucked slot begins: past the lee's lettering, and far enough out that the wall's foot clears its roof
+const tuckOff = () => {
+  const m = TUCK.masses[0];
+  const clear = (m.s * 0.5 + m.h + LEE_CLEAR) / Math.tan(Math.PI / 6) - (baseSlot(TUCK) - TUCK.w) / 2;
+  return Math.min(LEE.w / 2 + GAP_MIN, Math.max(clear, letterHalf(LEE) + 14 + GAP_MIN));
+};
+// the width the tucked slot takes past the lee block's east corner
+const tuckExtra = () => Math.max(0, tuckOff() + baseSlot(TUCK) - LEE.w / 2);
+const slot = (g) => baseSlot(g) + (g === LEE ? tuckExtra() : 0);
+const across = (row) => row.filter((g) => g !== FRONT && g !== TUCK);
 const need = (row) => across(row).reduce((a, g) => a + slot(g), 0) + SEAM_W + GAP_MIN * (across(row).length - 2) + 40;
 // the largest hundredth of sheet 9's ruler at which both rows fit ROW_W with their minimum gaps and slot floors
 let ZOOM = 1;
@@ -208,10 +230,14 @@ const layRow = (all, gy, back = gy) => {
   let sx = 40, seam = 0;
   for (const g of row) {
     if (g.deploy === 'atlas' && !seam) { sx += SEAM_W - GAP; seam = sx - SEAM_W / 2; }
-    const pad = (slot(g) - g.w) / 2;
+    const pad = (baseSlot(g) - g.w) / 2;
     place(g, sx + pad, all.includes(FRONT) && g.deploy === 'atlas' ? back : gy);
-    g.slotL = sx; g.slotR = sx + slot(g);
-    sx = g.slotR + GAP;
+    g.slotL = sx; g.slotR = sx + baseSlot(g);
+    sx += slot(g) + GAP;
+  }
+  if (all.includes(TUCK)) {
+    TUCK.slotL = LEE.left + LEE.w / 2 + tuckOff(); TUCK.slotR = TUCK.slotL + baseSlot(TUCK);
+    place(TUCK, TUCK.slotL + (baseSlot(TUCK) - TUCK.w) / 2, gy);
   }
   if (all.includes(FRONT)) {
     const pair = row.filter((g) => g.deploy === 'atlas');
@@ -223,14 +249,8 @@ const layRow = (all, gy, back = gy) => {
   return seam;
 };
 // lettering under a role: name, its districts wrapped to the slot, the wire, the summing line
-const wire = (m) => `${fmt(m.f)} files · ${KB(m.gz)} gzipped`;
-const wrap = (words, width) => words.reduce((lines, w) => {
-  const last = lines.at(-1);
-  if (last && `${last} · ${w}`.length * 6.3 <= width) lines[lines.length - 1] = `${last} · ${w}`;
-  else lines.push(w);
-  return lines;
-}, []);
-for (const g of ROLE_ROW) g.lines = wrap(g.districts, slot(g) + 28);
+for (const g of ROLE_ROW) g.lines = linesOf(g);
+if (TUCK.w > Math.min(...west(ROLE_ROW).map((g) => g.w))) throw new Error(`appendix A4: ${TUCK.name} stands before ${LEE.name}'s east wall as the docs deploy's narrowest role, and it is not the narrowest`);
 const LABEL_H1 = 22 + 13 * (1 + Math.max(...ROLE_ROW.map((g) => g.lines.length))) + 14 + 13 + 26;
 const LABEL_H2 = 92;
 const roleFoot = (g) => 22 + 13 * (1 + g.lines.length) + 14;   // a role's lettering, from its ground line down
@@ -384,7 +404,7 @@ const HOME = {
 };
 
 export const sheetA4 = {
-  num: 'A4', id: 'self-shipped', rev: 'L',
+  num: 'A4', id: 'self-shipped', rev: 'M',
   head: 'APPENDIX A4 · META',
   appendix: true,
   title: 'THE ATLAS, SHIPPED',
