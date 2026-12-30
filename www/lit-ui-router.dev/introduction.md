@@ -77,7 +77,9 @@ npm install lit-ui-router lit @uirouter/core
 ```
 
 The app renders into a host element, `<div id="root">` in the starter's
-[`index.html`](https://github.com/simshanith/lit-ui-router/blob/main/examples/helloworld/index.html).
+[`index.html`](https://github.com/simshanith/lit-ui-router/blob/main/examples/helloworld/index.html),
+which also sets `:root { color-scheme: light dark; }` so the tutorial's
+`light-dark()` colors follow the system theme.
 The tutorial uses TypeScript decorators (`@customElement`, `@property`), so set
 `"experimentalDecorators": true` and `"useDefineForClassFields": false` in
 `tsconfig.json`; Vite's `lit-ts` template
@@ -89,13 +91,10 @@ Then start with the [Hello World tutorial](./tutorial/helloworld).
 
 The steps above use `@uirouter/core`, the default install and the primary
 reference for these docs. If you want tree-shaking with a modern bundler, pick
-the `lit-ui-router/runtime` entry instead: it runs the same elements,
-directives, and controllers on
-[`ui-router-runtime`](./packages/ui-router-runtime), a modular router that keeps
-`@uirouter/core`'s object model. `UIRouterLit` from this entry installs only the
-views plugin, and your app adds a location plugin and `urlRulesPlugin`, plus
-`resolvesPlugin` and `lazyLoadPlugin` when its states use them, so the bundle
-holds only what you import.
+the `lit-ui-router/runtime` entry instead. It has the same elements, directives,
+and controllers on [`ui-router-runtime`](./packages/ui-router-runtime), a modular
+router, so the bundle holds only the plugins you import. The entry is
+experimental.
 
 Install `ui-router-runtime` beside the usual peers:
 
@@ -103,39 +102,20 @@ Install `ui-router-runtime` beside the usual peers:
 npm install lit-ui-router lit @uirouter/core ui-router-runtime
 ```
 
-`@uirouter/core` is a required peer of `lit-ui-router`, so it stays in the
-install line, though a runtime app imports and bundles none of it.
-
-Copy the runtime Hello World starter:
+Or copy the runtime Hello World starter,
+[`examples/helloworld-runtime`](https://github.com/simshanith/lit-ui-router/tree/main/examples/helloworld-runtime):
 
 ```bash
 npx tiged simshanith/lit-ui-router/examples/helloworld-runtime my-app
 ```
 
-Its source is
-[`examples/helloworld-runtime`](https://github.com/simshanith/lit-ui-router/tree/main/examples/helloworld-runtime)
-on GitHub. Its production JavaScript is 105,026 bytes (35,235 gzipped) against
-143,303 (42,822 gzipped) for the core starter: 26.7% less raw and 17.7% less
-gzipped, `lit` and app code included (see the starter's
-[README](https://github.com/simshanith/lit-ui-router/blob/main/examples/helloworld-runtime/README.md#bundle-size)
-for the versions and method).
-
-What you learn carries over: the [tutorial](./tutorial/helloworld), the
-[guides](./guides/), and [UI-Router's own docs](https://ui-router.github.io/)
-teach the same states, transitions, and resolves on either path. The imports and
-plugin setup differ, and `ui-router-runtime`'s package page lists the rest:
-[what it doesn't support yet](./packages/ui-router-runtime),
-[how its locations differ](./packages/ui-router-runtime#location-services-and-core),
-and
-[the core members it leaves out](./packages/ui-router-runtime#core-members-on-compat).
-
-The runtime is directly inspired by `@uirouter/core` and tested against it:
-[its test suite](https://github.com/simshanith/lit-ui-router/tree/main/packages/ui-router-runtime/test)
-runs the same scenarios on both and compares the results.
-
-The entry is experimental, so a minor release can break it. See
-[The experimental runtime entry](./packages/lit-ui-router#the-experimental-runtime-entry)
-for the full setup.
+The tutorial and the guides apply on either entry; the imports and the plugin
+setup differ, and the runtime leaves out
+[some of core's members](./packages/ui-router-runtime#core-members-on-compat).
+The `lit-ui-router` page has the
+[runtime quick start](./packages/lit-ui-router#quick-start-on-the-runtime-entry),
+a [comparison of the two entries](./packages/lit-ui-router#entry-points), and the
+[full setup](./packages/lit-ui-router#the-experimental-runtime-entry).
 
 ## Why state-based routing?
 

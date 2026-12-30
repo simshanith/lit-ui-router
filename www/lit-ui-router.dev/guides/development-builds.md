@@ -20,7 +20,9 @@ build carries console warnings that the production build does not, and
 production build throws short codes. Neither is merely disabled in production —
 `import.meta.env.DEV` is substituted with a literal at emit time, so the guarded
 bodies fold out of `dist/*.js` entirely, message strings included. A production
-bundle cannot be made to print them.
+bundle cannot be made to print them. Each package's build checks this: every
+development warning must appear in `dist/development/`, and none in the
+production files.
 
 ## Which packages ship it
 
@@ -237,10 +239,3 @@ including for code paths a production build will never warn about and a
 development run may never reach.
 
 [Linting](./linting) shows what the plugin catches and how to add it.
-
-## How the split is kept honest
-
-Every published package with two builds is verified at build time in both
-directions: every declared development warning appears in `dist/development/`,
-none appears in the production `dist/*.js`, and browser or Worker outputs never
-reference `process`.

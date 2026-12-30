@@ -14,32 +14,15 @@ This tutorial will guide you through building your first `lit-ui-router` applica
 
 ## Start a project
 
-This tutorial's app is the Hello World starter, a Vite + TypeScript project.
-Copy it with [tiged](https://github.com/tiged/tiged), then run `npm install`
-and `npm run dev` in `my-app`:
+To run this step locally, copy this example with [tiged](https://github.com/tiged/tiged), then run `npm install` and `npm run dev` in `my-app`:
 
 ```bash
 npx tiged simshanith/lit-ui-router/examples/helloworld my-app
 ```
 
-The source is
-[`examples/helloworld`](https://github.com/simshanith/lit-ui-router/tree/main/examples/helloworld)
-on GitHub, and it runs in the browser on
-[StackBlitz](https://stackblitz.com/github/simshanith/lit-ui-router/tree/main/examples/helloworld?file=src%2Fmain.ts).
-Its [`index.html`](https://github.com/simshanith/lit-ui-router/blob/main/examples/helloworld/index.html)
-holds the `<div id="root">` host element the app renders into, and declares
-`:root { color-scheme: light dark; }` so the page and the component's
-`light-dark()` colors follow the system theme.
-
-To add the router to an existing Vite project, install it with its peers:
-
-```bash
-npm install lit-ui-router lit @uirouter/core
-```
-
-The code below uses TypeScript decorators (`@customElement`); see
-[Getting started](../introduction#add-to-an-existing-project) for the
-`tsconfig.json` settings.
+To add the router to an app you already have, see
+[Add to an existing project](../introduction#add-to-an-existing-project), which
+also has the `tsconfig.json` settings for the decorators used below.
 
 ## Full Source Code
 

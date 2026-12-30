@@ -37,8 +37,7 @@ entries export `UiViewController` too, typed for a `ui-router-runtime` router.
 
 Construct `UiViewController` on a `LitElement` (or any
 `ReactiveControllerHost & HTMLElement`) and call `outlet()` once in `render()`,
-in child position. Adapted from
-[`packages/lit-ui-router/src/specs/ui-view-controller.spec.ts`](https://github.com/simshanith/lit-ui-router/blob/main/packages/lit-ui-router/src/specs/ui-view-controller.spec.ts):
+in child position:
 
 ```ts check
 import { html, LitElement } from 'lit';
@@ -81,8 +80,7 @@ expression) throws `UiViewController.outlet() must be used in child position`.
 ### Elements-free setup with `lit-ui-router/pure`
 
 Importing from `lit-ui-router/pure` and passing `{ router }` defines neither
-`<ui-router>` nor `<ui-view>`. Adapted from
-[`packages/lit-ui-router/src/specs/ui-view-controller-pure.spec.ts`](https://github.com/simshanith/lit-ui-router/blob/main/packages/lit-ui-router/src/specs/ui-view-controller-pure.spec.ts):
+`<ui-router>` nor `<ui-view>`:
 
 ```ts check
 import { html, LitElement } from 'lit';
