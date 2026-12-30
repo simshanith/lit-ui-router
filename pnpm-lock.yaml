@@ -2889,6 +2889,9 @@ importers:
       '@uirouter/core-floor':
         specifier: catalog:peerFloor
         version: '@uirouter/core@6.0.8'
+      '@uirouter/sticky-states':
+        specifier: 'catalog:'
+        version: 1.5.1(@uirouter/core@6.1.2)
       fast-check:
         specifier: 'catalog:'
         version: 5.0.1

@@ -154,9 +154,12 @@ const headsTo = (transition: SsrTransition, next: SsrTransition): boolean => {
   );
 };
 
-/** Whether any param on either path has another value on the other. */
-const changesParams = (transition: SsrTransition): boolean => {
+/** Whether the paths end on different states, or any param on either has another value on the other. */
+const changesPath = (transition: SsrTransition): boolean => {
   const { from, to } = transition.treeChanges();
+
+  if (from.at(-1)?.state !== to.at(-1)?.state) return true;
+
   const left = transition.params('from');
   const entered = transition.params();
 
@@ -454,11 +457,11 @@ export const settle = <R extends SsrRouter>(
 
       const { entering, exiting } = transition.treeChanges();
 
-      // Ignored as the same as the transition in flight, such as an earlier call's, that transition answers, its failure or abort included; a changed dynamic param enters and exits nothing.
+      // Ignored as the same as the transition in flight, such as an earlier call's, that transition answers, its failure or abort included; a changed dynamic param, or a swap of sticky states, enters and exits nothing.
       if (
         entering.length > 0 ||
         exiting.length > 0 ||
-        changesParams(transition)
+        changesPath(transition)
       ) {
         // A transition started between the capture and core's ignore hook is the last one started.
         const pending = [

@@ -241,6 +241,7 @@
     "@types/node": "catalog:",
     "@uirouter/core": "catalog:",
     "@uirouter/core-floor": "catalog:peerFloor",
+    "@uirouter/sticky-states": "catalog:",
     "fast-check": "catalog:",
     "happy-dom": "catalog:",
     "hono": "catalog:",
