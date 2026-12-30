@@ -39,9 +39,9 @@ export type ParamLocation = 'path' | 'search' | 'config';
 
 /** A param type, plus the transition flags core's `ParamType` carries. */
 export interface StateParamType extends ParamType {
-  /** Whether a relative transition inherits the current value of a param of this type; true when left out. */
+  /** Whether a relative transition inherits the current value of a param of this type; true when left out. A param's own `inherit` wins. */
   readonly inherit?: boolean;
-  /** Whether a change to a param of this type retains the state instead of reloading it. */
+  /** Whether a change to a param of this type retains the state instead of reloading it. A param's own `dynamic` wins, then its state's. */
   readonly dynamic?: boolean;
 }
 

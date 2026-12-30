@@ -567,7 +567,7 @@ The queues keep `onEvict()` without compat, bound to each queue as core's is, so
 
 Compat doesn't change the values that are [`unknown` where core has `any`](#types-and-core), such as a state's `data`.
 
-Compat also exports names from core that the root entry leaves out: `isFunction`, the `StateOrName` type, and those a plugin written for core imports. Those are `defaultTransOpts`, `TransitionHookPhase`, `TransitionHookScope`, `PathUtils`, `UIRouterPluginBase`, the `HookRegOptions` type, and the helpers `anyTrueR`, `assertMap`, `extend`, `identity`, `inArray`, `isArray`, `isString`, `not`, `pushTo`, `removeFrom`, `tail` and `uniqR`. `PathUtils` has the functions the router itself uses; core's `equals()`, `subPath()`, `makeTargetState()` and `applyViewConfigs()` are left out.
+Compat also exports names from core that the root entry leaves out: `isFunction`, and those a plugin written for core imports. Those are `defaultTransOpts`, `TransitionHookPhase`, `TransitionHookScope`, `PathUtils`, `UIRouterPluginBase`, the `HookRegOptions` type, and the helpers `anyTrueR`, `assertMap`, `extend`, `identity`, `inArray`, `isArray`, `isString`, `not`, `pushTo`, `removeFrom`, `tail` and `uniqR`. `PathUtils` has the functions the router itself uses; core's `equals()`, `subPath()`, `makeTargetState()` and `applyViewConfigs()` are left out.
 
 Each of compat's location plugins also makes its router's states read through to their declarations, custom properties included, so a hook criterion such as `{ to: (state) => Boolean(state.redirectTo) }` matches as on core. As in core, a later change to the declaration shows on the state, `abstract` included; a value set on the state hides the declaration's; `'redirectTo' in state` is `true`; and `state instanceof StateObject` is `false`. The properties the router builds itself, such as `views` and `resolvables`, never come from the declaration. Install the location before you register states: on a router with `viewsPlugin` and a `decorator()` builder, a state registered or queued earlier keeps the copy of its declaration the runtime made for the builder. Importing compat alone changes no router: one with another entry's location, or none, keeps `state.self` for these, and there `state.abstract` is the value the state registered with.
 
@@ -578,10 +578,10 @@ A state's url can be a [custom url matcher](#custom-url-matchers), declared as i
 - Inside a `'url'` builder, `state.url` is `null`, `state.params` is `{}` and `state.navigable` is already set, where core shows the declared url and `undefined` for the other two. Read the declared url from `state.self.url`.
 - When `urlRulesPlugin` installs after states have registered, the `'url'` builders run for each of those states, including one registered before its builder; core runs a builder only as a state registers. They never run for the root state.
 - `_decodeParams` applies to the urls compiled after it is set.
-- A type you register without `equals()` has none, where core gives it `==`, so `equals` is typed optional on a param's `type`. `Param#equals()` works for every type.
+- A type or matcher you read before the location installs keeps the types it had: `type === urlMatcherFactory.type('int')` is `false` afterwards, and the old one still has no `equals()`.
 - `UrlMatcher#parameter()` is typed `Param | null`, as it returns `null` for an id it doesn't have. Core types it `Param`.
 
-Core also exports the `StateMatcher` class, whose `find()` is a prototype method; compat leaves the class out, and `find` is a property of each `stateRegistry.matcher`.
+Core also exports the `StateMatcher` class, whose `find()` is a prototype method; compat leaves the class out, and `find` is a property of each `stateRegistry.matcher`. The root entry exports `StateMatcher` as a type only.
 
 Compat leaves out core's deprecated `router.urlRouter`, so it's `undefined`: use `router.urlService` for `sync()`, `listen()`, `match()`, and `deferIntercept()`, and `router.urlService.rules` for `when()`, `otherwise()`, `initial()`, and the other rule methods. `UrlRouter`'s `update()`, `push()`, and `href()` have no public equivalent there. A call that treats it as optional, such as `router.urlRouter?.update(true)`, does nothing.
 

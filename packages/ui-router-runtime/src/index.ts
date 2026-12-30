@@ -12,12 +12,15 @@ export { UIRouterGlobals } from './globals.ts';
 
 export type {
   HookMatchCriteria,
+  HookRegistration,
   HookResult,
   TransitionHookFn,
   TransitionStateHookFn,
 } from './hook-registry.ts';
 
 export { Param, stateParameter, stateParameters } from './params.ts';
+
+export type { ParamLocation, StateParamType } from './params.ts';
 
 export type { ParamsFn, Path, PathNode, TreeChanges } from './path.ts';
 
@@ -33,7 +36,11 @@ export type {
 
 export { StateObject, StateRegistry } from './state-tree.ts';
 
-export type { StateDeclaration } from './state-tree.ts';
+export type {
+  StateDeclaration,
+  StateMatcher,
+  StateOrName,
+} from './state-tree.ts';
 
 export { isTargetStateDef, TargetState } from './target-state.ts';
 

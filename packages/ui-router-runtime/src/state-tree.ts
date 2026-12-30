@@ -165,6 +165,7 @@ type FindState = {
 
 /** Core's `StateMatcher`: `find` returns the registered state, not its declaration. */
 export class StateMatcher {
+  /** The registered state a name, declaration or state names, relative names resolved from `base`. */
   readonly find: FindState;
 
   constructor(find: FindState) {

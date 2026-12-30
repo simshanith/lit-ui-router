@@ -82,6 +82,7 @@ import type {
   ParamFactory,
 } from './custom-url-matchers-plugin.ts';
 import { UrlMatcher } from './url-matcher-factory.ts';
+import type { ParamTypeDefinition } from './url-matcher-factory.ts';
 import { getReplace } from '@repo/router-url/compiled-param';
 import type { ArrayParamType, Replace } from '@repo/router-url/compiled-param';
 
@@ -303,8 +304,8 @@ declare module './transition-service.js' {
   }
 }
 
-// The params and types `paramFactory` and `UrlMatcher#parameter()` return, for an app's own declarations to name.
-export type { CustomUrlMatcherParam, ParamFactory, Replace, StateParamType };
+// What `paramFactory` returns, for an app's own declarations to name; the root entry exports the rest.
+export type { CustomUrlMatcherParam, ParamFactory, Replace };
 
 declare module './custom-url-matchers-plugin.js' {
   interface ParamFactory {
@@ -642,9 +643,18 @@ const addTypeEquals = (
 
     for (const param of params) {
       if (param.type === type) Object.assign(param, { type: complete });
-      // An inline regexp's type inherits from its base type.
-      else if (Object.getPrototypeOf(param.type) === type)
-        Object.setPrototypeOf(param.type, complete);
+      // An inline regexp's type: its base type under a pattern of its own. An app's own type object is never changed.
+      else if (
+        Object.getPrototypeOf(param.type) === type &&
+        String(Object.keys(param.type)) === 'pattern'
+      )
+        Object.assign(param, {
+          // SAFETY: the same type over the completed base.
+          type: Object.create(
+            complete,
+            Object.getOwnPropertyDescriptors(param.type),
+          ) as StateParamType,
+        });
     }
   }
 };
@@ -663,18 +673,15 @@ const installCore = (router: UIRouter): void => {
   const { config } = router.urlService!;
 
   // Here, not as the module loads: a compat bundle without a location has no matcher.
-  patch(UrlMatcher.prototype, {
-    parameter(this: UrlMatcher, id: string, opts?: { inherit?: boolean }) {
-      return (
-        this.parameters(opts)
-          .reverse()
-          .find((param) => param.id === id) ?? null
-      );
-    },
-  });
-  patch(rules.urlRuleFactory, {
-    compile: (pattern: string) => factory.compile(pattern),
-  });
+  UrlMatcher.prototype.parameter ??= function (id, opts) {
+    return (
+      this.parameters(opts)
+        .reverse()
+        .find((param) => param.id === id) ?? null
+    );
+  };
+
+  rules.urlRuleFactory.compile ??= (pattern) => factory.compile(pattern);
 
   if (!Object.hasOwn(factory, '_config')) {
     const compilerConfig = factory._config.bind(factory);
@@ -698,6 +705,27 @@ const installCore = (router: UIRouter): void => {
     };
 
     const { paramFactory } = factory;
+
+    // SAFETY: the implementation under the overloads, which leave out the definition function it throws for.
+    const registerType = factory.type.bind(factory) as (
+      name: string,
+      definition?: ParamTypeDefinition,
+      // oxlint-disable-next-line anti-slop/no-unknown-parameters -- as below
+      definitionFn?: unknown,
+    ) => never;
+
+    // Core's class default, for a type registered from here on; `addTypeEquals` covers those before.
+    factory.type = (
+      name: string,
+      definition?: ParamTypeDefinition,
+      // oxlint-disable-next-line anti-slop/no-unknown-parameters -- passed on for the factory to refuse
+      definitionFn?: unknown,
+    ) =>
+      registerType(
+        name,
+        definition && { equals: looseEquals, ...definition },
+        definitionFn,
+      );
 
     // A path param's build, with core's own default type for a config param.
     paramFactory.fromConfig = (id, type, state) =>

@@ -6,10 +6,11 @@ import type {
   ParamType,
   StateDeclaration,
   UIRouter as CoreRouter,
-  UrlMatcher,
+  UrlMatcher as CoreUrlMatcher,
 } from '@uirouter/core';
 
 import * as compat from '../src/compat.ts';
+import { UrlMatcher } from '../src/url-matcher-factory.ts';
 
 import { compatRuntime, coreOracle, runCoreSpec } from './core-spec-engine.ts';
 import type { CoreSpecEngine, UnrecordedCase } from './core-spec-engine.ts';
@@ -166,7 +167,7 @@ const CASES: readonly UnrecordedCase[] = [
           (
             pattern: string,
             config?: { strict: boolean; params: Params },
-          ) => UrlMatcher
+          ) => CoreUrlMatcher
         >(urlRuleFactory);
 
       const matcher = compile('/foo/{id:int}?q', {
@@ -240,6 +241,32 @@ const CASES: readonly UnrecordedCase[] = [
       comparePairs(trace, 'path', matcher.parameter('id').type);
       comparePairs(trace, 'inline', matcher.parameter('in').type);
       trace.attempt('again', () => config.type('path', upper) === config);
+    },
+  },
+  {
+    label: "a type registered without equals() gets core's",
+    run({ stateRegistry, urlService }, trace) {
+      const { config } = urlService;
+      const loose = { encode: String, decode: String, is: () => true };
+      const strict = { ...loose, equals: Object.is };
+      // SAFETY: core fills in what a definition leaves out, though its type requires every member.
+      const partial = loose as unknown as ParamType;
+      trace.log('chains', config.type('loose', partial) === config);
+      config.type('strict', strict);
+      stateRegistry.register({ name: 'a', url: '/{x:loose}?{y:strict}' });
+
+      for (const id of ['x', 'y'])
+        comparePairs(
+          trace,
+          id,
+          stateRegistry.get('a').$$state!().params[id].type,
+        );
+
+      trace.log('definition', Object.keys(loose));
+      const kept: ParamType = config.type('strict');
+      trace.log('kept', kept.equals === strict.equals);
+      trace.attempt('twice', () => config.type('loose', partial) === config);
+      trace.log('missing', config.type('nope'));
     },
   },
   {
@@ -393,6 +420,59 @@ describe('the url members compat adds', () => {
 
     assert.equal(type.equals, undefined);
     assert.equal('compile' in plain.urlService!.rules!.urlRuleFactory, false);
+  });
+
+  it("leave an app's own type object alone, frozen or not, when the location installs late", () => {
+    const router = new compat.UIRouter();
+    router.plugin(compat.urlRulesPlugin);
+    const factory = router.urlMatcherFactory!;
+    const string = factory.type('string')!;
+
+    // SAFETY: each inherits a built-in type's members.
+    const derived = [
+      Object.create(string, { name: { value: 'derived' } }),
+      Object.freeze(Object.create(string, { pattern: { value: /a/ } })),
+      Object.freeze(
+        Object.create(string, { pattern: { value: /a/, enumerable: true } }),
+      ),
+    ] as compat.Param['type'][];
+
+    derived.forEach((type, index) => {
+      router.stateRegistry.register({
+        name: `s${index}`,
+        url: '/{inline:[a-z]+}',
+        params: { own: { type } },
+      });
+    });
+    router.plugin(compat.memoryLocationPlugin);
+
+    derived.forEach((type, index) => {
+      const { params } = router.stateRegistry.get(`s${index}`)!.$$state!();
+      assert.equal(Object.getPrototypeOf(type), string);
+      assert.equal(type.equals, undefined);
+      assert.equal(params.own.equals('1', 1), true);
+      assert.equal(params.inline.type.equals?.('1', 1), true);
+      assert.equal(params.inline.type.pattern.source, '[a-z]+');
+      assert.equal(params.inline.validates('1'), false);
+    });
+  });
+
+  it("keep an app's own compile() and parameter() through a second install", (t) => {
+    const router = new compat.UIRouter();
+    router.plugin(compat.memoryLocationPlugin);
+    const { urlRuleFactory } = router.urlService!.rules!;
+    const compile = () => router.urlMatcherFactory!.compile('/mine');
+    urlRuleFactory.compile = compile;
+    const { parameter } = UrlMatcher.prototype;
+    t.after(() => {
+      UrlMatcher.prototype.parameter = parameter;
+    });
+    const mine = () => null;
+    UrlMatcher.prototype.parameter = mine;
+    router.plugin(compat.memoryLocationPlugin);
+
+    assert.equal(urlRuleFactory.compile, compile);
+    assert.equal(UrlMatcher.prototype.parameter, mine);
   });
 
   it('are there again after the url rules are disposed and the location installed again', () => {

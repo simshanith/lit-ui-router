@@ -103,7 +103,10 @@ export const configType = configParam.type;
 
 export const typeEquals = configType.equals;
 
-export const { replace } = configParam;
+// Not destructured: 7.1 then reports no unnameable type.
+export const configLocation = configParam.location;
+
+export const configReplace = configParam.replace;
 
 export const foundParam = urlMatcher.parameter('id');
 

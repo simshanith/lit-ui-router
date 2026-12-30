@@ -28,7 +28,8 @@ consumer](./registry-runtime), which registers states without importing the
 registry's root. So is the [compat consumer](./compat): importing
 `ui-router-runtime/compat` types its members on the root entry's classes, so
 the base program checks the root surface alone. It emits declarations, so the url
-members' inferred types must be nameable. So are the [tag-map
+members' inferred types must be nameable. The [root-entry
+consumer](./runtime-root) emits them too, from `ui-router-runtime` alone. So are the [tag-map
 consumers](./tag-map): `runtime` loads `lit-ui-router/runtime/tag-map`, and
 `conflict`, which also loads the root entry's tag map, must fail with the
 TS2717 redeclarations `EXPECTED_CODES` in `run.ts` names. `root-first` and

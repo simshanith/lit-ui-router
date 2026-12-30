@@ -160,6 +160,7 @@ const REGISTRY_RUNTIME_DIRS = ['ui-router-registry', 'ui-router-runtime'].map(
 
 // ui-router-runtime/compat augments the root entry's classes program-wide, so
 // the root fixture checks the root surface alone and compat gets its own program.
+// So does the root consumer that emits declarations, on the root entry alone.
 const COMPAT_DIRS = ['ui-router-runtime'].map(distDir);
 
 // An optional @uirouter/core peer promises declarations that check without it, so
@@ -301,6 +302,8 @@ const CONFIGS = new Map([
   ['registry-runtime/tsconfig.fixture.nodenext.json', REGISTRY_RUNTIME_DIRS],
   ['compat/tsconfig.fixture.json', COMPAT_DIRS],
   ['compat/tsconfig.fixture.nodenext.json', COMPAT_DIRS],
+  ['runtime-root/tsconfig.fixture.json', COMPAT_DIRS],
+  ['runtime-root/tsconfig.fixture.nodenext.json', COMPAT_DIRS],
   ['coreless/tsconfig.fixture.json', CORELESS_DIRS],
   ['coreless/tsconfig.fixture.nodenext.json', CORELESS_DIRS],
   ...ROUTED_PROGRAMS.map((config): [string, string[]] => [config, ROUTED_DIRS]),
