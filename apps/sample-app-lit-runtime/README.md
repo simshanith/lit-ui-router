@@ -19,7 +19,7 @@ included:
 | `@uirouter/core` | `src/compat/uirouter-core.ts`: `ui-router-runtime/compat`, plus the `dsr` type |
 | `lit-ui-router`  | `lit-ui-router/runtime`                                                        |
 
-`src/main.ts` loads `lit-ui-router/runtime/tag-map`, which types `<ui-router>` and `<ui-view>` as the runtime's
+`src/main.ts` loads `lit-ui-router/runtime/types`, which types `<ui-router>` and `<ui-view>` as the runtime's
 elements, and fills in `RouterContextTypes` so `routerContext` carries the runtime's router. The build's two
 `@uirouter/*` packages are `@uirouter/dsr` and `@uirouter/sticky-states`, which import core's names from the shim; it
 holds no `@uirouter/core` module.

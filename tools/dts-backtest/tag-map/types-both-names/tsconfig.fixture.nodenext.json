@@ -1,0 +1,5 @@
+{
+  // The same both-names consumer under node16/nodenext resolution (no bundler).
+  "extends": "../../tsconfig.fixture.nodenext.json",
+  "include": ["*.ts"]
+}

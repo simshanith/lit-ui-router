@@ -205,19 +205,19 @@ runtime entry if you want tree-shaking with a modern bundler.
 
 The full list of entries:
 
-| Import                                             | Effect                                                                                                                                                                                                             |
-| -------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `import { ... } from 'lit-ui-router'`              | The router, the elements, the directives, and the controllers. Any value import registers the `<ui-router>`/`<ui-view>` custom elements as a side effect.                                                          |
-| `import { ... } from 'lit-ui-router/pure'`         | The same API — element classes included — with no registration and no `HTMLElementTagNameMap` globals.                                                                                                             |
-| `import { ... } from 'lit-ui-router/runtime'`      | Experimental entry backed by `ui-router-runtime` instead of `@uirouter/core`, registering `<ui-router>`/`<ui-view>`. See [below](#the-experimental-runtime-entry).                                                 |
-| `import { ... } from 'lit-ui-router/runtime/pure'` | The `lit-ui-router/runtime` API with no registration.                                                                                                                                                              |
-| `import 'lit-ui-router/runtime/tag-map'`           | An empty module carrying `HTMLElementTagNameMap` entries for `<ui-router>`/`<ui-view>` typed for `lit-ui-router/runtime`. See [below](#the-experimental-runtime-entry).                                            |
-| `import 'lit-ui-router/register'`                  | Registration only: defines `<ui-router>`/`<ui-view>` and carries their `HTMLElementTagNameMap` entries.                                                                                                            |
-| `import 'lit-ui-router/ui-view.register'`          | Single-element registration: defines just that element with its tag-map entry (`ui-router.register` ditto).                                                                                                        |
-| `import { ... } from 'lit-ui-router/context'`      | The only home of the `context-request` key, event, and request helper, and of the tree-less router hand-off — nothing from `lit` — see [Reactive Components](/guides/reactive-components#router-discovery).        |
-| `import { ... } from 'lit-ui-router/view'`         | `<ui-view>`, `<ui-router>`, and what renders a routed view, with no router and no registration, for `lit-ui-router-ssr` and other renderers. See [below](#the-view-entry).                                         |
-| `lit-ui-router/custom-elements.json`               | The [Custom Elements Manifest](https://custom-elements-manifest.open-wc.org/) for `<ui-router>` and `<ui-view>`, also named by the `customElements` field. Bundlers load it as a URL or JSON, e.g. `?url` in Vite. |
-| `import type { ... } from 'lit-ui-router'`         | Types are erased at compile time — always free, from any entry.                                                                                                                                                    |
+| Import                                             | Effect                                                                                                                                                                                                                                    |
+| -------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `import { ... } from 'lit-ui-router'`              | The router, the elements, the directives, and the controllers. Any value import registers the `<ui-router>`/`<ui-view>` custom elements as a side effect.                                                                                 |
+| `import { ... } from 'lit-ui-router/pure'`         | The same API — element classes included — with no registration and no `HTMLElementTagNameMap` globals.                                                                                                                                    |
+| `import { ... } from 'lit-ui-router/runtime'`      | Experimental entry backed by `ui-router-runtime` instead of `@uirouter/core`, registering `<ui-router>`/`<ui-view>`. See [below](#the-experimental-runtime-entry).                                                                        |
+| `import { ... } from 'lit-ui-router/runtime/pure'` | The `lit-ui-router/runtime` API with no registration.                                                                                                                                                                                     |
+| `import 'lit-ui-router/runtime/types'`             | An empty module with the types a runtime app loads once: `<ui-router>`/`<ui-view>` in `HTMLElementTagNameMap`, and `routerContext`'s router. Earlier name: `lit-ui-router/runtime/tag-map`. See [below](#the-experimental-runtime-entry). |
+| `import 'lit-ui-router/register'`                  | Registration only: defines `<ui-router>`/`<ui-view>` and carries their `HTMLElementTagNameMap` entries.                                                                                                                                   |
+| `import 'lit-ui-router/ui-view.register'`          | Single-element registration: defines just that element with its tag-map entry (`ui-router.register` ditto).                                                                                                                               |
+| `import { ... } from 'lit-ui-router/context'`      | The only home of the `context-request` key, event, and request helper, and of the tree-less router hand-off — nothing from `lit` — see [Reactive Components](/guides/reactive-components#router-discovery).                               |
+| `import { ... } from 'lit-ui-router/view'`         | `<ui-view>`, `<ui-router>`, and what renders a routed view, with no router and no registration, for `lit-ui-router-ssr` and other renderers. See [below](#the-view-entry).                                                                |
+| `lit-ui-router/custom-elements.json`               | The [Custom Elements Manifest](https://custom-elements-manifest.open-wc.org/) for `<ui-router>` and `<ui-view>`, also named by the `customElements` field. Bundlers load it as a URL or JSON, e.g. `?url` in Vite.                        |
+| `import type { ... } from 'lit-ui-router'`         | Types are erased at compile time — always free, from any entry.                                                                                                                                                                           |
 
 These entries are the supported import paths. Deep `lit-ui-router/dist/...` paths still resolve, but they are unsupported and 2.0 removes them.
 
@@ -272,31 +272,34 @@ router.start();
   `lazyLoadPlugin` from `ui-router-runtime/lazy-load` in the same way.
 - The entry declares no `HTMLElementTagNameMap` entries: they would clash with
   the root entry's in a program that loads both. Opt in with
-  `lit-ui-router/runtime/tag-map`, below.
+  `lit-ui-router/runtime/types`, below.
 
-Import `lit-ui-router/runtime/tag-map` once for typed `<ui-router>` and
+Import `lit-ui-router/runtime/types` once for typed `<ui-router>` and
 `<ui-view>` elements: it adds both tags to `HTMLElementTagNameMap` with this
 entry's element classes, so templates and DOM queries see the runtime
 `uiRouter`. Its module is empty at runtime.
 
+`lit-ui-router/runtime/tag-map` is the earlier name for the same import, and
+keeps working. Versions 1.22 to 1.30 have only that name.
+
 ```ts
-import 'lit-ui-router/runtime/tag-map';
+import 'lit-ui-router/runtime/types';
 import { UIRouterLit } from 'lit-ui-router/runtime';
 
 const view = document.createElement('ui-view');
 view.uiRouter = new UIRouterLit();
 ```
 
-The tag map also fills in `RouterContextTypes` from `lit-ui-router/context`, an empty
+The import also fills in `RouterContextTypes` from `lit-ui-router/context`, an empty
 interface that decides which router the context entry's types carry. Empty, they
 carry the root entry's `UIRouterLit`; filled in, `routerContext`,
 `requestRouter`, and `provideRouter` carry the runtime's, while
 `withRouterSync`, the context entry's tree-less router hand-off, takes the
 router a view is handed. The key is the same one at runtime either
-way. Importing `lit-ui-router/runtime` alone doesn't change these types; the tag
-map does. Only this tag map fills the interface in, so the runtime's router wins
-in a program that loads both entries, whichever comes first, even when a
-dependency is what loads the tag map.
+way. Importing `lit-ui-router/runtime` alone doesn't change these types;
+`lit-ui-router/runtime/types` does. Nothing else fills the interface in, so the
+runtime's router wins in a program that loads both entries, whichever comes
+first, even when a dependency is what loads the runtime types.
 
 To have those types carry your own plugins' services, narrow `router` to your
 router's type:
@@ -304,7 +307,7 @@ router's type:
 ```ts
 import { requestRouter } from 'lit-ui-router/context';
 import type { UIRouterLitWith } from 'lit-ui-router/runtime';
-import type {} from 'lit-ui-router/runtime/tag-map';
+import type {} from 'lit-ui-router/runtime/types';
 import type { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 
 declare module 'lit-ui-router/context' {
@@ -327,7 +330,7 @@ import type { UIRouterLit } from 'lit-ui-router/runtime';
 true satisfies ContextRouter extends UIRouterLit ? true : false;
 ```
 
-That line also fails when nothing loads the tag map.
+That line also fails when nothing loads the runtime types.
 
 Set `router` in an app only, never in a library you publish. When two libraries
 set different types, the first one TypeScript reads wins, and `skipLibCheck: true`
@@ -336,13 +339,13 @@ hides the TS2717. An app read after such a library gets TS2717 on its own
 
 #### One router per TypeScript program
 
-The tag map types the router for the whole program, not only for the file that
-imports it. So pick one router per program, which means per tsconfig: core's or
-the runtime's. None of this project's published packages loads the tag map; it enters a program
+`lit-ui-router/runtime/types` types the router for the whole program, not only
+for the file that imports it. So pick one router per program, which means per tsconfig: core's or
+the runtime's. None of this project's published packages loads it; it enters a program
 only through your own import or a third-party dependency's. Only the types are at stake: what runs is
 the same either way.
 
-In a program that loads the tag map, a `@uirouter/core` router no longer fits
+In a program that loads the runtime types, a `@uirouter/core` router no longer fits
 `<ui-view>` or `<ui-router>`, whichever entry their classes come from:
 
 ```text
@@ -352,19 +355,19 @@ error TS2739: Type 'import("lit-ui-router/dist/core").UIRouterLit' is missing th
 A subclass that redeclares `uiRouter` as core's `UIRouterLit` gets TS2416 for
 the same reason. Fix it on the side the program belongs to:
 
-- In a core program, stop loading the tag map.
+- In a core program, stop loading the runtime types.
 - In a runtime program, build the router from `lit-ui-router/runtime`, and type
   a `uiRouter` you declare as `ContextRouter` from `lit-ui-router/context`.
 
 Two setups tend to mix the two:
 
 - You're moving an app from core to the runtime piece by piece. Switch a whole
-  program at a time: its router, its imports, and the tag map together.
+  program at a time: its router, its imports, and the runtime types together.
 - Tests in a runtime app build a core router from `lit-ui-router/pure`. Build
   the runtime's router there instead, or give those tests a tsconfig of their
-  own that loads no tag map.
+  own that doesn't load the runtime types.
 
-Don't load the tag map in a program that also loads the root entry's tag map, from
+Don't load the runtime types in a program that also loads the root entry's tag map, from
 `lit-ui-router`, `lit-ui-router/register`, or a `*.register` entry. Both declare
 the same tags with different types: with `skipLibCheck: false`, TypeScript
 reports TS2717; with `skipLibCheck: true`, it reports nothing and the first
@@ -372,7 +375,7 @@ declaration it reads wins.
 
 No `lit-ui-router-ssr` entry loads either tag map, `lit-ui-router-ssr/vite`
 included, so the tag types come from your app's own imports. A runtime app
-imports `lit-ui-router/runtime/tag-map`. A core app that imports
+imports `lit-ui-router/runtime/types`. A core app that imports
 `lit-ui-router` has them already, and one that imports only
 `lit-ui-router/pure` adds `import type {} from 'lit-ui-router/register'`. See
 [Tag types](/packages/lit-ui-router-ssr#tag-types) in `lit-ui-router-ssr`.
@@ -381,14 +384,14 @@ To check that you're not loading both, assert `RuntimeTagMapCheck` once in
 your app:
 
 ```ts
-import type { RuntimeTagMapCheck } from 'lit-ui-router/runtime/tag-map';
+import type { RuntimeTagMapCheck } from 'lit-ui-router/runtime/types';
 
 true satisfies RuntimeTagMapCheck;
 ```
 
 When the root entry's tag map is read first, from your code or a dependency's,
 that line fails with TS1360, even under `skipLibCheck: true`. When the runtime
-tag map is read first, the check passes: only code typed against the root
+types are read first, the check passes: only code typed against the root
 entry, such as a dependency, sees the wrong types there, and only
 `skipLibCheck: false` reports it, as TS2717.
 
@@ -398,7 +401,7 @@ To keep your own imports off the root entry, ban it with
 `eslint.config.js`:
 
 ```ts check
-const message = 'Runtime apps use lit-ui-router/runtime and its tag map.';
+const message = 'Runtime apps use lit-ui-router/runtime and its types.';
 
 export default [
   {

@@ -1,0 +1,5 @@
+{
+  // Loads lit-ui-router/runtime/types and its earlier name, runtime/tag-map, together; must check clean.
+  "extends": "../../tsconfig.fixture.json",
+  "include": ["*.ts"]
+}

@@ -16,16 +16,22 @@
     "vitest.setup.ts",
     "vitest.setup.node.ts"
   ],
-  // runtime-tag-map.ts redeclares the register modules' tags; typecheck:tag-map runs the specs below
+  // runtime-types.ts (runtime-tag-map.ts is its other name) redeclares the register modules' tags; typecheck:tag-map runs the specs below
   "exclude": [
     "node_modules",
     "dist",
     "src/runtime-tag-map.ts",
+    "src/runtime-types.ts",
     "src/specs/context-without-dom",
     "src/specs/runtime-registered-router",
     "src/specs/runtime-tag-map",
     "src/specs/runtime-tag-map-conflict",
     "src/specs/runtime-tag-map-root-first",
-    "src/specs/runtime-tag-map-runtime-first"
+    "src/specs/runtime-tag-map-runtime-first",
+    "src/specs/runtime-types",
+    "src/specs/runtime-types-both-names",
+    "src/specs/runtime-types-conflict",
+    "src/specs/runtime-types-root-first",
+    "src/specs/runtime-types-runtime-first"
   ]
 }

@@ -301,6 +301,7 @@ describe('lit-ui-router/runtime bundle and declaration isolation', () => {
       'dist/runtime.d.ts',
       'dist/runtime-pure.d.ts',
       'dist/runtime-tag-map.d.ts',
+      'dist/runtime-types.d.ts',
     ]) {
       const specifiers = collectDtsImports(path.join(packageDir, entry));
 
@@ -311,6 +312,38 @@ describe('lit-ui-router/runtime bundle and declaration isolation', () => {
       expect(coreRefs).toEqual([]);
     }
   });
+
+  describe.each(['dist/runtime-types.js', 'dist/runtime-tag-map.js'])(
+    'the types-only entry %s',
+    (entry) => {
+      const file = path.join(packageDir, entry);
+
+      it('is an empty module', async () => {
+        // SAFETY: a module namespace is an object
+        const loaded = (await import(file)) as object;
+
+        expect(Object.keys(loaded)).toEqual([]);
+      });
+
+      it.each(bundlers)(
+        'adds no bytes and no warning to a bundle that imports it (%s)',
+        async (bundler) => {
+          const app = `
+            import { UIRouterLit } from ${JSON.stringify(runtimeEntry)};
+            export const router = new UIRouterLit();
+          `;
+
+          const [without, loaded] = await Promise.all([
+            bundleFixture(app, bundler),
+            bundleFixture(`import ${JSON.stringify(file)};${app}`, bundler),
+          ]);
+
+          expect(loaded.warnings).toEqual([]);
+          expect(loaded.entry.bytes).toBe(without.entry.bytes);
+        },
+      );
+    },
+  );
 
   it('names a router in dist/context.d.ts only as the fallback for RouterContextTypes', () => {
     expect(importsUsedIn(path.join(packageDir, 'dist/context.d.ts'))).toEqual({

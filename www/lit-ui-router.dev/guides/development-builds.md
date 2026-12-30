@@ -49,8 +49,8 @@ build is not missing a feature.
 
 Every entry point of `lit-ui-router` is covered, not just the root: `pure`,
 `register`, `ui-router.register`, `ui-view.register`, `context`, `view`,
-`runtime`, `runtime/pure`, and `runtime/tag-map` each carry their own
-`development` condition.
+`runtime`, `runtime/pure`, `runtime/types`, and `runtime/tag-map` each carry
+their own `development` condition.
 
 ## The second gate: lit's own build
 
