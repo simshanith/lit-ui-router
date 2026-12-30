@@ -1,0 +1,8 @@
+{
+  // A core app under the old `node` resolution, which ignores package `exports`.
+  "extends": "../tsconfig.fixture.json",
+  "compilerOptions": {
+    "moduleResolution": "node"
+  },
+  "include": ["*.ts"]
+}

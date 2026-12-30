@@ -1,5 +1,7 @@
 import { ReactiveController, ReactiveControllerHost } from 'lit';
 import { getScopedRouter, requestRouter } from 'lit-ui-router/context';
+// Not `lit-ui-router/context`: `moduleResolution: "node"` can't find that path, and these types would go loose.
+import type { getScopedRouter as ScopedRouterGetter } from 'lit-ui-router/dist/context.js';
 import {
   type RejectionOf,
   RouterSignals,
@@ -12,7 +14,7 @@ import { isFunction } from './predicates.js';
 import { SignalControllerOptions } from './signal-controller.js';
 
 // Derived, not named: `lit-ui-router/context` before 1.26 has no `RouterContextTypes`.
-type ProgramRouter = NonNullable<ReturnType<typeof getScopedRouter>>;
+type ProgramRouter = NonNullable<ReturnType<typeof ScopedRouterGetter>>;
 
 type ProgramTransition = TransitionOf<ProgramRouter>;
 

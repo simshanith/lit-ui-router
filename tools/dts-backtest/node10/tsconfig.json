@@ -1,0 +1,5 @@
+{
+  // For lint/IDE tooling only: TypeScript 7 has no `node` resolution.
+  "extends": "../tsconfig.fixture.json",
+  "include": ["*.ts"]
+}

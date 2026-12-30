@@ -182,6 +182,15 @@ const SIGNALS_RUNTIME_DIRS = [
   ...['lit-ui-router-signals', 'ui-router-signals'].map(distDir),
 ];
 
+const SIGNALS_CORE_DIRS = [
+  'lit-ui-router',
+  'lit-ui-router-signals',
+  'ui-router-signals',
+].map(distDir);
+
+// TypeScript 6 deprecates `moduleResolution: "node"` and 7 removes it, so only the 5.x legs run this.
+const NODE10_CONFIG = 'node10/tsconfig.fixture.json';
+
 const tagMapConfigs = (dirs: string[]) =>
   dirs.flatMap((dir) => [
     `tag-map/${dir}/tsconfig.fixture.json`,
@@ -289,6 +298,7 @@ const CONFIGS = new Map([
   ]),
   ['tag-map/signals/tsconfig.fixture.json', SIGNALS_RUNTIME_DIRS],
   ['tag-map/signals/tsconfig.fixture.nodenext.json', SIGNALS_RUNTIME_DIRS],
+  [NODE10_CONFIG, SIGNALS_CORE_DIRS],
   ...EMIT_PROGRAMS.map((config): [string, string[]] => [config, []]),
   ...VIEW_PROGRAMS,
 ]);
@@ -336,6 +346,11 @@ function reportsExpected(
 
   return expected.codes.every((code) => codes.has(code));
 }
+
+const legConfigs = (leg: string) =>
+  [...CONFIGS.keys()].filter(
+    (config) => config !== NODE10_CONFIG || leg.startsWith('typescript-5.'),
+  );
 
 function belowFloor(version: string, configFile: string): boolean {
   const floor = MIN_VERSION.get(configFile);
@@ -707,7 +722,7 @@ async function runLeg(leg: string): Promise<boolean> {
   if (API_VERSIONS.includes(leg)) {
     let ok = true;
 
-    for (const configFile of CONFIGS.keys()) {
+    for (const configFile of legConfigs(leg)) {
       ok = run(leg, configFile) && ok;
     }
 
@@ -720,7 +735,7 @@ async function runLeg(leg: string): Promise<boolean> {
 
   let ok = true;
 
-  for (const configFile of CONFIGS.keys()) {
+  for (const configFile of legConfigs(leg)) {
     ok = (await runNative(nativeLeg.open, configFile)) && ok;
   }
 
@@ -865,7 +880,7 @@ const main = async (): Promise<void> => {
   if (versionsArg === 'current') {
     let ok = await selftestNative();
 
-    for (const configFile of CONFIGS.keys()) {
+    for (const configFile of legConfigs('typescript')) {
       ok = (await runNative(open71, configFile)) && ok;
     }
 

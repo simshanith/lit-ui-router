@@ -64,6 +64,11 @@ read the registry they're registered in, are three more, one per table:
 - `legacy` must fail: `EXPECTED_CODES` in `run.ts` names the circularity
   errors `LitStateDeclaration` reports there.
 
+The [`node10` program](./node10) runs on the TypeScript 5.x legs only. It checks
+a `RouterSignalController` under `moduleResolution: "node"`, where an unresolved
+import in our declarations would turn the router types into `any`. It guards that
+one import and doesn't make the mode a supported one.
+
 The [emit program](./emit) loads no package. It sets `declaration`, and it must
 fail with TS4023, an error only declaration emit reports. That proves every leg
 collects those errors, so any fixture that sets `declaration` also checks that
