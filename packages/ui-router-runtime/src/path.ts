@@ -77,7 +77,7 @@ export type Path = readonly PathNode[];
 export interface TreeChanges {
   /** The path being exited from. */
   readonly from: Path;
-  /** The destination path (`retainedWithToParams` followed by `entering`). */
+  /** The destination path: `retainedWithToParams`, any nodes a plugin reactivates, then `entering`. */
   readonly to: Path;
   /** Nodes shared by `from` and `to` with their `from` parameter values. */
   readonly retained: Path;
