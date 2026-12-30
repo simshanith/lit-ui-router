@@ -15,6 +15,7 @@ export {
 
 export {
   routeRef,
+  type RouteRefRouter,
   type RouteSnapshot,
   snapshotRoute,
   type TypedRouteSnapshot,

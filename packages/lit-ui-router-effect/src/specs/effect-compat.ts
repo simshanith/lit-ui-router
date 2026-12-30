@@ -1,4 +1,6 @@
-import { Cause, Context, Exit } from 'effect';
+import { Cause, Context, Effect, Exit, Fiber } from 'effect';
+
+import type { RefRuntime } from '../ref-controller.js';
 
 /**
  * Spec-only shims over the effect 3/4 renames, so the specs run against both
@@ -36,4 +38,29 @@ export function isInterrupted(exit: Exit.Exit<unknown, unknown>): boolean {
   return v3.isInterruptedOnly
     ? v3.isInterruptedOnly(exit.cause)
     : Cause.hasInterruptsOnly(exit.cause);
+}
+
+/** A default runtime that keeps every fiber it forks. */
+export function recordingRuntime(): RefRuntime & {
+  readonly fibers: Fiber.Fiber<unknown, unknown>[];
+} {
+  const fibers: Fiber.Fiber<unknown, unknown>[] = [];
+
+  return {
+    fibers,
+    runFork: (effect) => {
+      const fiber = Effect.runFork(effect);
+      fibers.push(fiber);
+
+      return fiber;
+    },
+    runSync: (effect) => Effect.runSync(effect),
+  };
+}
+
+/** Whether the fiber ends interrupted. */
+export async function interrupted(
+  fiber: Fiber.Fiber<unknown, unknown>,
+): Promise<boolean> {
+  return isInterrupted(await Effect.runPromise(Fiber.await(fiber)));
 }
