@@ -102,7 +102,7 @@ catalog:
   husky: ^9.1.7
   jose: ^6.3.0
   jsonc-parser: ^3.3.1
-  knip: ^6.57.0
+  knip: ^6.59.0
   lit: ^3.3.3
   lit-dialog: ^2.0.1
   lodash-es: ^4.18.1
