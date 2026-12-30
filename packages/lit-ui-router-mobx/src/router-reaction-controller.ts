@@ -1,11 +1,21 @@
 import { ReactiveController, ReactiveControllerHost } from 'lit';
 import { IReactionDisposer, reaction } from 'mobx';
-import { Rejection, Transition, UIRouter } from '@uirouter/core';
 import { requestRouter } from 'lit-ui-router/context';
-import { RouterStore } from 'ui-router-mobx';
+// Not `lit-ui-router/context`: `moduleResolution: "node"` can't find that path, and these types would go loose.
+import type { getScopedRouter } from 'lit-ui-router/dist/context.js';
+import {
+  type RejectionOf,
+  RouterStore,
+  type TransitionOf,
+} from 'ui-router-mobx';
 
 import { warnMissingRouter } from './dev-warn.js';
 import { ReactionControllerOptions } from './reaction-controller.js';
+
+// Derived, not named: `lit-ui-router/context` before 1.26 has no `RouterContextTypes`.
+type ProgramRouter = NonNullable<ReturnType<typeof getScopedRouter>>;
+
+type ProgramTransition = TransitionOf<ProgramRouter>;
 
 /** Options for {@link RouterReactionController}. */
 export interface RouterReactionControllerOptions<
@@ -17,8 +27,12 @@ export interface RouterReactionControllerOptions<
    * [requestRouter](https://lit-ui-router.dev/reference/lit-ui-router/core/requestRouter)
    * with `subscribe: true`). It rebinds when a subscribed provider hands it
    * the router that replaces its placeholder.
+   *
+   * Its type is the program's router: `@uirouter/core`'s `UIRouter`, or the
+   * `lit-ui-router/runtime` one in a program that loads
+   * `lit-ui-router/runtime/types` (`runtime/tag-map` on 1.26 to 1.30).
    */
-  router?: UIRouter;
+  router?: ProgramRouter;
 }
 
 /**
@@ -46,6 +60,12 @@ export interface RouterReactionControllerOptions<
  * }
  * ```
  *
+ * The selector's `transition`, `pending` and `error` carry the program's
+ * router's own types: `@uirouter/core`'s `Transition` and `Rejection`, or
+ * `ui-router-runtime`'s in a program that loads
+ * `lit-ui-router/runtime/types` (`runtime/tag-map` on `lit-ui-router` 1.26 to
+ * 1.30).
+ *
  * The reaction fires immediately on every (re)connect, so sticky routed
  * components resynchronize with the current route instead of rendering
  * stale values. If no provider answers (and no explicit `router` option is
@@ -56,7 +76,7 @@ export class RouterReactionController<T> implements ReactiveController {
   value: T;
 
   /** The observed store; set while connected to a router context. */
-  store?: RouterStore<Transition, Rejection>;
+  store?: RouterStore<ProgramTransition, RejectionOf<ProgramTransition>>;
 
   private dispose?: IReactionDisposer;
 
@@ -64,7 +84,9 @@ export class RouterReactionController<T> implements ReactiveController {
 
   constructor(
     private readonly host: ReactiveControllerHost & Element,
-    private readonly selector: (store: RouterStore<Transition, Rejection>) => T,
+    private readonly selector: (
+      store: RouterStore<ProgramTransition, RejectionOf<ProgramTransition>>,
+    ) => T,
     private readonly options: RouterReactionControllerOptions<T> = {},
   ) {
     // SAFETY: undefined unless `initialValue` is given, the pre-connect shape either way; `.value` stays `T` for render code.
@@ -95,7 +117,7 @@ export class RouterReactionController<T> implements ReactiveController {
     this.dispose = undefined;
   }
 
-  private seekRouter(): UIRouter | undefined {
+  private seekRouter(): ProgramRouter | undefined {
     let live = true;
     let seeking = true;
     let offered: (() => void) | undefined;
@@ -122,7 +144,7 @@ export class RouterReactionController<T> implements ReactiveController {
     return router;
   }
 
-  private react(router: UIRouter): void {
+  private react(router: ProgramRouter): void {
     const store = (this.store = RouterStore.for(router));
     this.dispose = reaction(
       () => this.selector(store),

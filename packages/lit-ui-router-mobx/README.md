@@ -103,11 +103,38 @@ A ReactiveController that observes the `RouterStore` of the router the host's ne
 new RouterReactionController(host, selector, options?)
 ```
 
-- `selector: (store: RouterStore<Transition, Rejection>) => T` — the observed expression; the result is exposed as `.value`
+- `selector: (store: RouterStore<Transition, Rejection>) => T` — the observed expression; the result is exposed as `.value`. `Transition` and `Rejection` are the program's router's: `@uirouter/core`'s, or [the runtime's](#on-ui-router-runtime)
 - `options.router` — explicit router instance, skipping context discovery
 - `options.onChange` — effect invoked when the selected value changes (and once on every (re)connect); useful for resetting component state from route params
 - `options.equals` — MobX comparer (e.g. `compareStructural`) for precise, value-based change detection
 - `options.initialValue` — the value `.value` carries before the first reaction run: before `hostConnected`, and while a host has no router context
+
+#### On `ui-router-runtime`
+
+`RouterReactionController` also follows a [`lit-ui-router/runtime`](https://lit-ui-router.dev/packages/ui-router-runtime) router, given directly or found from `<ui-router>`. A runtime app imports `lit-ui-router/runtime/types` once, which types the router for the whole program:
+
+```ts
+import 'lit-ui-router/runtime/types';
+import { LitElement } from 'lit';
+import { UIRouterLit } from 'lit-ui-router/runtime';
+import { RouterReactionController } from 'lit-ui-router-mobx';
+
+const router = new UIRouterLit();
+
+class StateName extends LitElement {
+  private name = new RouterReactionController(
+    this,
+    (route) => route.transition?.to().name,
+    { router },
+  );
+}
+```
+
+The `router` option and the selector's `transition`, `pending` and `error` then carry the runtime's types, and a core router is a type error: [one router per program](https://lit-ui-router.dev/packages/lit-ui-router#one-router-per-typescript-program). Annotate a selector declared on its own with `RouterStore<Transition, Rejection>`, both imported from `ui-router-runtime`.
+
+On `lit-ui-router` 1.26 to 1.30, import `lit-ui-router/runtime/tag-map` instead. No import types the router before 1.26. The controller works the same from 1.21, the first release with the runtime entry, but a router you give it needs a cast: `router: router as never`.
+
+Without the import, or before 1.26, the selector is typed for `@uirouter/core`. On a runtime router given with that cast or found from `<ui-router>`, reading a member only core has, such as `transition?.dynamic()`, then compiles and throws.
 
 ### `ReactionController`
 

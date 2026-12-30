@@ -1,0 +1,5 @@
+{
+  // lit-ui-router-mobx in the runtime consumer's program, whose tag map types its router.
+  "extends": "../../tsconfig.fixture.json",
+  "include": ["*.ts", "../runtime/*.ts"]
+}

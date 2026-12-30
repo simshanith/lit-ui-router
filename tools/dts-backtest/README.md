@@ -36,8 +36,8 @@ must fail in the first and pass in the second. `types` and the other `types-*`
 programs repeat these on `lit-ui-router/runtime/types`, the same declarations under
 the entry's other name, and `types-both-names` loads both names and must check
 clean. `registered` narrows the context's router to the app's own plugins.
-`signals` adds `lit-ui-router-signals` to the `runtime` program. `ssr` hands a
-runtime router to every
+`signals` and `mobx` add `lit-ui-router-signals` and `lit-ui-router-mobx` to the
+`runtime` program. `ssr` hands a runtime router to every
 `lit-ui-router-ssr` entry but `vite` and `testing`, with no cast. `ssr-mixed`
 hands them a core router beside the runtime's tag map, and pins the error each
 such line reports. `ssr-narrowed` narrows the context's router to a core app's
@@ -65,9 +65,10 @@ read the registry they're registered in, are three more, one per table:
   errors `LitStateDeclaration` reports there.
 
 The [`node10` program](./node10) runs on the TypeScript 5.x legs only. It checks
-a `RouterSignalController` under `moduleResolution: "node"`, where an unresolved
-import in our declarations would turn the router types into `any`. It guards that
-one import and doesn't make the mode a supported one.
+`RouterSignalController` and `RouterReactionController` under
+`moduleResolution: "node"`, where an unresolved import in our declarations would
+turn the router types into `any`. It guards that one import in each and doesn't
+make the mode a supported one.
 
 The [emit program](./emit) loads no package. It sets `declaration`, and it must
 fail with TS4023, an error only declaration emit reports. That proves every leg
