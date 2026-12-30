@@ -300,6 +300,8 @@ way. Importing `lit-ui-router/runtime` alone doesn't change these types;
 `lit-ui-router/runtime/types` does. Nothing else fills the interface in, so the
 runtime's router wins in a program that loads both entries, whichever comes
 first, even when a dependency is what loads the runtime types.
+`lit-ui-router/runtime/tag-map` fills it in from version 1.26 on; in 1.22 to
+1.25 it types the two tags only.
 
 To have those types carry your own plugins' services, narrow `router` to your
 router's type:

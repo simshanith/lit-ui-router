@@ -313,6 +313,17 @@ describe('lit-ui-router/runtime bundle and declaration isolation', () => {
     }
   });
 
+  it('emits dist/runtime-tag-map.d.ts as a load of runtime-types.d.ts, with no declarations of its own', () => {
+    const dts = readFileSync(
+      path.join(packageDir, 'dist/runtime-tag-map.d.ts'),
+      'utf8',
+    );
+
+    // lit-analyzer's no-missing-import follows the bare import, not the type-only re-export.
+    expect(dts).toMatch(/^import ["']\.\/runtime-types\.js["'];$/m);
+    expect(dts).not.toContain('declare global');
+  });
+
   describe.each(['dist/runtime-types.js', 'dist/runtime-tag-map.js'])(
     'the types-only entry %s',
     (entry) => {

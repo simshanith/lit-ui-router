@@ -5,7 +5,8 @@ import type { UIRouterLit, UiView } from 'lit-ui-router/runtime';
 import type { RuntimeTagMapCheck } from 'lit-ui-router/runtime/tag-map';
 import type { RuntimeTagMapCheck as RuntimeTypesCheck } from 'lit-ui-router/runtime/types';
 
-// One declaration under two names: loading both redeclares nothing, so no TS2717.
+// The two names can't disagree: different types for a tag would be TS2717. A second, identical
+// declaration would pass here; runtime-bundle.spec.ts pins that there is only one.
 
 type Identical<A, B> =
   // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- comparing two deferred conditionals is how TypeScript tests type identity (#2842)

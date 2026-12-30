@@ -5,7 +5,7 @@ import type { UIRouterLit, UiView } from 'lit-ui-router/runtime';
 import type { RuntimeTagMapCheck } from 'lit-ui-router/runtime/tag-map';
 import type { RuntimeTagMapCheck as RuntimeTypesCheck } from 'lit-ui-router/runtime/types';
 
-// One declaration under two names: loading both redeclares nothing.
+// The two names can't disagree: different types for a tag would be TS2717.
 true satisfies RuntimeTagMapCheck;
 
 true satisfies RuntimeTypesCheck;
