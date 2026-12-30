@@ -6,6 +6,7 @@ import { after, describe, it } from 'node:test';
 
 import MarkdownIt from 'markdown-it';
 
+import { SIDEBAR } from '../../catalog/navigation.ts';
 import { llmsPlugins } from '../llms.ts';
 import { SITE_ORIGIN } from '../versions.ts';
 import { buildLlms, urlLines } from './llms-build.ts';
@@ -15,6 +16,15 @@ const root = await mkdtemp(path.join(tmpdir(), 'llms-urls-'));
 after(() => rm(root, { recursive: true, force: true }));
 
 const outDir = path.join(root, 'out');
+
+// llmsPlugins() reads the catalog's array, and node:test gives this file its own process.
+SIDEBAR.splice(0, SIDEBAR.length, {
+  text: 'Guides',
+  items: [
+    { text: 'Route Guards', link: '/guides/route-guards' },
+    { text: 'Redirects', link: '/guides/redirects' },
+  ],
+});
 
 const [, tags, build] = llmsPlugins();
 
