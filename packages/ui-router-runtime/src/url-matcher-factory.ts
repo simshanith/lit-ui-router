@@ -264,7 +264,8 @@ export class UrlMatcherFactory {
     if (this.#registered.has(name))
       throw new Error(`A type named '${name}' has already been defined.`);
 
-    if (definitionFn !== undefined)
+    // As core: any falsy value is no definition function.
+    if (definitionFn)
       throw new Error(
         `Injected type definitions are not supported by the runtime (type '${name}')`,
       );
