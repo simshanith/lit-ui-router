@@ -161,7 +161,7 @@ const COMBINATIONS: readonly Combination[] = [
     label: 'headless',
     imports: [['UIRouter', 'index']],
     modules: HEADLESS,
-    ceiling: { min: 22.5, gzip: 8.5 },
+    ceiling: { min: 22.5, gzip: 8.25 },
   },
   {
     label: 'headless + onInvalid',
@@ -337,7 +337,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['pushStateLocationPlugin', 'location-push-state'],
     ],
     modules: [...HEADLESS, ...PUSH_STATE_LOCATION],
-    ceiling: { min: 26.75, gzip: 9.75 },
+    ceiling: { min: 26.5, gzip: 9.75 },
   },
   {
     label: 'headless + push-state location + url rules',
@@ -503,7 +503,7 @@ const COMBINATIONS: readonly Combination[] = [
         ...CUSTOM_URL_MATCHERS,
       ]),
     ],
-    ceiling: { min: 40.25, gzip: 15 },
+    ceiling: { min: 40, gzip: 15 },
   },
   {
     label:
@@ -524,14 +524,14 @@ const COMBINATIONS: readonly Combination[] = [
         ...CUSTOM_URL_MATCHERS,
       ]),
     ],
-    ceiling: { min: 45, gzip: 17 },
+    ceiling: { min: 45, gzip: 16.75 },
   },
   {
     label: 'compat',
     imports: [['UIRouter', 'compat']],
     modules: COMPAT,
     // Url rules, lazy load and tracePlugin enter a compat bundle only through its location plugins; the trace singleton is the entry's own.
-    ceiling: { min: 28.25, gzip: 10.25 },
+    ceiling: { min: 28, gzip: 10.25 },
   },
   {
     label: 'compat + memory location',
@@ -540,7 +540,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 51.25, gzip: 19 },
+    ceiling: { min: 51, gzip: 19 },
   },
   {
     label: 'compat + hash location',
@@ -558,7 +558,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['pushStateLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 52.75, gzip: 19.5 },
+    ceiling: { min: 52.5, gzip: 19.5 },
   },
   {
     label: 'compat + navigation location',

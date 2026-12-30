@@ -536,20 +536,16 @@ export class HookRegistry<T = unknown> extends TransitionHookRegistry<T> {
     this._makeEvent(EVENT_TYPES[0]);
   }
 
-  // SAFETY: ./compat, which types the rest, adds it on the first read.
-  readonly #api = {
+  /** The plugin-facing lookups core's `_pluginapi` exposes: one object per router. */
+  // SAFETY: ./compat, which types the other methods, adds them.
+  readonly _pluginapi = {
     _getPathTypes: () => this._types.paths,
     _getEvents: (phase) =>
       this._types.events.filter(
-        (type) => phase == null || type.hookPhase === phase,
+        (type) => phase === undefined || type.hookPhase === phase,
       ),
     getHooks: (name) => this.getHooks(name),
   } as HookPluginApi<T>;
-
-  /** The plugin-facing lookups core's `_pluginapi` exposes: one object per router. */
-  get _pluginapi(): HookPluginApi<T> {
-    return this.#api;
-  }
 
   /** Deregisters every hook. */
   dispose(): void {

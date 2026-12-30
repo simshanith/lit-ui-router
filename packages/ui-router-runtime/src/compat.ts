@@ -377,21 +377,17 @@ patch(Transition.prototype, {
   },
 });
 
-// SAFETY: the class declares the getter.
-const lookups = Object.getOwnPropertyDescriptor(
-  HookRegistry.prototype,
-  '_pluginapi',
-)!.get as (this: HookRegistry<Transition>) => HookPluginApi<Transition>;
+const { _makeEvent: makeEvent } = HookRegistry.prototype;
 
-Object.defineProperty(HookRegistry.prototype, '_pluginapi', {
-  configurable: true,
-  get(this: HookRegistry<Transition>): HookPluginApi<Transition> {
-    const api = lookups.call(this);
+patch(HookRegistry.prototype, {
+  // The constructor makes its last event with `_pluginapi` set: the methods go on then, once.
+  _makeEvent(this: HookRegistry<Transition>, event: TransitionEventType): void {
+    makeEvent.call(this, event);
+    const api: Partial<HookPluginApi<Transition>> | undefined = this._pluginapi;
 
-    // Once, so a method a plugin replaced stays; on read, for a router made before compat loaded.
-    if ('_defineEvent' in api) return api;
+    if (!api || api._defineEvent) return;
 
-    return Object.assign(api, {
+    Object.assign(api, {
       _definePathType: (name, scope) => {
         Object.assign(this._types.paths, { [name]: { name, scope } });
       },
@@ -426,7 +422,7 @@ Object.defineProperty(HookRegistry.prototype, '_pluginapi', {
         );
         this._makeEvent(type);
       },
-    } satisfies Pick<HookPluginApi, '_definePathType' | '_defineEvent'>);
+    } satisfies Partial<HookPluginApi<Transition>>);
   },
 });
 

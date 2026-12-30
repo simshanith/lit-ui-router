@@ -171,6 +171,33 @@ describe('differential: _definePathType() and _defineEvent()', () => {
     assert.deepEqual(actual, { same: true, defined: true, runs: 1 });
   });
 
+  it('leave _getEvents() with no event for a null phase', () => {
+    const counts = (engine: CoreSpecEngine) => {
+      const { _pluginapi } = asCore(engine.create(true)).transitionService;
+
+      // SAFETY: the types allow no null; untyped code can pass one.
+      return [undefined, null as never, RUN].map(
+        (phase) => _pluginapi._getEvents(phase).length,
+      );
+    };
+
+    assert.deepEqual(counts(compatRuntime), counts(coreOracle));
+    assert.deepEqual(counts(compatRuntime), [9, 0, 5]);
+  });
+
+  it('can be assigned whole', () => {
+    const assigned = (engine: CoreSpecEngine) => {
+      const { transitionService } = asCore(engine.create(true));
+      const mine = { ...transitionService._pluginapi };
+      Object.assign(transitionService, { _pluginapi: mine });
+
+      return transitionService._pluginapi === mine;
+    };
+
+    assert.equal(assigned(coreOracle), true);
+    assert.equal(assigned(compatRuntime), true);
+  });
+
   it('change one router, and no other in the process', async () => {
     const plain = asCore(compatRuntime.create(true));
     const headless = asCore(new UIRouter());

@@ -574,6 +574,7 @@ sticky.inactives(); // inbox, kept
 ```
 
 - **The paths and events a plugin defines belong to its router.** Other routers in the process, on a server or in a test, keep their own.
+- **Import compat before you create the router.** A router made earlier never gets `_definePathType()` and `_defineEvent()`, so the plugin throws when it installs there. With the alias, the plugin's own import loads compat first.
 - **It needs one of compat's location plugins,** installed before the first transition. The plugin reads `sticky`, `onInactivate` and `onReactivate` from the `StateObject`; without one, no state is sticky.
 - **`transitionService.onInactivate()` and `onReactivate()` exist once the plugin is installed,** so compat types both as optional.
 - **`defaultTransOpts` is one object for every router, as in core.** Once the plugin is installed on one, each router's transitions carry an empty `exitSticky` option, which only the plugin reads.
