@@ -101,7 +101,12 @@ declare const router: UIRouterLit;
 declare function isSignedIn(): boolean;
 
 router.transitionService.onBefore(
-  { to: (state) => Boolean(state?.data?.requiresAuth) },
+  {
+    to: (state) =>
+      Boolean(
+        (state?.data as { requiresAuth?: boolean } | undefined)?.requiresAuth,
+      ),
+  },
   (transition: Transition) => {
     if (!isSignedIn()) {
       return transition.router.stateService.target('login', undefined, {
@@ -116,7 +121,9 @@ Returning a `TargetState` ends the original transition as superseded and runs
 the target in its place; a `stateService.go()` that started it resolves with
 the redirect's result. `{ location: false }` leaves the address bar and
 history unchanged instead of writing `/login`. That keeps the attempted URL
-on a deep link, or the current URL on an in-app navigation.
+on a deep link, or the current URL on an in-app navigation. The cast types the
+state's `data`, which
+[a schema can check instead](./loading-and-error-views#reading-state-data).
 [Route Guards](./route-guards) builds this guard step by step,
 return-after-login included; upstream's
 [Redirecting a transition](https://ui-router.github.io/guide/transitionhooks#redirecting-a-transition)

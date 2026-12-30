@@ -49,7 +49,9 @@ const requiresAuthHook = {
   // Matches transitions to any state whose data has a truthy `requiresAuth`
   criteria: {
     to: (state: StateObject | undefined) =>
-      state?.data && state.data.requiresAuth,
+      Boolean(
+        (state?.data as { requiresAuth?: boolean } | undefined)?.requiresAuth,
+      ),
   },
   // Redirect to login if the user is not authenticated
   callback: (transition: Transition) => {
@@ -60,6 +62,10 @@ const requiresAuthHook = {
   },
 };
 ```
+
+The cast types the state's `data`;
+[Reading state data](./loading-and-error-views#reading-state-data) shows a
+schema check in its place.
 
 `{ location: false }` leaves the address bar and history unchanged instead of
 writing `/login`. On a deep link, that keeps the attempted URL in the address
