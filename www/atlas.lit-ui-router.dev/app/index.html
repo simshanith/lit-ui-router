@@ -449,6 +449,11 @@
       .rail-top a.is-active {
         font-weight: 600;
       }
+      /* drawn on the numbers-only strip alone: the house for INDEX, the altitude for a band */
+      .rail-home,
+      .rail-group > summary .alt {
+        display: none;
+      }
       /* ---- the rail's groups: one native disclosure per altitude band, then the appendix ---- */
       /* The band heads are the rail's one use of the sheet-title face. They start on the entries' edge. */
       .rail-group > summary {
@@ -599,16 +604,53 @@
         .rail-head p,
         .client-eq .op,
         .client-term,
-        .rail-top,
+        .rail-top .t,
+        .rail-top a + a,
         .rail-links .t,
         .rail-all,
         .rail-group > summary .t {
           opacity: 0;
         }
+        /* the strip's own marks lie over the lettering they stand for, so opening the rail moves no row */
+        .rail-top a,
+        .rail-group > summary {
+          position: relative;
+        }
+        .rail-home {
+          display: block;
+          position: absolute;
+          inset-block: 0;
+          inset-inline-start: 0;
+          margin-block: auto;
+          inline-size: 14px;
+          block-size: 14px;
+        }
+        .rail-top a.is-active .rail-home {
+          color: var(--accent);
+        }
+        .rail-group > summary .alt {
+          display: block;
+          position: absolute;
+          inset-inline-start: 16px;
+          font-family: var(--data);
+          font-size: 11px;
+          letter-spacing: 0.06em;
+          font-variant-numeric: tabular-nums;
+        }
+        /* an open band's sheets carry the number, so its head keeps the chevron instead */
+        .rail-group[open] > summary .alt,
+        .rail:not(:hover, :focus-within) .rail-group:not([open]) > summary::after {
+          opacity: 0;
+        }
+        /* a shut band that holds the page on screen wears the entry's bar */
+        .rail-group:not([open]):has(.is-active) > summary {
+          background: var(--paper-2);
+          border-inline-start-color: var(--accent);
+        }
         .rail-links a[data-variant] {
           padding-inline-start: 16px;
         }
-        /* a titleless group head keeps its chevron, moved into the number column */
+        /* an open group's head keeps its chevron, moved into the number column */
         .rail-group > summary::after {
           order: -1;
         }
@@ -628,7 +670,8 @@
         .rail:focus-within .rail-head p,
         .rail:focus-within .client-eq .op,
         .rail:focus-within .client-term,
-        .rail:focus-within .rail-top,
+        .rail:focus-within .rail-top .t,
+        .rail:focus-within .rail-top a + a,
         .rail:focus-within .rail-links .t,
         .rail:focus-within .rail-all,
         .rail:focus-within .rail-group > summary .t {
@@ -637,6 +680,9 @@
         .rail:focus-within .rail-group > summary::after {
           order: 0;
         }
+        .rail:focus-within :is(.rail-home, .alt) {
+          opacity: 0;
+        }
         @media (hover: hover) and (pointer: fine) {
           .rail:hover {
             width: var(--rail-w);
@@ -644,7 +690,8 @@
           .rail:hover .rail-head p,
           .rail:hover .client-eq .op,
           .rail:hover .client-term,
-          .rail:hover .rail-top,
+          .rail:hover .rail-top .t,
+          .rail:hover .rail-top a + a,
           .rail:hover .rail-links .t,
           .rail:hover .rail-all,
           .rail:hover .rail-group > summary .t {
@@ -652,6 +699,9 @@
           }
           .rail:hover .rail-group > summary::after {
             order: 0;
+          }
+          .rail:hover :is(.rail-home, .alt) {
+            opacity: 0;
           }
         }
         @media (prefers-reduced-motion: no-preference) {
@@ -661,9 +711,11 @@
           .rail-head p,
           .client-eq .op,
           .client-term,
-          .rail-top,
+          .rail-top .t,
+          .rail-top a + a,
+          .rail-home,
           .rail-links .t,
-          .rail-group > summary .t {
+          .rail-group > summary :is(.t, .alt) {
             transition: opacity 120ms ease;
           }
         }

@@ -946,6 +946,8 @@ const allGlyph = (glyph: 'expand' | 'collapse', paths: TemplateResult): Template
 `;
 
 const UNFOLD = svg`<path d="m7 15 5 5 5-5" /><path d="m7 9 5-5 5 5" />`;
+// Lucide house (ISC): INDEX on the numbers-only strip, where the word has no room.
+const HOUSE = svg`<path d="M15 21v-8a1 1 0 0 0-1-1h-4a1 1 0 0 0-1 1v8" /><path d="M3 10a2 2 0 0 1 .709-1.528l7-6a2 2 0 0 1 2.582 0l7 6A2 2 0 0 1 21 10v9a2 2 0 0 1-2 2H5a2 2 0 0 1-2-2z" />`;
 const FOLD = svg`<path d="m7 20 5-5 5 5" /><path d="m7 4 5 5 5-5" />`;
 
 // Opens every group when any is shut, else shuts them all; the choice is remembered per group.
@@ -990,7 +992,7 @@ const railGroup = (band: Band, here: Here): TemplateResult => html`
     ${ref(restoreBand)}
     @toggle=${relabelAll}
   >
-    <summary @click=${rememberBand}><span class="t">${band.label}</span></summary>
+    <summary @click=${rememberBand}><span class="alt" aria-hidden="true">${band.n}</span><span class="t">${band.label}</span></summary>
     <div class="rail-links">${railRows(band.rows)}</div>
   </details>
 `;
@@ -1053,7 +1055,18 @@ function rail(manifest: Manifest | undefined, here: Here): TemplateResult {
             @click=${closeRail}
             class=${srefActiveClass({ state: 'atlas.gallery', activeClasses: ACTIVE_CLASSES })}
             aria-current=${srefAriaCurrent({ state: 'atlas.gallery' })}
-            >INDEX</a
+            ><svg
+              class="rail-home"
+              viewBox="0 0 24 24"
+              fill="none"
+              stroke="currentColor"
+              stroke-width="2"
+              stroke-linecap="round"
+              stroke-linejoin="round"
+              aria-hidden="true"
+            >
+              ${HOUSE}</svg
+            ><span class="t">INDEX</span></a
           >
           <a
             href=${srefHref('atlas.about')}
