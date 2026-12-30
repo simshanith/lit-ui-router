@@ -81,7 +81,7 @@ export class Transition extends TransitionHookRegistry<Transition> {
 
   /** Throws for an invalid target, and rethrows an `onCreate` hook's throw. */
   constructor(fromPath: Path, targetState: TargetState, router: UIRouter) {
-    super();
+    super(router.transitionService._types);
     this.promise = this.#deferred.promise;
     this.router = router;
     this.#targetState = targetState;
@@ -161,7 +161,7 @@ export class Transition extends TransitionHookRegistry<Transition> {
   treeChanges(): TreeChanges;
   /** One tree-change path. */
   treeChanges(pathname: keyof TreeChanges): Path;
-  treeChanges(pathname?: keyof TreeChanges): TreeChanges | Path {
+  treeChanges(pathname?: keyof TreeChanges): TreeChanges | Path | undefined {
     return pathname ? this.#treeChanges[pathname] : this.#treeChanges;
   }
 
