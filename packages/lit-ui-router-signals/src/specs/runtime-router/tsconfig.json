@@ -1,0 +1,6 @@
+{
+  // An app on lit-ui-router/runtime: runtime.types.ts types the whole program's router
+  "extends": "../../../tsconfig.json",
+  "include": ["*.ts", "../../types/*.d.ts"],
+  "exclude": []
+}

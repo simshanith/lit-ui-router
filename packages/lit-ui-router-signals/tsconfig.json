@@ -15,5 +15,6 @@
     "vitest.env.d.ts",
     "vitest.setup.ts"
   ],
-  "exclude": ["node_modules", "dist"]
+  // its own program: it loads the runtime's router types, which reach every file
+  "exclude": ["node_modules", "dist", "src/specs/runtime-router"]
 }
