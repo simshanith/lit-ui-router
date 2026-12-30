@@ -10,14 +10,16 @@ import {
   writeFileSync,
 } from 'node:fs';
 import { readFile } from 'node:fs/promises';
+import { findPackageJSON } from 'node:module';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
+import { pathToFileURL } from 'node:url';
 
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
 import type { Json } from '@tools/bootstrap/types.ts';
 import type { CloudflareApi } from '@tools/cloudflare-api/call.ts';
-import { parseJsonc, readJsonc } from '@tools/shared/jsonc.ts';
+import { parseJsonc } from '@tools/shared/jsonc.ts';
 import * as v from 'valibot';
 
 import {
@@ -141,23 +143,26 @@ describe('worker configs', () => {
   });
 
   // The check must evaluate a cloudflare.config.ts with the loader cf deploys with.
-  it('loads cf configs with the @cloudflare/config that cf pins', () => {
-    const cf = readJsonc(
+  it('loads cf configs with the @cloudflare/config that cf resolves', () => {
+    const cf = realpathSync(
       join(
         workspaceRoot,
         'www/release-diffs.lit-ui-router.dev/node_modules/cf/package.json',
       ),
-      v.looseObject({
-        dependencies: v.looseObject({ '@cloudflare/config': v.string() }),
-      }),
     );
 
-    const loader = readJsonc(
-      join(import.meta.dirname, 'node_modules/@cloudflare/config/package.json'),
-      v.looseObject({ version: v.string() }),
-    );
+    const manifest = findPackageJSON('@cloudflare/config', pathToFileURL(cf));
 
-    assert.equal(loader.version, cf.dependencies['@cloudflare/config']);
+    assert.ok(manifest);
+    assert.equal(
+      realpathSync(manifest),
+      realpathSync(
+        join(
+          import.meta.dirname,
+          'node_modules/@cloudflare/config/package.json',
+        ),
+      ),
+    );
   });
 });
 

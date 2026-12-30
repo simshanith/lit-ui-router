@@ -68,10 +68,10 @@ See: [Wrangler Commands](https://developers.cloudflare.com/workers/wrangler/comm
 ### cf Setup
 
 The release diffs is configured by a `cloudflare.config.ts` instead, a project for the
-[`cf` CLI](https://developers.cloudflare.com/cf/projects/) (beta). Its package declares both `cf`,
+[`cf` CLI](https://developers.cloudflare.com/cf/projects/). Its package declares both `cf`,
 which `cloudflare.config.ts` imports from, and `wrangler`, the bundler `cf` delegates to; each must
-be installed in the package itself. `cf` has no config flag and reads only the
-`cloudflare.config.ts` in its working directory, so every `cf` command runs with the package as
+be installed in the package itself. `cf`'s deploy commands have no config flag and read
+only the `cloudflare.config.ts` in the working directory, so every `cf` command runs with the package as
 cwd. `types:worker` runs `cf workers types`, which writes `.cloudflare/types/` (gitignored, like
 the build output beside it).
 
@@ -410,8 +410,8 @@ file's own comments and the schema in
 [`workers-builds-triggers.core.ts`](../tools/workers-builds/workers-builds-triggers.core.ts) — and
 not repeated here. A `workerConfig` that names no file is a hard error (exit 2), never a skipped
 entry, so a moved file cannot turn the check green. A `cloudflare.config.ts` is evaluated with
-`@cloudflare/config`, the loader `cf` itself uses, at the version `cf` pins; the trigger test fails
-when the two drift apart.
+`@cloudflare/config`, the loader `cf` itself uses; the trigger test fails when `cf` resolves a
+different copy.
 A configured worker the account does not have yet is drift (exit 1), not an error: a new site
 reads as owing its dashboard step without hiding the other sites' verdicts.
 

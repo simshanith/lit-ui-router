@@ -61,15 +61,10 @@ export const workerObservability = async (
     return readJsonc(path, WranglerSchema).observability;
   }
 
-  const { result } = await loadAndParseConfig(path, {
+  const { config } = await loadAndParseConfig(path, {
     isPreview: false,
     mode: undefined,
   });
 
-  if (!result.success) throw new Error(`${path}: ${result.error.message}`);
-
-  return v.parse(
-    v.optional(ObservabilitySchema),
-    result.data.worker?.observability,
-  );
+  return v.parse(v.optional(ObservabilitySchema), config.worker?.observability);
 };
