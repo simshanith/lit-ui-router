@@ -59,7 +59,7 @@ catalog:
   '@types/negotiator': ^0.6.5
   '@types/node': ^24.19.5
   '@types/pacote': ^11.1.8
-  '@typescript-eslint/parser': ^8.77.0
+  '@typescript-eslint/parser': ^8.79.0
   '@types/semver': ^7.8.0
   '@types/webidl2': ^24.4.4
   '@uirouter/core': ^6.1.2
@@ -91,7 +91,7 @@ catalog:
   eslint-plugin-oxlint: 1.100.0
   eslint-plugin-package-json: ^1.15.3
   eslint-plugin-pnpm: ^1.10.0
-  eslint-plugin-turbo: ^2.11.17
+  eslint-plugin-turbo: ^2.11.18
   eslint-plugin-wc: ^3.1.1
   everystate: ^0.4.14
   fast-check: ^5.0.1
@@ -134,7 +134,7 @@ catalog:
   stylelint: ^18.3.0
   stylelint-config-recommended: ^19.1.0
   tinybench: ^6.2.6
-  turbo: ^2.11.17
+  turbo: ^2.11.18
   typedoc: ^0.28.20
   typedoc-plugin-markdown: ^4.14.2
   typedoc-vitepress-theme: ^1.1.4
