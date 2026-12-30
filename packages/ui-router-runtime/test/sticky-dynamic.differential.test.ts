@@ -3,97 +3,164 @@ import { describe, it } from 'node:test';
 
 import type { Transition as CoreTransition } from '@uirouter/core';
 
-import type { Transition } from '../src/index.ts';
+import type { StateDeclaration, Transition } from '../src/index.ts';
+import type { RawParams, TransitionOptions } from '../src/target-state.ts';
 
 import { isDynamic } from './core-member-replacements.ts';
 import { compatRuntime, coreOracle } from './core-spec-engine.ts';
 import type { CoreSpecEngine } from './core-spec-engine.ts';
 
-// Going back to a kept state enters and exits none, so only the paths tell it from a dynamic change.
+type Step = readonly [
+  name: string,
+  params: RawParams,
+  dynamic: boolean,
+  options?: TransitionOptions,
+];
+
+interface Case {
+  readonly label: string;
+  readonly sticky: boolean;
+  readonly states: readonly StateDeclaration[];
+  /** Each navigation, with what core's `dynamic()` returns in it. */
+  readonly steps: readonly Step[];
+}
+
+const q = { q: { value: '', dynamic: true } };
+
+const CASES: readonly Case[] = [
+  {
+    // Going back to a kept state enters and exits none, so only the paths tell it from a dynamic change.
+    label: 'one sticky state replaces another',
+    sticky: true,
+    states: [
+      { name: 'a', sticky: true, params: q },
+      { name: 'b', sticky: true, params: q },
+      { name: 'b.c', sticky: true },
+    ],
+    steps: [
+      ['a', { q: '1' }, false],
+      ['b.c', { q: '2' }, false],
+      ['a', { q: '1' }, false], // the kept state, by a shorter path
+      ['b.c', { q: '2' }, false], // by a longer one
+      ['a', { q: '2' }, false],
+      ['b.c', { q: '2' }, false], // by a longer one, with no value changed
+      ['a', { q: '3' }, false],
+      ['a', { q: '4' }, true],
+      ['a', { q: '5' }, false, { reload: 'b' }], // reloads a state outside the path
+      ['b', { q: '5' }, false], // exits b.c
+      ['a', { q: '4' }, false],
+      ['b', { q: '6' }, false], // the same length, another value
+    ],
+  },
+  {
+    label: 'a sticky state goes back to its own kept copy',
+    sticky: true,
+    states: [
+      {
+        name: 'a',
+        sticky: true,
+        params: { id: '', tab: { value: '', dynamic: true } },
+      },
+    ],
+    steps: [
+      ['a', { id: '1' }, false],
+      ['a', { id: '2' }, false],
+      ['a', { id: '1' }, false],
+      ['a', { id: '2' }, false],
+      ['a', { id: '1', tab: 'x' }, true],
+    ],
+  },
+  {
+    // The comparison reads the target's keys, so it differs one way round.
+    label: 'an object param loses a key set to undefined',
+    sticky: false,
+    states: [
+      {
+        name: 'a',
+        params: { filter: null, tab: { value: '', dynamic: true } },
+      },
+    ],
+    steps: [
+      ['a', { filter: { q: undefined } }, false],
+      ['a', { filter: {} }, false],
+      ['a', { filter: {}, tab: 'x' }, true],
+    ],
+  },
+];
+
+const expected = ({ steps }: Case) =>
+  steps.map(([name, params, dynamic]) => ({
+    to: `${name} ${JSON.stringify(params)}`,
+    seen: [String(dynamic)],
+  }));
+
 const read = async (
   engine: CoreSpecEngine,
   dynamicOf: (transition: Transition) => boolean,
+  { sticky, states, steps }: Case,
 ) => {
   const router = engine.create(true);
-  // SAFETY: the plugin is written against core's router, which each engine stands in for.
-  router.plugin(engine.StickyStatesPlugin as never);
+  router.stateService.defaultErrorHandler(() => undefined);
 
-  const params = { q: { value: '', dynamic: true } };
+  if (sticky) {
+    // SAFETY: the plugin is written against core's router, which each engine stands in for.
+    router.plugin(engine.StickyStatesPlugin as never);
+  }
 
-  for (const name of ['a', 'b', 'b.c'])
-    router.stateRegistry.register({
-      name,
-      sticky: true,
-      params: name === 'b.c' ? {} : params,
-    });
+  for (const state of states) router.stateRegistry.register({ ...state });
 
-  const seen: string[] = [];
+  const seen = new Set<string>();
 
-  const go = async (name: string, q: string) => {
-    let dynamic = '';
-
-    const off = router.transitionService.onStart({}, (transition) => {
-      try {
-        dynamic = String(dynamicOf(transition));
-      } catch (error) {
-        dynamic = String(error);
-      }
-    });
-
-    await router.stateService.go(name, { q });
-    off();
-    seen.push(`${name} ${q}: ${dynamic}`);
+  const note = (transition: Transition) => {
+    try {
+      seen.add(String(dynamicOf(transition)));
+    } catch (error) {
+      seen.add(String(error));
+    }
   };
 
-  await go('a', '1');
-  await go('b.c', '2');
-  await go('a', '1'); // the kept state, by a shorter path
-  await go('b.c', '2'); // by a longer one
-  await go('a', '2');
-  await go('b.c', '2'); // by a longer one, with no value changed
-  await go('a', '3');
-  await go('a', '4'); // dynamic
-  await go('b', '5'); // exits b.c
-  await go('a', '4');
-  await go('b', '6'); // the same length, another value
+  // Before the ignored check, and after it.
+  router.transitionService.onBefore({}, note);
+  router.transitionService.onStart({}, note);
 
-  return seen;
+  const results: { to: string; seen: string[] }[] = [];
+
+  for (const [name, params, , options] of steps) {
+    seen.clear();
+    await router.stateService.go(name, params, options);
+    results.push({ to: `${name} ${JSON.stringify(params)}`, seen: [...seen] });
+  }
+
+  return results;
 };
 
-const EXPECTED = [
-  'a 1: false',
-  'b.c 2: false',
-  'a 1: false',
-  'b.c 2: false',
-  'a 2: false',
-  'b.c 2: false',
-  'a 3: false',
-  'a 4: true',
-  'b 5: false',
-  'a 4: false',
-  'b 6: false',
-];
+for (const each of CASES)
+  describe(`dynamic() as ${each.label}`, () => {
+    it('core', async () => {
+      assert.deepEqual(
+        await read(
+          coreOracle,
+          // SAFETY: core's own transition.
+          (transition) =>
+            // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the two transition types share no declared type
+            (transition as unknown as CoreTransition).dynamic(),
+          each,
+        ),
+        expected(each),
+      );
+    });
 
-describe('dynamic() as one sticky state replaces another', () => {
-  it('core', async () => {
-    assert.deepEqual(
-      // SAFETY: core's own transition.
-      await read(coreOracle, (transition) =>
-        // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the two transition types share no declared type
-        (transition as unknown as CoreTransition).dynamic(),
-      ),
-      EXPECTED,
-    );
-  });
+    it('compat', async () => {
+      assert.deepEqual(
+        await read(compatRuntime, (transition) => transition.dynamic(), each),
+        expected(each),
+      );
+    });
 
-  it('compat', async () => {
-    assert.deepEqual(
-      await read(compatRuntime, (transition) => transition.dynamic()),
-      EXPECTED,
-    );
+    it("the README's isDynamic()", async () => {
+      assert.deepEqual(
+        await read(compatRuntime, isDynamic, each),
+        expected(each),
+      );
+    });
   });
-
-  it("the README's isDynamic()", async () => {
-    assert.deepEqual(await read(compatRuntime, isDynamic), EXPECTED);
-  });
-});

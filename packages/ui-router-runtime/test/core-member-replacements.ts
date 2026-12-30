@@ -8,7 +8,9 @@ export const isDynamic = (transition: Transition): boolean => {
     !transition.options().reload &&
     transition.$to() === transition.$from() &&
     entering.length + exiting.length === 0 &&
-    to.some((node, index) => !node.equals(from[index]))
+    to.some((node, index) =>
+      (node.diff(from[index]) || []).some((param) => param.dynamic),
+    )
   );
 };
 
