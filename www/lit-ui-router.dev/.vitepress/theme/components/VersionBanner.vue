@@ -8,24 +8,44 @@ import {
   watchEffect,
 } from 'vue';
 
-import { bannerKind, sameVersionPage } from '../../versions.ts';
-import { goToVersionPage, isPlainClick, useVersions } from '../use-versions.ts';
+import { lineLabel, lineVersion, versionMenu } from '../../lines.ts';
+import { bannerKind, pagePath, sameVersionPage } from '../../versions.ts';
+import {
+  goToVersionPage,
+  isPlainClick,
+  useDocsLine,
+  useVersions,
+} from '../use-versions.ts';
 
 const { page } = useData();
 
 const { manifest, version } = useVersions();
 
-const kind = computed(() => bannerKind(manifest.value, version.value));
+const line = useDocsLine();
 
-const current = computed(() => manifest.value.current);
-
-const href = computed(() =>
-  sameVersionPage(
-    current.value,
-    page.value.relativePath,
-    page.value.isNotFound ?? false,
-  ),
+const kind = computed(() =>
+  line.value ? 'line' : bannerKind(manifest.value, version.value),
 );
+
+/** The same page in the current docs, and where to go when it has none. */
+const latest = computed(() => {
+  const { relativePath, isNotFound = false } = page.value;
+  const { current } = manifest.value;
+
+  const [entry] = line.value
+    ? versionMenu(manifest.value, `/${pagePath(relativePath)}`, isNotFound)
+        .entries
+    : [];
+
+  return (
+    entry ?? {
+      href: sameVersionPage(current, relativePath, isNotFound),
+      fallback: current.path,
+    }
+  );
+});
+
+const href = computed(() => latest.value.href);
 
 const el = useTemplateRef('el');
 
@@ -54,7 +74,7 @@ onBeforeUnmount(() => {
 function onClick(event: MouseEvent) {
   if (!isPlainClick(event)) return;
   event.preventDefault();
-  void goToVersionPage(href.value, current.value.path);
+  void goToVersionPage(href.value, latest.value.fallback);
 }
 </script>
 
@@ -66,7 +86,12 @@ function onClick(event: MouseEvent) {
     role="note"
     aria-label="Docs version"
   >
-    <p v-if="kind === 'unreleased'">
+    <p v-if="line">
+      You're reading the {{ line.package }} {{ lineLabel(line.id) }} docs, from
+      version {{ lineVersion(line) }}.
+      <a :href target="_self" @click="onClick">Go to latest</a>
+    </p>
+    <p v-else-if="kind === 'unreleased'">
       Unreleased docs from {{ version.label }}.
       <a :href target="_self" @click="onClick">Go to released</a>
     </p>

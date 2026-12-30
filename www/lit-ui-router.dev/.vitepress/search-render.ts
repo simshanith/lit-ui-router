@@ -3,7 +3,9 @@ import type { DefaultTheme, MarkdownEnv } from 'vitepress';
 import { expandIndexes } from './index-pages.ts';
 import { stripLlmOnly } from './index-markdown.ts';
 import { withSearchAliases } from './search-aliases.ts';
+import { locate } from './lines.ts';
 import { pageUrl, surfaceOf } from './surfaces.ts';
+import { BUNDLED_MANIFEST } from './versions.ts';
 
 type SearchRender = NonNullable<DefaultTheme.LocalSearchOptions['_render']>;
 
@@ -281,7 +283,9 @@ const renderPage: SearchRender = async (
   env: MarkdownEnv,
   md: Markdown,
 ) => {
-  const { renderer, search } = surfaceOf(pageUrl(env.relativePath));
+  // A package line's page is indexed as its unversioned page is.
+  const { page } = locate(BUNDLED_MANIFEST, pageUrl(env.relativePath));
+  const { renderer, search } = surfaceOf(`/${page}`);
 
   if (!search) return '';
 

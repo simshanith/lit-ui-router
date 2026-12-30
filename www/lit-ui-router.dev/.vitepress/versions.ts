@@ -78,13 +78,16 @@ export const packageLines = (
     : []
   ).sort((a, b) => lineMajor(b.id) - lineMajor(a.id));
 
-/** What the schema can't say about the package lines: each names a catalog package, a tag of that package at the line's major, and one line per major with the newest current. */
+/** What the schema can't say about the package lines, given each catalog package's version: each names a catalog package, a tag of that package at the line's major, and one line per major with the newest current, or frozen once the package is at a later major. */
 export function lineProblems(
   manifest: VersionManifest,
-  packages: readonly string[],
+  packages: Readonly<Record<string, string>>,
 ): string[] {
   return Object.entries(manifest.packages).flatMap(([name, listed]) => {
-    if (!packages.includes(name)) return [`${name}: not a catalog package`];
+    if (!Object.hasOwn(packages, name))
+      return [`${name}: not a catalog package`];
+
+    const major = Number.parseInt(packages[name] ?? '', 10);
 
     const lines = packageLines(manifest, name);
     const ids = lines.map(({ id }) => id);
@@ -98,13 +101,16 @@ export function lineProblems(
       ...ids.flatMap((id, index) =>
         ids.indexOf(id) === index ? [] : [`${name} ${id}: listed twice`],
       ),
-      ...lines.flatMap(({ id, status }, index) =>
-        (status === 'current') === (index === 0)
-          ? []
-          : index === 0
-            ? [`${name} ${id}: the newest line is not current`]
-            : [`${name} ${id}: an older line is current`],
-      ),
+      ...lines.flatMap(({ id, status }, index) => {
+        if (index > 0)
+          return status === 'current'
+            ? [`${name} ${id}: an older line is current`]
+            : [];
+
+        return status === 'frozen' && major <= lineMajor(id)
+          ? [`${name} ${id}: the newest line is not current`]
+          : [];
+      }),
       ...(listed.length === 0 ? [`${name}: lists no line`] : []),
     ];
   });
