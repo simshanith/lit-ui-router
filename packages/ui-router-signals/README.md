@@ -36,4 +36,4 @@ const stop = watchSelection(
 
 ## Dependencies
 
-`@uirouter/core` and `signal-polyfill` are peer dependencies; at runtime the package imports only `signal-polyfill`. `lit` and `lit-ui-router` are not, and the `bundleProbe` claim in `package.json` holds the entry free of them. Every signal consumer in a bundle needs the same copy of `signal-polyfill`; two copies keep two separate signal graphs.
+Its peers are `signal-polyfill` and `@uirouter/core`, the second an optional one: nothing in the package imports it, in its JS or its types, so an app on `ui-router-runtime` alone installs no core. `lit` and `lit-ui-router` are not peers. The `bundleProbe` claim in `package.json` holds the entry free of all three. Every signal consumer in a bundle needs the same copy of `signal-polyfill`; two copies keep two separate signal graphs.

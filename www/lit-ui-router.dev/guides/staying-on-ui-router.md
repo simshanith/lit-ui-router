@@ -26,7 +26,7 @@ To switch the renderer to Lit as well, see [Coming from UI-Router](./coming-from
 
 ## The core you run on
 
-You keep `@uirouter/core` 6 and your framework adapter. Every package in this guide peers on `@uirouter/core`, and none peers on `lit` or `lit-ui-router`. The core peer is optional in `ui-router-effect`, `ui-router-server`, `ui-router-devtools`, and `ui-router-otel`, so npm doesn't add it for you there, but an app on one of these adapters already has it. `@uirouter/react` depends on `@uirouter/core` 6, and `@uirouter/angular` and `@uirouter/angularjs` build on it too, so the packages share the adapter's copy.
+You keep `@uirouter/core` 6 and your framework adapter. Every package in this guide peers on `@uirouter/core`, and none peers on `lit` or `lit-ui-router`. The core peer is optional in `ui-router-signals`, `ui-router-effect`, `ui-router-server`, `ui-router-devtools`, and `ui-router-otel`, so npm doesn't add it for you there, but an app on one of these adapters already has it. `@uirouter/react` depends on `@uirouter/core` 6, and `@uirouter/angular` and `@uirouter/angularjs` build on it too, so the packages share the adapter's copy.
 
 ## Install
 

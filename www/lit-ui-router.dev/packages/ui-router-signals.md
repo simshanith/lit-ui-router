@@ -29,9 +29,11 @@ it running on `@uirouter/react` without Lit.
 npm install ui-router-signals signal-polyfill
 ```
 
-`@uirouter/core` and `signal-polyfill` are peer dependencies. Every signal
-consumer in a bundle needs the same copy of `signal-polyfill`; two copies keep
-two separate signal graphs.
+Its peers are `signal-polyfill` and `@uirouter/core`, the second an optional
+one: nothing in the package imports it, in its JS or its types, so an app on
+[`ui-router-runtime`](/packages/ui-router-runtime) alone installs no core. Every
+signal consumer in a bundle needs the same copy of `signal-polyfill`; two copies
+keep two separate signal graphs.
 
 ## RouterSignals
 

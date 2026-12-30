@@ -170,6 +170,7 @@ const CORELESS_DIRS = [
   'ui-router-otel',
   'ui-router-runtime',
   'ui-router-server',
+  'ui-router-signals',
 ].map(distDir);
 
 // lit-ui-router/runtime/types (or runtime/tag-map) redeclares the root entry's tags, so its consumer gets its
