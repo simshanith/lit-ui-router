@@ -317,7 +317,9 @@ export function inPathOrder([tags, build]: [Plugin, Plugin]): [Plugin, Plugin] {
   ];
 }
 
-export function llmsPlugins(): Plugin[] {
+export function llmsPlugins(
+  sidebar: DefaultTheme.SidebarItem[] = SIDEBAR,
+): Plugin[] {
   return [
     liveExampleSourcesPlugin(),
     ...inPathOrder(
@@ -334,7 +336,7 @@ export function llmsPlugins(): Plugin[] {
         // Member pages the sidebar filter drops would otherwise land under "Other".
         ignoreFilesPerOutput: { llmsTxt: LLMS_TXT_IGNORE },
         // The catalog's own labels: config.ts marks up the package names for the rendered sidebar.
-        sidebar: llmsSidebar(SIDEBAR),
+        sidebar: llmsSidebar(sidebar),
       }),
     ),
   ];

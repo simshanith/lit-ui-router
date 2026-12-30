@@ -2,11 +2,10 @@ import assert from 'node:assert/strict';
 import { mkdtemp, readFile, rm } from 'node:fs/promises';
 import { tmpdir } from 'node:os';
 import path from 'node:path';
-import { after, describe, it } from 'node:test';
+import { after, describe, it, mock } from 'node:test';
 
 import MarkdownIt from 'markdown-it';
 
-import { SIDEBAR } from '../../catalog/navigation.ts';
 import { llmsPlugins } from '../llms.ts';
 import { SITE_ORIGIN } from '../versions.ts';
 import { buildLlms, urlLines } from './llms-build.ts';
@@ -17,16 +16,19 @@ after(() => rm(root, { recursive: true, force: true }));
 
 const outDir = path.join(root, 'out');
 
-// llmsPlugins() reads the catalog's array, and node:test gives this file its own process.
-SIDEBAR.splice(0, SIDEBAR.length, {
-  text: 'Guides',
-  items: [
-    { text: 'Route Guards', link: '/guides/route-guards' },
-    { text: 'Redirects', link: '/guides/redirects' },
-  ],
-});
+const [, tags, build] = llmsPlugins([
+  {
+    text: 'Guides',
+    items: [
+      { text: 'Route Guards', link: '/guides/route-guards' },
+      { text: 'Redirects', link: '/guides/redirects' },
+    ],
+  },
+]);
 
-const [, tags, build] = llmsPlugins();
+const warn = mock.method(console, 'warn', () => {});
+
+const error = mock.method(console, 'error', () => {});
 
 await buildLlms(
   [tags, build],
@@ -38,6 +40,12 @@ await buildLlms(
   { srcDir: path.join(root, 'src'), outDir },
 );
 
+const logged = [...warn.mock.calls, ...error.mock.calls].flatMap(
+  (call) => call.arguments,
+);
+
+mock.restoreAll();
+
 const read = (file: string) => readFile(path.join(outDir, file), 'utf8');
 
 const linkTargets = (markdown: string) =>
@@ -47,6 +55,10 @@ const linkTargets = (markdown: string) =>
     .flatMap((token) => token.attrGet('href') ?? []);
 
 describe('llmsPlugins', () => {
+  it('builds without a warning or an error', () => {
+    assert.deepEqual(logged, []);
+  });
+
   // The other tests build their expectations from SITE_ORIGIN, so this one checks its form.
   it('publishes under an https origin with no path', () => {
     assert.match(SITE_ORIGIN, /^https:\/\/[^/]+$/);
