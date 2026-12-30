@@ -19,12 +19,29 @@ const ROUTE_KEYS = [
   'data',
 ] as const satisfies readonly (keyof RouteDeclaration)[];
 
+// Data of any type: a named interface has no index signature, so it doesn't fit RouteDeclaration's.
+type SharedState = {
+  [K in keyof RouteDeclaration]: K extends 'data'
+    ? unknown
+    : RouteDeclaration[K];
+};
+
+// Fits object or `unknown` data to RouteDeclaration's; a string, number or null stays, and a mount rejects it.
+type OpenData<R> = [R] extends [RouteDeclaration]
+  ? unknown
+  : [R] extends [{ data?: object }]
+    ? Pick<RouteDeclaration, 'data'>
+    : [{ data: unknown }] extends [Pick<R, Extract<keyof R, 'data'>>]
+      ? Pick<RouteDeclaration, 'data'>
+      : unknown;
+
 /** The routes {@link routesFromStates} returns: each state narrowed to its {@link RouteDeclaration} fields. */
-export type StateRoutes<S extends readonly RouteDeclaration[]> = {
+export type StateRoutes<S extends readonly SharedState[]> = {
   readonly [K in keyof S]: Pick<
     S[K],
     Extract<keyof S[K], keyof RouteDeclaration>
-  >;
+  > &
+    OpenData<S[K]>;
 };
 
 // A string or a plain object; a function or TargetState has another prototype.
@@ -39,7 +56,7 @@ const isDataRedirect = (to: string | RedirectTarget): boolean => {
   return DATA_PROTOTYPES.includes(prototype);
 };
 
-const toRoute = (state: RouteDeclaration): RouteDeclaration => {
+const toRoute = (state: SharedState): RouteDeclaration => {
   if (!state.name)
     throw new Error('A state declaration for a mount needs a name');
 
@@ -91,7 +108,7 @@ const toRoute = (state: RouteDeclaration): RouteDeclaration => {
  * } satisfies Record<string, MountConfig>;
  * ```
  */
-export function routesFromStates<const S extends readonly RouteDeclaration[]>(
+export function routesFromStates<const S extends readonly SharedState[]>(
   states: S,
 ): StateRoutes<S> {
   // SAFETY: toRoute copies each state's RouteDeclaration fields, in order.

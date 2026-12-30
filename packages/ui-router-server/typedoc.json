@@ -29,6 +29,8 @@
   ],
   "intentionallyNotExported": [
     "ActiveViewConfig",
+    "OpenData",
+    "SharedState",
     "SsrHook",
     "SsrHookCriteria",
     "SsrPathNode",

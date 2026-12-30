@@ -9,6 +9,7 @@ import type {
   ResponseState,
   RouteDeclaration,
   ServerRouterDeclarations,
+  StateRoutes,
 } from '../src/index.ts';
 import { createServerRouter } from './server-router.ts';
 
@@ -180,6 +181,31 @@ export const dropsClientFields: Equal<
     ? true
     : false,
   false
+> = true;
+
+interface NamedData {
+  title?: string;
+}
+
+declare const dataStates: readonly [
+  { readonly name: 'named'; readonly url: '/named'; readonly data: NamedData },
+  { readonly name: 'unknown'; readonly data?: unknown },
+];
+
+type DataRoutes = StateRoutes<typeof dataStates>;
+
+export const takesAnyData: Equal<
+  ReturnType<typeof routesFromStates<typeof dataStates>>,
+  DataRoutes
+> = true;
+
+export const fitsMount: DataRoutes extends readonly RouteDeclaration[]
+  ? true
+  : false = true;
+
+export const keepsNamedData: Equal<
+  DataRoutes[0]['data']['title'],
+  string | undefined
 > = true;
 
 export const rejectsFunctionRedirect = () =>
