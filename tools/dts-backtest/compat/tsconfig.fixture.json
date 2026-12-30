@@ -2,5 +2,6 @@
   // The compat consumer: ui-router-runtime/compat augments the root entry's
   // classes for the whole program, so it gets one of its own.
   "extends": "../tsconfig.fixture.json",
+  "compilerOptions": { "declaration": true },
   "include": ["*.ts"]
 }

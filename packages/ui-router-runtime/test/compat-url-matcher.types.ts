@@ -8,6 +8,7 @@ import type {
   ParamFactory,
   UrlMatcher,
   UrlMatcherFactory,
+  UrlRuleFactory,
   UrlService,
 } from '../src/compat.ts';
 
@@ -18,6 +19,8 @@ type Equal<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 declare const factory: UrlMatcherFactory;
 
 declare const matcher: UrlMatcher;
+
+declare const ruleFactory: UrlRuleFactory;
 
 declare const urlService: UrlService;
 
@@ -39,10 +42,15 @@ export const path: Param = factory.paramFactory.fromPath('id', null, {});
 
 export const decodes: boolean = urlService.config._decodeParams;
 
-// Core's factory builds config params too; compat's builds a url's.
+export const config: Param = factory.paramFactory.fromConfig('id', null, {});
+
+export const found: Param | null = matcher.parameter('id', { inherit: false });
+
+export const compiled: UrlMatcher = ruleFactory.compile('/:id');
+
 export const factoryMembers: Equal<
   keyof ParamFactory,
-  Exclude<keyof CoreUrlMatcherFactory['paramFactory'], 'fromConfig'>
+  keyof CoreUrlMatcherFactory['paramFactory']
 > = true;
 
 export const raw: Equal<Param['raw'], CoreParam['raw']> = true;

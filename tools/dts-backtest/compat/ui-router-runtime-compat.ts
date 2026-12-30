@@ -85,3 +85,30 @@ router.trace.enable();
 export const compatTracer: compat.Trace = new compat.UIRouter().plugin(
   compat.memoryLocationPlugin,
 ).trace;
+
+declare const matcherFactory: compat.UrlMatcherFactory;
+
+declare const ruleFactory: compat.UrlRuleFactory;
+
+declare const urlMatcher: compat.UrlMatcher;
+
+// Left to inference, so this program's declaration emit has to name each type.
+export const { fromConfig, fromPath } = matcherFactory.paramFactory;
+
+export const configParam = fromConfig('id', null, {});
+
+export const pathParam = fromPath('id', null, {});
+
+export const configType = configParam.type;
+
+export const typeEquals = configType.equals;
+
+export const { replace } = configParam;
+
+export const foundParam = urlMatcher.parameter('id');
+
+export const findParam = urlMatcher.parameter;
+
+export const compiledMatcher = ruleFactory.compile('/:id');
+
+export const { compile } = ruleFactory;

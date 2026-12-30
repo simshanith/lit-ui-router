@@ -318,10 +318,6 @@ const matcherSpec: CoreSpec = {
         trace.attempt('parameter', () => matcher.parameter('id').id);
       },
       expected: ['parameter "id"'],
-      diverges: {
-        why: '#2924',
-        trace: ['parameter threw Error matcher.parameter is not a function'],
-      },
     },
     {
       label: 'UrlMatcher .parameters() should return Params',
@@ -344,15 +340,6 @@ const matcherSpec: CoreSpec = {
         'validates true',
         'equals true',
       ],
-      diverges: {
-        why: '#2924',
-        trace: [
-          'value "x"',
-          'isDefaultValue true',
-          'validates true',
-          'equals threw Error param?.type.equals is not a function',
-        ],
-      },
     },
     {
       label: 'urlMatcherFactory recognizes matchers',
@@ -1375,12 +1362,6 @@ const urlRule: CoreSpec = {
         );
       },
       expected: ['compile "/foo/1"'],
-      diverges: {
-        why: '#2924',
-        trace: [
-          'compile threw Error rules.urlRuleFactory.compile is not a function',
-        ],
-      },
     },
   ],
 };
