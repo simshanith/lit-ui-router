@@ -13,18 +13,21 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
   when the third argument is a function, core's array form of one, or any other
   truthy value. On 0.8.0 the call ran and the argument was ignored. Drop the
   third argument and put everything the type needs in `definition`.
-* **ui-router-runtime:** a hand-written stand-in for `Transition#params()` whose
-  parameter has no type annotation, as in `{ params: (p) => ({ p }) }` typed
-  `Pick<Transition, 'params'>`, no longer compiles under `noImplicitAny`
-  (TS7006). Annotate the parameter: `(p?: string) => ({ p })`.
 
 ### Features
 
 * **ui-router-runtime:** load the sticky-states plugin through compat ([#3218](https://github.com/simshanith/lit-ui-router/issues/3218)) ([12022d0](https://github.com/simshanith/lit-ui-router/commit/12022d014dfa3378a61c4e67a52c35ca436f6376)), references [#3050](https://github.com/simshanith/lit-ui-router/issues/3050)
+  - With `ui-router-runtime/compat` imported anywhere in the program, event names
+    are typed as strings, and an app's own `sticky` member on a state must match
+    the plugin's type, `boolean`.
 
 ### Bug Fixes
 
 * **ui-router-runtime:** accept a type argument on transition params() ([#3205](https://github.com/simshanith/lit-ui-router/issues/3205)) ([be11396](https://github.com/simshanith/lit-ui-router/commit/be11396eeea55c85cbb12b449e647b360fd18a27))
+  - A hand-written stand-in for `Transition#params()` whose
+    parameter has no type annotation, as in `{ params: (p) => ({ p }) }` typed
+    `Pick<Transition, 'params'>`, no longer compiles under `noImplicitAny`
+    (TS7006). Annotate the parameter: `(p?: string) => ({ p })`.
 * **ui-router-runtime:** give a view entered under a reactivated state its whole path ([#3219](https://github.com/simshanith/lit-ui-router/issues/3219)) ([36c7950](https://github.com/simshanith/lit-ui-router/commit/36c7950a496d5a299c3d3df2a7b4ded5eada7035)), closes [#3049](https://github.com/simshanith/lit-ui-router/issues/3049)
 * **ui-router-runtime:** throw when urlService.config.type() is given a definition function ([#3201](https://github.com/simshanith/lit-ui-router/issues/3201)) ([bd22d14](https://github.com/simshanith/lit-ui-router/commit/bd22d1423fc3bab3a4a8bc6933353d4347870df0)), closes [#3200](https://github.com/simshanith/lit-ui-router/issues/3200)
 
