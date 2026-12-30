@@ -219,9 +219,9 @@ interface UIRouterAppTypes {
 
 `transition.to().data?.title` then compiles without a cast, as does `current.data` through `ui-router-signals`, `ui-router-mobx` and `ui-router-effect`. The `data` of each state you register is checked against the type too. To turn checking off instead, as in core, declare `data: any`.
 
-- **Where it goes:** in a file with an `import` or `export`, wrap the interface in `declare global { }`.
-- **One type covers every state,** so make its fields optional. `data:` and `data?:` mean the same.
-- **Only an app declares it, never a library.** Two declarations with different types collide: TypeScript reports TS2717 and keeps the type it loads first. A library exports its type for the app to use.
+- **Where it goes:** in a file with an `import` or `export`, wrap the interface in `declare global { }` and export the type it names, or declaration emit may fail with TS4023.
+- **One type covers every state,** so make its fields optional: a child state would have to repeat a required one. `data:` and `data?:` mean the same.
+- **Only an app declares it, never a library.** If a library declares it too, the two collide. TypeScript may report TS2717, or say nothing under `skipLibCheck`, and the app may get the library's type. A library exports its type for the app to use.
 - **Nothing checks the type at run time.** For that, [check the value](#check-or-cast-a-value).
 - **Upgrade together.** An app that declares a type needs `ui-router-runtime` 0.10 or later and, for each companion package it uses, the release that came out with 0.10 or a later one. With an older one, TypeScript may reject the router or leave `data` as `unknown`.
 - **On `@uirouter/core`,** direct reads stay `any`, because core fixes the type. `current.data` through the three packages above takes the declared type.

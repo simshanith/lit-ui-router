@@ -10,12 +10,6 @@ declare global {
 }
 
 // oxlint-disable-next-line typescript/no-explicit-any -- what the slot reads as
-export const reads: ReadsAs<any> = [
-  true,
-  true,
-  true,
-  true,
-  true,
-] satisfies AllTrue;
+export const reads: ReadsAs<any> = [true, true, true, true] satisfies AllTrue;
 
 export const accepts = (router: UIRouter): CompanionRouter => router;

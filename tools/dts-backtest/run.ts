@@ -260,17 +260,21 @@ const VIEW_PROGRAMS: [config: string, dirs: string[]][] = [
 const APP_DATA_DIRS = ['ui-router-runtime'].map(distDir);
 
 const APP_DATA_PROGRAMS = [
-  'undeclared',
-  'any',
-  'any-optional',
-  'object',
-  'object-optional',
-  'other-member',
-].flatMap((dir) => [
-  `app-data/${dir}/tsconfig.fixture.json`,
-  `app-data/${dir}/tsconfig.fixture.exact.json`,
-  `app-data/${dir}/tsconfig.fixture.loose.json`,
-]);
+  ...[
+    'undeclared',
+    'any',
+    'any-optional',
+    'object',
+    'object-optional',
+    'other-member',
+  ].flatMap((dir) => [
+    `app-data/${dir}/tsconfig.fixture.json`,
+    `app-data/${dir}/tsconfig.fixture.exact.json`,
+    `app-data/${dir}/tsconfig.fixture.loose.json`,
+  ]),
+  'app-data/undeclared-emit/tsconfig.fixture.json',
+  'app-data/undeclared-emit/tsconfig.fixture.nodenext.json',
+];
 
 // The routed consumers register states whose components read the registry.
 const ROUTED_DIRS = ['lit-ui-router', 'ui-router-registry'].map(distDir);

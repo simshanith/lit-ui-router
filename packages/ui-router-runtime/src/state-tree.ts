@@ -154,14 +154,14 @@ export class StateObject {
   }
 }
 
-// Overloaded: a structural router's non-null `find` parameter compares with the first signature alone.
-interface FindState {
+// Overloaded so a router type whose `find` takes no `null` still fits once an app types `data`; the nullable signature is last, where `Parameters<>` reads it.
+type FindState = {
   (stateOrName: StateOrName, base?: StateOrName): StateObject | undefined;
   (
     stateOrName: StateOrName | null | undefined,
     base?: StateOrName,
   ): StateObject | undefined;
-}
+};
 
 /** Core's `StateMatcher`: `find` returns the registered state, not its declaration. */
 export class StateMatcher {
