@@ -1,7 +1,10 @@
+import { join } from 'node:path';
+
 import type { Plugin } from 'vite';
 import type { MarkdownRenderer } from 'vitepress';
 
 import { lineHref } from './docs-line.ts';
+import { elementIndex } from './element-index.ts';
 import type { DocsLine } from './lines.ts';
 
 const HTML_HREF = /(<a\s[^>]*?\bhref=")([^"]*)(?=")/g;
@@ -71,6 +74,34 @@ export function linePages(
     state.src = linePage(state.src, pins);
   });
 }
+
+const ELEMENT_INDEX = '<!-- element-index -->';
+
+/** A tag's page with the elements its own build and reference list, not this checkout's. */
+export const lineElements = (markdown: string, srcDir: string): string =>
+  markdown.replace(ELEMENT_INDEX, () => elementIndex(srcDir));
+
+/** Applies `lineElements` to each page the build reads; search reads the source itself. */
+export const lineElementsPlugin = (srcDir: string): Plugin => ({
+  name: 'line-elements',
+  enforce: 'pre',
+  transform: {
+    filter: { id: /\.md$/, code: ELEMENT_INDEX },
+    handler: (code) => ({ code: lineElements(code, srcDir), map: null }),
+  },
+});
+
+/** Gives the theme's element viewer the manifest the tag's build ships, not this checkout's. */
+export const lineManifestPlugin = (srcDir: string): Plugin => ({
+  name: 'line-manifest',
+  enforce: 'pre',
+  resolveId: {
+    filter: { id: /\/custom-elements\.json(?:\?|$)/ },
+    handler(id) {
+      return this.resolve(id, join(srcDir, 'index.md'), { skipSelf: true });
+    },
+  },
+});
 
 /** Gives a tag's pages the theme's Vue, not the tag's own copy. */
 export const lineVuePlugin = (srcDir: string): Plugin => ({

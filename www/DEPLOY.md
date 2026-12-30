@@ -339,10 +339,12 @@ the last tag.
 A line is one major of one package: its page at `/packages/<pkg>/vN` and its reference under
 `/reference/<pkg>/vN/`, both read from a release tag and built with this checkout's theme by the
 config in [`line/.vitepress/`](lit-ui-router.dev/line/.vitepress/config.ts). Its assets and its 404
-page sit inside the line. The banner names the exact version the line was baked from, install
-commands name the line's versions, and the tag's badges are dropped. A line has its own search index
-and is in neither the sitemap nor `llms.txt`; the docs build fails if one lists it. Each page's
-canonical is the same page in the unversioned docs, or the package's page when that is gone.
+page sit inside the line. A package with a custom elements page (`ELEMENT_REFERENCES` in
+`catalog/references.ts`) has it on its line too, from the manifest the tag builds. The banner names
+the exact version the line was baked from, install commands name the line's versions, and the tag's
+badges are dropped. A line has its own search index and is in neither the sitemap nor `llms.txt`;
+the docs build fails if one lists it. Each page's canonical is the same page in the unversioned
+docs, or the package's page when that is gone.
 
 A link to the package's own pages stays on the line. Any other link goes to the site-wide version of
 the router's major at the tag (`exitBase` in `.vitepress/lines.ts`), which is `/v1/` for 1.x, and

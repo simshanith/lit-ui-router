@@ -8,11 +8,7 @@ import {
   type PackageName,
   type Role,
 } from './packages.ts';
-import {
-  API_REFERENCES,
-  ELEMENT_REFERENCES,
-  type ElementReference,
-} from './references.ts';
+import { API_REFERENCES, elementReference } from './references.ts';
 
 /** A page link, in VitePress's shape. */
 export interface NavLink {
@@ -163,12 +159,9 @@ export const packageGroups = ROLES.map(({ id, label }) => ({
   items: PACKAGE_PAGES[id],
 }));
 
-const elementReferences: Partial<Record<PackageName, ElementReference>> =
-  ELEMENT_REFERENCES;
-
 /** The hand-written pages inside a package's API reference, ahead of its generated members. */
 const referencePages = (name: PackageName): SidebarEntry[] => {
-  const elements = elementReferences[name];
+  const elements = elementReference(name);
 
   return elements ? [{ text: 'Elements', link: elements.link }] : [];
 };
