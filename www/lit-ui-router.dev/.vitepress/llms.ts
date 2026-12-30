@@ -253,9 +253,9 @@ const LLMS_TEMPLATE = `# {title}
 
 {description}
 
-{details}
+Base URL: ${SITE_ORIGIN}/
 
-## Table of Contents
+{details}
 
 {toc}## Releases
 
@@ -322,6 +322,7 @@ export function llmsPlugins(): Plugin[] {
     liveExampleSourcesPlugin(),
     ...inPathOrder(
       llmstxt({
+        // oxlint-disable-next-line typescript/no-deprecated -- until the plugin gives page copies and llms-full.txt a base line, or removes `domain`
         domain: SITE_ORIGIN,
         customLLMsTxtTemplate: LLMS_TEMPLATE,
         customTemplateVariables: {

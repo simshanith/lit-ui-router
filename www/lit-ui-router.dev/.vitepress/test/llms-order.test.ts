@@ -43,7 +43,6 @@ async function llmsFull(
 ) {
   const [tags, build] = inPathOrder(
     llmstxt({
-      domain: 'https://lit-ui-router.dev',
       generateLLMsTxt: false,
       sidebar,
     }),
@@ -94,9 +93,9 @@ describe('inPathOrder', () => {
     );
 
     assert.deepEqual(urls(forward), [
-      'https://lit-ui-router.dev/a/classes.md',
-      'https://lit-ui-router.dev/b/classes.md',
-      'https://lit-ui-router.dev/c/classes.md',
+      '/a/classes.md',
+      '/b/classes.md',
+      '/c/classes.md',
     ]);
     assert.equal(reverse, forward);
   });
@@ -111,9 +110,6 @@ describe('inPathOrder', () => {
       options,
     );
 
-    assert.deepEqual(urls(full), [
-      'https://lit-ui-router.dev/pkg.md',
-      'https://lit-ui-router.dev/pkg/index.md',
-    ]);
+    assert.deepEqual(urls(full), ['/pkg.md', '/pkg/index.md']);
   });
 });
