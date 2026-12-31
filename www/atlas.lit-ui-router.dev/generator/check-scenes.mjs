@@ -82,6 +82,14 @@ for (const plant of [false, true]) {
   const driven = new Set(rise?.channels.map((c) => json.nodes[c.target.node].name));
   const want = CITY.flatMap((b) => [`mass-${b.n}`, ...(b.sa ? [`annex-${b.n}`] : []), ...(plant && b.tier !== 'off' ? [`crown-${b.n}`] : [])]);
   const missing = want.filter((n) => !driven.has(n));
+  if (!plant) {
+    // a block is one box of the shared pattern, five faces drawn
+    const off = CITY.filter((b) => b.sa).filter((b) => {
+      const body = json.meshes[json.nodes[nodeByName.get(`annex-${b.n}`)].mesh].primitives.find((p) => names[p.material] === 'cap-annex');
+      return json.accessors[body?.indices]?.count !== b.pf * 30;
+    });
+    check(off.length === 0, `${tag} cuts every annex into a block per spec file, ${CITY.reduce((a, b) => a + b.pf, 0)} in all`, off.map((b) => b.name).join(', '));
+  }
   check(rise && missing.length === 0, `${tag} the rise clip drives ${want.length} nodes, every mass, annex${plant ? ' and crown' : ''}`, missing.join(', '));
 }
 const bricks = readFileSync(join(PUBLIC, BRICKS_GLB));

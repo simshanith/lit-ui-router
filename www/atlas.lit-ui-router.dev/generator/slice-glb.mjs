@@ -16,7 +16,7 @@ import { SURVEY } from './sheet7a.mjs';
 import { glbWriter, packGlb } from './glb.mjs';
 import {
   DISTRICT_DASH, PIN_LIFT, PROUD, PX, RISE_SECONDS, STROKE, TIERS, border, boxFaces, indexPatterns, massPrims, materialPlan,
-  meshNodes, packVertices, prim, quad, riseClip, slab, strip, vertexRuns, wornMaterials,
+  meshNodes, packVertices, prim, quad, riseClip, slab, squarify, strip, vertexRuns, wornMaterials,
 } from './city-glb.mjs';
 
 const PLATE = JSON.parse(readFileSync(new URL('../data/census-slices.json', import.meta.url), 'utf8'));
@@ -61,32 +61,6 @@ const blockOf = (row) => {
   return b;
 };
 const band = (line) => (line == null ? 'b1' : line >= 95 ? 'b1' : line >= 85 ? 'b2' : line >= 70 ? 'b3' : 'b4');
-
-// Bruls, Huizing and van Wijk's squarified treemap: items largest first, each row laid along the shorter side
-function squarify(items, x, y, w, h) {
-  const total = items.reduce((a, i) => a + i.a, 0), scale = (w * h) / total;
-  let rest = items.map((i) => ({ ...i, a: i.a * scale }));
-  const worst = (row, side) => {
-    const s = row.reduce((a, i) => a + i.a, 0);
-    return Math.max((side * side * Math.max(...row.map((i) => i.a))) / (s * s), (s * s) / (side * side * Math.min(...row.map((i) => i.a))));
-  };
-  const out = [];
-  while (rest.length) {
-    const side = Math.min(w, h);
-    let n = 1;
-    while (n < rest.length && worst(rest.slice(0, n + 1), side) <= worst(rest.slice(0, n), side)) n += 1;
-    const row = rest.slice(0, n), thick = row.reduce((a, r) => a + r.a, 0) / side;
-    let off = 0;
-    for (const r of row) {
-      const len = r.a / thick;
-      out.push(w >= h ? { ...r, x, y: y + off, w: thick, d: len } : { ...r, x: x + off, y, w: len, d: thick });
-      off += len;
-    }
-    if (w >= h) { x += thick; w -= thick; } else { y += thick; h -= thick; }
-    rest = rest.slice(n);
-  }
-  return out;
-}
 
 // ---- one slice's plan -------------------------------------------------------------
 function planOf(slice) {

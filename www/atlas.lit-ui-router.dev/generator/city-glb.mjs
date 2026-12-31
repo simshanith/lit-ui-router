@@ -5,8 +5,9 @@
 // Axes: plan x → X, plan y → Z, height → Y (up), one plan unit to one model unit,
 // centred on the plan's padded bounds. Per member: `mass-<n>` (its origin at the
 // footprint's ground corner, so the `rise` clip can scale it up out of the ground),
-// `annex-<n>` beside it, and on plant.glb `crown-<n>` on its roof. Every mass is
-// written as its TEST LIGHT slabs, each slab a cap and a wall primitive. Every
+// `annex-<n>` beside it, and on plant.glb `crown-<n>` on its roof. city.glb cuts an annex
+// into a block per spec file; plant.glb keeps it one mass, its roof carrying lamps and a pipe rack.
+// Every mass is written as its TEST LIGHT slabs, each slab a cap and a wall primitive. Every
 // stroke is drawn on triangles lying on its face, because model-viewer retints and
 // remaps materials on meshes only: frames and seams are thin strips, while hatch,
 // stripe, dash and grid are pattern tiles repeated in world units over a face or strip.
@@ -16,8 +17,9 @@
 // is the KHR_materials_variants variant `test-light`; a primitive that belongs to
 // one lane only is mapped to the transparent `void` in the other.
 import { brotliCompressSync, constants as zlib } from 'node:zlib';
-import { CITY } from './sheet7.mjs';
+import { CITY, PLACED } from './sheet7.mjs';
 import { SURVEY } from './sheet7a.mjs';
+import { cityUniverse, loadCensus } from './census-query.mjs';
 import { plantPlan } from './city-plant.mjs';
 import { glbWriter, lin, packGlb, pngRgba } from './glb.mjs';
 
@@ -87,7 +89,7 @@ const WALL_FOOT = 0.9;
 export const CROWN_FOOT = 0.78;
 const PAD = 30, GRID_STEP = 50;
 // raw bytes a census member, and the whole file's bytes at brotli quality 5
-export const BUDGET = { city: { perMember: 5.5 * 1024, wire: 40 * 1024 }, plant: { perMember: 11 * 1024, wire: 112 * 1024 } };
+export const BUDGET = { city: { perMember: 9.25 * 1024, wire: 110 * 1024 }, plant: { perMember: 11 * 1024, wire: 112 * 1024 } };
 // steps per plan unit: a node past 546 units from its origin takes fewer, never under MIN_Q
 const Q = 60, MIN_Q = 8;
 /** A model's bytes, its bytes per census member, and its brotli quality-5 bytes. */
@@ -115,6 +117,8 @@ export const DRESS_JS = `function cityDress(c, M, lane) {
       out.push(['L-' + k + '-wall', mix(c.paper, c[L.hue], L.f), 1]);
     });
     M.frames.forEach(function (r) { out.push(['frame-' + r[0], c[lane === 'light' ? r[2] : r[1]], 1]); });
+    // on the light lane a block's outline is its lamp stone darkened, in either theme
+    out.push(['edge-block', lane === 'light' ? mix(mix(c.paper, c[M.lit.lamp.hue], M.lit.lamp.f * 0.72), c.black, 0.6) : mix(c.paper2, c.soft, 0.8), 1]);
     out.push(['edge-annex', c.soft, 1], ['edge-district', c.faint, 1], ['plate', mix(c.paper2, c.faint, 0.3), 0.62],
       ['grid', c.faint, 0.3], ['void', c.paper, 0]);
     if (M.plant) {
@@ -309,6 +313,85 @@ function annexPrims(b, sv) {
   return [faces1, edge, ...tierHatch('annex', faces)];
 }
 
+// ---- city.glb's annex: a block per spec file ---------------------------------
+/** A block's height is `rise` · √sloc and at least `min`; `gap` units part neighbors, and no file's share is under `share` sloc. */
+export const BLOCK = { rise: 0.8, min: 3, gap: 2, share: 12 };
+// Bruls, Huizing and van Wijk's squarified treemap: items largest first, each row laid along the shorter side
+function squarify(items, x, y, w, h) {
+  const total = items.reduce((a, i) => a + i.a, 0), scale = (w * h) / total;
+  let rest = items.map((i) => ({ ...i, a: i.a * scale }));
+  const worst = (row, side) => {
+    const s = row.reduce((a, i) => a + i.a, 0);
+    return Math.max((side * side * Math.max(...row.map((i) => i.a))) / (s * s), (s * s) / (side * side * Math.min(...row.map((i) => i.a))));
+  };
+  const out = [];
+  while (rest.length) {
+    const side = Math.min(w, h);
+    let n = 1;
+    while (n < rest.length && worst(rest.slice(0, n + 1), side) <= worst(rest.slice(0, n), side)) n += 1;
+    const row = rest.slice(0, n), thick = row.reduce((a, r) => a + r.a, 0) / side;
+    let off = 0;
+    for (const r of row) {
+      const len = r.a / thick;
+      out.push(w >= h ? { ...r, x, y: y + off, w: thick, d: len } : { ...r, x: x + off, y, w: len, d: thick });
+      off += len;
+    }
+    if (w >= h) { x += thick; w -= thick; } else { y += thick; h -= thick; }
+    rest = rest.slice(n);
+  }
+  return out;
+}
+const DIR_OF_N = new Map(PLACED.map((p) => [p[0], p[2]]));
+const SPEC_FILES = Map.groupBy(cityUniverse(loadCensus()).files.filter((f) => f.spec), (f) => f.member);
+const cutLots = new Map();
+/** A member's annex as blocks { x, z, w, d, h } on its lot, largest file first, in whole plan units: they pack far tighter on the wire. */
+export function blocksOf(b) {
+  if (!cutLots.has(b.n)) cutLots.set(b.n, cutLot(b));
+  return cutLots.get(b.n);
+}
+function cutLot(b) {
+  const files = [...(SPEC_FILES.get(DIR_OF_N.get(b.n)) ?? [])].sort((p, q) => q.code - p.code || (p.path < q.path ? -1 : 1));
+  const sloc = files.reduce((a, f) => a + f.code, 0);
+  if (files.length !== b.pf || sloc !== b.pl) throw new Error(`city-glb: ${b.name} has ${files.length} spec files of ${sloc} sloc in census-files.json, ${b.pf} of ${b.pl} in census-city.json`);
+  if (!files.length) return [];
+  // cut on the turned lot, so the largest files stand along its north edge, behind the rest at home
+  const blocks = squarify(files.map((f) => ({ f, a: Math.max(BLOCK.share, f.code) })), 0, 0, b.sa, b.sa).map(({ f, x: z, y: x, w: d, d: w }) => {
+    const x0 = Math.round(x), z0 = Math.round(z), g = BLOCK.gap;
+    return {
+      x: x0 + g / 2, z: z0 + g / 2, w: Math.max(2, Math.round(x + w) - x0 - g), d: Math.max(2, Math.round(z + d) - z0 - g),
+      h: Math.round(Math.max(BLOCK.min, BLOCK.rise * Math.sqrt(f.code))),
+    };
+  });
+  if (blocks.length !== b.pf) throw new Error(`city-glb: ${b.name}'s annex is cut into ${blocks.length} blocks for ${b.pf} spec files`);
+  return blocks;
+}
+/** The top of what stands on an annex's lot: its tallest block on city.glb, the one mass on plant.glb. */
+const annexTop = (b, plant) => (plant ? b.ha : Math.max(0, ...blocksOf(b).map((k) => k.h)));
+
+// each block is a box on eight shared corners under a hairline, all of them inside the lot's dashed outline
+function blockPrims(b, sv) {
+  const body = prim('box', 'cap-annex', `L-${sv.cat === 'n' ? 'bare' : 'lamp'}-cap`, true), edge = prim('quad', 'edge-block', null, false);
+  const lot = prim('quad', 'edge-annex', null, false, true), side = FACES.annex.a[1], walls = prim('quad', `hatch-${side}`, 'void', false, true);
+  border(lot, { o: [0, 0, 0], u: [1, 0, 0], U: b.sa, v: [0, 0, 1], V: b.sa, n: [0, 1, 0] }, STROKE, DASH[0] + DASH[1]);
+  const foot = Math.round(255 * WALL_FOOT);
+  for (const { x, z, w, d, h } of blocksOf(b)) {
+    for (const [y, k] of [[0, foot], [h, 255]]) for (const [cx, cz] of [[x, z], [x + w, z], [x + w, z + d], [x, z + d]]) {
+      body.pos.push(cx, y, cz);
+      body.col.push(k, k, k, 255);
+    }
+    body.n += 1;
+    const F = boxFaces(x, x + w, h, d), line = Math.min(HAIR, w / 5, d / 5);
+    for (const f of Object.values(F)) f.o = V.add(f.o, [0, 0, z]);
+    border(edge, F.cap, line);
+    for (const k of ['pz', 'nz']) border(edge, F[k], line, undefined, ['u0', 'uU']);
+    // the hatch stops a unit under the cap: a far wall's would show over the back edge
+    if (h >= 2 * BLOCK.min) for (const k of ['px', 'nz']) hatch(walls, { ...F[k], V: h - 1 }, HATCH[side].rake, HATCH[side].sp * PX);
+  }
+  // steps of 1/256 of a tile, which leave the low bytes of each float zero
+  walls.uv = walls.uv.map((v) => Math.round(v * 256) / 256);
+  return [body, lot, walls, edge];
+}
+
 // ---- the ground: district plates, their dashed edges, the grid ---------------
 function districtRect(d) {
   const members = CITY.filter((b) => b.dist === d);
@@ -460,29 +543,29 @@ const PATTERN = {
 /** How far a pin stands over its member's top, in model units. */
 export const PIN_LIFT = 14;
 /**
- * A bare mass's pin stands on the part of its cap the opening corner shows: an annex taller than its
- * building hides the ground as many units behind it as it overtops the cap, so the pin slides west of that
+ * A bare mass's pin stands on the part of its cap the opening corner shows: an annex whose top, `ha`, is over its
+ * building's hides the ground as many units behind it as it overtops the cap, so the pin slides west of that
  * shade, or to the middle of a strip too narrow for that. It keeps the center where the center is clear, and
  * where the shade leaves under a fifth of the cap.
  */
-function pinX(b) {
+function pinX(b, ha) {
   const mid = b.x + b.s / 2;
-  if (!b.sa || b.ha <= b.h) return mid;
-  const shade = b.ax - (b.ha - b.h);
+  if (!b.sa || ha <= b.h) return mid;
+  const shade = b.ax - (ha - b.h);
   return shade - 8 < mid && shade - b.x >= b.s / 5 ? Math.max(shade - 8, (b.x + shade) / 2) : mid;
 }
 /** Where a member's pin stands and what its pick boxes cover, in model coordinates. */
-function layoutOf(b, plan) {
-  const px = pinX(b), mid = b.x + b.s / 2;
+function layoutOf(b, plan, plant) {
+  const ha = annexTop(b, plant), px = pinX(b, ha), mid = b.x + b.s / 2;
   // where the annex shades the center, a plant's pin stands over its lead stack, the tallest part of the crown
   const [cx, cz] = plan && px !== mid ? plan.lead : [px, b.y + b.s / 2];
   const top = plan ? plan.top : b.h;
   const e = 2;
   const boxes = [[b.x - e, -1, b.y - e, b.x + b.s + e, top + e, b.y + b.s + e]];
   if (b.sa) {
-    boxes.push([b.ax - e, -1, b.ay - e, b.ax + b.sa + e, b.ha + e, b.ay + b.sa + e]);
+    boxes.push([b.ax - e, -1, b.ay - e, b.ax + b.sa + e, ha + e, b.ay + b.sa + e]);
     const z0 = Math.max(b.y, b.ay), z1 = Math.min(b.y + b.s, b.ay + b.sa);
-    if (z1 > z0) boxes.push([b.x + b.s, -1, z0, b.ax, Math.min(b.h, b.ha) + e, z1]);
+    if (z1 > z0) boxes.push([b.x + b.s, -1, z0, b.ax, Math.min(b.h, ha) + e, z1]);
   }
   return {
     n: b.n,
@@ -512,7 +595,7 @@ export function cityModel({ plant }) {
 function writeCity(plant) {
   const plans = plant ? plantPlan(CITY, SURVEY_BY_N) : {};
   const M = materialPlan(plant);
-  const { nodes, riseAt } = cityNodes(plans);
+  const { nodes, riseAt } = cityNodes(plans, plant);
   const { materials, tiles, MAT } = wornMaterials(nodes, M);
   const matOf = (name) => MAT.get(name);
 
@@ -547,7 +630,7 @@ function writeCity(plant) {
   return { glb, layout, stats: { bytes: glb.length, triangles, materials: materials.length, nodes: gNodes.length } };
 }
 
-function cityNodes(plans) {
+function cityNodes(plans, plant) {
   // schedule order, district by district: each member's mass rises over RISE_EACH seconds
   const ORDER = Object.keys(DISTRICTS);
   const order = [...CITY].sort((a, c) => ORDER.indexOf(a.dist) - ORDER.indexOf(c.dist));
@@ -560,7 +643,7 @@ function cityNodes(plans) {
     const sv = SURVEY_BY_N[b.n];
     const t0 = riseAt.get(b.n);
     nodes.push({ name: `mass-${b.n}`, translation: toModel(b.x, b.y), prims: massPrims(b, sv), rise: [t0, t0 + RISE_EACH] });
-    if (b.sa) nodes.push({ name: `annex-${b.n}`, translation: toModel(b.ax, b.ay), prims: annexPrims(b, sv), rise: [t0, t0 + RISE_EACH] });
+    if (b.sa) nodes.push({ name: `annex-${b.n}`, translation: toModel(b.ax, b.ay), prims: plant ? annexPrims(b, sv) : blockPrims(b, sv), rise: [t0, t0 + RISE_EACH] });
     if (plans[b.n]) {
       const o = [b.x + b.s / 2, b.h, b.y + b.s / 2];
       nodes.push({ name: `crown-${b.n}`, translation: toModel(o[0], o[2], o[1]), prims: crownPrims(b, plans[b.n], o), rise: 'crown' });
@@ -742,7 +825,7 @@ function cityLayout(plant, plans, riseAt) {
     end: RISE_SECONDS,
     crowns: plant ? [CROWNS_AT, RISE_SECONDS] : null,
     lift: PIN_LIFT,
-    members: CITY.map((b) => ({ ...layoutOf(b, plans[b.n]), rise: [riseAt.get(b.n), r3(riseAt.get(b.n) + RISE_EACH)] })),
+    members: CITY.map((b) => ({ ...layoutOf(b, plans[b.n], plant), rise: [riseAt.get(b.n), r3(riseAt.get(b.n) + RISE_EACH)] })),
     districts: Object.keys(DISTRICTS).map((d) => {
       const r = districtRect(d);
       if (!r) return null;
@@ -753,4 +836,4 @@ function cityLayout(plant, plans, riseAt) {
 }
 
 // slice-glb.mjs writes its rooms, kin and working tools in this module's vocabulary
-export { STROKE, PROUD, DISTRICT_DASH, prim, quad, strip, border, boxFaces, slab, massPrims, annexPrims, wornMaterials, indexPatterns, vertexRuns, packVertices, meshNodes, riseClip };
+export { STROKE, PROUD, DISTRICT_DASH, prim, quad, strip, border, boxFaces, slab, massPrims, squarify, wornMaterials, indexPatterns, vertexRuns, packVertices, meshNodes, riseClip };

@@ -74,6 +74,14 @@
     },
     {
       "date": "2026-12-30",
+      "num": "city",
+      "head": "SHEET 7 · 3D",
+      "title": "THE CITY, IN THE ROUND",
+      "rev": "K",
+      "desc": "each spec annex is cut into a block per spec file, so the packages stand clear of their tests"
+    },
+    {
+      "date": "2026-12-30",
       "num": "10",
       "head": "SHEET 10",
       "title": "THE BUNDLED CITY",
@@ -4049,8 +4057,8 @@
     {
       "id": "city",
       "title": "THE CITY, IN THE ROUND",
-      "sub": "sheet 7's census city in the round · 71 members · 70 massed · 58 spec annexes · 4 districts · 1 glTF binary · 1 clip raises it from the ground, raise ⇄ ground · free-orbiting camera with 4 true diagonals · second lane relights the city from sheet 7A's shadow plate",
-      "rev": "J",
+      "sub": "sheet 7's census city in the round · 71 members · 70 massed · 58 spec annexes, a block per spec file · 4 districts · 1 glTF binary · 1 clip raises it from the ground, raise ⇄ ground · free-orbiting camera with 4 true diagonals · second lane relights the city from sheet 7A's shadow plate",
+      "rev": "K",
       "shno": "SHEET 7 · 3D",
       "file": "sheets/city.html",
       "scale": "MONOREPO, IN THE ROUND",

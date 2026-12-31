@@ -245,6 +245,8 @@ export async function initSlice(root, viewer, focus) {
       out.push(['L-' + k + '-wall', mix(c.paper, c[L.hue], L.f), 1]);
     });
     M.frames.forEach(function (r) { out.push(['frame-' + r[0], c[lane === 'light' ? r[2] : r[1]], 1]); });
+    // on the light lane a block's outline is its lamp stone darkened, in either theme
+    out.push(['edge-block', lane === 'light' ? mix(mix(c.paper, c[M.lit.lamp.hue], M.lit.lamp.f * 0.72), c.black, 0.6) : mix(c.paper2, c.soft, 0.8), 1]);
     out.push(['edge-annex', c.soft, 1], ['edge-district', c.faint, 1], ['plate', mix(c.paper2, c.faint, 0.3), 0.62],
       ['grid', c.faint, 0.3], ['void', c.paper, 0]);
     if (M.plant) {

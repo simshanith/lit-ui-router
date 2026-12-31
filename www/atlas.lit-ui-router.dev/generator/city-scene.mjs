@@ -14,13 +14,13 @@ import { CITY, PLACED } from './sheet7.mjs';
 import { SURVEY, SURVEY_META } from './sheet7a.mjs';
 import { PLANT_RULES } from './city-plant.mjs';
 import {
-  CITY_GLB, DRESS_JS, FACES, HATCH, LIT, PLANT_GLB, PX, RISE_SECONDS, TIERS, TINT, cityModel, materialPlan,
+  BLOCK, CITY_GLB, DRESS_JS, FACES, HATCH, LIT, PLANT_GLB, PX, RISE_SECONDS, TIERS, TINT, blocksOf, cityModel, materialPlan,
 } from './city-glb.mjs';
 import { FOV, ISO_POLAR, fovAttrs, frameCss, mvJs, orbitAt, partsCss, partsMarkup, pinCss } from './mv-kit.mjs';
 import { SLICE_SLUGS, sliceAnchor, sliceHref, slugOfDir } from './slice-links.mjs';
 import { BASE } from '../app/src/routes.ts';
 
-export const REV = 'J';
+export const REV = 'K';
 export const PLANT_REV = 'D';
 
 // the members panel's corners, clockwise from ENLARGE's; the top-left is the open-paper probe's
@@ -51,6 +51,7 @@ const DIST_TEXT = { pkg: 'packages/', app: 'apps/', site: 'www/ + examples/', to
 const DIST_LABEL = { pkg: 'PACKAGES/', app: 'APPS/', site: 'DOCS + EXAMPLES/', tool: 'TOOLS/' };
 
 const LEGEND = ['halt', 'pr', 'late', 'report', 'line', 'annex'].map((k) => [k, TIERS[k].label]);
+const CITY_LEGEND = LEGEND.map(([k, d]) => [k, k === 'annex' ? 'spec annex — a block per spec file' : d]);
 const LIGHT_LEGEND = ['b1', 'b2', 'b3', 'sh', 'e2e', 'lamp'].map((k) => [k, LIT[k].label]);
 const lgHtml = (rows) => rows
   .map(([k, d]) => `<span class="lg"><i class="sw sw-${k}"></i>${d}</span>`).join('\n      ');
@@ -114,7 +115,7 @@ const island = (plant) => {
     tierText: TIER_TEXT,
     distText: DIST_TEXT,
     M: materialPlan(plant),
-    legend: { tier: lgHtml(LEGEND), light: lgHtml(LIGHT_LEGEND) },
+    legend: { tier: lgHtml(plant ? LEGEND : CITY_LEGEND), light: lgHtml(LIGHT_LEGEND) },
   };
 };
 
@@ -129,6 +130,7 @@ const partsItems = (data) => [
 
 const MASSED = CITY.filter((b) => b.tier !== 'off').length;
 const ANNEXES = CITY.filter((b) => b.sa).length;
+const BLOCKS = CITY.flatMap(blocksOf);
 
 // The plates' own identity, shared: the gallery letters them and emit-app.mjs
 // files them in the app's manifest, so the routed card cannot drift from the page.
@@ -137,7 +139,7 @@ export const CITY_META = {
   head: 'SHEET 7 · 3D',
   rev: REV,
   title: 'THE CITY, IN THE ROUND',
-  sub: `sheet 7's census city in the round · ${CITY.length} members · ${MASSED} massed · ${ANNEXES} spec annexes · 4 districts · 1 glTF binary · 1 clip raises it from the ground, raise ⇄ ground · free-orbiting camera with 4 true diagonals · second lane relights the city from sheet 7A's shadow plate`,
+  sub: `sheet 7's census city in the round · ${CITY.length} members · ${MASSED} massed · ${ANNEXES} spec annexes, a block per spec file · 4 districts · 1 glTF binary · 1 clip raises it from the ground, raise ⇄ ground · free-orbiting camera with 4 true diagonals · second lane relights the city from sheet 7A's shadow plate`,
   /** App-only: no bare plate of it. */
 };
 
@@ -677,15 +679,16 @@ const pct = (v) => Math.round(v * 100);
 // The basis notes: running prose under the stage, present state only, one note per concern.
 // The plant sheet adds PLANT after HATCH.
 const BASIS_NOTES = (plant) => [
-  ['BASIS', `The model masses sheet 7's exact geometry: every footprint, height, and position comes from <code>generator/sheet7.mjs</code>'s <code>CITY</code> export, derived from <code>data/census-city.json</code> (${BASIS}). <code>generator/city-glb.mjs</code> compiles it into one glTF binary (<code>${plant ? PLANT_GLB : CITY_GLB}</code>) at 1 plan unit per model unit, with a node per mass and per annex${plant ? ' and per plant' : ''}, so the 3D masses cannot drift from the flat plate. <code>@google/model-viewer</code> ${MV_VERSION} and the model load only on this page, and the viewer renders only during motion.`],
+  ['BASIS', `The model masses sheet 7's exact geometry: every footprint, ${plant ? 'height' : 'source height'}, and position comes from <code>generator/sheet7.mjs</code>'s <code>CITY</code> export, derived from <code>data/census-city.json</code> (${BASIS}). <code>generator/city-glb.mjs</code> compiles it into one glTF binary (<code>${plant ? PLANT_GLB : CITY_GLB}</code>) at 1 plan unit per model unit, with a node per mass and per annex${plant ? ' and per plant' : ''}, so the 3D masses cannot drift from the flat plate. <code>@google/model-viewer</code> ${MV_VERSION} and the model load only on this page, and the viewer renders only during motion.`],
   ['PAPER', `Masses match the flat plates' graphic rules: opaque faces occlude what stands behind them, caps take the tier's fill, and walls take <code>--paper-2</code> stone tinted ${pct(TINT)}% toward the tier's hue and graded slightly darker toward the base. Materials are unlit and baked in the vellum palette, then recomputed from CSS tokens on load and on theme changes so cyanotype renders on navy paper. Each frame strokes the tier's edge color from the plate ladder (red, accent, <code>--line</code>, soft, ink) as strips on both faces along each edge.`],
   ['HATCH', `Hatching sits in world space: a pattern tile repeats over the +x and −z walls at ${HATCH.hx.sp} CSS px across the rake at home zoom, scaling naturally as the camera moves in. Gate severity sets the rake: halt and PR hatches run opposite to neutral, and halt caps fill red. The <code>pr</code> and <code>late</code> tiers carry sheet 7's roof wash, taking the side hatch on the cap. The <code>off</code> tier draws frame-only because it has no mass.`],
+  ...(plant ? [] : [['ANNEX', `Each spec annex is its sheet 7 lot, outlined in dashes and cut into 1 block per spec file as a squarified plan: ${BLOCKS.length.toLocaleString('en-US')} blocks on ${ANNEXES} lots, sized from <code>data/census-files.json</code>. A block's share of the lot is its file's share of the annex's sloc, counting a file under ${BLOCK.share} sloc as ${BLOCK.share}, and ${BLOCK.gap} units of ground part it from its neighbors. Its height is ${BLOCK.rise}·√sloc with a floor of ${BLOCK.min} units, so the tallest stands ${Math.max(...BLOCKS.map((k) => k.h))}. Source masses keep sheet 7's 3 units a file, so a block's height compares with other blocks and not with a mass.`]]),
   ...(plant ? [['PLANT', `Each massed member carries a Factorio-inspired working plant driven by its census row, positioned at the roof corners clear of the center pin. Stacks line the west edge—1 per 10 authored files up to 4—sized by footprint and banded in the tier's edge color. Tanks line the north edge from the northeast corner (1 at 150 sloc, 2 at 600, 3 at 1,800, as many as fit), joined by a header pipe, with 1 vent per 5 files (up to 6) in the remaining space. Footprints ≥45 units add an east-edge portal gantry; ≥28 units add a catwalk rail. Walls ≥20 units add an east-face riser (2 at ≥60), and masses ≥40 units add perimeter decks every ${PLANT_RULES.deckEvery} units. Spec annexes connect via a pipe rack and carry 3 module lamps lit green by sheet 7A's line coverage (3 at ≥95%, 2 at ≥85%, 1 below or unmetered, 0 with no suite). Layout choices such as vent cells use a seed from the member's name for deterministic builds. Solids are 1 or 2 boxes (octagons for stacks and tanks), merged per material on each roof and shaded top to base.`]] : []),
   ['CAMERA', `Perspective at a ${HOME_FOV}° field of view keeps verticals nearly parallel so the city reads like the isometric plates. The camera orbits freely with damping, and 4 buttons snap to the true diagonals (${CORNERS.join('°, ')}° at the 54.736° isometric polar angle), jumping immediately under <code>prefers-reduced-motion</code>. Plain scrolling moves the page; wheel zoom activates after clicking or tapping the plate.`],
   ['LETTERING', `Each member carries a numbered pin matching sheet 7 over its ${plant ? 'plant' : 'cap'} in the page's data face and colors. When the plan shrinks below ${pct(DOTS)}% of its home size on desktop, unpinned pins collapse to dots so distant and phone-sized views stay legible. District names sit on their ground plates, and the reading panel prints the matching schedule row.`],
   ['RISE', `The model carries one animation clip, <code>rise</code> (${RISE_SECONDS} s): masses and annexes rise in sheet 7's schedule order, district by district${plant ? ', with plants growing onto their roofs over the final 0.4 s' : ''}. The plate opens raised and never auto-plays. RAISE ⇄ GROUND runs the clip and the slider scrubs it with pins tracking the roofs; under <code>prefers-reduced-motion</code> the button snaps immediately.`],
   ['TEST LIGHT', `The model's <code>test-light</code> variant relights the same geometry from <code>data/census-shadow.json</code> (${SURVEY_META.basis}), with ${SURVEY_META.metered} members metered by their own test suites at the same ref. Every mass requires a matching survey row; any missing row fails the build.`],
-  ['POLARITY', `Polarity matches sheet 7A: covered source is LIT, unloaded source is SHADOW, and the spec annex is the LAMP. Each metered mass splits along its footprint—the lit slab (side × metered extent from the east annex side) steps through line-coverage tints, while the shadow slab uses sheet 7A's black wash blended toward black rather than <code>--ink</code> so shadows stay dark in cyanotype.`],
+  ['POLARITY', `Polarity matches sheet 7A: covered source is LIT, unloaded source is SHADOW, and the spec annex is the LAMP${plant ? '' : ', each block outlined in its own stone darkened'}. Each metered mass splits along its footprint—the lit slab (side × metered extent from the east annex side) steps through line-coverage tints, while the shadow slab uses sheet 7A's black wash blended toward black rather than <code>--ink</code> so shadows stay dark in cyanotype.`],
 ];
 
 /** A plate: style, section and the JSON island — no init script. */
@@ -713,14 +716,16 @@ function markup(plant) {
     const rake = h.rake > 0 ? 135 : 45;
     return `.cs-legend .sw-${k} { background: repeating-linear-gradient(${rake}deg, ${ink} 0 1px, transparent 1px ${h.sp}px), ${stone}; }`;
   };
-  const swatchCss = LEGEND.map(([k]) => tierSwatch(k))
+  // the city's annex key draws blocks: hairlines cut the stone inside the lot's dashes
+  const blockSwatch = '.cs-legend .sw-annex { background: repeating-linear-gradient(90deg, transparent 0 5px, var(--ink-soft) 5px 6px), repeating-linear-gradient(0deg, transparent 0 4px, var(--ink-soft) 4px 5px), var(--paper-2); }';
+  const swatchCss = LEGEND.map(([k]) => (k === 'annex' && !plant ? blockSwatch : tierSwatch(k)))
     .concat(LIGHT_LEGEND.map(([k]) => swatch(k, LIT[k]))).join('\n');
   const r4 = (p) => p.map((v) => `${v}m`).join(' ');
   const pins = data.rows.map((b) =>
     `        <button type="button" class="cs-pin" slot="hotspot-${b.n}" data-position="${r4(b.cap)}" data-normal="0m 1m 0m" aria-pressed="false" tabindex="-1" aria-label="Member ${b.n}, ${b.name}">${b.n}</button>`).join('\n');
   const labels = data.districts.map((d) =>
     `        <span class="cs-dist" slot="hotspot-district-${d.d}" data-position="${r4(d.at)}" data-normal="0m 1m 0m" aria-hidden="true">${DIST_LABEL[d.d]}</span>`).join('\n');
-  const alt = `Sheet 7's census city in 3 dimensions: ${MASSED} massed workspace members in 4 districts, ${plant ? 'each crowned by a working plant of stacks, tanks, vents, and pipes sized from its census, and ' : ''}each an opaque paper box inside its girding frame, its right wall hatched at its gate tier's rake, footprint proportional to √sloc and height 3 units per authored file, with ${ANNEXES} dashed spec annexes beside them. Each member carries a numbered pin matching sheet 7's schedule. A TEST LIGHT switch relights the city from sheet 7A's shadow survey: each metered mass splits along its footprint, the suite-loaded share lit from the annex side and the rest washed toward black, with spec annexes glowing as lamps.`;
+  const alt = `Sheet 7's census city in 3 dimensions: ${MASSED} massed workspace members in 4 districts, ${plant ? 'each crowned by a working plant of stacks, tanks, vents, and pipes sized from its census, and ' : ''}each an opaque paper box inside its girding frame, its right wall hatched at its gate tier's rake, footprint proportional to √sloc and height 3 units per authored file, with ${ANNEXES} ${plant ? 'dashed spec annexes beside them' : 'spec annexes beside them, each a dashed lot of low blocks, 1 per spec file'}. Each member carries a numbered pin matching sheet 7's schedule. A TEST LIGHT switch relights the city from sheet 7A's shadow survey: each metered mass splits along its footprint, the suite-loaded share lit from the annex side and the rest washed toward black, with spec annexes glowing as lamps.`;
 
   return `<style>${CSS}
 ${swatchCss}</style>
