@@ -9,6 +9,9 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
 ### ⚠ BREAKING CHANGES
 
 * **lit-ui-router:** the ui-router-runtime peer narrows from ^0.9.0 to ^0.10.0.
+  An app on `ui-router-runtime` upgrades the packages it uses together:
+  `npm install ui-router-runtime@latest lit-ui-router@latest ui-router-registry@latest`.
+  Leave out a package you don't use. `npm update` refuses. An app on `@uirouter/core` has nothing to do.
 
 ### Bug Fixes
 
