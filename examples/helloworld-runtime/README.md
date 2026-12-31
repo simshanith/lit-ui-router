@@ -19,12 +19,12 @@ The built JavaScript of each example's production build, in bytes:
 | Example                | Raw     | Gzip   |
 | ---------------------- | ------- | ------ |
 | **helloworld**         | 143,303 | 42,822 |
-| **helloworld-runtime** | 105,026 | 35,235 |
-| Difference             | −38,277 | −7,587 |
+| **helloworld-runtime** | 105,094 | 35,257 |
+| Difference             | −38,209 | −7,565 |
 
-That is 26.7% less raw and 17.7% less gzipped. Both bundles include `lit` and each app's own code. The runtime app carries both of its location plugins; with `hashHistoryLocationPlugin` alone it is 98,940 bytes, or 33,179 gzipped.
+That is 26.7% less raw and 17.7% less gzipped. Both bundles include `lit` and each app's own code. The runtime app carries both of its location plugins; with `hashHistoryLocationPlugin` alone it is 99,008 bytes, or 33,209 gzipped.
 
-Measured on 2026-12-30 with `lit-ui-router` 1.31.0, `ui-router-runtime` 0.9.0, `@uirouter/core` 6.1.2, `lit` 3.3.3 and each example's locked Vite (8.4.1 and 8.4.4): `npm ci && npm run build` in each example, then `wc -c` and `gzip -9 -c | wc -c` (GNU gzip 1.12) on the one file in `dist/assets/`.
+Measured on 2026-12-31 with `lit-ui-router` 1.32.0 (1.31.0 in `helloworld`), `ui-router-runtime` 0.10.0, `@uirouter/core` 6.1.2, `lit` 3.3.3 and each example's locked Vite (8.4.1 and 8.4.4): `npm ci && npm run build` in each example, then `wc -c` and `gzip -9 -c | wc -c` (GNU gzip 1.12) on the one file in `dist/assets/`.
 
 ## Running
 
