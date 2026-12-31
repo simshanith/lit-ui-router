@@ -9,6 +9,9 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
 ### ⚠ BREAKING CHANGES
 
 * **ui-router-registry:** the ui-router-runtime peer narrows from ^0.9.0 to ^0.10.0.
+  An app on `ui-router-runtime` upgrades the packages it uses together:
+  `npm install ui-router-runtime@latest lit-ui-router@latest ui-router-registry@latest`.
+  Leave out a package you don't use. `npm update` refuses. An app on `@uirouter/core` has nothing to do.
 
 ### Features
 
@@ -18,6 +21,8 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
 ### Bug Fixes
 
 * **ui-router-registry:** let functions that return a route snapshot emit declarations ([#3275](https://github.com/simshanith/lit-ui-router/issues/3275)) ([520201d](https://github.com/simshanith/lit-ui-router/commit/520201d20fe1b4eee207ed9754998cd94ab4e92f))
+  - A snapshot narrowed by `includes(name)` now fits `Record<string, unknown>`, so an
+    overload that tests for that can pick its other branch.
 
 ### Build System
 
