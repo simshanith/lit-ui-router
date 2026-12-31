@@ -673,8 +673,7 @@ them. Type a runtime app's states one of two ways:
   router's `stateRegistry.register()`.
 - `StateDeclaration &`
   [`ServerStateFields`](/reference/ui-router-server/redirects/interfaces/ServerStateFields)
-  for everything else. With
-  `lit-ui-router/runtime`, intersect its `LitStateDeclaration` instead.
+  for everything else.
 
 ```ts check
 import { UIRouter } from 'ui-router-runtime';
@@ -703,12 +702,19 @@ export const isResponse = (transition: Transition) =>
   (transition.to() as AppState).response === true;
 ```
 
+With `lit-ui-router/runtime`, intersect its `LitStateDeclaration` instead, and
+annotate a table that has `views`, as `const states: AppState[] = [...]`:
+`register()` rejects a row with `views` from an `as const satisfies` table. An
+annotated table is for the client router only. A mount and `routesFromStates`
+both reject it, so a table you share with a mount stays `as const satisfies`.
+
 The runtime's router still returns its own `StateDeclaration`, so reading one
 of the fields off `transition.to()` takes the cast. `register()` also rejects
 the fields in an object literal written in the call, even one that `satisfies
-AppState`: register from the table or a typed constant. A mount takes only a
-data `redirectTo`, so keep a state with a function one, such as `release`, out
-of its `routes`.
+AppState`. Register from the table, or through a helper that checks the whole
+literal: `const define = (state: AppState) => router.stateRegistry.register(state)`.
+A mount takes only a data `redirectTo`, so keep a state with a function one,
+such as `release`, out of its `routes`.
 
 ## The verdict
 

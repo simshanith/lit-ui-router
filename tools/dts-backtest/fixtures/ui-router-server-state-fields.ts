@@ -4,6 +4,7 @@ import {
   type StateDeclaration as CoreDeclaration,
   type Transition as CoreTransition,
 } from '@uirouter/core';
+import { html } from 'lit';
 import type { LitStateDeclaration as CoreLitDeclaration } from 'lit-ui-router';
 import type { LitStateDeclaration } from 'lit-ui-router/runtime';
 import {
@@ -139,6 +140,16 @@ runtime.stateRegistry.register({
   response: true,
 } satisfies AppState);
 
+// A helper typed by the intersection takes the literal and checks all of it.
+const define = (state: AppState): void => {
+  runtime.stateRegistry.register(state);
+};
+
+define({ name: 'defined', url: '/defined', response: true });
+
+// @ts-expect-error a misspelt field
+define({ name: 'misspelt', url: '/misspelt', respons: true });
+
 const core = new CoreRouter();
 
 for (const state of [...states, ...coreClientStates])
@@ -147,15 +158,85 @@ for (const state of [...states, ...coreClientStates])
 core.stateRegistry.register({ name: 'literal', response: true });
 
 // The lit packages' declarations take the fields the same way.
-export const litStates: (LitStateDeclaration & ServerStateFields)[] = [
-  { name: 'badge', url: '/badge.svg', response: true },
+type LitState = LitStateDeclaration & ServerStateFields;
+
+type CoreLitState = CoreLitDeclaration & ServerStateFields;
+
+const litTable = [
+  { name: 'page', url: '/page', component: () => html`page` },
+  { name: 'feed', url: '/feed', response: true },
+] as const satisfies readonly LitState[];
+
+const coreLitTable = [
+  { name: 'page', url: '/page', component: () => html`page` },
+  { name: 'feed', url: '/feed', response: true },
+] as const satisfies readonly CoreLitState[];
+
+for (const state of litTable) runtime.stateRegistry.register(state);
+
+for (const state of coreLitTable) core.stateRegistry.register(state);
+
+// A table with `views` registers when it is annotated, and not `as const satisfies`.
+const views: LitState[] = [
+  {
+    name: 'split',
+    url: '/split',
+    views: { main: { component: () => html`main` } },
+    delegate: 'ledger',
+  },
 ];
 
-export const coreLitStates: (CoreLitDeclaration & ServerStateFields)[] = [
-  { name: 'badge', url: '/badge.svg', response: true },
+const coreViews: CoreLitState[] = [
+  {
+    name: 'split',
+    url: '/split',
+    views: { main: { component: () => html`main` } },
+    delegate: 'ledger',
+  },
 ];
 
-export const coreLitAlone: CoreLitDeclaration[] = coreLitStates;
+for (const state of views) runtime.stateRegistry.register(state);
+
+for (const state of coreViews) core.stateRegistry.register(state);
+
+export const coreLitAlone: CoreLitDeclaration[] = coreViews;
+
+const constViews = [
+  {
+    name: 'split',
+    url: '/split',
+    views: { main: { component: () => html`main` } },
+    delegate: 'ledger',
+  },
+] as const satisfies readonly LitState[];
+
+const coreConstViews = [
+  {
+    name: 'split',
+    url: '/split',
+    views: { main: { component: () => html`main` } },
+    delegate: 'ledger',
+  },
+] as const satisfies readonly CoreLitState[];
+
+for (const state of constViews)
+  // @ts-expect-error a literal view shares no property with the router's own view type
+  runtime.stateRegistry.register(state);
+
+for (const state of coreConstViews)
+  // @ts-expect-error a literal view shares no property with the router's own view type
+  core.stateRegistry.register(state);
+
+// An annotated table is the client router's alone: its names are optional.
+const annotated: AppState[] = [{ name: 'home', url: '/' }];
+
+export const annotatedMount = createServerRouter({
+  // @ts-expect-error a mount needs each state's name
+  mounts: { '/': { routes: annotated } },
+});
+
+// @ts-expect-error so does routesFromStates
+export const annotatedRoutes = routesFromStates(annotated);
 
 // A RouteDeclaration table is a table of either router's, with no intersection.
 declare const routes: readonly RouteDeclaration[];
