@@ -384,14 +384,12 @@ patch(Transition.prototype, {
 
     return (
       !this.options().reload &&
-      exiting.length === 0 &&
-      entering.length === 0 &&
+      // A sticky state can replace another with none entering or exiting; the same state has the same path.
+      this.$to() === this.$from() &&
+      entering.length + exiting.length === 0 &&
       to.some((node, index) =>
-        Param.changed(
-          node.paramSchema,
-          node.paramValues,
-          from[index].paramValues,
-        ).some((param) => param.dynamic),
+        // SAFETY: the two paths hold the same states, so there is a diff.
+        (node.diff(from[index]) as Param[]).some((param) => param.dynamic),
       )
     );
   },
