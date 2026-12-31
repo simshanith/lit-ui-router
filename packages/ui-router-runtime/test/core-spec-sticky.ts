@@ -296,9 +296,8 @@ const unsetPath: CoreSpecCase = {
     trace.log('went');
   },
   expected: ['ran', 'went'],
-  // Core's list for the path holds one `undefined` node; the runtime's is empty.
   diverges: {
-    why: '#3050',
+    why: "core's list for the path holds one `undefined` node, the runtime's is empty",
     trace: ['went'],
   },
 };
