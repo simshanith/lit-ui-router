@@ -12,6 +12,8 @@ The design is tracked in [#1157](https://github.com/simshanith/lit-ui-router/iss
 npm install ui-router-signals signal-polyfill
 ```
 
+On `@uirouter/core`, list it in your own dependencies.
+
 ## Features
 
 - **`RouterSignals`**: one `RouteSnapshot` per successful transition, in a `Signal.State`. `route`, `current`, `params` and `transition` are read-only `Signal.Computed`s over it, and the tracked `includes()` answers for that settled snapshot, not the live router. `pending` and `error` sit beside the snapshot, fed by one `onStart` hook: `pending` is the newest transition still in flight, set on start and cleared when that transition settles, however it settles, unless a newer one has started; `error` is that transition's `RejectType.ERROR` rejection, cleared when the next transition starts. One instance (and its transition hooks) per router via `RouterSignals.for(router)`.
@@ -36,4 +38,4 @@ const stop = watchSelection(
 
 ## Dependencies
 
-`@uirouter/core` and `signal-polyfill` are peer dependencies; at runtime the package imports only `signal-polyfill`. `lit` and `lit-ui-router` are not, and the `bundleProbe` claim in `package.json` holds the entry free of them. Every signal consumer in a bundle needs the same copy of `signal-polyfill`; two copies keep two separate signal graphs.
+Its peers are `signal-polyfill` and `@uirouter/core`, the second an optional one: nothing in the package imports it, in its JS or its types, so an app on `ui-router-runtime` alone installs no core. `lit` and `lit-ui-router` are not peers. The `bundleProbe` claim in `package.json` holds the entry free of all three. Every signal consumer in a bundle needs the same copy of `signal-polyfill`; two copies keep two separate signal graphs.

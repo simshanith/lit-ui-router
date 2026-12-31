@@ -55,10 +55,10 @@ with them (`ssr-core-pure-typed`). The [view consumers](./view) render through
 runtime's, whose tag map types `UiView`'s router. Both emit declarations, so what
 the entry's guards narrow to must be nameable. `mixed` loads that tag map and
 holds a core router, and pins the errors each such line reports. The [coreless
-consumers](./coreless) load `ui-router-devtools`, `ui-router-effect` and
-`ui-router-otel`, whose `@uirouter/core` peer is optional, on a
-`ui-router-runtime` router, with core unresolvable for every file in the
-program. The [routed consumers](./routed), whose `lit-ui-router` components
+consumers](./coreless) load `ui-router-devtools`, `ui-router-effect`,
+`ui-router-otel` and `ui-router-signals`, whose `@uirouter/core` peer is
+optional, on a `ui-router-runtime` router, with core unresolvable for every
+file in the program. The [routed consumers](./routed), whose `lit-ui-router` components
 read the registry they're registered in, are three more, one per table:
 
 - `classes` and `templates` check `TypedLitStateDeclaration`. `MIN_VERSION`

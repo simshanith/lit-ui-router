@@ -9,10 +9,10 @@ type: package
 Two packages bring [TC39 Signals](https://github.com/tc39/proposal-signals)
 to UI-Router, one layered on the other:
 
-| Package                                                      | Builds on                            | What it is                                                                        |
-| ------------------------------------------------------------ | ------------------------------------ | --------------------------------------------------------------------------------- |
-| [**ui-router-signals**](/packages/ui-router-signals)         | `@uirouter/core`, `signal-polyfill`  | `RouterSignals`, a signal mirror of the router's current state, with no Lit       |
-| [**lit-ui-router-signals**](/packages/lit-ui-router-signals) | `ui-router-signals`, `lit-ui-router` | Lit controllers that watch that mirror and update their host when a value changes |
+| Package                                                      | Builds on                                                  | What it is                                                                        |
+| ------------------------------------------------------------ | ---------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| [**ui-router-signals**](/packages/ui-router-signals)         | `@uirouter/core` or `ui-router-runtime`, `signal-polyfill` | `RouterSignals`, a signal mirror of the router's current state, with no Lit       |
+| [**lit-ui-router-signals**](/packages/lit-ui-router-signals) | `ui-router-signals`, `lit-ui-router`                       | Lit controllers that watch that mirror and update their host when a value changes |
 
 `ui-router-signals` is enough for code outside Lit, and for a
 `@lit-labs/signals` `SignalWatcher` that reads `RouterSignals` fields in
