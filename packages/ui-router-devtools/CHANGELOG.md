@@ -6,16 +6,20 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
 
 <!-- notes-through: a8a1775f6a2838b933775138f450998d066e168b -->
 
+### Features
+
+* **shared:** read a state's data as the type an app declares ([#3263](https://github.com/simshanith/lit-ui-router/issues/3263)) ([0dabc3f](https://github.com/simshanith/lit-ui-router/commit/0dabc3f0e0ae06b1c1d07060ce1c8a63a282eaaa)), references [#3260](https://github.com/simshanith/lit-ui-router/issues/3260)
+
 ### Bug Fixes
 
+* **shared:** with the recorder attached, a navigation that changes a dynamic param from a null date to a date is no longer rejected before the app's guards run, and neither is a switch to a kept sticky state whose dynamic date param the state being left doesn't have ([#3271](https://github.com/simshanith/lit-ui-router/issues/3271)) ([f050d0a](https://github.com/simshanith/lit-ui-router/commit/f050d0a19df477ce3aeeaef3a9639180a2f2e614))
+* **shared:** `redaction: { params: undefined }` redacts every param value instead of making `session()` and Export throw ([#3277](https://github.com/simshanith/lit-ui-router/issues/3277)) ([18979ef](https://github.com/simshanith/lit-ui-router/commit/18979efe4a67db6c641fd60c42e1f87a92ce24c4))
+  - Error messages are included, as by default. Pass `messages: false` to drop
+    them.
+* **shared:** a switch between two kept sticky states is no longer tagged "Dynamic" ([#3284](https://github.com/simshanith/lit-ui-router/issues/3284)) ([4ee8dca](https://github.com/simshanith/lit-ui-router/commit/4ee8dcaa47a80c0ce14ab7839a06b799611cfbba))
 * **ui-router-devtools:** name the Navigation API location instead of Other ([#3266](https://github.com/simshanith/lit-ui-router/issues/3266)) ([9ebac46](https://github.com/simshanith/lit-ui-router/commit/9ebac46d6571253f80aca714e1a0726278939f84)), closes [#2950](https://github.com/simshanith/lit-ui-router/issues/2950)
-
-<details>
-<summary>Also touched this package (1)</summary>
-
-* **shared:** redact every param value when `redaction.params` is undefined ([#3277](https://github.com/simshanith/lit-ui-router/pull/3277))
-
-</details>
+  - `location.kind` gains `'navigation'`. A switch meant to cover every kind
+    needs a case for it. The session schema stays at version 1.
 
 [Release page](https://lit-ui-router.dev/releases/ui-router-devtools/0.5.2/) · [Diff from 0.5.1](https://lit-ui-router.dev/releases/ui-router-devtools/diff/0.5.1...0.5.2/)
 
