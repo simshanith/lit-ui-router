@@ -2,6 +2,21 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-effect/).
 
+## 0.7.1 (2026-12-31)
+
+<!-- notes-through: a8a1775f6a2838b933775138f450998d066e168b -->
+
+### Bug Fixes
+
+* **shared:** redact every param value when `redaction.params` is undefined ([#3277](https://github.com/simshanith/lit-ui-router/issues/3277)) ([18979ef](https://github.com/simshanith/lit-ui-router/commit/18979efe4a67db6c641fd60c42e1f87a92ce24c4))
+* **ui-router-effect:** reject a navigation the router can't compare while a go runs ([#3261](https://github.com/simshanith/lit-ui-router/issues/3261)) ([66724c9](https://github.com/simshanith/lit-ui-router/commit/66724c9ad3c21d4aa62c911e650bbd0459058377))
+
+### Documentation
+
+* **ui-router-effect:** say an app can declare the type of state data ([#3289](https://github.com/simshanith/lit-ui-router/issues/3289)) ([9f88155](https://github.com/simshanith/lit-ui-router/commit/9f881551bd1bab61e62bfa761ecf26763a4122b5)), references [#3260](https://github.com/simshanith/lit-ui-router/issues/3260)
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-effect/0.7.1/) · [Diff from 0.7.0](https://lit-ui-router.dev/releases/ui-router-effect/diff/0.7.0...0.7.1/)
+
 ## 0.7.0 (2026-12-28)
 
 <!-- notes-through: 3647e094e79c62490b3e36ab11f9a843f7bb850b -->
