@@ -6,9 +6,17 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
 
 <!-- notes-through: a8a1775f6a2838b933775138f450998d066e168b -->
 
+### Features
+
+* **shared:** read a state's data as the type an app declares ([#3263](https://github.com/simshanith/lit-ui-router/issues/3263)) ([0dabc3f](https://github.com/simshanith/lit-ui-router/commit/0dabc3f0e0ae06b1c1d07060ce1c8a63a282eaaa)), references [#3260](https://github.com/simshanith/lit-ui-router/issues/3260)
+
 ### Bug Fixes
 
+* **shared:** a route's `includes()` compares a null date param instead of throwing ([#3271](https://github.com/simshanith/lit-ui-router/issues/3271)) ([f050d0a](https://github.com/simshanith/lit-ui-router/commit/f050d0a19df477ce3aeeaef3a9639180a2f2e614))
 * **ui-router-signals:** make the `@uirouter/core` peer optional ([#3267](https://github.com/simshanith/lit-ui-router/issues/3267)) ([8d49a5c](https://github.com/simshanith/lit-ui-router/commit/8d49a5cfb95e51b2d08e3b148fa563267938fcaf)), closes [#2909](https://github.com/simshanith/lit-ui-router/issues/2909)
+  - An app that imports `@uirouter/core` must list it in its own dependencies.
+    npm and bun no longer install it for this package, and upgrading with npm
+    removes it if nothing else needs it.
 
 ### Documentation
 
@@ -17,13 +25,6 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
 ### Peer Dependencies
 
 * **ui-router-signals:** the `@uirouter/core` peer is now optional (^6.0.8).
-
-<details>
-<summary>Also touched this package (1)</summary>
-
-* **shared:** handle a null date param when observing a router and in includes() ([#3271](https://github.com/simshanith/lit-ui-router/pull/3271))
-
-</details>
 
 [Release page](https://lit-ui-router.dev/releases/ui-router-signals/0.5.1/) · [Diff from 0.5.0](https://lit-ui-router.dev/releases/ui-router-signals/diff/0.5.0...0.5.1/)
 
