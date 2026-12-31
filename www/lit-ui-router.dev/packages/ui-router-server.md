@@ -195,8 +195,7 @@ Picking one:
 loader. Without one, nothing the root entry imports reaches core, not even
 through a dynamic `import()`, so a bundler that emits one file, the usual
 shape of a Lambda or other function zip, bundles it without the optional
-peer. Its declaration files still name core's types, so type-checking without
-the peer installed needs `skipLibCheck`.
+peer. It type-checks without the peer too.
 
 ```ts
 import { createServerRouter, routesFromStates } from 'ui-router-server';
@@ -299,9 +298,7 @@ where the two routers format a url differently
 
 This is tested against the `ui-router-runtime` in the same repository, not a
 published version, and `ui-router-server` doesn't declare it as a peer. The
-entry's declarations still name `@uirouter/core`'s types, so a TypeScript
-project without core keeps `skipLibCheck` on; params such as
-`transition.params()` are then `any`.
+entry type-checks without `@uirouter/core` installed.
 
 ### Guards on simulate mounts
 
@@ -457,9 +454,10 @@ Nothing else is required: `@uirouter/core` (only for
 `hono`, and `vite` are **optional** peer
 dependencies, and the remaining adapters target a host you already have.
 
-That is the runtime requirement: the other entries' type declarations still
-reference `@uirouter/core` types, so a TypeScript project without it either
-installs it as a dev dependency or keeps `skipLibCheck` on.
+The other entries also type-check without `@uirouter/core`, except
+`/ssr/client`, whose declarations import its `Transition` type: a TypeScript
+project that loads that entry without core either installs it as a dev
+dependency or keeps `skipLibCheck` on.
 
 ### Single-file bundles
 

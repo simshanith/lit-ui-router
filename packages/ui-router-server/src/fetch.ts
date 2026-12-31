@@ -34,7 +34,7 @@
 // dogfooding the docs worker) — and it would survive the drift guard's
 // `exclude`, turning that guard green.
 
-import type { RawParams } from '@uirouter/core';
+import type { RouterParams } from '@repo/router-types';
 
 import {
   baseFor,
@@ -85,15 +85,15 @@ export type FetchHandler<Args extends unknown[] = []> = (
 // oxlint-disable-next-line typescript/no-empty-object-type -- registries augment it
 export interface DelegateSeam {}
 
-/** The params of state `N`: `DelegateSeam['params'][N]` once a registry augments the seam, core's RawParams otherwise. */
+/** The params of state `N`: `DelegateSeam['params'][N]` once a registry augments the seam, an untyped `RouterParams` otherwise. */
 export type DelegateParams<N extends string> = DelegateSeam extends {
   /** The seam's name-indexed params, when a registry declares them. */
   params: infer P;
 }
   ? N extends keyof P
     ? P[N]
-    : RawParams
-  : RawParams;
+    : RouterParams
+  : RouterParams;
 
 /** The delegate keys a router's states name: `string` for an untyped router. */
 export type DelegateKey<Decls extends RouteDeclaration = RouteDeclaration> =

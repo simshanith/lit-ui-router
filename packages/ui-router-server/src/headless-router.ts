@@ -1,6 +1,6 @@
-// The headless router the simulate tier drives, structurally: a @uirouter/core UIRouter and a ui-router-runtime one with its plugins both meet it, and this module imports neither at runtime.
+// The headless router the simulate tier drives, structurally: a @uirouter/core UIRouter and a ui-router-runtime one with its plugins both meet it, and this module imports neither.
 
-import type { RawParams, StateDeclaration } from '@uirouter/core';
+import type { RouterParams, RouterStateDeclaration } from '@repo/router-types';
 
 import type {
   SimulateRouter,
@@ -57,7 +57,7 @@ export interface HeadlessUrlService {
   };
   match(url: {
     path: string;
-    search: RawParams;
+    search: RouterParams;
     hash: string;
   }): UrlMatch | null | undefined;
   sync(): void;
@@ -68,12 +68,12 @@ export interface HeadlessUrlService {
 export interface HeadlessRouter extends SimulateRouter, ResettableRouter {
   readonly globals: ResettableRouter['globals'] & {
     readonly transition?: unknown;
-    readonly params: RawParams;
+    readonly params: RouterParams;
     readonly current: SimulateStateDeclaration;
     readonly $current: {
       readonly name: string;
       /** The state's url matcher; none on a url-less state. */
-      readonly url?: { format(params?: RawParams): string | null } | null;
+      readonly url?: { format(params?: RouterParams): string | null } | null;
     };
   };
   readonly stateRegistry: ResettableRouter['stateRegistry'] &
@@ -100,7 +100,7 @@ export interface HeadlessRouter extends SimulateRouter, ResettableRouter {
 
 /** What a mount's router gets beside its url rules and hooks. */
 interface HeadlessSetup {
-  readonly states: readonly StateDeclaration[];
+  readonly states: readonly RouterStateDeclaration[];
   readonly config: RouterUrlConfig | undefined;
   readonly urlPattern: Pick<UrlPatternCompiler, 'plugin'> | undefined;
 }
@@ -127,7 +127,7 @@ export const readyHeadlessRouter = (
 
   // A router stamps $$state on the object it registers; a shared declaration would point at the last router's StateObject.
   for (const state of states) {
-    // SAFETY: a core state declaration is a declaration on either router; each types it as its own.
+    // SAFETY: a structural state declaration is a declaration on either router; each types it as its own.
     router.stateRegistry.register({ ...state } as never);
   }
 };

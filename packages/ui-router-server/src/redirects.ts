@@ -8,7 +8,7 @@
  * resolves, or injected services to decide belongs to the simulate tier.
  */
 
-import type { RawParams, UIRouter, UIRouterPlugin } from '@uirouter/core';
+import type { RouterParams } from '@repo/router-types';
 
 import type { InexpressibleRoute } from './route-trie.ts';
 
@@ -25,6 +25,11 @@ import {
 } from './trailing-slash.ts';
 import type { TrailingSlash } from './trailing-slash.ts';
 import type { RouterUrlConfig } from './url-config.ts';
+// oxlint-disable-next-line no-restricted-imports -- types only, so no bundle reaches the client plugin
+import type {
+  UrlPatternPlugin,
+  UrlPatternRouter,
+} from './url-pattern-client.ts';
 import {
   compareParts,
   exec,
@@ -145,7 +150,7 @@ export interface RedirectTarget<S extends string = string> {
   /** Name of the url-addressable state to redirect to. */
   state: S;
   /** Params for the target's pattern; when present they replace the matched ones. */
-  params?: RawParams;
+  params?: RouterParams;
 }
 
 /**
@@ -209,9 +214,9 @@ export interface CompiledUrlPattern {
   /** Why the route trie can't express it, or null when it can. */
   readonly inexpressible: Omit<InexpressibleRoute, 'route'> | null;
   /** Matches a path: the typed params, or null when the engine or a param rejects it. */
-  readonly exec: (path: string) => RawParams | null;
+  readonly exec: (path: string) => RouterParams | null;
   /** Builds a url, or null when a value is invalid or the engine rejects the path. */
-  readonly format: (values?: RawParams) => string | null;
+  readonly format: (values?: RouterParams) => string | null;
 }
 
 /**
@@ -247,7 +252,8 @@ export interface UrlPatternCompiler extends UrlPatternMatcherCompiler {
    *
    * @internal
    */
-  readonly plugin: (router: UIRouter) => UIRouterPlugin;
+  // Method syntax, so a plugin typed against either router's own class still fits.
+  plugin(router: UrlPatternRouter): UrlPatternPlugin;
 }
 
 /** Options for {@link compileRoutes}, beside the url config. */
@@ -509,7 +515,7 @@ export function compileRoutes(
 export function execRoute(
   route: CompiledRoute,
   path: string,
-): RawParams | null {
+): RouterParams | null {
   const { matcher } = route;
 
   return isCompiledUrlPattern(matcher)
@@ -533,7 +539,7 @@ export function execRoute(
  */
 export function formatRoute(
   route: CompiledRoute,
-  params: RawParams = {},
+  params: RouterParams = {},
 ): string | null {
   const { matcher } = route;
 
@@ -547,13 +553,13 @@ export interface RouteMatch {
   /** The route (state) name whose full pattern matched. */
   state: string;
   /** The params extracted from the pathname, typed and defaulted. */
-  params: RawParams;
+  params: RouterParams;
 }
 
 const execOrMalformed = (
   route: CompiledRoute,
   pathname: string,
-): RawParams | URIError | null => {
+): RouterParams | URIError | null => {
   try {
     return execRoute(route, pathname);
   } catch (error) {
@@ -742,7 +748,7 @@ export function compileResolver(
 
   const follow = (
     stateName: string,
-    initial: RawParams,
+    initial: RouterParams,
     pathname: string,
   ): string | null => {
     let state = byName.get(stateName)!;

@@ -17,7 +17,7 @@
  * Experimental: names and shape may change.
  */
 
-import type { RawParams } from '@uirouter/core';
+import type { RouterParams } from '@repo/router-types';
 
 import type {
   CompiledUrlPattern,
@@ -170,7 +170,7 @@ function compileUrlPattern(
   };
 
   // As core's url rule: the engine and the types' patterns match, then every value must validate.
-  const exec = (path: string): RawParams | null => {
+  const exec = (path: string): RouterParams | null => {
     // urlpattern-polyfill reads a raw '\' as '/'; native engines keep it.
     if (path.includes('\\')) return null;
     const match = engine.exec({ pathname: path });
@@ -192,7 +192,7 @@ function compileUrlPattern(
   };
 
   // The port's url building, then the engine must match the built path.
-  const format = (values: RawParams = {}): string | null => {
+  const format = (values: RouterParams = {}): string | null => {
     const built = formatParts(parts, values);
 
     if (

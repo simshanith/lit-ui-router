@@ -2,7 +2,7 @@
 
 /* oxlint-disable anti-slop/no-unknown-parameters, anti-slop/no-unknown-returns -- a hook's result and a build's error are the caller's untyped values */
 
-import type { RawParams } from '@uirouter/core';
+import type { RouterParams } from '@repo/router-types';
 
 import { readyHeadlessRouter } from './headless-router.ts';
 import type { HeadlessRouter, MatchedState } from './headless-router.ts';
@@ -196,8 +196,8 @@ const buildHeadlessRouter = (
     } else {
       router.urlService.rules.when(rule.pattern, (match) => ({
         state: to.state,
-        // SAFETY: a pattern rule's match is its url matcher's RawParams.
-        params: { ...(match as RawParams), ...to.params },
+        // SAFETY: a pattern rule's match is its url matcher's RouterParams.
+        params: { ...(match as RouterParams), ...to.params },
       }));
     }
   }
@@ -381,8 +381,8 @@ const matchedVerdict = (
 
   if (state === undefined) return null;
 
-  // SAFETY: a StateRule's match is its url matcher's RawParams.
-  const params = matched.match as RawParams;
+  // SAFETY: a StateRule's match is its url matcher's RouterParams.
+  const params = matched.match as RouterParams;
 
   return markedVerdict(mount, subpath, { state, params });
 };

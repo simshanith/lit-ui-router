@@ -1,0 +1,5 @@
+{
+  // ui-router-server's entries without @uirouter/core; a program of its own, for the errors run.ts lists as pending.
+  "extends": "../tsconfig.fixture.json",
+  "include": ["*.ts"]
+}

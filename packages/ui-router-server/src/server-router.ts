@@ -1,6 +1,6 @@
 // The verdict core; the simulate strategy arrives through the caller's loader, so this module never reaches @uirouter/core at runtime.
 
-import type { RawParams } from '@uirouter/core';
+import type { RouterParams } from '@repo/router-types';
 
 import { mountsUnder, normalizeBase as siteBase, pathOf } from './base-path.ts';
 import { registerDelegates } from './delegate-registry.ts';
@@ -345,7 +345,7 @@ export type Verdict =
       /** Name of the matched state. */
       state: string;
       /** The params the pathname alone resolves; search params hold their declared defaults. */
-      params: RawParams;
+      params: RouterParams;
     }
   /**
    * Answer with the `Response` the handler bound to `state` builds from its
@@ -363,7 +363,7 @@ export type Verdict =
       /** Name of the matched response state; the host maps it to a handler. */
       state: string;
       /** The params the pathname alone resolves; search params hold their declared defaults. */
-      params: RawParams;
+      params: RouterParams;
     }
   /** `mount` is set when a mount owned the pathname but nothing matched (per-mount 404s); absent when no mount matched at all. */
   | {

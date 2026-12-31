@@ -65,7 +65,6 @@
       "UIRouter": "https://ui-router.github.io/core/docs/latest/classes/_router_.uirouter.html",
       "UrlMatcher": "https://ui-router.github.io/core/docs/latest/classes/_url_urlmatcher_.urlmatcher.html",
       "StateDeclaration": "https://ui-router.github.io/core/docs/latest/interfaces/_state_interface_.statedeclaration.html",
-      "RawParams": "https://ui-router.github.io/core/docs/latest/interfaces/_params_interface_.rawparams.html",
       "Transition": "https://ui-router.github.io/core/docs/latest/classes/_transition_transition_.transition.html",
       "TargetState": "https://ui-router.github.io/core/docs/latest/classes/_state_targetstate_.targetstate.html"
     }

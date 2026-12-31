@@ -202,6 +202,12 @@ const CORELESS_DIRS = [
   'ui-router-signals',
 ].map(distDir);
 
+// Every ui-router-server entry but the core ones (headless, location, strategies/simulate), with
+// hono and vite installed; PENDING_ERRORS lists what still names core.
+const CORELESS_SERVER_DIRS = ['ui-router-runtime', 'ui-router-server'].map(
+  distDir,
+);
+
 // ui-router-registry/runtime names no core type either, though the root it loads does. Its types
 // differ once an app registers states, so each case is a program of its own.
 const CORELESS_REGISTRY_PROGRAMS = [
@@ -393,6 +399,8 @@ const CONFIGS = new Map([
   ['runtime-root/tsconfig.fixture.nodenext.json', COMPAT_DIRS],
   ['coreless/tsconfig.fixture.json', CORELESS_DIRS],
   ['coreless/tsconfig.fixture.nodenext.json', CORELESS_DIRS],
+  ['coreless/server/tsconfig.fixture.json', CORELESS_SERVER_DIRS],
+  ['coreless/server/tsconfig.fixture.nodenext.json', CORELESS_SERVER_DIRS],
   ...CORELESS_REGISTRY_PROGRAMS.map((config): [string, string[]] => [
     config,
     REGISTRY_RUNTIME_DIRS,
@@ -463,14 +471,55 @@ const EXPECTED_CODES = new Map<string, { codes: number[]; in?: string }>([
   ],
 ]);
 
+// Errors a program reports in one of our .d.ts files until the entry stops naming core: it must
+// report each of these and nothing else, so a fixed one fails until its line is deleted.
+const CORELESS_SERVER_PENDING = [
+  // `import type { Transition }`, for SeedOptions' default; not a module, as core-is-absent.d.ts has it.
+  { file: `${distDir('ui-router-server')}ssr-client.d.ts`, code: 2306 },
+];
+
+const PENDING_ERRORS = new Map<string, { file: string; code: number }[]>([
+  ['coreless/server/tsconfig.fixture.json', CORELESS_SERVER_PENDING],
+  ['coreless/server/tsconfig.fixture.nodenext.json', CORELESS_SERVER_PENDING],
+]);
+
+type Reported = { code: number; fileName: string | undefined };
+
+const errorKey = ({ code, fileName }: Reported): string =>
+  `${fileName && realPath(fileName)}: TS${code}`;
+
+// undefined for a program with no pending errors
+function reportsPending(
+  configFile: string,
+  diagnostics: Reported[],
+): boolean | undefined {
+  const pending = PENDING_ERRORS.get(configFile);
+
+  if (!pending) return undefined;
+
+  const listed = pending.map(({ file, code }) =>
+    errorKey({ code, fileName: file }),
+  );
+
+  const reported = new Set(diagnostics.map(errorKey));
+  const fixed = listed.filter((key) => !reported.has(key));
+
+  for (const key of fixed)
+    console.error(`  no longer reported; delete it from the list: ${key}`);
+
+  return (
+    fixed.length === 0 && [...reported].every((key) => listed.includes(key))
+  );
+}
+
 // undefined for a program that must check clean
 function reportsExpected(
   configFile: string,
-  diagnostics: { code: number; fileName: string | undefined }[],
+  diagnostics: Reported[],
 ): boolean | undefined {
   const expected = EXPECTED_CODES.get(configFile);
 
-  if (!expected) return undefined;
+  if (!expected) return reportsPending(configFile, diagnostics);
   const reportDir = expected.in ?? resolve(here, dirname(configFile)) + sep;
 
   const codes = new Set<number>();
