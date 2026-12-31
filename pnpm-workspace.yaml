@@ -351,6 +351,7 @@ overrides:
   'htmlparser2>domutils': ^4.1.0
   'knip>oxc-parser': 0.161.0
   'lit-dialog>lit': ^3.3.3
+  'miniflare>ws': ^8.23.4
   'miniflare>zod': ^4.6.7
 
 packageExtensions:
