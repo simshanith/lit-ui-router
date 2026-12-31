@@ -146,6 +146,7 @@ const workspaces = {
       'fixtures/*.{ts,tsx}',
       'declared-data/**/*.ts',
       'registered/*.ts',
+      'registry-data/**/*.ts',
       'registry-emit/**/*.ts',
       'registry-runtime/*.ts',
       'compat/*.ts',

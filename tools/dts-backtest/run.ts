@@ -336,6 +336,26 @@ const REGISTRY_EMIT_PROGRAMS = [
   `registry-emit/${dir}/tsconfig.fixture.nodenext.json`,
 ]);
 
+// `UIRouterAppTypes` is global, so each way an app declares it, or doesn't, is a program of its own.
+const REGISTRY_DATA_DIRS = ['ui-router-registry', 'ui-router-signals'].map(
+  distDir,
+);
+
+const REGISTRY_DATA_PROGRAMS = [
+  'undeclared',
+  'undeclared-unregistered',
+  'any',
+  'any-optional',
+  'object',
+  'object-optional',
+  'object-unregistered',
+  'other-member',
+].flatMap((dir) => [
+  `registry-data/${dir}/tsconfig.fixture.json`,
+  `registry-data/${dir}/tsconfig.fixture.exact.json`,
+  `registry-data/${dir}/tsconfig.fixture.loose.json`,
+]);
+
 // The routed consumers register states whose components read the registry.
 const ROUTED_DIRS = ['lit-ui-router', 'ui-router-registry'].map(distDir);
 
@@ -404,6 +424,10 @@ const CONFIGS = new Map([
   ...REGISTRY_EMIT_PROGRAMS.map((config): [string, string[]] => [
     config,
     REGISTRY_EMIT_DIRS,
+  ]),
+  ...REGISTRY_DATA_PROGRAMS.map((config): [string, string[]] => [
+    config,
+    REGISTRY_DATA_DIRS,
   ]),
 ]);
 
