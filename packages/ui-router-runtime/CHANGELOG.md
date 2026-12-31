@@ -2,6 +2,41 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-runtime/).
 
+## 0.10.0 (2026-12-31)
+
+<!-- notes-through: ac03ca5339f1d817f2037c799152dbe9ba916809 -->
+
+### Features
+
+* **ui-router-runtime:** add core's missing url members to compat ([#3269](https://github.com/simshanith/lit-ui-router/issues/3269)) ([9711e3e](https://github.com/simshanith/lit-ui-router/commit/9711e3e92187f4596ce5fe1ca0e48229d6295c64)), closes [#2924](https://github.com/simshanith/lit-ui-router/issues/2924)
+  - `ParamFactory` gains `fromConfig` as a required member, as in core. A typed
+    mock of it needs one once the program loads `ui-router-runtime/compat`.
+* **ui-router-runtime:** let an app declare the type of state data ([#3264](https://github.com/simshanith/lit-ui-router/issues/3264)) ([417c6b5](https://github.com/simshanith/lit-ui-router/commit/417c6b5ae06517345c4766f9510140a5bf2f4140)), references [#3260](https://github.com/simshanith/lit-ui-router/issues/3260)
+  - Move `ui-router-runtime` and the companion packages you use to releases from
+    this round together before declaring a type. With an older one, TypeScript may
+    reject the router or leave `data` as `unknown`.
+* **ui-router-runtime:** support function param defaults and replace configs in compat ([#3274](https://github.com/simshanith/lit-ui-router/issues/3274)) ([ea86b9e](https://github.com/simshanith/lit-ui-router/commit/ea86b9e3f88d3860df0e6d75402509ee89548429)), closes [#2920](https://github.com/simshanith/lit-ui-router/issues/2920)
+  - Two production error codes change meaning. `UIR19` was a `replace` config; it
+    is now a function default or a `replace` config that needs compat. `UIR20` was
+    any function default; it is now a default that declares parameters. Check any
+    log filter or alert on either code.
+* **ui-router-runtime:** warn when a sticky state isn't kept ([#3282](https://github.com/simshanith/lit-ui-router/issues/3282)) ([b70b20b](https://github.com/simshanith/lit-ui-router/commit/b70b20b78b5b966c5b92f7a248c0258af4e5a593)), references [#2636](https://github.com/simshanith/lit-ui-router/issues/2636)
+* **transition-status:** read a state's data as the type an app declares ([#3263](https://github.com/simshanith/lit-ui-router/issues/3263)) ([0dabc3f](https://github.com/simshanith/lit-ui-router/commit/0dabc3f0e0ae06b1c1d07060ce1c8a63a282eaaa)), references [#3260](https://github.com/simshanith/lit-ui-router/issues/3260)
+
+### Bug Fixes
+
+* **ui-router-runtime:** accept lib.dom's intercept options in intercept callbacks ([#3278](https://github.com/simshanith/lit-ui-router/issues/3278)) ([ee972e7](https://github.com/simshanith/lit-ui-router/commit/ee972e74eac9d4ecf9486c11858e9221e801adf2)), closes [#3091](https://github.com/simshanith/lit-ui-router/issues/3091)
+  - The `intercept` and `interceptTraverse` options have a wider type. Code that
+    calls one itself may need a cast to pass the result to `event.intercept()`.
+* **ui-router-runtime:** match core's dynamic() when a sticky state replaces another ([#3283](https://github.com/simshanith/lit-ui-router/issues/3283)) ([17981ad](https://github.com/simshanith/lit-ui-router/commit/17981ad6e2499ae830192c1fa3a67dc65009c6fd))
+
+### Documentation
+
+* **ui-router-runtime:** explain why data and detail are typed unknown ([#3257](https://github.com/simshanith/lit-ui-router/issues/3257)) ([ffd57a5](https://github.com/simshanith/lit-ui-router/commit/ffd57a50eac1a44ebfcc690378a022faf4b8ed2b)), references [#3215](https://github.com/simshanith/lit-ui-router/issues/3215) [#3050](https://github.com/simshanith/lit-ui-router/issues/3050)
+* **ui-router-runtime:** say what replaces each core member ([#3280](https://github.com/simshanith/lit-ui-router/issues/3280)) ([e9f3e8d](https://github.com/simshanith/lit-ui-router/commit/e9f3e8d61972c2ba701222581ca9b523bdd5a0ae)), closes [#3097](https://github.com/simshanith/lit-ui-router/issues/3097)
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-runtime/0.10.0/) · [Diff from 0.9.1](https://lit-ui-router.dev/releases/ui-router-runtime/diff/0.9.1...0.10.0/)
+
 ## 0.9.1 (2026-12-30)
 
 <!-- notes-through: f11e0be40e1eaa23d19340717ca696b43f852631 -->
