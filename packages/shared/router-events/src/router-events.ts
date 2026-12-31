@@ -366,7 +366,13 @@ const paramChanged = (
 const dynamicOf = (trans: ObservedTransition): boolean => {
   const { to, from, entering, exiting } = trans.treeChanges();
 
-  if (trans.options().reload || entering.length > 0 || exiting.length > 0)
+  // A sticky state can replace another with none entering or exiting.
+  if (
+    trans.options().reload ||
+    trans.to() !== trans.from() ||
+    entering.length > 0 ||
+    exiting.length > 0
+  )
     return false;
 
   return to.some((node, index) =>

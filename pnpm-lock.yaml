@@ -2122,6 +2122,9 @@ importers:
       '@uirouter/core-floor':
         specifier: catalog:peerFloor
         version: '@uirouter/core@6.0.8'
+      '@uirouter/sticky-states':
+        specifier: 'catalog:'
+        version: 1.5.1(@uirouter/core@6.1.2)
       '@vitest/coverage-v8':
         specifier: 'catalog:'
         version: 5.1.2(@vitest/browser@5.1.2)(vitest@5.1.2)
