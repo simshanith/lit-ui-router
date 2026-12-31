@@ -11,6 +11,7 @@ import type {
   Transition,
 } from '@uirouter/core';
 import type { LitStateDeclaration, UIViewInjectedProps } from 'lit-ui-router';
+import type { StateData } from 'sample-app-routes/requires-auth';
 import { appTable } from 'sample-app-routes/state-table/app';
 
 import type { TitleData } from '../app/global/routeFocus.hook.js';
@@ -64,6 +65,9 @@ type TableKey = 'name' | 'parent' | 'url' | 'params' | 'redirectTo';
 interface BindingData extends TitleData {
   keepScroll?: boolean;
 }
+
+/** All a sample app's states put in `data`: the table's flag and the bindings' fields. */
+export interface SampleAppStateData extends StateData, BindingData {}
 
 // A data redirect stays in the table for the server; a binding adds only a client-decided function.
 type RedirectBinding<N extends SampleAppStateName> =

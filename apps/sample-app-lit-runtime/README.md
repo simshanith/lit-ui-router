@@ -20,7 +20,10 @@ included:
 | `lit-ui-router`  | `lit-ui-router/runtime`                                                        |
 
 `src/main.ts` loads `lit-ui-router/runtime/types`, which types `<ui-router>` and `<ui-view>` as the runtime's
-elements, and fills in `RouterContextTypes` so `routerContext` carries the runtime's router. The build's two
+elements, and fills in `RouterContextTypes` so `routerContext` carries the runtime's router. `src/app-types.d.ts`
+[declares the type of `data`](../../packages/ui-router-runtime/README.md#declare-the-type-of-data), so a
+misspelt field fails this app's typecheck. The shared modules still cast what they read: in the apps on
+`@uirouter/core` it is `any`. The build's two
 `@uirouter/*` packages are `@uirouter/dsr` and `@uirouter/sticky-states`, which import core's names from the shim; it
 holds no `@uirouter/core` module.
 
