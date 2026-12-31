@@ -52,8 +52,7 @@ peer dependencies.
 ### RouterStore without Lit
 
 `RouterStore` lives in [`ui-router-mobx`](/packages/ui-router-mobx), which
-imports only `mobx` and `@uirouter/core`. A project without Lit installs that
-package alone:
+imports only `mobx`. A project without Lit installs that package alone:
 
 ```bash
 npm install ui-router-mobx mobx

@@ -28,8 +28,13 @@ framework-agnostic packages on another UI-Router adapter without Lit.
 npm install ui-router-mobx mobx
 ```
 
-`@uirouter/core` and `mobx` are peer dependencies. Both MobX majors are
-supported (`mobx@^6.0.0 || ^7.0.0`), and the store's API is the same on either.
+On `@uirouter/core`, list it in your own dependencies.
+
+Its peers are `mobx` and `@uirouter/core`, the second an optional one: nothing
+in the package imports it, in its JS or its types, so an app on
+[`ui-router-runtime`](/packages/ui-router-runtime) alone installs no core. Both
+MobX majors are supported (`mobx@^6.0.0 || ^7.0.0`), and the store's API is the
+same on either.
 
 ## RouterStore
 

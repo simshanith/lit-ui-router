@@ -8,10 +8,10 @@ type: package
 
 Two packages bring [MobX](https://mobx.js.org) to UI-Router:
 
-| Package                                                | Builds on                         | What it is                                                                    |
-| ------------------------------------------------------ | --------------------------------- | ----------------------------------------------------------------------------- |
-| [**ui-router-mobx**](/packages/ui-router-mobx)         | `@uirouter/core`, `mobx`          | `RouterStore`, an observable store of the router's current state, with no Lit |
-| [**lit-ui-router-mobx**](/packages/lit-ui-router-mobx) | `ui-router-mobx`, `lit-ui-router` | Lit controllers that follow the router's store and any other MobX state       |
+| Package                                                | Builds on                                       | What it is                                                                    |
+| ------------------------------------------------------ | ----------------------------------------------- | ----------------------------------------------------------------------------- |
+| [**ui-router-mobx**](/packages/ui-router-mobx)         | `@uirouter/core` or `ui-router-runtime`, `mobx` | `RouterStore`, an observable store of the router's current state, with no Lit |
+| [**lit-ui-router-mobx**](/packages/lit-ui-router-mobx) | `ui-router-mobx`, `lit-ui-router`               | Lit controllers that follow the router's store and any other MobX state       |
 
 `ui-router-mobx` is for MobX reactions that follow the route without Lit;
 `lit-ui-router-mobx` is for Lit components. Each package page has its own

@@ -12,6 +12,8 @@
 npm install ui-router-mobx mobx
 ```
 
+On `@uirouter/core`, list it in your own dependencies.
+
 ## Features
 
 - **`RouterStore.for(router)`**: the observable store for a router. There is one store, and one `onSuccess` and one `onStart` hook, per router, attached lazily on first use.
@@ -53,4 +55,4 @@ Both majors are supported (`mobx@^6.0.0 || ^7.0.0`) and both are exercised in CI
 
 ## Dependencies
 
-`@uirouter/core` and `mobx` are peer dependencies. `lit` and `lit-ui-router` are not, and the `bundleProbe` claim in `package.json` holds the entry free of them.
+Its peers are `mobx` and `@uirouter/core`, the second an optional one: nothing in the package imports it, in its JS or its types, so an app on `ui-router-runtime` alone installs no core. `lit` and `lit-ui-router` are not peers. The `bundleProbe` claim in `package.json` holds the entry free of all three.
