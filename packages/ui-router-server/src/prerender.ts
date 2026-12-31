@@ -28,6 +28,7 @@ import type {
   SimulateLoader,
   Verdict,
 } from './index.ts';
+import { hookText } from './hook-text.ts';
 import { redirectsFileBody } from './redirect-pages.ts';
 import { isGuardedVerdict } from './guard-marks.ts';
 import { fileFor, fileName, pageSubpath, rulePath } from './site-paths.ts';
@@ -296,44 +297,6 @@ type ResponseVerdict = Extract<Verdict, { kind: 'response' }>;
 type Outcome = Pick<PathReport, 'page' | 'redirect'>;
 
 const DEFAULT_NOT_FOUND_FILE = '404.html';
-
-const isString = (value: string | RenderedRedirect): value is string =>
-  typeof value === 'string';
-
-// The text of a string or a `String` object, such as `hono/html` returns; undefined for anything else.
-const stringOf = (value: string | RenderedRedirect): string | undefined => {
-  if (isString(value)) return value;
-
-  if (!(value instanceof String)) return undefined;
-
-  if (
-    'callbacks' in value &&
-    Array.isArray(value.callbacks) &&
-    value.callbacks.length > 0
-  )
-    throw new Error(
-      'ui-router-server: a `String` object has unresolved content in its `callbacks`; resolve it before returning it',
-    );
-
-  return value.toString();
-};
-
-// The page a render answered, or undefined for a redirect.
-const pageText = (
-  rendered: string | RenderedRedirect,
-  path: string,
-  file: string,
-): string | undefined => {
-  try {
-    return stringOf(rendered);
-  } catch (error) {
-    // SAFETY: `stringOf` throws nothing but its own `Error`.
-    throw new Error(
-      `prerender: the render returned unresolved content for '${path}' (${file}): ${(error as Error).message}`,
-      { cause: error },
-    );
-  }
-};
 
 // A path no route claims, appended to a mount base for the otherwise probe.
 const PROBE_SEGMENT = '__ui-router-server-probe__';
@@ -665,7 +628,7 @@ export async function prerender(
     listed = path,
   ): Promise<Outcome> => {
     const rendered = await render(verdict, { path, subpath, file });
-    const html = pageText(rendered, listed, file);
+    const html = hookText('prerender: the render', rendered, listed, file);
 
     if (html === undefined) {
       // SAFETY: what holds no page text is the hook's other return type.

@@ -5,6 +5,7 @@
 
 import escapeHtml from 'escape-html';
 
+import { hookText } from './hook-text.ts';
 import type { RedirectLine, RulesWriter } from './prerender.ts';
 import { fileName, rulePath } from './site-paths.ts';
 
@@ -27,7 +28,9 @@ export interface RedirectPagesOptions {
    * Wrap that to add to the page, or replace it. `to` arrives unescaped:
    * HTML-escape it in markup, with `escape-html` (a dependency of this
    * package) or your template's own escaper, and escape it as a script string
-   * too if it goes in a script.
+   * too if it goes in a script. A `String` object, such as `hono/html`
+   * returns, counts as a string, unless its `callbacks` still hold unresolved
+   * content, which throws.
    */
   page?: (line: RedirectLine) => string | Promise<string>;
 }
@@ -135,6 +138,7 @@ const joinPath = (dir: string, file: string): string =>
  * @returns the writer to pass as `rules`
  * @throws an `Error`, when the writer runs, for a line whose page would replace one `prerender` wrote
  * @throws an `Error`, when the writer runs, for a line whose `from` is a pattern or lies outside `base`
+ * @throws an `Error`, when the writer runs, naming the line's `from` and the file, when `page` returns a `String` object with unresolved content in its `callbacks`
  *
  * @example
  * ```ts
@@ -174,8 +178,13 @@ export const redirectPages =
       if (!planned.has(file)) planned.set(file, line);
     }
 
-    for (const [file, line] of planned)
-      await write(joinPath(outDir, file), await page(line));
+    for (const [file, line] of planned) {
+      const returned = await page(line);
+      const html = hookText('redirectPages: `page`', returned, line.from, file);
+
+      // Anything but a string, which only untyped code returns, is `write`'s to take or refuse.
+      await write(joinPath(outDir, file), html ?? returned);
+    }
 
     if (redirectsFile && lines.length > 0)
       await write(joinPath(outDir, '_redirects'), redirectsFileBody(lines));
