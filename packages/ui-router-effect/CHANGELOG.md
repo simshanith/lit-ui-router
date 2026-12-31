@@ -6,14 +6,22 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
 
 <!-- notes-through: a8a1775f6a2838b933775138f450998d066e168b -->
 
+### Features
+
+* **shared:** read a state's data as the type an app declares ([#3263](https://github.com/simshanith/lit-ui-router/issues/3263)) ([0dabc3f](https://github.com/simshanith/lit-ui-router/commit/0dabc3f0e0ae06b1c1d07060ce1c8a63a282eaaa)), references [#3260](https://github.com/simshanith/lit-ui-router/issues/3260)
+
 ### Bug Fixes
 
-* **shared:** redact every param value when `redaction.params` is undefined ([#3277](https://github.com/simshanith/lit-ui-router/issues/3277)) ([18979ef](https://github.com/simshanith/lit-ui-router/commit/18979efe4a67db6c641fd60c42e1f87a92ce24c4))
+* **shared:** a route's `includes()` compares a null date param instead of throwing ([#3271](https://github.com/simshanith/lit-ui-router/issues/3271)) ([f050d0a](https://github.com/simshanith/lit-ui-router/commit/f050d0a19df477ce3aeeaef3a9639180a2f2e614))
 * **ui-router-effect:** reject a navigation the router can't compare while a go runs ([#3261](https://github.com/simshanith/lit-ui-router/issues/3261)) ([66724c9](https://github.com/simshanith/lit-ui-router/commit/66724c9ad3c21d4aa62c911e650bbd0459058377))
 
 ### Documentation
 
 * **ui-router-effect:** say an app can declare the type of state data ([#3289](https://github.com/simshanith/lit-ui-router/issues/3289)) ([9f88155](https://github.com/simshanith/lit-ui-router/commit/9f881551bd1bab61e62bfa761ecf26763a4122b5)), references [#3260](https://github.com/simshanith/lit-ui-router/issues/3260)
+
+### Code Refactoring
+
+* **ui-router-effect:** the built `dist/shared/redaction.js` and `dist/shared/router-events.js` changed, from the shared sources ([#3266](https://github.com/simshanith/lit-ui-router/issues/3266), [#3271](https://github.com/simshanith/lit-ui-router/issues/3271), [#3277](https://github.com/simshanith/lit-ui-router/issues/3277), [#3284](https://github.com/simshanith/lit-ui-router/issues/3284)). No change in behaviour or in this package's exports.
 
 [Release page](https://lit-ui-router.dev/releases/ui-router-effect/0.7.1/) · [Diff from 0.7.0](https://lit-ui-router.dev/releases/ui-router-effect/diff/0.7.0...0.7.1/)
 
