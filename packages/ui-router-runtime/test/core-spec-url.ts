@@ -492,7 +492,7 @@ const matcherSpec: CoreSpec = {
       diverges: {
         why: '#3215',
         trace: [
-          "exec threw Error Injected type definitions are not supported by the runtime (type 'myType')",
+          "exec threw Error Injected type definitions are not supported by the runtime: pass the finished definition as the second argument (type 'myType')",
         ],
       },
     },
@@ -527,7 +527,7 @@ const matcherSpec: CoreSpec = {
       diverges: {
         why: '#3215',
         trace: [
-          "href threw Error Injected type definitions are not supported by the runtime (type 'prefixed')",
+          "href threw Error Injected type definitions are not supported by the runtime: pass the finished definition as the second argument (type 'prefixed')",
         ],
       },
     },
@@ -767,12 +767,6 @@ const matcherSpec: CoreSpec = {
         { bar: () => 'Value from bar()' },
       ),
       expected: ['exec "/foo/" {"bar":"Value from bar()"}'],
-      diverges: {
-        why: '#2920',
-        trace: [
-          `threw "Error: Function (injected) defaults are not supported by the standalone matcher (param 'bar' in pattern '/foo/:bar'); use a static value"`,
-        ],
-      },
     },
     {
       ...squashCase(true),
@@ -855,12 +849,6 @@ const matcherSpec: CoreSpec = {
         'exec "/foo/none" {"bar":"swapped"}',
         'exec "/foo/x" {"bar":"x"}',
       ],
-      diverges: {
-        why: '#2920',
-        trace: [
-          `threw "Error: 'replace' is not supported by the standalone matcher (param 'bar' in pattern '/foo/:bar')"`,
-        ],
-      },
     },
     {
       label: 'param.ts: a default its type rejects throws when it is read',

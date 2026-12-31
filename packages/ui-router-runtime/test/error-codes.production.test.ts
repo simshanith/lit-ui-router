@@ -153,7 +153,7 @@ describe('short codes (production DEV)', () => {
   it('throws the param codes', () => {
     const cases: [NonNullable<StateDeclaration['params']>, string][] = [
       [{ p: { value: 'x', replace: [] } }, 'UIR19 p'],
-      [{ p: { value: () => 'x' } }, 'UIR20 p'],
+      [{ p: { value: () => 'x' } }, 'UIR19 p'],
       [{ p: { value: 'x', type: 'nope' } }, 'UIR21 nope p'],
     ];
 
@@ -169,6 +169,23 @@ describe('short codes (production DEV)', () => {
           params: { 'ids[]': [] },
         }),
       { message: 'UIR18 ids[]' },
+    );
+  });
+
+  it('throws the injected type code', () => {
+    const router = new UIRouter();
+    router.plugin(urlRulesPlugin);
+    const factory = router.urlMatcherFactory!;
+
+    assert.throws(
+      () =>
+        // SAFETY: an untyped caller may pass core's injected definition function.
+        (factory as { type: (...args: unknown[]) => void }).type(
+          't',
+          {},
+          () => ({}),
+        ),
+      { message: 'UIR51 t' },
     );
   });
 

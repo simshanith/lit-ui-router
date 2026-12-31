@@ -174,6 +174,8 @@ export class Param {
   readonly inherit: boolean;
   /** The url squash policy: false, true, or the placeholder string. */
   readonly squash: boolean | string;
+  /** @internal What the param reads by, on a router with `./compat`. */
+  declare readonly _compiled?: CompiledParam;
   readonly #compiled: CompiledParam;
 
   constructor(
@@ -182,8 +184,8 @@ export class Param {
     declaration: ParamDeclaration,
     owner: StateDeclaration,
   ) {
-    this.#compiled = compiled;
     this.id = compiled.id;
+    this.#compiled = this._complete(compiled, declaration);
     this.type = compiled.type;
     this.location = location;
     this.isOptional = compiled.isOptional;
@@ -235,6 +237,22 @@ export class Param {
     return result;
   }
 
+  /** @internal Refuses what the shared compiler takes from no declaration; `./compat` replaces it with support for both. */
+  _complete(
+    compiled: CompiledParam,
+    { replace, value }: ParamDeclaration,
+  ): CompiledParam {
+    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core injects a function default; the runtime has no injector
+    if (replace !== undefined || typeof value === 'function')
+      throw new Error(
+        DEV
+          ? `Function defaults and 'replace' configs need ui-router-runtime/compat (param '${this.id}')`
+          : `UIR19 ${this.id}`,
+      );
+
+    return compiled;
+  }
+
   /** The typed value for a raw input, or the default when absent. */
   value(input?: unknown): unknown {
     return paramValue(this.#compiled, input);
@@ -268,21 +286,6 @@ export const configParam = (
   id: string,
   config: ParamDeclaration,
 ): CompiledParam => {
-  if (config.replace !== undefined)
-    throw new Error(
-      DEV
-        ? `'replace' configs are not supported by the runtime (param '${id}')`
-        : `UIR19 ${id}`,
-    );
-
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core injects a function default; the runtime has no injector
-  if (typeof config.value === 'function')
-    throw new Error(
-      DEV
-        ? `Function (injected) defaults are not supported by the runtime (param '${id}')`
-        : `UIR20 ${id}`,
-    );
-
   const { type: declared = 'any' } = config;
 
   const type: StateParamType | undefined = isString(declared)

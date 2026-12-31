@@ -267,7 +267,9 @@ export class UrlMatcherFactory {
     // As core: any falsy value is no definition function.
     if (definitionFn)
       throw new Error(
-        `Injected type definitions are not supported by the runtime (type '${name}')`,
+        DEV
+          ? `Injected type definitions are not supported by the runtime: pass the finished definition as the second argument (type '${name}')`
+          : `UIR51 ${name}`,
       );
 
     // Core's ParamType defaults.
