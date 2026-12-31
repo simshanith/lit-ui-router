@@ -671,17 +671,21 @@ type Verdict =
       subpath: string;
       delegate: string;
       state: string;
-      params: RawParams;
+      params: RouterParams;
     }
   | {
       kind: 'response';
       mount: string;
       subpath: string;
       state: string;
-      params: RawParams;
+      params: RouterParams;
     }
   | { kind: 'notFound'; mount?: string };
 ```
+
+`RouterParams` is an untyped bag, `{ [key: string]: any }`: the same shape as
+`RawParams` in `@uirouter/core` and in `ui-router-runtime`, and assignable both
+ways with either.
 
 - **`shell`** — serve the app shell. An absent `status` means default shell
   handling, conditional 304s included; a set `status` (404 from the
@@ -1087,7 +1091,7 @@ and delegate keys: `delegates` must then map every key the routes name, a
 missing key is a compile error, and `delegateContext(request, key, router)`
 narrows `state` to the states that name `key`. Each router is typed on its
 own, so two routers in one program can name different keys. Untyped routes
-keep `string` keys and states and core's `RawParams`.
+keep `string` keys and states and untyped `RouterParams`.
 
 The router's type is `createFetchHandler`'s first type parameter and the
 host's arguments its second, so the key check holds however the arguments
@@ -1099,7 +1103,7 @@ as `const handler: FetchHandler<[env: Env]> = createFetchHandler(…)`.
 `params` reads the `DelegateSeam` interface that `ui-router-server/fetch`
 exports empty. A typed state registry augments it with a `params` member
 indexed by state name, and `DelegateParams<N>` returns that entry, or
-`RawParams` for a state it doesn't name.
+`RouterParams` for a state it doesn't name.
 
 `ui-router-server` augments `@uirouter/core`'s `StateDeclaration` with an
 optional `delegate?: string`, so a client tree typed with core's declarations
