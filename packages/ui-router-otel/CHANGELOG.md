@@ -2,6 +2,24 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-otel/).
 
+## 0.4.3 (2026-12-31)
+
+<!-- notes-through: a8a1775f6a2838b933775138f450998d066e168b -->
+
+### Documentation
+
+* **ui-router-otel:** say to list `@uirouter/core` in your own dependencies ([#3290](https://github.com/simshanith/lit-ui-router/issues/3290)) ([b238b19](https://github.com/simshanith/lit-ui-router/commit/b238b1973084ed302937bb718980b26a48f2bf4e))
+
+<details>
+<summary>Also touched this package (2)</summary>
+
+* **shared:** redact every param value when `redaction.params` is undefined ([#3277](https://github.com/simshanith/lit-ui-router/pull/3277))
+* **shared:** handle a null date param when observing a router and in includes() ([#3271](https://github.com/simshanith/lit-ui-router/pull/3271))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-otel/0.4.3/) · [Diff from 0.4.2](https://lit-ui-router.dev/releases/ui-router-otel/diff/0.4.2...0.4.3/)
+
 ## 0.4.2 (2026-12-27)
 
 <!-- notes-through: 7b820d01d9ea27d55bd186f48706145702aff17e -->
