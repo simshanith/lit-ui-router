@@ -2,6 +2,37 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-server/).
 
+## 0.17.3 (2026-12-31)
+
+<!-- notes-through: a8a1775f6a2838b933775138f450998d066e168b -->
+
+### Features
+
+* **ui-router-server:** read state data in simulate hooks as the type an app declares ([#3281](https://github.com/simshanith/lit-ui-router/issues/3281)) ([79b9f0a](https://github.com/simshanith/lit-ui-router/commit/79b9f0a8375843f5d00295ac97cbf10968020f02)), references [#3260](https://github.com/simshanith/lit-ui-router/issues/3260)
+
+### Bug Fixes
+
+* **ui-router-server:** accept a String object returned by redirectPages' page ([#3273](https://github.com/simshanith/lit-ui-router/issues/3273)) ([8faa712](https://github.com/simshanith/lit-ui-router/commit/8faa7127077a2d74df23cf9ae0dc7e19e4265e6f)), references [#3166](https://github.com/simshanith/lit-ui-router/issues/3166)
+* **ui-router-server:** accept any object or unknown state data in routesFromStates ([#3279](https://github.com/simshanith/lit-ui-router/issues/3279)) ([6d2e437](https://github.com/simshanith/lit-ui-router/commit/6d2e43783520306cfd9c21e6a2f96e808d6f524f)), references [#3260](https://github.com/simshanith/lit-ui-router/issues/3260)
+  - The parameter is wider, so some code built on the function's type needs a
+    small edit. A one-row generic wrapper needs an assertion:
+    `routesFromStates([r])[0][k] as R[K]`. A generic wrapper that assigns its own
+    rows to the inferred result needs the annotation `StateRoutes<S>`. Code that
+    names the returned type should use `ReturnType` of the function.
+  - A `@ts-expect-error` over a call that is now accepted becomes unused.
+* **ui-router-server:** settle on the pending transition when it enters and exits nothing ([#3265](https://github.com/simshanith/lit-ui-router/issues/3265)) ([e742860](https://github.com/simshanith/lit-ui-router/commit/e7428608840dbfca3c664a140c4388cde3f211ba)), closes [#3102](https://github.com/simshanith/lit-ui-router/issues/3102)
+* **ui-router-server:** stop overlapping settle calls hanging on a null date param ([#3276](https://github.com/simshanith/lit-ui-router/issues/3276)) ([669eef0](https://github.com/simshanith/lit-ui-router/commit/669eef0adb07fed413f8397765c9efeb8d398fd7)), references [#3117](https://github.com/simshanith/lit-ui-router/issues/3117)
+
+### Documentation
+
+* **ui-router-server:** say to load the sticky-states and dsr types first ([#3285](https://github.com/simshanith/lit-ui-router/issues/3285)) ([0084f8e](https://github.com/simshanith/lit-ui-router/commit/0084f8eb66b440c0dc704aa71459e820e65791ae)), references [#2636](https://github.com/simshanith/lit-ui-router/issues/2636)
+
+### Code Refactoring
+
+* **ui-router-server:** the built `dist/shared/redaction.js`, `dist/shared/router-events.js` and `dist/shared/router-types.d.ts` changed, from the shared sources ([#3263](https://github.com/simshanith/lit-ui-router/issues/3263), [#3266](https://github.com/simshanith/lit-ui-router/issues/3266), [#3271](https://github.com/simshanith/lit-ui-router/issues/3271), [#3277](https://github.com/simshanith/lit-ui-router/issues/3277), [#3284](https://github.com/simshanith/lit-ui-router/issues/3284)). No change in behaviour or in this package's exports.
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-server/0.17.3/) · [Diff from 0.17.2](https://lit-ui-router.dev/releases/ui-router-server/diff/0.17.2...0.17.3/)
+
 ## 0.17.2 (2026-12-28)
 
 <!-- notes-through: 7b4ee9c48f2bbf6b3c39b23f42c7856163ed3e91 -->
