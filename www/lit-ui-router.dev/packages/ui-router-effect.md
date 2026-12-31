@@ -29,6 +29,8 @@ framework-agnostic packages on another UI-Router adapter without Lit.
 npm install ui-router-effect effect
 ```
 
+On `@uirouter/core`, list it in your own dependencies.
+
 Its peers are `effect` and `@uirouter/core`, the second an optional one: nothing
 in the package imports it, in its JS or its types, so an app on
 [`ui-router-runtime`](/packages/ui-router-runtime) alone installs no core.
@@ -791,7 +793,8 @@ selector asking during a later transition gets the settled answer. It returns
 returns `undefined`.
 
 `current`, `params` and `transition` are the structural
-`RouterStateDeclaration` (with `data` typed `unknown`), `RouterParams` and
+`RouterStateDeclaration` (with `data` typed `unknown` unless the app declares its
+type in the global `UIRouterAppTypes` interface), `RouterParams` and
 `RouterTransition` for every router. Cast to reach a member of core's types:
 `(route.current as StateDeclaration | undefined)?.url`, or
 `route.transition as Transition | undefined`.

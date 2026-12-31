@@ -137,7 +137,8 @@ answer, not the in-flight one.
 `RouterStateDeclaration`, `RouterParams` and `RouterTransition` are the
 structural shapes `ui-router-effect` exports, which routers from both
 `@uirouter/core` and `ui-router-runtime` fill. `current`'s `data` is
-`unknown`. To reach a member of core's types that the structural shapes leave
+`unknown` unless the app declares its type in the global `UIRouterAppTypes`
+interface. To reach a member of core's types that the structural shapes leave
 out, annotate it: `route.current as StateDeclaration | undefined`, or
 `route.transition as Transition | undefined`.
 
