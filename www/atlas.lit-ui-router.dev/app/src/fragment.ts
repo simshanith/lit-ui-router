@@ -37,6 +37,8 @@ export interface FocusDetail {
   focus: string | null;
   /** The builds' pick, present only when the build changes; null is the first build. */
   build?: string | null;
+  /** The city's switch, present only when the city changes; null is the source city. */
+  city?: string | null;
 }
 
 let cytoscapeLoaded: Promise<unknown> | null = null;

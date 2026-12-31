@@ -16,8 +16,8 @@
 //   deploy [--dry-run]    check, then dist to the Worker in worker/cloudflare.config.ts; prints its
 //                         URL. --dry-run skips the check, builds the upload, and sends nothing
 //   verify [--page p --marker m --site url]   two live fetches must agree on the marker and on
-//                         typekit; nine status codes must match; /models/city.glb and a slice's model
-//                         must arrive br-encoded and decode to the tracked files; /package/lit-ui-router/
+//                         typekit; nine status codes must match; both of the city's models and a
+//                         slice's must arrive br-encoded and decode to the tracked files; /package/lit-ui-router/
 //                         must redirect into its slice; --site names another origin
 //   artifact              the single-file build for the claude.ai Artifact
 //
@@ -96,11 +96,12 @@ async function verifyMoved(site) {
 
 /** Checks the models arrive brotli-coded and byte-equal to the tracked files. */
 async function verifyModels(site) {
-  const model = '/models/city.glb', tracked = readFileSync(join(APP, 'public', model));
-  const sent = await wire(`${site}${model}`);
-  if (sent.status !== 200 || sent.coding !== 'br') stop(`${model}: ${sent.status} with content-encoding ${sent.coding ?? 'none'}, expected 200 and br`);
-  if (!brotliDecompressSync(sent.body).equals(tracked)) stop(`${model}: the decoded body is not app/public${model}`);
-  say(`${model}: br, ${sent.body.length.toLocaleString('en-US')} bytes on the wire for the tracked ${tracked.length.toLocaleString('en-US')}`);
+  for (const model of ['/models/city.glb', '/models/city-tests.glb']) {
+    const tracked = readFileSync(join(APP, 'public', model)), sent = await wire(`${site}${model}`);
+    if (sent.status !== 200 || sent.coding !== 'br') stop(`${model}: ${sent.status} with content-encoding ${sent.coding ?? 'none'}, expected 200 and br`);
+    if (!brotliDecompressSync(sent.body).equals(tracked)) stop(`${model}: the decoded body is not app/public${model}`);
+    say(`${model}: br, ${sent.body.length.toLocaleString('en-US')} bytes on the wire for the tracked ${tracked.length.toLocaleString('en-US')}`);
+  }
   // a slice's model takes the same road, and a published package's own url lands on its family's slice
   const slice = '/models/slices/element.glb', sliced = await wire(`${site}${slice}`);
   if (sliced.status !== 200 || sliced.coding !== 'br') stop(`${slice}: ${sliced.status} with content-encoding ${sliced.coding ?? 'none'}, expected 200 and br`);

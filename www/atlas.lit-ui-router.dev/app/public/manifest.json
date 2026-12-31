@@ -17,6 +17,14 @@
   },
   "issueLog": [
     {
+      "date": "2026-12-31",
+      "num": "city",
+      "head": "SHEET 7 · 3D",
+      "title": "THE CITY, IN THE ROUND",
+      "rev": "L",
+      "desc": "the city splits into a source city and a test city on 1 plan, each on its own scale, behind a SOURCE ⇄ TESTS switch"
+    },
+    {
       "date": "2026-12-30",
       "num": "1",
       "head": "SHEET 1",
@@ -4057,8 +4065,8 @@
     {
       "id": "city",
       "title": "THE CITY, IN THE ROUND",
-      "sub": "sheet 7's census city in the round · 71 members · 70 massed · 58 spec annexes, a block per spec file · 4 districts · 1 glTF binary · 1 clip raises it from the ground, raise ⇄ ground · free-orbiting camera with 4 true diagonals · second lane relights the city from sheet 7A's shadow plate",
-      "rev": "K",
+      "sub": "sheet 7's census city in the round, as 2 cities on 1 plan, source ⇄ tests · 71 members · 70 massed by source · 769 spec files, a block each on 58 lots, on a scale of their own · 4 districts · 2 glTF binaries · 1 clip raises each from the ground, raise ⇄ ground · free-orbiting camera with 4 true diagonals · second lane relights the city from sheet 7A's shadow plate",
+      "rev": "L",
       "shno": "SHEET 7 · 3D",
       "file": "sheets/city.html",
       "scale": "MONOREPO, IN THE ROUND",

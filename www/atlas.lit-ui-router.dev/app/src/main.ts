@@ -30,13 +30,13 @@ document.addEventListener('atlas-xref', (event) => {
   else if ('slice' in detail) void stateService.go('atlas.slice', { slug: detail.slice, focus: detail.focus });
   else void stateService.go(`atlas.${detail.round}`, { focus: detail.focus });
 });
-// A plate's pick is the url's `focus`; taking the event stops its own history write.
+// A plate's pick is the url's `focus`, with the city or the build it was made in; taking the event stops its own history write.
 document.addEventListener('atlas-focus', (event) => {
   event.preventDefault();
-  const { focus, build } = (event as CustomEvent<FocusDetail>).detail;
+  const { focus, build, city } = (event as CustomEvent<FocusDetail>).detail;
   // `enlarge` is not inherited either: a pick inside an enlarged figure keeps it open
   const { enlarge } = router.globals.params;
-  const params = build === undefined ? { focus, enlarge } : { focus, enlarge, build };
+  const params = { focus, enlarge, ...(build !== undefined && { build }), ...(city !== undefined && { city }) };
   stateService.go('.', params, { location: 'replace' }).then(
     () => {},
     () => {}, // an ignored or superseded pick is not an error here

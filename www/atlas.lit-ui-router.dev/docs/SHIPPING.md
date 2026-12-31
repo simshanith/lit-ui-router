@@ -91,7 +91,7 @@ are done by hand between the steps.
    `/sheet/2a`, a retired `/set/` URL, `/sheet/99`, `/slice/element/` and a slug no slice carries answer with the codes
    the step lists. A sheet's number, cased, lowercase or aliased, answers a 302 to its name with
    the query kept (`/sheet/3A/?focus=12` → `/sheet/handoff-works/?focus=12`), read without
-   following it. `/models/city.glb` and a slice's model arrive `br`-encoded and decode to the
+   following it. `/models/city.glb`, `/models/city-tests.glb` and a slice's model arrive `br`-encoded and decode to the
    tracked files, and `/package/lit-ui-router/` redirects into its slice. The first fetch after a
    deploy can read the previous deploy; a stop on disagreement is rerun once. `--site <url>`
    runs the same checks against another origin, such as the Worker's `workers.dev` URL.

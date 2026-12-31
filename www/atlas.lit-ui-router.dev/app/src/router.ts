@@ -14,7 +14,7 @@ import type { LitStateDeclaration, TypedLitStateDeclaration } from 'lit-ui-route
 import type { TypedStateService } from 'ui-router-registry/runtime';
 import { ARTIFACT } from './mode.ts';
 import { applyUrlConfig } from 'ui-router-server/url-config';
-import { BUILD_PARAMS, FILTER_PARAMS, FOCUS_PARAMS, OFFICE, URL_CONFIG, sheetParams, urlOf } from './routes.ts';
+import { BUILD_PARAMS, CITY_PARAMS, FILTER_PARAMS, FOCUS_PARAMS, OFFICE, URL_CONFIG, sheetParams, urlOf } from './routes.ts';
 import type { ExtraRow, Manifest, SheetRow, SliceRow } from './manifest.ts';
 import { findExtra, findSlice, homeOf, sheetAt, sheetSpelled } from './manifest.ts';
 import { loadFragment, loadManifest } from './runtime.ts';
@@ -36,14 +36,15 @@ import {
 
 /**
  * A 3D plate's state, `atlas.<id>`: the city and its working twin share the
- * view, the element and the generated wiring, and differ only in their row.
+ * view, the element and the generated wiring, and differ in their row and in the
+ * city's one param more.
  */
-function sceneState(id: string) {
+function sceneState(id: string, params: typeof FOCUS_PARAMS | typeof CITY_PARAMS) {
   const name = `atlas.${id}`;
   return {
     name,
     url: urlOf(name),
-    params: FOCUS_PARAMS,
+    params,
     component: CityView,
     // DEPENDENCIES ON DEMAND: the <model-viewer> element is a resolve, so the
     // router fetches its chunk (and the three.js it carries) while it enters the
@@ -124,8 +125,8 @@ export const states: LitStateDeclaration[] = ARTIFACT ? [shellState, galleryStat
       },
     ],
   } satisfies TypedLitStateDeclaration,
-  sceneState('city'),
-  sceneState('plant'),
+  sceneState('city', CITY_PARAMS),
+  sceneState('plant', FOCUS_PARAMS),
   {
     name: 'atlas.slice',
     url: urlOf('atlas.slice'),

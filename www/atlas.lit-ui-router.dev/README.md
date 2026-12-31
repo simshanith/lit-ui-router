@@ -59,7 +59,7 @@ mise exec -- node www/atlas.lit-ui-router.dev/generator/ship.mjs app       # typ
 mise exec -- node www/atlas.lit-ui-router.dev/generator/ship.mjs audit     # the frame audit, then light and dark photographs under tmp/shots/
 mise exec -- node www/atlas.lit-ui-router.dev/generator/ship.mjs stage     # dist/: the app at /, its _redirects merged
 mise exec -- node www/atlas.lit-ui-router.dev/generator/ship.mjs deploy    # the branch, tree, and kit checks, then the Worker upload
-mise exec -- node www/atlas.lit-ui-router.dev/generator/ship.mjs verify    # 2 live fetches agree; 7 status codes match; city.glb arrives br
+mise exec -- node www/atlas.lit-ui-router.dev/generator/ship.mjs verify    # 2 live fetches agree; 7 status codes match; the models arrive br
 mise exec -- node www/atlas.lit-ui-router.dev/generator/ship.mjs artifact  # the single-file build published as a claude.ai Artifact
 ```
 
@@ -72,7 +72,7 @@ the built app in headless Chromium (Playwright via
 `tools/embed-heights`, with Cytoscape served from `app/node_modules`): each sheet's bare plate
 at `/plate/<num>/`, and the 4 3D cards (`city`, `plant`, `bricks`, `builds`) from `/city/`,
 `/plant/`, `/bricks/`, and `/builds/`, each `<model-viewer>` on a transparent clear with pins hidden. The
-models (`app/public/models/city.glb`, `plant.glb`, `bricks.glb`, and one `builds/<slug>.glb` per build) are tracked generated files
+models (`app/public/models/city.glb`, `city-tests.glb`, `plant.glb`, `bricks.glb`, and one `builds/<slug>.glb` per build) are tracked generated files
 written by `build.mjs` (`generator/city-glb.mjs`, `brick-glb.mjs`, and `builds-glb.mjs` on `glb.mjs`). `build.mjs` refuses to emit a manifest whose card has no picture, so a new
 plate takes the full order:
 

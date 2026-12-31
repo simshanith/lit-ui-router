@@ -4107,7 +4107,7 @@ _No REV clauses in the copy: the sub carries the graph size only. REV B (2026-10
 
 ## City — SHEET 7’S CENSUS CITY IN THE ROUND (city-scene.mjs)
 
-- **file** `generator/city-scene.mjs` (model `generator/city-glb.mjs`) · **id** `city` · **current rev** K
+- **file** `generator/city-scene.mjs` (model `generator/city-glb.mjs`) · **id** `city` · **current rev** L
 - **basis** (source): `const BASIS = `${PLATE.ref} @ ${PLATE.sha} (${PLATE.generatedAtTime.slice(0, 10)})`;`
 - **subject line / lead** (resolved, present-state — not history):
 
@@ -4171,12 +4171,19 @@ _No REV clauses in the copy: the sub carries the graph size only. REV B (2026-10
 
 > REV K 2026-12-30: each spec annex is cut into a block per spec file, so the packages stand clear of their tests
 
+### REV L — 2026-12-31
+
+**`sub` clause** (the record's own, the `sub` carrying no rev clause):
+
+> REV L 2026-12-31: the city splits into a source city and a test city on 1 plan, each on its own scale, behind a SOURCE ⇄ TESTS switch
+
 ### REV (unattributed) — undated in the copy
 
 Two source comments in `city-scene.mjs` describe how `revBlock` files a rev's basis note under its headline. No drawing revision; carried here because the subhead is part of the record.
 
 **Record notes**
 
+- 2026-12-31, REV L, the source city and the test city: The user: "live city looking ok but the test scale is off. maybe we just split cities and have test vs non-test code separated so the layouts can scale differently". Shown 4 test cities beside the source city, the user: "yes build T1n with those ceilings". `city.glb` is the source city: sheet 7's positions and masses, its annex ground empty. `city-tests.glb` is the test city. A lot is the member's sheet 7 annex at 0.9 of the side, centered on its source mass; a block's height is 2.8·√sloc with a minimum of 3 units (was 0.8·√sloc), so the tallest of the 769 stands 144 (was 41). 4 lots move off that center, clear of a larger neighbor, in plan units east and south: lit-ui-router-mobx 48 and 48, lit-ui-router-effect 0 and 4, lit-ui-router-signals −80 and 0, and @repo/router-events −40 and 0. `NUDGED` in `generator/city-glb.mjs` lists them, and the build throws when 2 lots stand under 4 units apart, when a listed member has no lot of spec files, or when a block leaves its lot. The 13 members with no spec file keep an empty outlined lot. `city.glb` is 234,368 bytes (was 662,096), 26,654 at brotli 5 (was 108,831), and 4,324 triangles (was 26,942); `city-tests.glb` is 473,208 bytes, 90,770 at brotli 5, and 23,556 triangles. The brotli ceilings are 32,768 bytes for the source and 98,304 for the tests (was 112,640 for the 1 model), and the ceilings a member 3,584 and 7,168 (was 9,472), against 3,301 and 6,665 measured. The test model loads on the first switch; the camera, the pin, the lane, and the clip stand through it, and the url carries `?city=tests`. The notes state that bulk does not compare across the switch. On TEST LIGHT the test city is close to uniform, the lamp keeping its meaning. `plant.glb` and the 7 slices are byte-identical.
 - 2026-12-30, REV K, the annexes by file: The user: "i think for the cities in the round the test blobs need to broken up by file; the big ones are too big and overshadow without adding detail". Shown a by-file city, a glass annex, and a glass shell drawn side by side, the user: "build the by-file blocks at 110 KB". An annex keeps its sheet 7 lot, outlined in dashes, and `generator/city-glb.mjs` cuts the lot into one block per spec file from `data/census-files.json`, 769 in all, as the squarified plan the slices' rooms use. A block's footprint is its file's share of the annex's sloc (a file under 12 counts as 12), its height is 0.8·√sloc with a minimum of 3 units, and 2 units of ground part neighbors; the tallest stands 41 units, where the tallest annex stood 276. The build throws when a member's blocks or their sloc differ from `census-city.json`. `city.glb` is 662,096 bytes (was 359,844), 108,831 at brotli 5 (was 38,715), and 26,942 triangles (was 6,528). Its brotli ceiling is 112,640 bytes (was 40,960) and its ceiling a member 9,472 (was 5,632), against 9,326 measured. A pick box and a pin read the tallest block, so every pin stands on the middle of its cap. On TEST LIGHT a block is outlined in its lamp stone darkened. The key, the notes, and the alt text describe the blocks. Sheet 7's flat plan, `plant.glb`, and the 7 slices are byte-identical.
 - 2026-12-30, the line layers win the depth test, no rev clause: The user: "patterning is back". The hatch broke into patches again once the reader zoomed out. The viewer sets its depth range from the camera's distance, the home pose stands 29,900 units out (was 23,500 on 2026-11-13), and the hatch lies 0.5 units off its wall. `generator/mv-kit.mjs` biases the depth test toward the hatch, the frames, the edges, and the grid on the viewer's own materials, the frames over the hatch, so the layers hold at any distance; glTF carries no such bias. `HATCH_PROUD`, `PROUD`, the camera, and `city.glb` are as they were. `check-scenes.mjs` counts the biased materials on the city.
 - 2026-12-30, the thirty-eighth cabinet, no rev clause, at origin/main @ 05edf0b9: `city.glb` is 359,844 bytes (was 359,840) and `plant.glb` 733,108 (was 732,732); `bricks.glb` stays at 679,752. The element slice is 240,924 and the runtime slice 236,660. Each is inside its budgets. The models take sheet 7's plan.

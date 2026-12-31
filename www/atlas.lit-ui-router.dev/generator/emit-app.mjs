@@ -12,6 +12,7 @@
 //   app/public/models/bricks.glb  sheet 2's seated model, the app-only bricks plate's glTF binary
 //   app/public/models/builds/<slug>.glb  each of sheet 2C's builds, for the builds plate (builds-glb.mjs)
 //   app/public/models/city.glb    sheet 7's city as measured, for the 3D city plate (city-glb.mjs)
+//   app/public/models/city-tests.glb   its spec files, a block each, for the same plate's TESTS switch
 //   app/public/models/plant.glb   the same city crowned by its working plants, for the working twin
 //   app/public/models/slices/<slug>.glb  sheet 7's city cut to one family, its subjects opened into rooms (slice-glb.mjs)
 //   app/public/sheets/slice-<slug>.html  each slice's fragment (slice-scene.mjs)
@@ -33,7 +34,7 @@ import { CSS, DATE, FILL_SCRIPT, PLATE_END_SCRIPT, TOTAL, chipBreaks, plateRatio
 import { CITY_INIT_DTS, CITY_META, PLANT_META, cityInitModule, cityMarkup, plantMarkup } from './city-scene.mjs';
 import { BRICKS_GLB, BRICKS_INIT_DTS, BRICKS_META, bricksGlb, bricksInitModule, bricksMarkup } from './brick-scene.mjs';
 import { BUILDS_INIT_DTS, BUILDS_META, buildsGlbs, buildsInitModule, buildsMarkup } from './builds-scene.mjs';
-import { CITY_GLB, PLANT_GLB, cityModel } from './city-glb.mjs';
+import { CITY_GLB, PLANT_GLB, TESTS_GLB, cityModel } from './city-glb.mjs';
 import { SLICE_GLB_DIR, sliceGlbs } from './slice-glb.mjs';
 import { PACKAGE_HOMES, SLICE_INIT_DTS, SLICE_METAS, sliceInitModule, sliceMarkup } from './slice-scene.mjs';
 import { ICONS_DTS, iconsModule } from './icons.mjs';
@@ -413,6 +414,7 @@ export function emitApp({ sheets, appendix = [], interactive, appendixInteractiv
   mkdirSync(join(publicDir, 'models', 'builds'), { recursive: true });
   for (const [path, glb] of buildsGlbs()) writeFileSync(join(publicDir, path), glb);
   writeFileSync(join(publicDir, CITY_GLB), cityModel({ plant: false }).glb);
+  writeFileSync(join(publicDir, TESTS_GLB), cityModel({ plant: false, tests: true }).glb);
   writeFileSync(join(publicDir, PLANT_GLB), cityModel({ plant: true }).glb);
   // SLICES: sheet 7's city cut to one family of published packages a page. Each carries a card and a
   // rail entry after the city's; none has a sheet number, an index row or a record heading, so they

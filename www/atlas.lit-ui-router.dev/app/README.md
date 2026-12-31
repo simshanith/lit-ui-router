@@ -30,8 +30,8 @@ parser calls the TypeScript 6 API, and `tsc --noEmit` runs on the same install.
 The content is generated, never transcribed. `node generator/build.mjs .` from `www/atlas.lit-ui-router.dev/` — the
 seam is `generator/emit-app.mjs` — writes `public/sheets/<id>.html` (one chrome-less fragment per
 plate), `public/sheets/atlas.css`, `src/generated/city-init.js`, `src/generated/bricks-init.js`,
-`public/models/bricks.glb`, `city.glb` and `plant.glb` (sheet 2's seated model and sheet 7's city,
-measured and at work, as glTF binaries), `public/models/slices/<slug>.glb` with
+`public/models/bricks.glb`, `city.glb`, `city-tests.glb` and `plant.glb` (sheet 2's seated model and
+sheet 7's city: its source, its tests, and at work, as glTF binaries), `public/models/slices/<slug>.glb` with
 `public/sheets/slice-<slug>.html` and `src/generated/slice-init.js` (the city cut to one family of
 published packages a page), and `public/manifest.json`: one row
 per plate (title, rev, ALTITUDE wording, FIT VERDICT line, census plates read, cross-sheet
@@ -72,7 +72,7 @@ to its own. `allSheets()`, `findSheet()` and `isAppendix()` in `src/manifest.ts`
 
 `atlas.city` is sheet 7's city in the round and, with `atlas.plant`, its working twin (the same city
 with every mass crowned by a working plant): a `<model-viewer>` loading `public/models/city.glb` or
-`plant.glb`, with a `test-light` material variant for sheet 7A's lane, one clip (`rise`), four corner
+`plant.glb` (`/city?city=tests`, the plate's SOURCE ⇄ TESTS switch, loads `city-tests.glb` in its place), with a `test-light` material variant for sheet 7A's lane, one clip (`rise`), four corner
 buttons and a numbered pin per member. Both load `@google/model-viewer` on entry (see
 **Dependencies on demand**). Neither is a sheet: no sheet number, in the manifest's `extras` rather than
 its `sheets`, and so invisible to the ascent order, the ← / → walk and the server's narrowed
@@ -260,9 +260,9 @@ a library when they are entered:
 dynamic import its own chunk (model-viewer and the three.js it carries; `three` stays in
 `package.json` as model-viewer's peer, held to one copy by the `overrides` entry), and
 `generator/check-scenes.mjs` confirms from a request log that `/sheet/measured-city/` fetches neither the element
-nor a model while `/city/` fetches `city.glb` once — the router is the loader, and the view is handed
+nor a model while `/city/` fetches `city.glb` once and `city-tests.glb` only on the switch — the router is the loader, and the view is handed
 the module as a resolve like any other value; the prerender stands `undefined` in for it. The wiring
-is a generated ES module — `src/generated/city-init.js`, `initCity(root, viewer, focus)`, and
+is a generated ES module — `src/generated/city-init.js`, `initCity(root, viewer, focus, city)`, and
 `src/generated/bricks-init.js` — because the app cannot run an inserted `<script type="module">`
 (see `src/fragment.ts`); each returns a teardown. **`<atlas-city>` (`views.ts`) owns that
 teardown**, not a router hook: the wiring holds observers, a media listener, listeners, pending

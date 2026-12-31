@@ -95,6 +95,11 @@ if (snapshot.includes('atlas.city') || snapshot.includes('atlas.bricks')) {
   accepts<keyof typeof snapshot.params>('slug');
 }
 
+// The city's switch is a param of its own state alone.
+if (snapshot.includes('atlas.city')) accepts<string | null>(snapshot.params.city);
+// @ts-expect-error the working twin has one city
+if (snapshot.includes('atlas.plant')) accepts<keyof typeof snapshot.params>('city');
+
 // -- the table is the one registered under each of its names --------------------
 
 type IsNever<T> = [T] extends [never] ? true : false;

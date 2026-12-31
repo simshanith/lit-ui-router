@@ -140,6 +140,15 @@ export const BUILD_PARAMS = {
   build: { value: null, dynamic: true },
 } as const;
 
+/**
+ * The city's params: the focus pair and which of its two cities stands,
+ * `?city=tests`, kept by a pin's url move as the build is. Null is the source.
+ */
+export const CITY_PARAMS = {
+  ...FOCUS_PARAMS,
+  city: { value: null, dynamic: true },
+} as const;
+
 export const routes = [
   // Abstract shell: the rail and the content ui-view. Url-less, so it
   // contributes no segment; its children's urls are the whole url.
@@ -156,7 +165,7 @@ export const routes = [
   { name: 'atlas.sheet', url: '/sheet/:slug?focus&enlarge', params: FOCUS_PARAMS },
   // The city in the round and its working twin: app-only plates whose view loads
   // @google/model-viewer on entry, resolved. The twin is the same city with its plants raised.
-  { name: 'atlas.city', url: '/city?focus&enlarge', params: FOCUS_PARAMS },
+  { name: 'atlas.city', url: '/city?city&focus&enlarge', params: CITY_PARAMS },
   { name: 'atlas.plant', url: '/plant?focus&enlarge', params: FOCUS_PARAMS },
   // A slice of the city: one family of published packages opened into rooms, the same on-demand view.
   { name: 'atlas.slice', url: '/slice/:slug?focus&enlarge', params: FOCUS_PARAMS },

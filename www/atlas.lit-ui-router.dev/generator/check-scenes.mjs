@@ -11,10 +11,10 @@ import { createRequire } from 'node:module';
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
 import { existsSync, mkdirSync, readFileSync, statSync } from 'node:fs';
-import { extname, join, normalize, resolve } from 'node:path';
+import { basename, extname, join, normalize, resolve } from 'node:path';
 import { ROOT } from './basis.mjs';
 import { readGlb } from './glb.mjs';
-import { BUDGET, CITY_GLB, CROWN_FOOT, DRESS_JS, PLANT_GLB, cityModel, glbWeight } from './city-glb.mjs';
+import { BUDGET, CITY_GLB, CROWN_FOOT, DRESS_JS, PLANT_GLB, TESTS_GLB, cityModel, glbWeight, lotOf } from './city-glb.mjs';
 import { BRICKS_GLB, bricksGlb } from './brick-scene.mjs';
 import { BUILD_GLB_BUDGET } from './builds-glb.mjs';
 import { buildsGlbs } from './builds-scene.mjs';
@@ -52,12 +52,12 @@ const srgb = (c) => Math.round(255 * (c <= 0.0031308 ? c * 12.92 : 1.055 * c ** 
 const cityDress = new Function(`${DRESS_JS}\nreturn cityDress;`)();
 
 // ---- node: the binaries ------------------------------------------------------
-for (const plant of [false, true]) {
-  const tag = plant ? 'plant.glb' : 'city.glb';
-  const file = readFileSync(join(PUBLIC, plant ? PLANT_GLB : CITY_GLB));
+for (const [key, path, opts] of [['city', CITY_GLB, { plant: false }], ['tests', TESTS_GLB, { plant: false, tests: true }], ['plant', PLANT_GLB, { plant: true }]]) {
+  const plant = key === 'plant', tests = key === 'tests', tag = basename(path), body = tests ? 'lot' : 'mass';
+  const file = readFileSync(join(PUBLIC, path));
   const { json } = readGlb(file);
-  check(file.equals(cityModel({ plant }).glb), `${tag} is the generator's own bytes`);
-  const budget = BUDGET[plant ? 'plant' : 'city'], weight = glbWeight(file), n = (v) => v.toLocaleString('en-US');
+  check(file.equals(cityModel(opts).glb), `${tag} is the generator's own bytes`);
+  const budget = BUDGET[key], weight = glbWeight(file), n = (v) => v.toLocaleString('en-US');
   check(weight.perMember <= budget.perMember && weight.wire <= budget.wire,
     `${tag} ${n(weight.bytes)} bytes, ${n(weight.perMember)} a member inside ${n(budget.perMember)}, ${n(weight.wire)} at brotli 5 inside ${n(budget.wire)}`);
   const names = json.materials.map((m) => m.name);
@@ -67,9 +67,9 @@ for (const plant of [false, true]) {
   check(prims.every((p) => p.attributes.NORMAL === undefined), `${tag} ${prims.length} primitives, no NORMAL on an unlit model`);
   const nodeByName = new Map(json.nodes.map((n, i) => [n.name, i]));
   for (const b of CITY) {
-    if (!nodeByName.has(`mass-${b.n}`) || !names.includes(`frame-${b.n}`)) throw new Error(`check-scenes: ${tag} member ${b.n} lacks its mass node or its frame`);
+    if (!nodeByName.has(`${body}-${b.n}`) || !names.includes(`frame-${b.n}`)) throw new Error(`check-scenes: ${tag} member ${b.n} lacks its ${body} node or its frame`);
   }
-  ok(`${tag} a mass-n node and a frame-n material per member, ${CITY.length} of each`);
+  ok(`${tag} a ${body}-n node and a frame-n material per member, ${CITY.length} of each`);
   const variants = json.extensions?.KHR_materials_variants?.variants?.map((v) => v.name) ?? [];
   check(JSON.stringify(variants) === '["test-light"]', `${tag} one variant, test-light`);
   const laneOnly = (i) => /^(cap|wall|hatch)-|^void$/.test(names[i]);
@@ -80,17 +80,18 @@ for (const plant of [false, true]) {
     && JSON.stringify(json.extensionsRequired) === '["KHR_mesh_quantization"]', `${tag} extensions used and required`);
   const rise = json.animations.find((a) => a.name === 'rise');
   const driven = new Set(rise?.channels.map((c) => json.nodes[c.target.node].name));
-  const want = CITY.flatMap((b) => [`mass-${b.n}`, ...(b.sa ? [`annex-${b.n}`] : []), ...(plant && b.tier !== 'off' ? [`crown-${b.n}`] : [])]);
+  const want = CITY.flatMap((b) => [`${body}-${b.n}`, ...(plant && b.sa ? [`annex-${b.n}`] : []), ...(plant && b.tier !== 'off' ? [`crown-${b.n}`] : [])]);
   const missing = want.filter((n) => !driven.has(n));
-  if (!plant) {
-    // a block is one box of the shared pattern, five faces drawn
-    const off = CITY.filter((b) => b.sa).filter((b) => {
-      const body = json.meshes[json.nodes[nodeByName.get(`annex-${b.n}`)].mesh].primitives.find((p) => names[p.material] === 'cap-annex');
-      return json.accessors[body?.indices]?.count !== b.pf * 30;
+  if (tests) {
+    // a block is one box of the shared pattern, five faces drawn; an empty lot draws none
+    const off = CITY.filter((b) => {
+      const blocks = json.meshes[json.nodes[nodeByName.get(`lot-${b.n}`)].mesh].primitives.find((p) => names[p.material] === 'cap-annex');
+      return (json.accessors[blocks?.indices]?.count ?? 0) !== b.pf * 30;
     });
-    check(off.length === 0, `${tag} cuts every annex into a block per spec file, ${CITY.reduce((a, b) => a + b.pf, 0)} in all`, off.map((b) => b.name).join(', '));
+    check(off.length === 0, `${tag} stands a block per spec file on every lot, ${CITY.reduce((a, b) => a + b.pf, 0)} in all, and ${CITY.filter((b) => !b.pf).length} lots empty`, off.map((b) => b.name).join(', '));
   }
-  check(rise && missing.length === 0, `${tag} the rise clip drives ${want.length} nodes, every mass, annex${plant ? ' and crown' : ''}`, missing.join(', '));
+  if (key === 'city') check(!names.includes('cap-annex') && !json.nodes.some((x) => /^(annex|lot)-/.test(x.name)), `${tag} draws source alone, no annex`);
+  check(rise && missing.length === 0, `${tag} the rise clip drives ${want.length} nodes, every ${plant ? 'mass, annex and crown' : body}`, missing.join(', '));
 }
 const bricks = readFileSync(join(PUBLIC, BRICKS_GLB));
 check(bricks.equals(bricksGlb()), `bricks.glb stable, sha256 ${createHash('sha256').update(bricks).digest('hex').slice(0, 12)}`);
@@ -494,6 +495,97 @@ try {
       return { h: box('#cs-viewer').height, bar: box('.cs-bar').bottom, read: box('#cs-info').bottom, wh: window.innerHeight };
     });
     check(fill.h > fill.wh / 2 && Math.max(fill.bar, fill.read) <= fill.wh, `filled, the viewer stands ${fill.h}px in a ${fill.wh}px window with the bar and the read panel under it`, JSON.stringify(fill));
+    await page.close();
+  }
+
+  // ---- the two cities: the test model waits for the switch, and the camera, pin and lane stand through it ----
+  {
+    const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+    const asked = [];
+    page.on('request', (r) => { if (/\.glb$/.test(r.url())) asked.push(basename(r.url())); });
+    page.on('pageerror', (e) => errors.push(`/city switch: ${e.message}`));
+    const state = () => page.evaluate(() => {
+      const s = window.__cityScene, q = new URLSearchParams(location.search);
+      return { city: s.city(), orbit: s.orbit(), target: s.target(), fov: s.fov().toFixed(3), pinned: s.pinned(), lane: s.lane(), time: s.time(), layers: s.layers(),
+        url: [q.get('city'), q.get('focus')], pressed: document.querySelector('[data-city][aria-pressed="true"]').dataset.city, key: document.querySelector('.cs-legend').textContent.trim() };
+    });
+    const turn = async (name) => {
+      await page.click(`[data-city="${name}"]`);
+      await page.waitForFunction((c) => window.__cityScene.city() === c && !window.__cityScene.busy(), name);
+      await idle(page);
+    };
+    const kept = (a, b) => ['orbit', 'target', 'fov', 'pinned', 'lane', 'time'].every((k) => a[k] === b[k]);
+    await page.goto(`${origin}/city/`, { waitUntil: 'load' });
+    await settled(page);
+    await page.click('[slot="hotspot-2"]');
+    await page.locator('#cs-lane').check();
+    await page.click('[data-az="135"]');
+    await page.waitForTimeout(2500);
+    await page.evaluate(() => window.__cityScene.pose(1.1));
+    const source = await state();
+    check(source.city === 'source' && source.url[0] === null && !asked.includes('city-tests.glb'), 'the source city stands alone: city-tests.glb is not asked for before the switch', asked.join(', '));
+    await turn('tests');
+    const tests = await state();
+    check(asked.filter((u) => u === 'city-tests.glb').length === 1 && tests.pressed === 'tests' && tests.key !== source.key, 'TESTS fetches city-tests.glb once and brings its own key', asked.join(', '));
+    check(kept(source, tests) && tests.pinned === 2 && tests.lane === 'light', 'to TESTS: the camera, the pin, the lane and the clip stand', JSON.stringify([source, tests]));
+    check(tests.url[0] === 'tests' && tests.url[1] === '2', 'the url reads ?city=tests beside the pin');
+    check(tests.layers > 0, `city-tests.glb: the depth test favours ${tests.layers} line-layer materials over their walls`);
+    // the pinned member's frame wears the accent, not the dress
+    const worn = async () => { const m = await materialsOf(page); delete m.factors['frame-2']; return m; };
+    probeMaterials('/city tests, test-light lane', await worn(), 'light');
+    await page.locator('#cs-lane').uncheck();
+    await idle(page);
+    probeMaterials('/city tests, tier lane', await worn(), 'tier');
+    await page.locator('#cs-lane').check();
+    await turn('source');
+    const back = await state();
+    check(kept(source, back) && back.url[0] === null && back.url[1] === '2' && back.key === source.key && back.layers > 0, 'back to SOURCE: all of it stands, and the url drops the city', JSON.stringify([source, back]));
+    // three presses inside one load: the last one is the city that stands
+    await page.route('**/*.glb', async (route) => { await new Promise((r) => { setTimeout(r, 600); }); await route.continue(); });
+    await page.evaluate(async () => {
+      for (const c of ['tests', 'source', 'tests']) {
+        document.querySelector(`[data-city="${c}"]`).click();
+        await new Promise((r) => { setTimeout(r, 40); });
+      }
+    });
+    await page.waitForFunction(() => window.__cityScene.city() === 'tests' && !window.__cityScene.busy());
+    await idle(page);
+    const thrice = await state();
+    check(kept(source, thrice) && thrice.pressed === 'tests' && thrice.url[0] === 'tests', 'presses made while a model loads settle on the last one', JSON.stringify(thrice));
+    await page.close();
+  }
+  {
+    // a view of the test city links, and a block reads its member
+    const page = await browser.newPage({ viewport: { width: 1400, height: 1000 } });
+    const asked = [];
+    page.on('request', (r) => { if (/\.glb$/.test(r.url())) asked.push(basename(r.url())); });
+    page.on('pageerror', (e) => errors.push(`/city/?city=tests: ${e.message}`));
+    await page.goto(`${origin}/city/?city=tests&focus=1`, { waitUntil: 'load' });
+    await settled(page);
+    await page.waitForTimeout(1500);
+    const centre = cityModel({ plant: false, tests: true }).layout.members.find((m) => m.n === 1).centre;
+    const s = await page.evaluate(() => ({ city: window.__cityScene.city(), pinned: window.__cityScene.pinned(), target: window.__cityScene.target() }));
+    check(JSON.stringify(asked) === '["city-tests.glb"]' && s.city === 'tests' && s.pinned === 1 && s.target.split(' ').map(parseFloat).every((v, i) => Math.abs(v - centre[i]) < 0.5),
+      '/city?city=tests&focus=1 opens the test city alone, pinned and framed on its lot', JSON.stringify({ asked, s }));
+    await page.click('[slot="hotspot-1"]');
+    await page.waitForFunction(() => window.__cityScene.pinned() === null && location.search === '?city=tests');
+    ok('clearing the pin keeps the city in the url');
+    await page.click('#cs-reset');
+    await page.waitForTimeout(2000);
+    const lot = lotOf(1), top = Math.max(...lot.blocks.map((k) => k.h)), block = lot.blocks.find((k) => k.h === top);
+    const box = await page.locator('#cs-viewer').boundingBox();
+    const p = await page.evaluate(([x, y, z]) => {
+      const mv = document.querySelector('#cs-viewer'), el = document.createElement('span');
+      el.slot = 'hotspot-block-probe';
+      el.dataset.position = `${x}m ${y}m ${z}m`;
+      mv.appendChild(el);
+      return new Promise((r) => { setTimeout(() => { const h = mv.queryHotspot('hotspot-block-probe').canvasPosition; el.remove(); r({ x: h.x, y: h.y }); }, 200); });
+    }, (([cx, , cz]) => [cx + block.x + block.w / 2 - lot.side / 2, top, cz + block.z + block.d / 2 - lot.side / 2])(centre));
+    await page.mouse.move(box.x + p.x, box.y + p.y);
+    await page.waitForFunction(() => window.__cityScene.hovered() === 1);
+    await page.mouse.click(box.x + p.x, box.y + p.y);
+    await page.waitForFunction(() => window.__cityScene.pinned() === 1);
+    ok("a hover over member 1's tallest block reads it, and a tap pins it");
     await page.close();
   }
 

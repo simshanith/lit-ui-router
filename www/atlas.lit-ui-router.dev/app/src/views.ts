@@ -246,10 +246,16 @@ const SCENE_STATES: ReadonlySet<string | undefined> = new Set([
   'atlas.plant',
   'atlas.bricks',
 ]);
-const cityPin = (route: TypedRouteSnapshot): string | null =>
-  route.includes('atlas.city') || route.includes('atlas.plant') || route.includes('atlas.bricks')
-    ? route.params.focus
-    : null;
+const bricksPin = (route: TypedRouteSnapshot): string | null =>
+  route.includes('atlas.bricks') ? route.params.focus : null;
+/** A pin of two params, one string so the ref's equality holds. */
+const pairOf = (pin: string | null): [string | null, string | null] =>
+  pin === null ? [null, null] : (JSON.parse(pin) as [string | null, string | null]);
+/** The city's pin: the member, and which of the two cities stands. The plant has the one. */
+const cityPin = (route: TypedRouteSnapshot): string | null => {
+  if (route.includes('atlas.city')) return JSON.stringify([route.params.focus, route.params.city]);
+  return route.includes('atlas.plant') ? JSON.stringify([route.params.focus, null]) : null;
+};
 
 /**
  * The city in the round: a generated fragment around a <model-viewer>, wired by
@@ -349,18 +355,19 @@ export abstract class AtlasScene<S extends { dispose(): void }> extends Reactive
   }
 }
 
-/** The city and its working twin: the pin is a member's number. */
+/** The city and its working twin: the pin is a member's number and the city it stands in. */
 export class AtlasCity extends AtlasScene<CityScene> {
   protected pinOf(route: TypedRouteSnapshot): string | null {
     return cityPin(route);
   }
 
-  protected raise(focus: string | null): Promise<CityScene | undefined> {
-    return initCity(this, this.lib, focus);
+  protected raise(pin: string | null): Promise<CityScene | undefined> {
+    return initCity(this, this.lib, ...pairOf(pin));
   }
 
   protected apply(scene: CityScene, pin: string | null): void {
-    scene.select(pin === null ? null : Number(pin));
+    const [focus, city] = pairOf(pin);
+    scene.select(focus === null ? null : Number(focus), city);
   }
 }
 customElements.define('atlas-city', AtlasCity);
@@ -384,7 +391,7 @@ customElements.define('atlas-slice', AtlasSlice);
 /** Sheet 2's model in the round: the same seam, the pin a brick's number or its package name. */
 export class AtlasBricks extends AtlasScene<BricksScene> {
   protected pinOf(route: TypedRouteSnapshot): string | null {
-    return cityPin(route);
+    return bricksPin(route);
   }
 
   protected raise(focus: string | null): Promise<BricksScene | undefined> {
@@ -397,11 +404,9 @@ export class AtlasBricks extends AtlasScene<BricksScene> {
 }
 customElements.define('atlas-bricks', AtlasBricks);
 
-/** The builds' pin: the build and the focus, one string so the ref's equality holds. */
+/** The builds' pin: the build and the focus. */
 const buildsPin = (route: TypedRouteSnapshot): string | null =>
   route.includes('atlas.builds') ? JSON.stringify([route.params.build, route.params.focus]) : null;
-const buildsPair = (pin: string | null): [string | null, string | null] =>
-  pin === null ? [null, null] : (JSON.parse(pin) as [string | null, string | null]);
 
 /** Sheet 2C's builds in the round: the pin is the picked build and its part. */
 export class AtlasBuilds extends AtlasScene<BuildsScene> {
@@ -410,11 +415,11 @@ export class AtlasBuilds extends AtlasScene<BuildsScene> {
   }
 
   protected raise(pin: string | null): Promise<BuildsScene | undefined> {
-    return initBuilds(this, this.lib, ...buildsPair(pin));
+    return initBuilds(this, this.lib, ...pairOf(pin));
   }
 
   protected apply(scene: BuildsScene, pin: string | null): void {
-    scene.select(...buildsPair(pin));
+    scene.select(...pairOf(pin));
   }
 }
 customElements.define('atlas-builds', AtlasBuilds);

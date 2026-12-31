@@ -2,25 +2,26 @@
 // <model-viewer>, and its working twin with every mass crowned by its plant.
 //
 // Nothing is re-derived: city-glb.mjs writes sheet7.mjs's computed CITY into
-// city.glb and plant.glb and hands back the layout beside them (pins, pick boxes,
-// district labels, the rise schedule), which this module ships as a JSON island.
-// One body wires both plates; the island's `plant` field is the switch. The plates
+// city.glb, city-tests.glb and plant.glb and hands back the layout beside them (pins,
+// pick boxes, district labels, the rise schedule), which this module ships as a JSON island.
+// One body wires both plates; the island's `plant` field is the switch. The city's island
+// carries a second city, its test files, whose model loads when it is asked for. The plates
 // are app-only: no bare plate draws a copy.
 import { dayOf } from './helpers.mjs';
 import { readFileSync } from 'node:fs';
 import { PROJECT_MARK, articleTitle } from './chrome.mjs';
-import { FOCUS_JS } from './focus.mjs';
+import { CITY_JS, FOCUS_JS } from './focus.mjs';
 import { CITY, PLACED } from './sheet7.mjs';
 import { SURVEY, SURVEY_META } from './sheet7a.mjs';
 import { PLANT_RULES } from './city-plant.mjs';
 import {
-  BLOCK, CITY_GLB, DRESS_JS, FACES, HATCH, LIT, PLANT_GLB, PX, RISE_SECONDS, TIERS, TINT, blocksOf, cityModel, materialPlan,
+  CITY_GLB, DRESS_JS, FACES, HATCH, LIT, NUDGED, PLANT_GLB, PX, RISE_SECONDS, TESTS_GLB, TEST_CITY, TIERS, TINT, cityModel, lotOf, materialPlan,
 } from './city-glb.mjs';
 import { FOV, ISO_POLAR, fovAttrs, frameCss, mvJs, orbitAt, partsCss, partsMarkup, pinCss } from './mv-kit.mjs';
 import { SLICE_SLUGS, sliceAnchor, sliceHref, slugOfDir } from './slice-links.mjs';
 import { BASE } from '../app/src/routes.ts';
 
-export const REV = 'K';
+export const REV = 'L';
 export const PLANT_REV = 'D';
 
 // the members panel's corners, clockwise from ENLARGE's; the top-left is the open-paper probe's
@@ -51,10 +52,17 @@ const DIST_TEXT = { pkg: 'packages/', app: 'apps/', site: 'www/ + examples/', to
 const DIST_LABEL = { pkg: 'PACKAGES/', app: 'APPS/', site: 'DOCS + EXAMPLES/', tool: 'TOOLS/' };
 
 const LEGEND = ['halt', 'pr', 'late', 'report', 'line', 'annex'].map((k) => [k, TIERS[k].label]);
-const CITY_LEGEND = LEGEND.map(([k, d]) => [k, k === 'annex' ? 'spec annex — a block per spec file' : d]);
 const LIGHT_LEGEND = ['b1', 'b2', 'b3', 'sh', 'e2e', 'lamp'].map((k) => [k, LIT[k].label]);
 const lgHtml = (rows) => rows
   .map(([k, d]) => `<span class="lg"><i class="sw sw-${k}"></i>${d}</span>`).join('\n      ');
+
+// each city keys what it draws: the source city no annex and no lamp, the test city its blocks and its empty lots
+const bar = (rows, k) => rows.filter(([key]) => key !== k);
+const EMPTY = ['empty', 'empty lot — no spec file'];
+const CITY_KEYS = {
+  source: { tier: lgHtml(bar(LEGEND, 'annex')), light: lgHtml(bar(LIGHT_LEGEND, 'lamp')) },
+  tests: { tier: lgHtml([['annex', 'a block per spec file'], EMPTY]), light: lgHtml([['lamp', 'lamp = a block per spec file'], EMPTY]) },
+};
 
 // Every mass must have a survey row: sheet 7A numbers from sheet 7's own PLACED table.
 const SURVEY_BY_N = Object.fromEntries(SURVEY.map((r) => [r.n, r]));
@@ -91,15 +99,41 @@ const planAspect = ([right, up]) => +((right / up) / 1.16).toFixed(3);
 // below this share of the plan's home scale on a desktop stage, the unpinned pins fold to dots
 const DOTS = 0.62;
 
+// what the panel says with nothing pinned
+const PIN_HINT = "Each pin carries the member's sheet 7 number. Tap to pin a member into the URL; tap it again or tap the ground to clear.";
+const HINTS = {
+  plant: `Hover or tap any mass to inspect its member: district, gate tier, authored source, and spec annex. ${PIN_HINT}`,
+  source: `Hover or tap any mass to inspect its member: district, gate tier, authored source, and spec files. ${PIN_HINT}`,
+  tests: `Hover or tap any lot to inspect its member: district, gate tier, authored source, and spec files. ${PIN_HINT}`,
+};
+
+// The two cities of one island: what the page swaps when the switch turns. Both stand on one plan, so one home pose
+// frames them; the test city's rows carry only the geometry that differs.
+const twoCities = () => {
+  const both = [cityModel({ plant: false }).layout, cityModel({ plant: false, tests: true }).layout];
+  const spans = both.map(homeSpan);
+  return {
+    span: spans[0].map((v, i) => Math.max(v, spans[1][i])),
+    cities: {
+      source: { src: `${BASE}${CITY_GLB}`, alt: ALTS.source, hint: HINTS.source, legend: CITY_KEYS.source },
+      tests: {
+        src: `${BASE}${TESTS_GLB}`, alt: ALTS.tests, hint: HINTS.tests, legend: CITY_KEYS.tests,
+        rows: Object.fromEntries(both[1].members.map((m) => [m.n, { h: m.h, top: m.top, cap: m.cap, centre: m.centre, boxes: m.boxes }])),
+      },
+    },
+  };
+};
+
 const island = (plant) => {
   const { layout } = cityModel({ plant });
+  const two = plant ? null : twoCities();
   const byN = new Map(layout.members.map((m) => [m.n, m]));
   return {
     plant,
     end: layout.end,
     crowns: layout.crowns,
     lift: layout.lift,
-    home: { fov: HOME_FOV, pin: +PIN_FOV.toFixed(3), dots: +(DOTS / PX).toFixed(4), corners: CORNERS, span: homeSpan(layout) },
+    home: { fov: HOME_FOV, pin: +PIN_FOV.toFixed(3), dots: +(DOTS / PX).toFixed(4), corners: CORNERS, span: two ? two.span : homeSpan(layout) },
     rows: CITY.map((b) => {
       const m = byN.get(b.n);
       return {
@@ -115,7 +149,7 @@ const island = (plant) => {
     tierText: TIER_TEXT,
     distText: DIST_TEXT,
     M: materialPlan(plant),
-    legend: { tier: lgHtml(plant ? LEGEND : CITY_LEGEND), light: lgHtml(LIGHT_LEGEND) },
+    ...(two ? { cities: two.cities } : { hint: HINTS.plant, legend: { tier: lgHtml(LEGEND), light: lgHtml(LIGHT_LEGEND) } }),
   };
 };
 
@@ -130,7 +164,25 @@ const partsItems = (data) => [
 
 const MASSED = CITY.filter((b) => b.tier !== 'off').length;
 const ANNEXES = CITY.filter((b) => b.sa).length;
-const BLOCKS = CITY.flatMap(blocksOf);
+const LOTS = CITY.map((b) => ({ ...lotOf(b.n), n: b.n, name: b.name }));
+const BLOCKS = LOTS.flatMap((l) => l.blocks);
+const EMPTIES = LOTS.filter((l) => !l.blocks.length).length;
+const TALLEST = Math.max(...BLOCKS.map((k) => k.h));
+
+// The model's alt text, one per drawing.
+const MASS_ALT = "each an opaque paper box inside its girding frame, its right wall hatched at its gate tier's rake, footprint proportional to √sloc and height 3 units per authored file";
+const PIN_ALT = "Each member carries a numbered pin matching sheet 7's schedule. A TEST LIGHT switch relights the city from sheet 7A's shadow survey";
+const SPLIT_ALT = 'each metered mass splits along its footprint, the suite-loaded share lit from the';
+const ALTS = {
+  plant: `Sheet 7's census city in 3 dimensions: ${MASSED} massed workspace members in 4 districts, each crowned by a working plant of stacks, tanks, vents, and pipes sized from its census, and ${MASS_ALT}, with ${ANNEXES} dashed spec annexes beside them. ${PIN_ALT}: ${SPLIT_ALT} annex side and the rest washed toward black, with spec annexes glowing as lamps.`,
+  source: `Sheet 7's census city in 3 dimensions, its source: ${MASSED} massed workspace members in 4 districts, ${MASS_ALT}. The ground of their spec annexes stands empty. ${PIN_ALT}: ${SPLIT_ALT} east side and the rest washed toward black.`,
+  tests: `Sheet 7's census city in 3 dimensions, its tests: ${BLOCKS.length} spec files in 4 districts, a low paper block each, packed on ${ANNEXES} lots that stand where their members' source masses stand, the largest file at the north. ${EMPTIES} members with no spec file keep an empty outlined lot. The scale is the test city's own, so its bulk does not compare with the source city's. ${PIN_ALT}, and every block glows as a lamp.`,
+};
+const num = (v) => v.toLocaleString('en-US');
+const SLOC = { source: num(CITY.reduce((a, b) => a + b.sl, 0)), tests: num(CITY.reduce((a, b) => a + b.pl, 0)) };
+const LOT_SHARE = Math.round(TEST_CITY.lot ** 2 * 100);
+const MOVED = Object.keys(NUDGED).map((n) => `<code>${CITY.find((b) => b.n === Number(n)).name}</code>`);
+const BARE = CITY.filter((b) => b.pf && SURVEY_BY_N[b.n].cat === 'n').map((b) => `<code>${b.name}</code>'s`);
 
 // The plates' own identity, shared: the gallery letters them and emit-app.mjs
 // files them in the app's manifest, so the routed card cannot drift from the page.
@@ -139,7 +191,7 @@ export const CITY_META = {
   head: 'SHEET 7 · 3D',
   rev: REV,
   title: 'THE CITY, IN THE ROUND',
-  sub: `sheet 7's census city in the round · ${CITY.length} members · ${MASSED} massed · ${ANNEXES} spec annexes, a block per spec file · 4 districts · 1 glTF binary · 1 clip raises it from the ground, raise ⇄ ground · free-orbiting camera with 4 true diagonals · second lane relights the city from sheet 7A's shadow plate`,
+  sub: `sheet 7's census city in the round, as 2 cities on 1 plan, source ⇄ tests · ${CITY.length} members · ${MASSED} massed by source · ${BLOCKS.length} spec files, a block each on ${ANNEXES} lots, on a scale of their own · 4 districts · 2 glTF binaries · 1 clip raises each from the ground, raise ⇄ ground · free-orbiting camera with 4 true diagonals · second lane relights the city from sheet 7A's shadow plate`,
   /** App-only: no bare plate of it. */
 };
 
@@ -253,9 +305,16 @@ ${partsCss('cs-parts', { side: 'end', top: 40, cols: 1, font: 10.5, fit: { conta
 .cs-frame { container: cs-frame / inline-size; }
 @media (max-width: 860px) { .cs-stage { block-size: clamp(240px, 100cqi / var(--plan-aspect, 1), clamp(420px, 62vh, 620px)); } }`;
 
+// the city's own rules, kept off the plant and the slices, which share the sheet above
+const TWO_CSS = `
+.cs-legend .sw-annex { background: repeating-linear-gradient(90deg, transparent 0 5px, var(--ink-soft) 5px 6px), repeating-linear-gradient(0deg, transparent 0 4px, var(--ink-soft) 4px 5px), var(--paper-2); }
+.cs-legend .sw-annex, .cs-legend .sw-lamp, .cs-legend .sw-empty { border: 1px solid var(--ink-soft); }
+/* the bar leaves as its model lands, not a second after it */
+.cs-view::part(default-progress-bar) { transition: transform 0.09s, opacity 0.15s; }`;
+
 // The scene, as a module for the app: handed the resolved <model-viewer> module
-// and the opening pin, it returns { dispose, select }.
-const BODY = `${FOCUS_JS}${mvJs({ corners: PARTS_CORNERS, fold: PARTS_FOLD })}  ${DRESS_JS}
+// and the opening pin and city, it returns { dispose, select }.
+const BODY = `${FOCUS_JS}${CITY_JS}${mvJs({ corners: PARTS_CORNERS, fold: PARTS_FOLD })}  ${DRESS_JS}
   var mv = root.querySelector('#cs-viewer');
   var island = root.querySelector('#cs-city');
   if (!mv || !island || !viewer) return undefined;
@@ -281,9 +340,11 @@ const BODY = `${FOCUS_JS}${mvJs({ corners: PARTS_CORNERS, fold: PARTS_FOLD })}  
   });
   var order = D.rows.filter(function (b) { return b.tier !== 'off'; })
     .map(function (b) { return b.n; }).sort(function (a, b) { return a - b; });
-  var IDLE = '<p class="hint">Hover or tap any mass to inspect its member: district, gate tier, '
-    + "authored source, and spec annex. Each pin carries the member's sheet 7 number. "
-    + 'Tap to pin a member into the URL; tap it again or tap the ground to clear.</p>';
+  // the city on the stage and the one asked for; a swap runs while they differ. The plant has one city
+  var CITIES = D.cities, shown = 'source', want = CITIES && atlasCityRead(city) === 'tests' ? 'tests' : 'source', held = null, failed = false;
+  var switches = Array.prototype.slice.call(root.querySelectorAll('[data-city]'));
+  if (CITIES) CITIES.source.rows = Object.fromEntries(D.rows.map(function (b) { return [b.n, { h: b.h, top: b.top, cap: b.cap, centre: b.centre, boxes: b.boxes }]; }));
+  function idle() { return '<p class="hint">' + D.hint + '</p>'; }
 
   // ---- the dress: every material recomputed from the page's tokens, in linear light ----
   var TOK = { paper: '--paper', paper2: '--paper-2', ink: '--ink', soft: '--ink-soft', faint: '--ink-faint',
@@ -333,7 +394,8 @@ const BODY = `${FOCUS_JS}${mvJs({ corners: PARTS_CORNERS, fold: PARTS_FOLD })}  
   function describe(b) {
     var line = D.distText[b.dist] + ' · ' + D.tierText[b.tier] + ' — '
       + (b.sf ? fmt(b.sl) + ' src sloc in ' + b.sf + plural(b.sf) : 'no authored source');
-    if (b.pf) line += ' · spec annex ' + fmt(b.pl) + ' sloc in ' + b.pf + plural(b.pf);
+    if (b.pf) line += (D.plant ? ' · spec annex ' : ' · tests ') + fmt(b.pl) + ' sloc in ' + b.pf + plural(b.pf);
+    else if (shown === 'tests') line += ' · no spec file';
     var tail = lane === 'light' ? '<p class="lamp">' + survey(b) + '</p>' : '';
     // a published package opens into rooms on its family's slice
     if (D.slices[b.n]) tail += '<p class="hint">' + D.slices[b.n] + '</p>';
@@ -346,7 +408,7 @@ const BODY = `${FOCUS_JS}${mvJs({ corners: PARTS_CORNERS, fold: PARTS_FOLD })}  
     if (litN !== null) light(litN, false);
     litN = n;
     if (litN !== null) light(litN, true);
-    info.innerHTML = litN === null ? IDLE : describe(byN[litN]);
+    info.innerHTML = litN === null ? idle() : describe(byN[litN]);
   }
   // a member number, or null for anything that names none
   function member(v) {
@@ -356,22 +418,24 @@ const BODY = `${FOCUS_JS}${mvJs({ corners: PARTS_CORNERS, fold: PARTS_FOLD })}  
 
   // ---- the camera ----
   function vec(p) { return p[0] + 'm ' + p[1] + 'm ' + p[2] + 'm'; }
+  // a landing model takes the viewer's camera back to its attributes, so a move made while one loads is held for it too
+  function aim(prop, value) { mv[prop] = value; if (held) held[prop] = value; }
   function settle() { if (reduce.matches) mv.jumpCameraToGoal(); }
   // a pin from the url or the keyboard brings its member in; a clear goes back to the home target and field
   function frame(n) {
     if (n === null) {
-      mv.cameraTarget = ${JSON.stringify(HOME_TARGET)};
-      mv.fieldOfView = D.home.fov + 'deg';
+      aim('cameraTarget', ${JSON.stringify(HOME_TARGET)});
+      aim('fieldOfView', D.home.fov + 'deg');
     } else {
       homed = false;
-      mv.cameraTarget = vec(byN[n].centre);
-      mv.fieldOfView = Math.min(mv.getFieldOfView(), D.home.pin) + 'deg';
+      aim('cameraTarget', vec(byN[n].centre));
+      aim('fieldOfView', Math.min(mv.getFieldOfView(), D.home.pin) + 'deg');
     }
     settle();
   }
   function turnTo(az) {
     var o = mv.getCameraOrbit();
-    mv.cameraOrbit = az + 'deg ${ISO_POLAR}deg ' + o.radius + 'm';
+    aim('cameraOrbit', az + 'deg ${ISO_POLAR}deg ' + o.radius + 'm');
     settle();
   }
   // the home radius frames the plan's diagonal at this stage's aspect; the viewer widens a narrow stage's field itself
@@ -379,7 +443,7 @@ const BODY = `${FOCUS_JS}${mvJs({ corners: PARTS_CORNERS, fold: PARTS_FOLD })}  
     var r = mv.getBoundingClientRect(), tv = Math.tan(homeFov * Math.PI / 360);
     fitAt = sizeOf();
     homeR = Math.max(D.home.span[0] / ((r.width / r.height) * tv), D.home.span[1] / tv);
-    mv.cameraOrbit = ${JSON.stringify(`${CORNERS[0]}deg ${ISO_POLAR}deg `)} + homeR + 'm';
+    aim('cameraOrbit', ${JSON.stringify(`${CORNERS[0]}deg ${ISO_POLAR}deg `)} + homeR + 'm');
     settle();
   }
   function sizeOf() { return mv.clientWidth + 'x' + mv.clientHeight; }
@@ -453,6 +517,62 @@ const BODY = `${FOCUS_JS}${mvJs({ corners: PARTS_CORNERS, fold: PARTS_FOLD })}  
       clock = requestAnimationFrame(tick);
     }
     clock = requestAnimationFrame(tick);
+  }
+
+  // ---- the two cities: one stage, one camera, one pin; the model, the rows' geometry and the key swap ----
+  // everything read off a city's plan, taken before its model shows
+  function dress(name, served) {
+    var C = CITIES[name];
+    shown = name;
+    D.rows.forEach(function (b) { Object.assign(b, C.rows[b.n]); });
+    D.legend = C.legend;
+    D.hint = C.hint;
+    mv.alt = C.alt;
+    // the page is served with the source city's key, and a boot keeps what it was served
+    if (!served) legend.innerHTML = D.legend[lane];
+    info.innerHTML = litN === null ? idle() : describe(byN[litN]);
+  }
+  function mark() { switches.forEach(function (s) { s.setAttribute('aria-pressed', String(s.getAttribute('data-city') === want)); }); }
+  function hold() {
+    held = { cameraOrbit: mv.getCameraOrbit().toString(), cameraTarget: mv.getCameraTarget().toString(), fieldOfView: mv.getFieldOfView() + 'deg' };
+  }
+  function swap() {
+    hold();
+    loaded = false;
+    stage.setAttribute('aria-busy', 'true');
+    mv.src = CITIES[want].src;
+  }
+  // a second press while a model loads only moves the wish: the landing model answers it
+  function toCity(name) {
+    if (!CITIES || name === want) return false;
+    want = name;
+    failed = false;
+    mark();
+    if (loaded) swap();
+    return true;
+  }
+  function landed() {
+    var to = mv.src === CITIES.tests.src ? 'tests' : 'source';
+    Object.keys(held).forEach(function (k) { mv[k] = held[k]; });
+    mv.jumpCameraToGoal();
+    held = null;
+    loaded = true;
+    dress(to);
+    mv.play({ repetitions: 1 });
+    mv.pause();
+    pose(t);
+    if (want !== to) { swap(); return; }
+    stage.removeAttribute('aria-busy');
+    void retint().then(onCamera);
+  }
+  // a model that cannot load leaves the city that stands, in the key, the switch and the url
+  function lost() {
+    if (!held || failed) return;
+    failed = true;
+    want = shown;
+    mark();
+    atlasCityPush(mv, pinN === null ? null : String(pinN), want === 'source' ? null : want);
+    mv.src = CITIES[shown].src;
   }
 
   // ---- pins: one tab stop, on the pinned member or the first ----
@@ -567,13 +687,21 @@ const BODY = `${FOCUS_JS}${mvJs({ corners: PARTS_CORNERS, fold: PARTS_FOLD })}  
     lane = laneBox.checked ? 'light' : 'tier';
     mv.variantName = lane === 'light' ? 'test-light' : null;
     legend.innerHTML = D.legend[lane];
-    info.innerHTML = litN === null ? IDLE : describe(byN[litN]);
+    info.innerHTML = litN === null ? idle() : describe(byN[litN]);
     void retint();
+  });
+  switches.forEach(function (s) {
+    on(s, 'click', function () {
+      if (toCity(s.getAttribute('data-city'))) atlasCityPush(mv, pinN === null ? null : String(pinN), want === 'source' ? null : want);
+    });
   });
   on(play, 'click', function () { run(t >= END ? 0 : END); });
   on(slider, 'input', function () { stop(); pose(Number(slider.value)); });
   on(mv, 'camera-change', function (e) {
-    if (e.detail && e.detail.source === 'user-interaction') homed = false;
+    if (e.detail && e.detail.source === 'user-interaction') {
+      homed = false;
+      if (held) hold();
+    }
     onCamera();
   });
   // a stage that changes size, the parts panel's strip included, refits a camera still at home
@@ -601,9 +729,18 @@ const BODY = `${FOCUS_JS}${mvJs({ corners: PARTS_CORNERS, fold: PARTS_FOLD })}  
       revealPainted(mv, retint).then(resolve);
     }
     if (mv.loaded) boot();
-    else on(mv, 'load', boot);
+    var booted = mv.loaded;
+    on(mv, 'load', function () {
+      if (held) landed();
+      else if (!booted) { booted = true; boot(); if (want !== shown) swap(); }
+    });
+    on(mv, 'error', lost);
   });
-  info.innerHTML = IDLE;
+  if (CITIES) {
+    dress(want, want === 'source');
+    mark();
+    mv.src = CITIES[want].src;
+  } else info.innerHTML = idle();
   rove();
   pin(member(atlasFocusRead(focus)));
   if (pinN !== null) frame(pinN);
@@ -612,6 +749,8 @@ const BODY = `${FOCUS_JS}${mvJs({ corners: PARTS_CORNERS, fold: PARTS_FOLD })}  
   window.__cityScene = {
     ready: ready,
     plant: D.plant,
+    city: function () { return shown; },
+    busy: function () { return !loaded; },
     pinned: function () { return pinN; },
     hovered: function () { return litN; },
     lane: function () { return lane; },
@@ -635,7 +774,10 @@ const BODY = `${FOCUS_JS}${mvJs({ corners: PARTS_CORNERS, fold: PARTS_FOLD })}  
   };
 
   return {
-    select: function (n) { if (pin(member(n))) frame(pinN); },
+    select: function (n, name) {
+      toCity(name === 'tests' ? 'tests' : 'source');
+      if (pin(member(n))) frame(pinN);
+    },
     dispose: function () {
       stop();
       refits += 1;
@@ -654,24 +796,25 @@ export function cityInitModule() {
   return `// GENERATED by www/atlas.lit-ui-router.dev/generator/city-scene.mjs — do not edit.
 // Sheet 7's city in the round: wires the fragment's <model-viewer> to its lane, corners
 // and pins once the routed state has loaded the element; returns { dispose, select }.
-export async function initCity(root, viewer, focus) {
+export async function initCity(root, viewer, focus, city) {
 ${BODY}}
 `;
 }
 
 export const CITY_INIT_DTS = `// GENERATED by www/atlas.lit-ui-router.dev/generator/emit-app.mjs — do not edit.
-/** The wired model: its teardown, and the pin the url carries as \`focus\`. */
+/** The wired model: its teardown, and the pin and the city the url carries as \`focus\` and \`city\`. */
 export interface CityScene {
   dispose(): void;
-  /** Pins member \`n\`; null, or a number no member carries, clears the pin. */
-  select(n: number | null): void;
+  /** Pins member \`n\`; null, or a number no member carries, clears the pin. \`city\` 'tests' shows the test city, anything else the source. */
+  select(n: number | null, city: string | null): void;
 }
-/** Wires the model inside \`root\`, opening on the \`focus\` pin.
+/** Wires the model inside \`root\`, opening on the \`focus\` pin in \`city\`.
  *  Undefined when there was nothing to wire — no plate, or no viewer. */
 export declare function initCity(
   root: Element,
   viewer: unknown,
   focus: string | null,
+  city: string | null,
 ): Promise<CityScene | undefined>;
 `;
 
@@ -679,16 +822,19 @@ const pct = (v) => Math.round(v * 100);
 // The basis notes: running prose under the stage, present state only, one note per concern.
 // The plant sheet adds PLANT after HATCH.
 const BASIS_NOTES = (plant) => [
-  ['BASIS', `The model masses sheet 7's exact geometry: every footprint, ${plant ? 'height' : 'source height'}, and position comes from <code>generator/sheet7.mjs</code>'s <code>CITY</code> export, derived from <code>data/census-city.json</code> (${BASIS}). <code>generator/city-glb.mjs</code> compiles it into one glTF binary (<code>${plant ? PLANT_GLB : CITY_GLB}</code>) at 1 plan unit per model unit, with a node per mass and per annex${plant ? ' and per plant' : ''}, so the 3D masses cannot drift from the flat plate. <code>@google/model-viewer</code> ${MV_VERSION} and the model load only on this page, and the viewer renders only during motion.`],
+  ['BASIS', `${plant ? 'The' : 'The source'} model masses sheet 7's exact geometry: every footprint, height, and position comes from <code>generator/sheet7.mjs</code>'s <code>CITY</code> export, derived from <code>data/census-city.json</code> (${BASIS}). <code>generator/city-glb.mjs</code> compiles it into one glTF binary (<code>${plant ? PLANT_GLB : CITY_GLB}</code>) at 1 plan unit per model unit, with a node per mass${plant ? ', per annex, and per plant' : ''}, so the 3D masses cannot drift from the flat plate. ${plant ? '' : 'The ground sheet 7 gives each spec annex stands empty here: the annexes are the test city. '}<code>@google/model-viewer</code> ${MV_VERSION} and the model load only on this page,${plant ? '' : ` the test city's model (<code>${TESTS_GLB}</code>) only when TESTS is picked,`} and the viewer renders only during motion.`],
+  ...(plant ? [] : [
+    ['SCALES', `SOURCE and TESTS are 2 cities drawn on different scales, so bulk does not compare across the switch: a test block the size of a source mass does not hold the same code. A source mass covers ground in proportion to its member's sloc and rises 3 units per authored file. A test lot covers ${LOT_SHARE}% of the ground sheet 7 gives the member's annex, and a block on it rises ${TEST_CITY.rise}·√sloc. The panel's line counts compare: ${SLOC.source} sloc of source against ${SLOC.tests} of tests.`],
+    ['TEST CITY', `Each lot is its member's sheet 7 annex at ${TEST_CITY.lot} of the side, centered where the member's source mass stands and cut into 1 block per spec file as a squarified plan: ${BLOCKS.length.toLocaleString('en-US')} blocks on ${ANNEXES} lots, sized from <code>data/census-files.json</code>. A block's share of its lot is its file's share of the member's test sloc, counting a file under ${TEST_CITY.share} sloc as ${TEST_CITY.share}, and about ${TEST_CITY.gap} units part it from its neighbors. Its height has a floor of ${TEST_CITY.min} units, and the tallest stands ${TALLEST}. ${MOVED.length} lots stand off their mass's center, clear of a larger neighbor: ${MOVED.slice(0, -1).join(', ')}, and ${MOVED.at(-1)}. The ${EMPTIES} members with no spec file keep an empty lot, outlined at the size of their source footprint on the same scale. A lot's outline takes its member's gate tier; the blocks share 1 paper and 1 hatch.`],
+  ]),
   ['PAPER', `Masses match the flat plates' graphic rules: opaque faces occlude what stands behind them, caps take the tier's fill, and walls take <code>--paper-2</code> stone tinted ${pct(TINT)}% toward the tier's hue and graded slightly darker toward the base. Materials are unlit and baked in the vellum palette, then recomputed from CSS tokens on load and on theme changes so cyanotype renders on navy paper. Each frame strokes the tier's edge color from the plate ladder (red, accent, <code>--line</code>, soft, ink) as strips on both faces along each edge.`],
   ['HATCH', `Hatching sits in world space: a pattern tile repeats over the +x and −z walls at ${HATCH.hx.sp} CSS px across the rake at home zoom, scaling naturally as the camera moves in. Gate severity sets the rake: halt and PR hatches run opposite to neutral, and halt caps fill red. The <code>pr</code> and <code>late</code> tiers carry sheet 7's roof wash, taking the side hatch on the cap. The <code>off</code> tier draws frame-only because it has no mass.`],
-  ...(plant ? [] : [['ANNEX', `Each spec annex is its sheet 7 lot, outlined in dashes and cut into 1 block per spec file as a squarified plan: ${BLOCKS.length.toLocaleString('en-US')} blocks on ${ANNEXES} lots, sized from <code>data/census-files.json</code>. A block's share of the lot is its file's share of the annex's sloc, counting a file under ${BLOCK.share} sloc as ${BLOCK.share}, and ${BLOCK.gap} units of ground part it from its neighbors. Its height is ${BLOCK.rise}·√sloc with a floor of ${BLOCK.min} units, so the tallest stands ${Math.max(...BLOCKS.map((k) => k.h))}. Source masses keep sheet 7's 3 units a file, so a block's height compares with other blocks and not with a mass.`]]),
   ...(plant ? [['PLANT', `Each massed member carries a Factorio-inspired working plant driven by its census row, positioned at the roof corners clear of the center pin. Stacks line the west edge—1 per 10 authored files up to 4—sized by footprint and banded in the tier's edge color. Tanks line the north edge from the northeast corner (1 at 150 sloc, 2 at 600, 3 at 1,800, as many as fit), joined by a header pipe, with 1 vent per 5 files (up to 6) in the remaining space. Footprints ≥45 units add an east-edge portal gantry; ≥28 units add a catwalk rail. Walls ≥20 units add an east-face riser (2 at ≥60), and masses ≥40 units add perimeter decks every ${PLANT_RULES.deckEvery} units. Spec annexes connect via a pipe rack and carry 3 module lamps lit green by sheet 7A's line coverage (3 at ≥95%, 2 at ≥85%, 1 below or unmetered, 0 with no suite). Layout choices such as vent cells use a seed from the member's name for deterministic builds. Solids are 1 or 2 boxes (octagons for stacks and tanks), merged per material on each roof and shaded top to base.`]] : []),
-  ['CAMERA', `Perspective at a ${HOME_FOV}° field of view keeps verticals nearly parallel so the city reads like the isometric plates. The camera orbits freely with damping, and 4 buttons snap to the true diagonals (${CORNERS.join('°, ')}° at the 54.736° isometric polar angle), jumping immediately under <code>prefers-reduced-motion</code>. Plain scrolling moves the page; wheel zoom activates after clicking or tapping the plate.`],
-  ['LETTERING', `Each member carries a numbered pin matching sheet 7 over its ${plant ? 'plant' : 'cap'} in the page's data face and colors. When the plan shrinks below ${pct(DOTS)}% of its home size on desktop, unpinned pins collapse to dots so distant and phone-sized views stay legible. District names sit on their ground plates, and the reading panel prints the matching schedule row.`],
-  ['RISE', `The model carries one animation clip, <code>rise</code> (${RISE_SECONDS} s): masses and annexes rise in sheet 7's schedule order, district by district${plant ? ', with plants growing onto their roofs over the final 0.4 s' : ''}. The plate opens raised and never auto-plays. RAISE ⇄ GROUND runs the clip and the slider scrubs it with pins tracking the roofs; under <code>prefers-reduced-motion</code> the button snaps immediately.`],
-  ['TEST LIGHT', `The model's <code>test-light</code> variant relights the same geometry from <code>data/census-shadow.json</code> (${SURVEY_META.basis}), with ${SURVEY_META.metered} members metered by their own test suites at the same ref. Every mass requires a matching survey row; any missing row fails the build.`],
-  ['POLARITY', `Polarity matches sheet 7A: covered source is LIT, unloaded source is SHADOW, and the spec annex is the LAMP${plant ? '' : ', each block outlined in its own stone darkened'}. Each metered mass splits along its footprint—the lit slab (side × metered extent from the east annex side) steps through line-coverage tints, while the shadow slab uses sheet 7A's black wash blended toward black rather than <code>--ink</code> so shadows stay dark in cyanotype.`],
+  ['CAMERA', `Perspective at a ${HOME_FOV}° field of view keeps verticals nearly parallel so the city reads like the isometric plates. The camera orbits freely with damping, and 4 buttons snap to the true diagonals (${CORNERS.join('°, ')}° at the 54.736° isometric polar angle), jumping immediately under <code>prefers-reduced-motion</code>.${plant ? '' : ' SOURCE ⇄ TESTS keeps the camera, the pin, and the lane where they are, and the URL carries the city as <code>?city=tests</code>.'} Plain scrolling moves the page; wheel zoom activates after clicking or tapping the plate.`],
+  ['LETTERING', `Each member carries a numbered pin matching sheet 7 over its ${plant ? 'plant' : 'cap, or over the block at the middle of its lot,'} in the page's data face and colors. When the plan shrinks below ${pct(DOTS)}% of its home size on desktop, unpinned pins collapse to dots so distant and phone-sized views stay legible. District names sit on their ground plates, and the reading panel prints the matching schedule row.`],
+  ['RISE', `${plant ? 'The model carries' : 'Each model carries'} one animation clip, <code>rise</code> (${RISE_SECONDS} s): ${plant ? 'masses and annexes' : 'masses, or the blocks of a lot,'} rise in sheet 7's schedule order, district by district${plant ? ', with plants growing onto their roofs over the final 0.4 s' : ''}. The plate opens raised and never auto-plays. RAISE ⇄ GROUND runs the clip and the slider scrubs it with pins tracking the roofs; under <code>prefers-reduced-motion</code> the button snaps immediately.`],
+  ['TEST LIGHT', `${plant ? "The model's" : "Each model's"} <code>test-light</code> variant relights the same geometry from <code>data/census-shadow.json</code> (${SURVEY_META.basis}), with ${SURVEY_META.metered} members metered by their own test suites at the same ref. Every mass requires a matching survey row; any missing row fails the build.`],
+  ['POLARITY', `Polarity matches sheet 7A: covered source is LIT, unloaded source is SHADOW, and ${plant ? 'the spec annex is the LAMP' : `a spec file is a LAMP. The lane is therefore close to uniform in the test city: the survey meters source, never a test, so every block takes the one lamp stone, outlined in that stone darkened${BARE.length ? `, save ${BARE.join(' and ')}, whose member the survey records with no suite` : ''}`}. Each metered mass splits along its footprint—the lit slab (side × metered extent from the east${plant ? ' annex' : ''} side) steps through line-coverage tints, while the shadow slab uses sheet 7A's black wash blended toward black rather than <code>--ink</code> so shadows stay dark in cyanotype.`],
 ];
 
 /** A plate: style, section and the JSON island — no init script. */
@@ -716,19 +862,16 @@ function markup(plant) {
     const rake = h.rake > 0 ? 135 : 45;
     return `.cs-legend .sw-${k} { background: repeating-linear-gradient(${rake}deg, ${ink} 0 1px, transparent 1px ${h.sp}px), ${stone}; }`;
   };
-  // the city's annex key draws blocks: hairlines cut the stone inside the lot's dashes
-  const blockSwatch = '.cs-legend .sw-annex { background: repeating-linear-gradient(90deg, transparent 0 5px, var(--ink-soft) 5px 6px), repeating-linear-gradient(0deg, transparent 0 4px, var(--ink-soft) 4px 5px), var(--paper-2); }';
-  const swatchCss = LEGEND.map(([k]) => (k === 'annex' && !plant ? blockSwatch : tierSwatch(k)))
+  const swatchCss = LEGEND.map(([k]) => tierSwatch(k))
     .concat(LIGHT_LEGEND.map(([k]) => swatch(k, LIT[k]))).join('\n');
   const r4 = (p) => p.map((v) => `${v}m`).join(' ');
   const pins = data.rows.map((b) =>
     `        <button type="button" class="cs-pin" slot="hotspot-${b.n}" data-position="${r4(b.cap)}" data-normal="0m 1m 0m" aria-pressed="false" tabindex="-1" aria-label="Member ${b.n}, ${b.name}">${b.n}</button>`).join('\n');
   const labels = data.districts.map((d) =>
     `        <span class="cs-dist" slot="hotspot-district-${d.d}" data-position="${r4(d.at)}" data-normal="0m 1m 0m" aria-hidden="true">${DIST_LABEL[d.d]}</span>`).join('\n');
-  const alt = `Sheet 7's census city in 3 dimensions: ${MASSED} massed workspace members in 4 districts, ${plant ? 'each crowned by a working plant of stacks, tanks, vents, and pipes sized from its census, and ' : ''}each an opaque paper box inside its girding frame, its right wall hatched at its gate tier's rake, footprint proportional to √sloc and height 3 units per authored file, with ${ANNEXES} ${plant ? 'dashed spec annexes beside them' : 'spec annexes beside them, each a dashed lot of low blocks, 1 per spec file'}. Each member carries a numbered pin matching sheet 7's schedule. A TEST LIGHT switch relights the city from sheet 7A's shadow survey: each metered mass splits along its footprint, the suite-loaded share lit from the annex side and the rest washed toward black, with spec annexes glowing as lamps.`;
 
   return `<style>${CSS}
-${swatchCss}</style>
+${swatchCss}${plant ? '' : TWO_CSS}</style>
 <section class="sheet cs" id="${meta.id}-scene" aria-label="${plant ? 'The Working City in the round—sheet 7 in 3 dimensions, each mass crowned by a working plant' : 'The City in the round—sheet 7 in 3 dimensions'}, with a second material lane relighting it from sheet 7A's shadow survey">
   <div class="sheet-head"><span class="proj">${PROJECT_MARK} — INTERACTIVE PLATE</span><span class="shno">${meta.head} · REV ${meta.rev}</span></div>
   <h1 class="sheet-title">${articleTitle(meta.title)}</h1>
@@ -736,21 +879,25 @@ ${swatchCss}</style>
   <div class="cs-frame fillable" id="cs-frame"><button type="button" class="fill" data-fill aria-label="Enlarge this figure, or leave it"></button>
     <div class="cs-bar">
       <div class="cs-legend">
-        ${data.legend.tier}
+        ${(plant ? data : data.cities.source).legend.tier}
       </div>
       <div class="cs-ctl">
         <span class="mouse">DRAG TO ORBIT · HOVER TO READ · TAP TO PIN · ← → STEP · ENTER PINS · ESC CLEARS</span><span class="touch">A FINGER ACROSS ORBITS · PINCH TO ZOOM · TAP TO PIN</span>
         <span class="grp" role="group" aria-label="Camera corner">
 ${CORNERS.map((az, i) => `          <button type="button" data-az="${az}" aria-pressed="${i === 0}">${az}°</button>`).join('\n')}
         </span>
-        <label><input type="checkbox" id="cs-lane"> TEST LIGHT</label>
+${plant ? '' : `        <span class="grp" role="group" aria-label="Which city">
+          <button type="button" data-city="source" aria-pressed="true">SOURCE</button>
+          <button type="button" data-city="tests" aria-pressed="false">TESTS</button>
+        </span>
+`}        <label><input type="checkbox" id="cs-lane"> TEST LIGHT</label>
         <button type="button" id="cs-play" disabled>GROUND</button>
         <label>GROUND <input type="range" id="cs-t" min="0" max="${RISE_SECONDS}" step="0.01" value="${RISE_SECONDS}" disabled aria-label="The rise, from the ground to the raised city"> RAISED</label>
         <button type="button" id="cs-reset">RESET</button>
       </div>
     </div>
     <div class="cs-stage" style="--plan-aspect: ${planAspect(data.home.span)}">
-      <model-viewer id="cs-viewer" class="cs-view" src="${BASE}${plant ? PLANT_GLB : CITY_GLB}" loading="eager" reveal="manual" camera-controls disable-tap touch-action="pan-y" interaction-prompt="none" camera-orbit="${orbitAt(CORNERS[0])}" camera-target="${HOME_TARGET}" max-camera-orbit="Infinity 88deg 160%" ${fovAttrs} tone-mapping="none" exposure="1" shadow-intensity="0" animation-name="rise" alt="${alt}">
+      <model-viewer id="cs-viewer" class="cs-view"${plant ? ` src="${BASE}${PLANT_GLB}"` : ''} loading="eager" reveal="manual" camera-controls disable-tap touch-action="pan-y" interaction-prompt="none" camera-orbit="${orbitAt(CORNERS[0])}" camera-target="${HOME_TARGET}" max-camera-orbit="Infinity 88deg 160%" ${fovAttrs} tone-mapping="none" exposure="1" shadow-intensity="0" animation-name="rise" alt="${plant ? ALTS.plant : ALTS.source}">
 ${pins}
 ${labels}
       </model-viewer>

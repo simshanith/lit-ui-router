@@ -29,6 +29,20 @@ export const BUILD_JS = `  function atlasBuildPush(from, build) {
   }
 `;
 
+// The city's second param on the same seam: a switch raises `atlas-focus` carrying `city` beside the pin it keeps.
+export const CITY_JS = `  function atlasCityPush(from, focus, city) {
+    var ev = new CustomEvent('atlas-focus', { detail: { focus: focus, city: city }, bubbles: true, composed: true, cancelable: true });
+    if (!from.dispatchEvent(ev)) return;
+    var url = new URL(location.href);
+    if (city === null) url.searchParams.delete('city');
+    else url.searchParams.set('city', city);
+    history.replaceState(history.state, '', url.pathname + url.search + url.hash);
+  }
+  function atlasCityRead(initial) {
+    return initial !== undefined ? initial : new URLSearchParams(location.search).get('city');
+  }
+`;
+
 // A sheet's plate opens on <atlas-plate>'s data-focus ('' = none), set before its scripts run, and hears
 // each later url move as a non-bubbling `atlas-focus-set` on that host; with no host it reads the url.
 export const PLATE_FOCUS_JS = `${FOCUS_JS}  function atlasFocusHost(from, apply) {

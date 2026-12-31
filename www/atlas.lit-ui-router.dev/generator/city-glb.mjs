@@ -1,12 +1,12 @@
-// Sheet 7's census city as a glTF binary for <model-viewer>: city.glb as measured,
-// plant.glb with every massed member crowned by the working plant city-plant.mjs
-// plans from its row.
+// Sheet 7's census city as glTF binaries for <model-viewer>: city.glb its source as
+// measured, city-tests.glb its spec files on a scale of their own, and plant.glb with every
+// massed member crowned by the working plant city-plant.mjs plans from its row.
 //
 // Axes: plan x → X, plan y → Z, height → Y (up), one plan unit to one model unit,
 // centred on the plan's padded bounds. Per member: `mass-<n>` (its origin at the
 // footprint's ground corner, so the `rise` clip can scale it up out of the ground),
-// `annex-<n>` beside it, and on plant.glb `crown-<n>` on its roof. city.glb cuts an annex
-// into a block per spec file; plant.glb keeps it one mass, its roof carrying lamps and a pipe rack.
+// and on plant.glb `annex-<n>` beside it and `crown-<n>` on its roof. city-tests.glb has a
+// `lot-<n>` per member in place of its mass, with a block on it per spec file.
 // Every mass is written as its TEST LIGHT slabs, each slab a cap and a wall primitive. Every
 // stroke is drawn on triangles lying on its face, because model-viewer retints and
 // remaps materials on meshes only: frames and seams are thin strips, while hatch,
@@ -89,7 +89,7 @@ const WALL_FOOT = 0.9;
 export const CROWN_FOOT = 0.78;
 const PAD = 30, GRID_STEP = 50;
 // raw bytes a census member, and the whole file's bytes at brotli quality 5
-export const BUDGET = { city: { perMember: 9.25 * 1024, wire: 110 * 1024 }, plant: { perMember: 11 * 1024, wire: 112 * 1024 } };
+export const BUDGET = { city: { perMember: 3.5 * 1024, wire: 32 * 1024 }, tests: { perMember: 7 * 1024, wire: 96 * 1024 }, plant: { perMember: 11 * 1024, wire: 112 * 1024 } };
 // steps per plan unit: a node past 546 units from its origin takes fewer, never under MIN_Q
 const Q = 60, MIN_Q = 8;
 /** A model's bytes, its bytes per census member, and its brotli quality-5 bytes. */
@@ -313,9 +313,15 @@ function annexPrims(b, sv) {
   return [faces1, edge, ...tierHatch('annex', faces)];
 }
 
-// ---- city.glb's annex: a block per spec file ---------------------------------
-/** A block's height is `rise` · √sloc and at least `min`; `gap` units part neighbors, and no file's share is under `share` sloc. */
-export const BLOCK = { rise: 0.8, min: 3, gap: 2, share: 12 };
+// ---- the test city: a lot per member, a block per spec file ------------------
+/**
+ * The test city's own scale. A lot is its sheet 7 annex at `lot` of the side, and `street` units at least part two of
+ * them; a block's height is `rise` · √sloc and at least `min`; `gap` units part neighbors, and no file's share is
+ * under `share` sloc. An empty lot is at least `least` a side.
+ */
+export const TEST_CITY = { lot: 0.9, street: 4, rise: 2.8, min: 3, gap: 2, share: 12, least: 8 };
+/** The lots that stand off their source mass's center, in plan units [x, y]: at this scale a larger neighbor covers it. */
+export const NUDGED = { 3: [48, 48], 37: [0, 4], 41: [-80, 0], 63: [-40, 0] };
 // Bruls, Huizing and van Wijk's squarified treemap: items largest first, each row laid along the shorter side
 function squarify(items, x, y, w, h) {
   const total = items.reduce((a, i) => a + i.a, 0), scale = (w * h) / total;
@@ -343,38 +349,54 @@ function squarify(items, x, y, w, h) {
 }
 const DIR_OF_N = new Map(PLACED.map((p) => [p[0], p[2]]));
 const SPEC_FILES = Map.groupBy(cityUniverse(loadCensus()).files.filter((f) => f.spec), (f) => f.member);
-const cutLots = new Map();
-/** A member's annex as blocks { x, z, w, d, h } on its lot, largest file first, in whole plan units: they pack far tighter on the wire. */
-export function blocksOf(b) {
-  if (!cutLots.has(b.n)) cutLots.set(b.n, cutLot(b));
-  return cutLots.get(b.n);
-}
-function cutLot(b) {
+const testLots = (() => {
+  const T = TEST_CITY, lots = new Map();
+  for (const b of CITY) {
+    const side = Math.max(T.least, (b.sa || b.s) * T.lot), [dx, dy] = NUDGED[b.n] ?? [0, 0];
+    lots.set(b.n, { x: b.x + (b.s - side) / 2 + dx, y: b.y + (b.s - side) / 2 + dy, side, blocks: cutLot(b, side) });
+  }
+  for (const n of Object.keys(NUDGED)) if (!lots.get(Number(n))?.blocks.length) throw new Error(`city-glb: NUDGED moves member ${n}, which has no lot of spec files`);
+  const all = [...lots];
+  all.forEach(([n, p], i) => all.slice(i + 1).forEach(([m, q]) => {
+    const apart = Math.max(p.x - q.x - q.side, q.x - p.x - p.side, p.y - q.y - q.side, q.y - p.y - p.side);
+    if (apart < T.street - 1e-6) throw new Error(`city-glb: the test lots of members ${n} and ${m} stand ${r3(apart)} units apart, under ${T.street}: move the smaller in NUDGED`);
+  }));
+  return lots;
+})();
+/** A member's test lot: { x, y, side, blocks }, each block { x, z, w, d, h } on it, largest file first. */
+export const lotOf = (n) => testLots.get(n);
+// in whole plan units, which pack far tighter on the wire
+function cutLot(b, side) {
+  const T = TEST_CITY;
   const files = [...(SPEC_FILES.get(DIR_OF_N.get(b.n)) ?? [])].sort((p, q) => q.code - p.code || (p.path < q.path ? -1 : 1));
   const sloc = files.reduce((a, f) => a + f.code, 0);
   if (files.length !== b.pf || sloc !== b.pl) throw new Error(`city-glb: ${b.name} has ${files.length} spec files of ${sloc} sloc in census-files.json, ${b.pf} of ${b.pl} in census-city.json`);
   if (!files.length) return [];
   // cut on the turned lot, so the largest files stand along its north edge, behind the rest at home
-  const blocks = squarify(files.map((f) => ({ f, a: Math.max(BLOCK.share, f.code) })), 0, 0, b.sa, b.sa).map(({ f, x: z, y: x, w: d, d: w }) => {
-    const x0 = Math.round(x), z0 = Math.round(z), g = BLOCK.gap;
+  const blocks = squarify(files.map((f) => ({ f, a: Math.max(T.share, f.code) })), 0, 0, side, side).map(({ f, x: z, y: x, w: d, d: w }) => {
+    const [x0, z0, x1, z1] = [x, z, x + w, z + d].map(Math.round), wide = Math.max(1, x1 - x0 - T.gap), deep = Math.max(1, z1 - z0 - T.gap);
+    // a sliver held to a unit wide is drawn back inside the lot
     return {
-      x: x0 + g / 2, z: z0 + g / 2, w: Math.max(2, Math.round(x + w) - x0 - g), d: Math.max(2, Math.round(z + d) - z0 - g),
-      h: Math.round(Math.max(BLOCK.min, BLOCK.rise * Math.sqrt(f.code))),
+      x: Math.min(x0 + T.gap / 2, Math.floor(side) - wide), z: Math.min(z0 + T.gap / 2, Math.floor(side) - deep), w: wide, d: deep,
+      h: Math.round(Math.max(T.min, T.rise * Math.sqrt(f.code))),
     };
   });
-  if (blocks.length !== b.pf) throw new Error(`city-glb: ${b.name}'s annex is cut into ${blocks.length} blocks for ${b.pf} spec files`);
+  if (blocks.length !== b.pf) throw new Error(`city-glb: ${b.name}'s lot is cut into ${blocks.length} blocks for ${b.pf} spec files`);
+  blocks.forEach((p, i) => {
+    if (p.x < 0 || p.z < 0 || p.x + p.w > side || p.z + p.d > side) throw new Error(`city-glb: ${b.name}'s block ${i} runs past its lot`);
+    if (blocks.slice(i + 1).some((q) => p.x < q.x + q.w && q.x < p.x + p.w && p.z < q.z + q.d && q.z < p.z + p.d)) throw new Error(`city-glb: ${b.name}'s block ${i} overlaps another`);
+  });
   return blocks;
 }
-/** The top of what stands on an annex's lot: its tallest block on city.glb, the one mass on plant.glb. */
-const annexTop = (b, plant) => (plant ? b.ha : Math.max(0, ...blocksOf(b).map((k) => k.h)));
 
-// each block is a box on eight shared corners under a hairline, all of them inside the lot's dashed outline
-function blockPrims(b, sv) {
-  const body = prim('box', 'cap-annex', `L-${sv.cat === 'n' ? 'bare' : 'lamp'}-cap`, true), edge = prim('quad', 'edge-block', null, false);
-  const lot = prim('quad', 'edge-annex', null, false, true), side = FACES.annex.a[1], walls = prim('quad', `hatch-${side}`, 'void', false, true);
-  border(lot, { o: [0, 0, 0], u: [1, 0, 0], U: b.sa, v: [0, 0, 1], V: b.sa, n: [0, 1, 0] }, STROKE, DASH[0] + DASH[1]);
+// the lot's outline is the member's own frame; each block is a box on eight shared corners under a hairline
+function lotPrims(b, sv) {
+  const { side, blocks } = lotOf(b.n), rake = FACES.annex.a[1];
+  const lot = prim('quad', `frame-${b.n}`, null, false), body = prim('box', 'cap-annex', `L-${sv.cat === 'n' ? 'bare' : 'lamp'}-cap`, true);
+  const edge = prim('quad', 'edge-block', null, false), walls = prim('quad', `hatch-${rake}`, 'void', false, true);
+  border(lot, { o: [0, 0, 0], u: [1, 0, 0], U: side, v: [0, 0, 1], V: side, n: [0, 1, 0] }, STROKE);
   const foot = Math.round(255 * WALL_FOOT);
-  for (const { x, z, w, d, h } of blocksOf(b)) {
+  for (const { x, z, w, d, h } of blocks) {
     for (const [y, k] of [[0, foot], [h, 255]]) for (const [cx, cz] of [[x, z], [x + w, z], [x + w, z + d], [x, z + d]]) {
       body.pos.push(cx, y, cz);
       body.col.push(k, k, k, 255);
@@ -385,11 +407,21 @@ function blockPrims(b, sv) {
     border(edge, F.cap, line);
     for (const k of ['pz', 'nz']) border(edge, F[k], line, undefined, ['u0', 'uU']);
     // the hatch stops a unit under the cap: a far wall's would show over the back edge
-    if (h >= 2 * BLOCK.min) for (const k of ['px', 'nz']) hatch(walls, { ...F[k], V: h - 1 }, HATCH[side].rake, HATCH[side].sp * PX);
+    if (h >= 2 * TEST_CITY.min) for (const k of ['px', 'nz']) hatch(walls, { ...F[k], V: h - 1 }, HATCH[rake].rake, HATCH[rake].sp * PX);
   }
   // steps of 1/256 of a tile, which leave the low bytes of each float zero
   walls.uv = walls.uv.map((v) => Math.round(v * 256) / 256);
-  return [body, lot, walls, edge];
+  return [lot, body, walls, edge];
+}
+// a pin stands over the block at its lot's middle, not at the height of the lot's tallest
+function lotLayout(b) {
+  const { x, y, side, blocks } = lotOf(b.n), c = side / 2, near = 3, e = 2;
+  const h = Math.max(0, ...blocks.filter((k) => c >= k.x - near && c <= k.x + k.w + near && c >= k.z - near && c <= k.z + k.d + near).map((k) => k.h));
+  const tall = Math.max(0, ...blocks.map((k) => k.h));
+  return {
+    n: b.n, h: r3(h), top: r3(h), cap: toModel(x + c, y + c, h + PIN_LIFT), centre: toModel(x + c, y + c, h / 2),
+    boxes: [[...toModel(x - e, y - e, -1), ...toModel(x + side + e, y + side + e, tall + e)]],
+  };
 }
 
 // ---- the ground: district plates, their dashed edges, the grid ---------------
@@ -548,24 +580,24 @@ export const PIN_LIFT = 14;
  * shade, or to the middle of a strip too narrow for that. It keeps the center where the center is clear, and
  * where the shade leaves under a fifth of the cap.
  */
-function pinX(b, ha) {
+function pinX(b) {
   const mid = b.x + b.s / 2;
-  if (!b.sa || ha <= b.h) return mid;
-  const shade = b.ax - (ha - b.h);
+  if (!b.sa || b.ha <= b.h) return mid;
+  const shade = b.ax - (b.ha - b.h);
   return shade - 8 < mid && shade - b.x >= b.s / 5 ? Math.max(shade - 8, (b.x + shade) / 2) : mid;
 }
 /** Where a member's pin stands and what its pick boxes cover, in model coordinates. */
-function layoutOf(b, plan, plant) {
-  const ha = annexTop(b, plant), px = pinX(b, ha), mid = b.x + b.s / 2;
+function layoutOf(b, plan) {
+  const px = pinX(b), mid = b.x + b.s / 2;
   // where the annex shades the center, a plant's pin stands over its lead stack, the tallest part of the crown
   const [cx, cz] = plan && px !== mid ? plan.lead : [px, b.y + b.s / 2];
   const top = plan ? plan.top : b.h;
   const e = 2;
   const boxes = [[b.x - e, -1, b.y - e, b.x + b.s + e, top + e, b.y + b.s + e]];
   if (b.sa) {
-    boxes.push([b.ax - e, -1, b.ay - e, b.ax + b.sa + e, ha + e, b.ay + b.sa + e]);
+    boxes.push([b.ax - e, -1, b.ay - e, b.ax + b.sa + e, b.ha + e, b.ay + b.sa + e]);
     const z0 = Math.max(b.y, b.ay), z1 = Math.min(b.y + b.s, b.ay + b.sa);
-    if (z1 > z0) boxes.push([b.x + b.s, -1, z0, b.ax, Math.min(b.h, ha) + e, z1]);
+    if (z1 > z0) boxes.push([b.x + b.s, -1, z0, b.ax, Math.min(b.h, b.ha) + e, z1]);
   }
   return {
     n: b.n,
@@ -577,25 +609,29 @@ function layoutOf(b, plan, plant) {
   };
 }
 
-/** Where the app serves the two models: app/public/models/, under the app's base. */
+/** Where the app serves the three models: app/public/models/, under the app's base. */
 export const CITY_GLB = 'models/city.glb';
+export const TESTS_GLB = 'models/city-tests.glb';
 export const PLANT_GLB = 'models/plant.glb';
 
 const built = new Map();
 /**
  * The model and the layout the page needs beside it: pins, pick boxes, district
  * labels and the rise schedule, so the island cannot drift from the GLB.
- * @param {{ plant: boolean }} opts
+ * @param {{ plant: boolean, tests?: boolean }} opts
  */
-export function cityModel({ plant }) {
-  if (!built.has(plant)) built.set(plant, writeCity(plant));
-  return built.get(plant);
+export function cityModel({ plant, tests = false }) {
+  const tag = plant ? 'plant' : tests ? 'tests' : 'city';
+  if (!built.has(tag)) built.set(tag, writeCity(tag));
+  return built.get(tag);
 }
 
-function writeCity(plant) {
+const NAMES = { city: 'the city', tests: 'the test city', plant: 'the working city' };
+function writeCity(tag) {
+  const plant = tag === 'plant', tests = tag === 'tests';
   const plans = plant ? plantPlan(CITY, SURVEY_BY_N) : {};
   const M = materialPlan(plant);
-  const { nodes, riseAt } = cityNodes(plans, plant);
+  const { nodes, riseAt } = cityNodes(plans, tag);
   const { materials, tiles, MAT } = wornMaterials(nodes, M);
   const matOf = (name) => MAT.get(name);
 
@@ -618,19 +654,20 @@ function writeCity(plant) {
   };
   const { meshes, gNodes, parents, triangles } = meshNodes(w, shared, nodes, { patterns, runs, views, matOf });
   const { channels, samplers } = riseClip(w, shared, nodes, parents);
-  gNodes.push({ name: plant ? 'the working city' : 'the city', children: parents });
+  gNodes.push({ name: NAMES[tag], children: parents });
 
   for (const b of CITY) {
-    if (!gNodes.some((g) => g.name === `mass-${b.n}`)) throw new Error(`city-glb: member ${b.n} has no mass node`);
+    const node = `${tests ? 'lot' : 'mass'}-${b.n}`;
+    if (!gNodes.some((g) => g.name === node)) throw new Error(`city-glb: ${tag} has no node ${node}`);
     if (!MAT.has(`frame-${b.n}`)) throw new Error(`city-glb: member ${b.n} has no frame`);
   }
 
-  const glb = assembleGlb(w, plant, { gNodes, meshes, materials, tiles, tileViews: views.tileViews, channels, samplers });
-  const layout = cityLayout(plant, plans, riseAt);
+  const glb = assembleGlb(w, tag, { gNodes, meshes, materials, tiles, tileViews: views.tileViews, channels, samplers });
+  const layout = cityLayout(tag, plans, riseAt);
   return { glb, layout, stats: { bytes: glb.length, triangles, materials: materials.length, nodes: gNodes.length } };
 }
 
-function cityNodes(plans, plant) {
+function cityNodes(plans, tag) {
   // schedule order, district by district: each member's mass rises over RISE_EACH seconds
   const ORDER = Object.keys(DISTRICTS);
   const order = [...CITY].sort((a, c) => ORDER.indexOf(a.dist) - ORDER.indexOf(c.dist));
@@ -642,8 +679,13 @@ function cityNodes(plans, plant) {
   for (const b of CITY) {
     const sv = SURVEY_BY_N[b.n];
     const t0 = riseAt.get(b.n);
+    if (tag === 'tests') {
+      const lot = lotOf(b.n);
+      nodes.push({ name: `lot-${b.n}`, translation: toModel(lot.x, lot.y), prims: lotPrims(b, sv), rise: [t0, t0 + RISE_EACH] });
+      continue;
+    }
     nodes.push({ name: `mass-${b.n}`, translation: toModel(b.x, b.y), prims: massPrims(b, sv), rise: [t0, t0 + RISE_EACH] });
-    if (b.sa) nodes.push({ name: `annex-${b.n}`, translation: toModel(b.ax, b.ay), prims: plant ? annexPrims(b, sv) : blockPrims(b, sv), rise: [t0, t0 + RISE_EACH] });
+    if (tag === 'plant' && b.sa) nodes.push({ name: `annex-${b.n}`, translation: toModel(b.ax, b.ay), prims: annexPrims(b, sv), rise: [t0, t0 + RISE_EACH] });
     if (plans[b.n]) {
       const o = [b.x + b.s / 2, b.h, b.y + b.s / 2];
       nodes.push({ name: `crown-${b.n}`, translation: toModel(o[0], o[2], o[1]), prims: crownPrims(b, plans[b.n], o), rise: 'crown' });
@@ -760,7 +802,7 @@ function meshNodes(w, shared, nodes, { patterns, runs, views, matOf }) {
   return { meshes, gNodes, parents, triangles };
 }
 
-// the rise clip: each mass and annex scales up out of the ground, the crowns last;
+// the rise clip: each mass, annex and lot scales up out of the ground, the crowns last;
 // keys ride two shared views, and a member's mass and annex share one sampler
 function riseClip(w, shared, nodes, parents) {
   const frames = nodes.map((nd) => {
@@ -791,7 +833,7 @@ function riseClip(w, shared, nodes, parents) {
   return { channels, samplers };
 }
 
-function assembleGlb(w, plant, { gNodes, meshes, materials, tiles, tileViews, channels, samplers }) {
+function assembleGlb(w, tag, { gNodes, meshes, materials, tiles, tileViews, channels, samplers }) {
   const bin = w.bin();
   const gltf = {
     asset: { version: '2.0', generator: 'www/atlas.lit-ui-router.dev/generator/city-glb.mjs' },
@@ -799,7 +841,7 @@ function assembleGlb(w, plant, { gNodes, meshes, materials, tiles, tileViews, ch
     extensionsRequired: ['KHR_mesh_quantization'],
     extensions: { KHR_materials_variants: { variants: [{ name: 'test-light' }] } },
     scene: 0,
-    scenes: [{ name: plant ? 'the working city' : 'the city', nodes: [gNodes.length - 1] }],
+    scenes: [{ name: NAMES[tag], nodes: [gNodes.length - 1] }],
     nodes: gNodes,
     meshes,
     materials,
@@ -812,20 +854,22 @@ function assembleGlb(w, plant, { gNodes, meshes, materials, tiles, tileViews, ch
     animations: [{ name: 'rise', channels, samplers }],
   };
   const glb = packGlb(gltf, bin);
-  const tag = plant ? 'plant' : 'city', budget = BUDGET[tag], weight = glbWeight(glb);
-  if (weight.perMember > budget.perMember) throw new Error(`city-glb: ${tag}.glb is ${weight.bytes} bytes, ${weight.perMember} a member across ${CITY.length}, over its ${budget.perMember}-byte-a-member budget`);
-  if (weight.wire > budget.wire) throw new Error(`city-glb: ${tag}.glb is ${weight.wire} bytes at brotli 5, over its ${budget.wire}-byte wire budget`);
+  const budget = BUDGET[tag], weight = glbWeight(glb);
+  if (weight.perMember > budget.perMember) throw new Error(`city-glb: ${tag} is ${weight.bytes} bytes, ${weight.perMember} a member across ${CITY.length}, over its ${budget.perMember}-byte-a-member budget`);
+  if (weight.wire > budget.wire) throw new Error(`city-glb: ${tag} is ${weight.wire} bytes at brotli 5, over its ${budget.wire}-byte wire budget`);
   return glb;
 }
 
-function cityLayout(plant, plans, riseAt) {
+function cityLayout(tag, plans, riseAt) {
+  // the source city leaves the annexes' ground empty
+  const place = (b) => (tag === 'tests' ? lotLayout(b) : layoutOf(tag === 'plant' ? b : { ...b, sa: 0 }, plans[b.n]));
   return {
     // the padded plan's half extents in model units, which the home pose frames with the members' boxes
     extent: [r3((extent.maxX - extent.minX) / 2), r3((extent.maxZ - extent.minZ) / 2)],
     end: RISE_SECONDS,
-    crowns: plant ? [CROWNS_AT, RISE_SECONDS] : null,
+    crowns: tag === 'plant' ? [CROWNS_AT, RISE_SECONDS] : null,
     lift: PIN_LIFT,
-    members: CITY.map((b) => ({ ...layoutOf(b, plans[b.n], plant), rise: [riseAt.get(b.n), r3(riseAt.get(b.n) + RISE_EACH)] })),
+    members: CITY.map((b) => ({ ...place(b), rise: [riseAt.get(b.n), r3(riseAt.get(b.n) + RISE_EACH)] })),
     districts: Object.keys(DISTRICTS).map((d) => {
       const r = districtRect(d);
       if (!r) return null;
