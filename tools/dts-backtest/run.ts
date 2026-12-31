@@ -202,8 +202,7 @@ const CORELESS_DIRS = [
   'ui-router-signals',
 ].map(distDir);
 
-// Every ui-router-server entry but the core ones (headless, location, strategies/simulate), with
-// hono and vite installed; PENDING_ERRORS lists what still names core.
+// Every ui-router-server entry but headless and location, whose declarations name core.
 const CORELESS_SERVER_DIRS = ['ui-router-runtime', 'ui-router-server'].map(
   distDir,
 );
@@ -471,10 +470,8 @@ const EXPECTED_CODES = new Map<string, { codes: number[]; in?: string }>([
   ],
 ]);
 
-// Errors a program reports in one of our .d.ts files until the entry stops naming core: it must
-// report each of these and nothing else, so a fixed one fails until its line is deleted.
+// One line per error, repeats included: SeedOptions' default imports core's Transition.
 const CORELESS_SERVER_PENDING = [
-  // `import type { Transition }`, for SeedOptions' default; not a module, as core-is-absent.d.ts has it.
   { file: `${distDir('ui-router-server')}ssr-client.d.ts`, code: 2306 },
 ];
 
@@ -497,19 +494,22 @@ function reportsPending(
 
   if (!pending) return undefined;
 
-  const listed = pending.map(({ file, code }) =>
-    errorKey({ code, fileName: file }),
-  );
+  const unlisted = diagnostics.map(errorKey);
+  let ok = true;
 
-  const reported = new Set(diagnostics.map(errorKey));
-  const fixed = listed.filter((key) => !reported.has(key));
+  for (const { file, code } of pending) {
+    const key = errorKey({ code, fileName: file });
+    const index = unlisted.indexOf(key);
 
-  for (const key of fixed)
-    console.error(`  no longer reported; delete it from the list: ${key}`);
+    if (index === -1) {
+      console.error(`  no longer reported; delete it from the list: ${key}`);
+      ok = false;
+    } else {
+      unlisted.splice(index, 1);
+    }
+  }
 
-  return (
-    fixed.length === 0 && [...reported].every((key) => listed.includes(key))
-  );
+  return ok && unlisted.length === 0;
 }
 
 // undefined for a program that must check clean

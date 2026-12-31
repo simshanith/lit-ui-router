@@ -60,9 +60,9 @@ consumers](./coreless) load `ui-router-devtools`, `ui-router-effect`,
 `ui-router-mobx`, `ui-router-otel` and `ui-router-signals`, whose
 `@uirouter/core` peer is optional, on a `ui-router-runtime` router, with core
 unresolvable for every file in the program. `server` loads every
-`ui-router-server` entry but the ones built on core (`headless`, `location`,
-`strategies/simulate`) the same way, with hono and vite installed. It must
-report exactly the errors `PENDING_ERRORS` in `run.ts` lists, those of the
+`ui-router-server` entry but `headless` and `location`, whose declarations name
+core, the same way, with hono and vite installed. It must report exactly the
+errors `PENDING_ERRORS` in `run.ts` lists, one line each, those of the
 declarations that still import core: a new one fails the run, and so does a
 listed one that is gone, until its line is deleted. `registry-registered` and
 `registry-unregistered` do the same for `ui-router-registry/runtime`, with
