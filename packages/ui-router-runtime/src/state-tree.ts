@@ -22,6 +22,24 @@ import type { UrlMatcher } from './url-matcher-factory.ts';
 // Core's full message, except in dist/ (production), which throws a short code: see the README's error codes.
 const DEV = import.meta.env?.DEV !== false;
 
+declare global {
+  /**
+   * An app's own types, which it declares once: `data` is the type of every
+   * state's `data`. For apps only, never a library: two different declarations
+   * collide. Global, so other router packages read it without importing this one.
+   */
+  // oxlint-disable-next-line typescript/no-empty-object-type -- filled in by declaration merging
+  interface UIRouterAppTypes {}
+}
+
+/** The type of a state's `data`: what the app declares in `UIRouterAppTypes`, else `unknown`. */
+export type StateData = UIRouterAppTypes extends {
+  /** The declared type. */
+  data?: infer D;
+}
+  ? D
+  : unknown;
+
 /** What a state's `lazyLoad` promises: core's `LazyLoadResult`. */
 export interface LazyLoadResult {
   /** The states to register. */
@@ -39,7 +57,7 @@ export interface StateDeclaration {
   /** Whether the state is only a parent and cannot be the target of a transition. */
   abstract?: boolean;
   /** Inherited by descendants through the prototype chain. */
-  data?: unknown;
+  data?: StateData;
   /** Set at registration, as core does: the registered state. */
   $$state?: () => StateObject;
   /** Per param: a declaration object, or a shorthand default value. */
@@ -116,7 +134,8 @@ export class StateObject {
   /** The state's own params by id, which a router sets as the state registers. */
   params: Record<string, Param> = {};
   /** The declaration's data, inherited from the parent's. */
-  data: unknown;
+  // oxlint-disable-next-line typescript/no-redundant-type-constituents -- `unknown` only until an app declares it
+  data: StateData | undefined;
   /** The declaration's `abstract`; undefined when it declares none, as in core. */
   abstract: boolean | undefined;
 
@@ -135,10 +154,14 @@ export class StateObject {
   }
 }
 
-type FindState = (
-  stateOrName: StateOrName | null | undefined,
-  base?: StateOrName,
-) => StateObject | undefined;
+// Overloaded so a router type whose `find` takes no `null` still fits once an app types `data`; the nullable signature is last, where `Parameters<>` reads it.
+type FindState = {
+  (stateOrName: StateOrName, base?: StateOrName): StateObject | undefined;
+  (
+    stateOrName: StateOrName | null | undefined,
+    base?: StateOrName,
+  ): StateObject | undefined;
+};
 
 /** Core's `StateMatcher`: `find` returns the registered state, not its declaration. */
 export class StateMatcher {

@@ -154,6 +154,7 @@ const workspaces = {
       'emit/*.ts',
       'emit-text/*.ts',
       'node10/*.ts',
+      'app-data/**/*.ts',
       'view/**/*.ts',
     ],
     // the TS version matrix is imported by computed specifier

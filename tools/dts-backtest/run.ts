@@ -284,6 +284,26 @@ const VIEW_PROGRAMS: [config: string, dirs: string[]][] = [
   ['view/mixed/tsconfig.fixture.nodenext.json', TAG_MAP_DIRS],
 ];
 
+// `UIRouterAppTypes` is global, so each way an app declares it, or doesn't, is a program of its own.
+const APP_DATA_DIRS = ['ui-router-runtime'].map(distDir);
+
+const APP_DATA_PROGRAMS = [
+  ...[
+    'undeclared',
+    'any',
+    'any-optional',
+    'object',
+    'object-optional',
+    'other-member',
+  ].flatMap((dir) => [
+    `app-data/${dir}/tsconfig.fixture.json`,
+    `app-data/${dir}/tsconfig.fixture.exact.json`,
+    `app-data/${dir}/tsconfig.fixture.loose.json`,
+  ]),
+  'app-data/undeclared-emit/tsconfig.fixture.json',
+  'app-data/undeclared-emit/tsconfig.fixture.nodenext.json',
+];
+
 // The routed consumers register states whose components read the registry.
 const ROUTED_DIRS = ['lit-ui-router', 'ui-router-registry'].map(distDir);
 
@@ -335,6 +355,10 @@ const CONFIGS = new Map([
   [NODE10_CONFIG, CONTROLLER_CORE_DIRS],
   ...EMIT_PROGRAMS.map((config): [string, string[]] => [config, []]),
   ...VIEW_PROGRAMS,
+  ...APP_DATA_PROGRAMS.map((config): [string, string[]] => [
+    config,
+    APP_DATA_DIRS,
+  ]),
 ]);
 
 // Programs that must fail, by the codes they must report and where: the legacy

@@ -200,12 +200,35 @@ The hash location reports each hash change (`hashchange`) to its `onChange` list
 
 These values are `any` in core and `unknown` here, on the root entry and on `ui-router-runtime/compat`:
 
-- `data`, on a state's declaration and on its `StateObject`
+- `data`, on a state's declaration and on its `StateObject`, until the app [declares its type](#declare-the-type-of-data)
 - `Rejection#detail`
 - `TransitionOptions#custom`, which hooks read from `transition.options()`
 - the result of `Param#value()`
 
 This is by design. The router can't know what an app stores in these values, and `any` switches off type checking for everything read from them. `unknown` makes the app say what it expects: type safety is worth more here than convenience.
+
+### Declare the type of `data`
+
+An app can say once what its states' `data` holds, in any file its `tsconfig.json` includes, such as `src/app-types.d.ts`:
+
+```ts
+interface UIRouterAppTypes {
+  data: { title?: string; requiresAuth?: boolean };
+}
+```
+
+`transition.to().data?.title` then compiles without a cast, as does `current.data` through `ui-router-signals`, `ui-router-mobx` and `ui-router-effect`. The `data` of each state you register is checked against the type too. To turn checking off instead, as in core, declare `data: any`.
+
+- **Where it goes:** in a file with an `import` or `export`, wrap the interface in `declare global { }` and export the type it names, or declaration emit may fail with TS4023.
+- **One type covers every state,** so make its fields optional: a child state would have to repeat a required one. `data:` and `data?:` mean the same.
+- **Only an app declares it, never a library.** If a library declares it too, the two collide. TypeScript may report TS2717, or say nothing under `skipLibCheck`, and the app may get the library's type. A library exports its type for the app to use.
+- **Nothing checks the type at run time.** For that, [check the value](#check-or-cast-a-value).
+- **Upgrade together.** An app that declares a type needs `ui-router-runtime` 0.10 or later and, for each companion package it uses, the release that came out with 0.10 or a later one. With an older one, TypeScript may reject the router or leave `data` as `unknown`.
+- **On `@uirouter/core`,** direct reads stay `any`, because core fixes the type. `current.data` through the three packages above takes the declared type.
+
+The other values stay `unknown`. What `Rejection#detail` holds depends on the rejection, so one type for the app would usually be wrong.
+
+### Check or cast a value
 
 Setting these values needs no change. Code moved from core stops compiling where it reads a property from one, as in `transition.to().data?.title` and `rejection.detail.message`, or passes one on as another type, as in `const id: string = param.value(raw)`. Check the value first, with a schema library such as [valibot](https://valibot.dev/) or with `instanceof`:
 

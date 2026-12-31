@@ -1,0 +1,6 @@
+{
+  // Emits declarations: every inferred type here must have a name they can use.
+  "extends": "../../tsconfig.fixture.json",
+  "compilerOptions": { "declaration": true },
+  "include": ["*.ts"]
+}

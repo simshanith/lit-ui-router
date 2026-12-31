@@ -76,6 +76,12 @@ The [`node10` program](./node10) runs on the TypeScript 5.x legs only. It checks
 turn the router types into `any`. It guards that one import in each and doesn't
 make the mode a supported one.
 
+The [app-data consumers](./app-data) each declare the global `UIRouterAppTypes`
+in their own way, or not at all, and check what `ui-router-runtime`'s reads of a
+state's `data` come out as. Each also runs with `exactOptionalPropertyTypes` on
+and with `strictNullChecks` off. `undeclared-emit` sets `declaration`: types
+inferred from the runtime must stay nameable in an app that declares nothing.
+
 The [emit program](./emit) loads no package. It sets `declaration`, and it must
 fail with TS4023, an error only declaration emit reports. That proves every leg
 collects those errors, so any fixture that sets `declaration` also checks that
