@@ -29,6 +29,10 @@ import {
   type TransitionOf,
 } from 'ui-router-server/ssr';
 import { seed, type SeedOptions } from 'ui-router-server/ssr/client';
+import {
+  simulateStrategy,
+  type SimulateStrategy,
+} from 'ui-router-server/strategies/simulate';
 import { createSimulateStrategy } from 'ui-router-server/strategies/simulate-router';
 import {
   applyUrlConfig,
@@ -104,7 +108,10 @@ export const compilerPlugin: Same<
     Parameters<UrlPatternCompiler['plugin']>,
     ReturnType<UrlPatternCompiler['plugin']>,
   ],
-  [[router: UrlPatternRouter], UrlPatternPlugin]
+  [
+    [router: UrlPatternRouter],
+    { readonly name: string; dispose(router?: UrlPatternRouter): void },
+  ]
 > = true;
 
 const router = new UIRouter();
@@ -115,7 +122,10 @@ const config: RouterUrlConfig = { strict: false };
 
 applyUrlConfig(router, config);
 
-export const strategy = createSimulateStrategy;
+export const strategies: [SimulateStrategy, typeof createSimulateStrategy] = [
+  simulateStrategy,
+  createSimulateStrategy,
+];
 
 export const settled = (app: UIRouter): Promise<Transition> =>
   settle(app, '/users/7');

@@ -26,10 +26,7 @@ import {
 import type { TrailingSlash } from './trailing-slash.ts';
 import type { RouterUrlConfig } from './url-config.ts';
 // oxlint-disable-next-line no-restricted-imports -- types only, so no bundle reaches the client plugin
-import type {
-  UrlPatternPlugin,
-  UrlPatternRouter,
-} from './url-pattern-client.ts';
+import type { UrlPatternRouter } from './url-pattern-client.ts';
 import {
   compareParts,
   exec,
@@ -252,8 +249,11 @@ export interface UrlPatternCompiler extends UrlPatternMatcherCompiler {
    *
    * @internal
    */
-  // Method syntax, so a plugin typed against either router's own class still fits.
-  plugin(router: UrlPatternRouter): UrlPatternPlugin;
+  // Methods, and a dispose that is handed the router, so a plugin typed against either router's own class fits, `UIRouterPluginBase` subclasses included.
+  plugin(router: UrlPatternRouter): {
+    readonly name: string;
+    dispose(router?: UrlPatternRouter): void;
+  };
 }
 
 /** Options for {@link compileRoutes}, beside the url config. */
