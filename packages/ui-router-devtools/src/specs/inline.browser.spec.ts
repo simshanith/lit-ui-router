@@ -13,6 +13,9 @@ import {
   within,
 } from '@testing-library/dom';
 import { memoryLocationPlugin, servicesPlugin, UIRouter } from '@uirouter/core';
+import { navigationLocationPlugin } from 'ui-router-navigation-location-plugin';
+import { UIRouter as RuntimeUIRouter } from 'ui-router-runtime';
+import { navigationLocationPlugin as runtimeNavigationLocationPlugin } from 'ui-router-runtime/location/navigation';
 
 import '../define.ts';
 import type { Session } from '../schema.ts';
@@ -32,7 +35,7 @@ configure({
     ),
 });
 
-const routers: UIRouter[] = [];
+const routers: { dispose(): void }[] = [];
 
 const makeRouter = (): UIRouter => {
   const router = new UIRouter();
@@ -56,7 +59,7 @@ interface Mount {
   /** The host's size in px; without a block size the panel sizes itself. */
   width?: number;
   height?: number;
-  router?: UIRouter;
+  router?: UIRouterDevtools['router'];
 }
 
 /** An inline panel in a wrapper of the given size, attached to `router`, laid out. */
@@ -1086,4 +1089,86 @@ describe('review fixes', () => {
     // Only the panel's measured size lays the drawing over the full log.
     await waitInShadow(element, () => expect(log()).not.toBeNull());
   });
+});
+
+describe('the location in the Router card', () => {
+  // With nothing selected the inspector is the Router card.
+  const locationFact = async (element: UIRouterDevtools) => {
+    const inspector = await waitInShadow(element, () =>
+      getByRole(shadow(element), 'region', { name: /Inspector/ }),
+    );
+
+    return within(inspector).getByText('Location').nextElementSibling
+      ?.textContent;
+  };
+
+  // Playwright's engines differ in Navigation API support.
+  it.skipIf(!('navigation' in window)).each([
+    [
+      'ui-router-navigation-location-plugin',
+      () => {
+        const router = new UIRouter();
+        router.plugin(servicesPlugin);
+        router.plugin(navigationLocationPlugin);
+
+        return router;
+      },
+    ],
+    [
+      'ui-router-runtime/location/navigation',
+      () => {
+        const router = new RuntimeUIRouter();
+        router.plugin(runtimeNavigationLocationPlugin);
+
+        return router;
+      },
+    ],
+  ])('names the Navigation API location of %s', async (_name, make) => {
+    const router = make();
+    routers.push(router);
+    const element = await mount({ width: 960, height: 680, router });
+
+    expect(await locationFact(element)).toBe('Navigation API');
+  });
+
+  it.each([
+    ['navigation', 'Navigation API'],
+    ['other', 'Other'],
+    ['teleport', 'Other'],
+  ])(
+    'shows an imported session of location kind %s as %s',
+    async (kind, label) => {
+      const element = await mount({
+        width: 960,
+        height: 680,
+        router: makeRouter(),
+      });
+
+      const session = element.session()!;
+
+      const file = JSON.stringify({
+        ...session,
+        events: session.events.map((event) =>
+          event.type === 'config'
+            ? { ...event, location: { ...event.location, kind } }
+            : event,
+        ),
+      });
+
+      const input =
+        element.renderRoot.querySelector<HTMLInputElement>(
+          'input[type="file"]',
+        )!;
+
+      const files = new DataTransfer();
+      files.items.add(new File([file], 'session.json'));
+      input.files = files.files;
+      input.dispatchEvent(new Event('change'));
+      await waitInShadow(element, () =>
+        getByText(shadow(element), /Imported session/),
+      );
+
+      expect(await locationFact(element)).toBe(label);
+    },
+  );
 });

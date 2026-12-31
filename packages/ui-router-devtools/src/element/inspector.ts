@@ -257,6 +257,7 @@ export const renderStateInspector = (host: DevtoolsPanel): TemplateResult => {
 const LOCATION: Record<LocationInfo['kind'], string> = {
   hash: 'Hash',
   pushState: 'pushState',
+  navigation: 'Navigation API',
   memory: 'Memory',
   other: 'Other',
 };

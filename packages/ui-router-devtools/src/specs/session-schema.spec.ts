@@ -78,6 +78,31 @@ describe('readSession', () => {
     ).toEqual(['aborted', 'aborted', 'aborted']);
   });
 
+  it.each([
+    ['navigation', 'navigation'],
+    ['other', 'other'],
+    ['teleport', 'other'],
+  ])('reads the location kind %s as %s', async (kind, expected) => {
+    const session = await recorded();
+
+    const read = readSession({
+      ...session,
+      events: session.events.map((event) =>
+        event.type === 'config'
+          ? { ...event, location: { ...event.location, kind } }
+          : event,
+      ),
+    });
+
+    expect(read.ok && read.skipped).toBe(0);
+    expect(
+      read.ok &&
+        read.session.events.flatMap((event) =>
+          event.type === 'config' ? [event.location.kind] : [],
+        ),
+    ).toEqual([expected]);
+  });
+
   it('keeps a phase it does not know by its own name', async () => {
     const session = await recorded();
     const id = session.events.find((event) => event.type === 'result')?.id;

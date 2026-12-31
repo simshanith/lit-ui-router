@@ -150,6 +150,7 @@
                   "enum": [
                     "hash",
                     "pushState",
+                    "navigation",
                     "memory",
                     "other"
                   ],
