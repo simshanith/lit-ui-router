@@ -129,6 +129,30 @@ const RENAMED_PAGES: Redirect[] = RENAMED_MODULES.flatMap(
   },
 );
 
+/** Reference pages that moved when a type alias became an interface. */
+const MOVED_PAGES = [
+  {
+    name: 'ui-router-registry',
+    from: 'index/type-aliases/TypedRouteSnapshot',
+    to: 'index/interfaces/TypedRouteSnapshot',
+  },
+] as const satisfies readonly {
+  name: keyof typeof API_DIRS;
+  from: string;
+  to: string;
+}[];
+
+// Static, so an old /api/ page skips the reference splat and lands in one hop.
+const MOVED_PAGE_RULES: Redirect[] = MOVED_PAGES.flatMap(({ name, from, to }) =>
+  [`/api/${API_DIRS[name]}`, `/reference/${name}`].flatMap((dir) =>
+    ['', '.md'].map((ext) => ({
+      from: `${dir}/${from}${ext}`,
+      to: `/reference/${name}/${to}${ext}`,
+      status: 301 as const,
+    })),
+  ),
+);
+
 // Reference modules whose entry was removed, sent to the module that now exports their API.
 const FOLDED_MODULES = [
   { name: 'ui-router-server', from: 'router/matcher', to: 'index' },
@@ -213,6 +237,7 @@ export const REDIRECTS: readonly Redirect[] = [
   { from: '/api.md', to: '/reference.md', status: 301 },
   ...RENAMED_PAGES,
   ...FOLDED_PAGES,
+  ...MOVED_PAGE_RULES,
   ...API_ROOTS,
   ...API_PAGES,
   ...RENAMED_SPLATS,

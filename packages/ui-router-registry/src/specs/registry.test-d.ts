@@ -29,6 +29,14 @@ declare function accepts<T>(value: T): T;
 
 type Equal<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
 
+/** Identity, which tells `A & B` from an equal `B`. */
+/* oxlint-disable typescript/no-unnecessary-type-parameters -- the one-use G defers both conditionals, so they compare by identity */
+type Same<A, B> =
+  (<G>() => G extends A ? 1 : 2) extends <G>() => G extends B ? 1 : 2
+    ? true
+    : false;
+/* oxlint-enable typescript/no-unnecessary-type-parameters */
+
 // -- names --------------------------------------------------------------------
 
 accepts<StateName>('contacts.contact.edit');
@@ -241,6 +249,16 @@ if (snapshot.includes('compose')) {
   accepts<'compose'>(snapshot.current.name);
   // @ts-expect-error a wrong param type: the draft isn't a string
   accepts<string>(snapshot.params.draft);
+  // The narrowed members replace the unnarrowed ones rather than intersect with them.
+  accepts<Same<typeof snapshot.params, Readonly<ResolvedParamsOf<'compose'>>>>(
+    true,
+  );
+  accepts<
+    Same<
+      typeof snapshot.current,
+      StateDeclaration & { readonly name: 'compose' }
+    >
+  >(true);
 }
 
 // Narrowing to an ancestor admits its descendants, `parent:` children included.

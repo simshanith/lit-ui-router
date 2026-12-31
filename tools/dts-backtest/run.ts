@@ -324,6 +324,18 @@ const APP_DATA_PROGRAMS = [
   'app-data/undeclared-emit/tsconfig.fixture.nodenext.json',
 ];
 
+// A user's inferred snapshot has to be nameable in the declarations they emit, registered or not.
+const REGISTRY_EMIT_DIRS = ['ui-router-registry'].map(distDir);
+
+const REGISTRY_EMIT_PROGRAMS = [
+  'unregistered',
+  'registered',
+  'registered-spread',
+].flatMap((dir) => [
+  `registry-emit/${dir}/tsconfig.fixture.json`,
+  `registry-emit/${dir}/tsconfig.fixture.nodenext.json`,
+]);
+
 // The routed consumers register states whose components read the registry.
 const ROUTED_DIRS = ['lit-ui-router', 'ui-router-registry'].map(distDir);
 
@@ -333,10 +345,13 @@ const ROUTED_PROGRAMS = ['classes', 'templates', 'legacy'].flatMap((dir) => [
 ]);
 
 // Programs a leg older than their floor skips: void-typed templates stop the
-// circularity only from TypeScript 5.5.
+// circularity only from TypeScript 5.5, and `includes` copied out of a registered snapshot
+// runs 5.x and 6.0 out of memory or time.
 const MIN_VERSION = new Map([
   ['routed/templates/tsconfig.fixture.json', [5, 5]],
   ['routed/templates/tsconfig.fixture.nodenext.json', [5, 5]],
+  ['registry-emit/registered-spread/tsconfig.fixture.json', [7, 0]],
+  ['registry-emit/registered-spread/tsconfig.fixture.nodenext.json', [7, 0]],
 ]);
 
 // Each config is one consumer program, keyed to the dist dirs it must load.
@@ -386,6 +401,10 @@ const CONFIGS = new Map([
     config,
     APP_DATA_DIRS,
   ]),
+  ...REGISTRY_EMIT_PROGRAMS.map((config): [string, string[]] => [
+    config,
+    REGISTRY_EMIT_DIRS,
+  ]),
 ]);
 
 // Programs that must fail, by the codes they must report and where: the legacy
@@ -401,6 +420,8 @@ const TAG_MAP_ROOT_FIRST_CODES = { codes: [1360] };
 
 const EMIT_CODES = { codes: [4023] };
 
+const TOO_LONG_CODES = { codes: [7056] };
+
 const EXPECTED_CODES = new Map<string, { codes: number[]; in?: string }>([
   ['routed/legacy/tsconfig.fixture.json', LEGACY_CODES],
   ['routed/legacy/tsconfig.fixture.nodenext.json', LEGACY_CODES],
@@ -411,6 +432,11 @@ const EXPECTED_CODES = new Map<string, { codes: number[]; in?: string }>([
     (config) => [config, TAG_MAP_ROOT_FIRST_CODES] as const,
   ),
   ...EMIT_PROGRAMS.map((config) => [config, EMIT_CODES] as const),
+  ['registry-emit/registered-spread/tsconfig.fixture.json', TOO_LONG_CODES],
+  [
+    'registry-emit/registered-spread/tsconfig.fixture.nodenext.json',
+    TOO_LONG_CODES,
+  ],
 ]);
 
 // undefined for a program that must check clean

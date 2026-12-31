@@ -50,6 +50,10 @@ describe('catalog/redirects.ts', () => {
         .replace(
           /^(\/reference\/ui-router-server)\/ssr-client(?=[/.])/,
           '$1/ssr/client',
+        )
+        .replace(
+          /^(\/reference\/ui-router-registry\/index)\/type-aliases(?=\/TypedRouteSnapshot(\.md)?$)/,
+          '$1/interfaces',
         );
 
     const urls = movedUrls();
@@ -65,7 +69,7 @@ describe('catalog/redirects.ts', () => {
     }
   });
 
-  it('sends a renamed reference module to its new name, in one hop', () => {
+  it('sends a renamed reference module or page to its new name, in one hop', () => {
     for (const [from, to] of [
       [
         '/reference/ui-router-server/matcher/functions/exec',
@@ -86,6 +90,10 @@ describe('catalog/redirects.ts', () => {
       [
         '/reference/ui-router-server/router/matcher/functions/createServerRouter',
         '/reference/ui-router-server/index/functions/createServerRouter',
+      ],
+      [
+        '/reference/ui-router-registry/index/type-aliases/TypedRouteSnapshot',
+        '/reference/ui-router-registry/index/interfaces/TypedRouteSnapshot',
       ],
     ]) {
       assert.deepEqual(

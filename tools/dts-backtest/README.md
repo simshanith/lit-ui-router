@@ -91,6 +91,13 @@ state's `data` come out as. Each also runs with `exactOptionalPropertyTypes` on
 and with `strictNullChecks` off. `undeclared-emit` sets `declaration`: types
 inferred from the runtime must stay nameable in an app that declares nothing.
 
+The [registry-emit consumers](./registry-emit) set `declaration` and export
+functions whose inferred types hold the registry's route snapshot, with states
+registered and without. `registered-spread` copies `includes` out of a registered
+snapshot, whose inferred type is too long to serialize: it must fail with TS7056,
+and `MIN_VERSION` skips it on the classic legs, which run out of memory or time on
+it.
+
 The [emit program](./emit) loads no package. It sets `declaration`, and it must
 fail with TS4023, an error only declaration emit reports. That proves every leg
 collects those errors, so any fixture that sets `declaration` also checks that
