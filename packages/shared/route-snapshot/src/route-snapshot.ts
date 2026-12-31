@@ -79,9 +79,14 @@ const paramEquals = (
   left: unknown,
   right: unknown,
 ): boolean => {
-  if (param.equals) return param.equals(left, right);
+  try {
+    if (param.equals) return param.equals(left, right);
 
-  if (param.type.equals) return param.type.equals(left, right);
+    if (param.type.equals) return param.type.equals(left, right);
+  } catch (error) {
+    // Unlike core's includes(), which lets `date` throw on null.
+    if (left != null && right != null) throw error;
+  }
 
   // Core's ParamType.prototype.equals defaults to loose equality.
   return left == right;
