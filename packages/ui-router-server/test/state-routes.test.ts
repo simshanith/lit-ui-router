@@ -9,6 +9,7 @@ import type {
   ResponseState,
   RouteDeclaration,
   ServerRouterDeclarations,
+  StateRoutes,
 } from '../src/index.ts';
 import { createServerRouter } from './server-router.ts';
 
@@ -180,6 +181,34 @@ export const dropsClientFields: Equal<
     ? true
     : false,
   false
+> = true;
+
+interface NamedData {
+  title?: string;
+}
+
+declare const dataStates: readonly [
+  { readonly name: 'named'; readonly url: '/named'; readonly data: NamedData },
+  { readonly name: 'unknown'; readonly data?: unknown },
+];
+
+type DataRoutes = ReturnType<typeof routesFromStates<typeof dataStates>>;
+
+// @ts-expect-error StateRoutes doesn't name rows with such data
+export type NamesAnyData = StateRoutes<typeof dataStates>;
+
+export const namesFittingData: Equal<
+  ReturnType<typeof routesFromStates<typeof states>>,
+  StateRoutes<typeof states>
+> = true;
+
+export const fitsMount: DataRoutes extends readonly RouteDeclaration[]
+  ? true
+  : false = true;
+
+export const keepsNamedData: Equal<
+  DataRoutes[0]['data']['title'],
+  string | undefined
 > = true;
 
 export const rejectsFunctionRedirect = () =>

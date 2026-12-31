@@ -29,6 +29,8 @@
   ],
   "intentionallyNotExported": [
     "ActiveViewConfig",
+    "SharedRoutes",
+    "SharedState",
     "SsrHook",
     "SsrHookCriteria",
     "SsrPathNode",

@@ -549,6 +549,12 @@ export const urlConfig = { strict: false } as const;
 Keep `as const satisfies`: an array annotated `readonly StateDeclaration[]`
 loses its literal names and no longer fits `routesFromStates`.
 
+A state's `data` may be typed by a named interface, or be `unknown` (under
+`exactOptionalPropertyTypes`, only as `data?: unknown`). For a row whose
+`data` is an interface, a misspelt field read back off the returned routes is
+`unknown`, not an error. A row handed to a mount without `routesFromStates`
+needs `data` that fits `Record<string, unknown>`.
+
 [`routesFromStates`](/reference/ui-router-server/index/functions/routesFromStates)
 turns them into a mount's routes:
 
