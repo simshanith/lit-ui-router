@@ -1,0 +1,6 @@
+{
+  // A consumer of ui-router-runtime's root entry alone, which emits declarations.
+  "extends": "../tsconfig.fixture.json",
+  "compilerOptions": { "declaration": true },
+  "include": ["*.ts"]
+}

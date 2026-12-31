@@ -38,7 +38,13 @@ import type {
   TransitionEventType,
   TransitionStateHookFn,
 } from './hook-registry.ts';
-import { Param, stateParameter, stateParameters } from './params.ts';
+import {
+  Param,
+  stateParameter,
+  stateParameters,
+  unwrapShorthand,
+} from './params.ts';
+import type { StateParamType } from './params.ts';
 import type { Path } from './path.ts';
 import {
   isRejectionPromise,
@@ -71,7 +77,12 @@ import {
   customUrlMatchersPlugin,
   markParam,
 } from './custom-url-matchers-plugin.ts';
-import type { ParamFactory } from './custom-url-matchers-plugin.ts';
+import type {
+  CustomUrlMatcherParam,
+  ParamFactory,
+} from './custom-url-matchers-plugin.ts';
+import { UrlMatcher } from './url-matcher-factory.ts';
+import type { ParamTypeDefinition } from './url-matcher-factory.ts';
 import { getReplace } from '@repo/router-url/compiled-param';
 import type { ArrayParamType, Replace } from '@repo/router-url/compiled-param';
 
@@ -293,7 +304,26 @@ declare module './transition-service.js' {
   }
 }
 
-export type { ParamFactory };
+// What `paramFactory` returns, for an app's own declarations to name; the root entry exports the rest.
+export type { CustomUrlMatcherParam, ParamFactory, Replace };
+
+declare module './custom-url-matchers-plugin.js' {
+  interface ParamFactory {
+    /** Core's `fromConfig()`, on a router with one of compat's location plugins: a param no url holds, typed `any` when neither `type` nor the declaration gives a type. */
+    fromConfig(
+      id: string,
+      type: StateParamType | null,
+      state: StateDeclaration,
+    ): CustomUrlMatcherParam;
+  }
+}
+
+declare module './rules.js' {
+  interface UrlRuleFactory {
+    /** Core's `compile()`, on a router with one of compat's location plugins: `urlMatcherFactory.compile()` for a pattern alone. */
+    compile(pattern: string): UrlMatcher;
+  }
+}
 
 declare module './url-service.js' {
   interface UrlConfig {
@@ -309,6 +339,11 @@ declare module './url-matcher-factory.js' {
     /** Core's `isMatcher()`, on a router with one of compat's location plugins: whether the value has the functions the runtime calls on a state's url. */
     // oxlint-disable-next-line anti-slop/no-unknown-parameters -- core takes any value
     isMatcher(value: unknown): boolean;
+  }
+
+  interface UrlMatcher {
+    /** Core's `parameter()`, once a router has one of compat's location plugins: the param named `id`, the last appended pattern's first, else null; with `inherit: false`, only that pattern's. */
+    parameter(id: string, opts?: { inherit?: boolean }): Param | null;
   }
 }
 
@@ -591,11 +626,44 @@ const inheritDeclaration = (state: StateObject): StateObject => {
   return state;
 };
 
+// Core's class default, which its built-in types carry as their own.
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- core compares any two values
+const looseEquals = (left: unknown, right: unknown) => left == right;
+
+// Gives each registered type without `equals` a copy that has it, as the shared built-ins are frozen; params built before this follow their type.
+const addTypeEquals = (
+  types: Record<string, StateParamType>,
+  params: readonly Param[],
+): void => {
+  for (const [name, type] of Object.entries(types)) {
+    if (type.equals) continue;
+
+    const complete = { ...type, equals: looseEquals };
+    types[name] = complete;
+
+    for (const param of params) {
+      if (param.type === type) Object.assign(param, { type: complete });
+      // An inline regexp's type: its base type under a pattern of its own. An app's own type object is never changed.
+      else if (
+        Object.getPrototypeOf(param.type) === type &&
+        String(Object.keys(param.type)) === 'pattern'
+      )
+        Object.assign(param, {
+          // SAFETY: the same type over the completed base.
+          type: Object.create(
+            complete,
+            Object.getOwnPropertyDescriptors(param.type),
+          ) as StateParamType,
+        });
+    }
+  }
+};
+
 // What core builds into every router and a location plugin adds here, once per router.
 const installCore = (router: UIRouter): void => {
   const { stateRegistry } = router;
+  const { rules } = router.plugin(urlRulesPlugin);
 
-  router.plugin(urlRulesPlugin);
   router.plugin(lazyLoadPlugin);
   router.plugin(tracePlugin, { trace });
 
@@ -603,6 +671,17 @@ const installCore = (router: UIRouter): void => {
 
   // SAFETY: urlRulesPlugin set it.
   const { config } = router.urlService!;
+
+  // Here, not as the module loads: a compat bundle without a location has no matcher.
+  UrlMatcher.prototype.parameter ??= function (id, opts) {
+    return (
+      this.parameters(opts)
+        .reverse()
+        .find((param) => param.id === id) ?? null
+    );
+  };
+
+  rules.urlRuleFactory.compile ??= (pattern) => factory.compile(pattern);
 
   if (!Object.hasOwn(factory, '_config')) {
     const compilerConfig = factory._config.bind(factory);
@@ -624,6 +703,49 @@ const installCore = (router: UIRouter): void => {
 
       return built;
     };
+
+    const { paramFactory } = factory;
+
+    // SAFETY: the implementation under the overloads, which leave out the definition function it throws for.
+    const registerType = factory.type.bind(factory) as (
+      name: string,
+      definition?: ParamTypeDefinition,
+      // oxlint-disable-next-line anti-slop/no-unknown-parameters -- as below
+      definitionFn?: unknown,
+    ) => never;
+
+    // Core's class default, for a type registered from here on; `addTypeEquals` covers those before.
+    factory.type = (
+      name: string,
+      definition?: ParamTypeDefinition,
+      // oxlint-disable-next-line anti-slop/no-unknown-parameters -- passed on for the factory to refuse
+      definitionFn?: unknown,
+    ) =>
+      registerType(
+        name,
+        definition && { equals: looseEquals, ...definition },
+        definitionFn,
+      );
+
+    // A path param's build, with core's own default type for a config param.
+    paramFactory.fromConfig = (id, type, state) =>
+      Object.assign(
+        paramFactory.fromPath(
+          id,
+          type ??
+            (unwrapShorthand(state.params?.[id]).type
+              ? null
+              : factory.type('any')!),
+          state,
+        ),
+        { location: 'config' as const },
+      );
+
+    addTypeEquals(
+      // The router's own type registry, which `type()` reads too.
+      compilerConfig({}).types,
+      stateRegistry._states().flatMap(({ params }) => Object.values(params)),
+    );
   }
 
   if (Object.hasOwn(stateRegistry, '_create')) return;

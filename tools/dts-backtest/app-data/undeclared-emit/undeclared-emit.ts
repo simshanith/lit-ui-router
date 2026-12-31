@@ -3,7 +3,7 @@ import type {
   StateObject,
   UIRouter,
 } from 'ui-router-runtime';
-// Emit names `StateOrName` through this entry, the only one that exports it.
+// Loads compat: the spreads' emit needs names the root leaves out, such as `Resolvable`.
 import type { StateOrName } from 'ui-router-runtime/compat';
 
 import type { Equal } from '../reads.js';

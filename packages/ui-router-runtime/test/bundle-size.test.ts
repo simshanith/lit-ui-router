@@ -540,7 +540,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 51.25, gzip: 19 },
+    ceiling: { min: 52, gzip: 19.25 },
   },
   {
     label: 'compat + hash location',
@@ -549,7 +549,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['hashLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 52.5, gzip: 19.5 },
+    ceiling: { min: 53.25, gzip: 19.75 },
   },
   {
     label: 'compat + push-state location',
@@ -558,7 +558,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['pushStateLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 52.75, gzip: 19.75 },
+    ceiling: { min: 53.5, gzip: 20 },
   },
   {
     label: 'compat + navigation location',
@@ -567,7 +567,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['navigationLocationPlugin', 'compat'],
     ],
     modules: COMPAT,
-    ceiling: { min: 57.25, gzip: 21.25 },
+    ceiling: { min: 58, gzip: 21.5 },
   },
   {
     label: 'headless + transition status',

@@ -220,7 +220,11 @@ export function customUrlMatchersPlugin(
     return true;
   };
 
-  factory.paramFactory = { fromPath: param(false), fromSearch: param(true) };
+  // SAFETY: `./compat` declares `fromConfig`, and its location plugins add it.
+  factory.paramFactory = {
+    fromPath: param(false),
+    fromSearch: param(true),
+  } as ParamFactory;
 
   return plugin;
 }
