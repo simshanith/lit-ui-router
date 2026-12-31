@@ -110,8 +110,9 @@ const store = new RouterStore<Transition, Rejection>();
 ```
 
 `current` is the structural `RouterStateDeclaration` on every store, with
-`data` typed `unknown` until [`RouteTypes`](#typed-stores) is filled in. Cast
-it to reach a member of core's `StateDeclaration`:
+`data` typed `unknown` until [`RouteTypes`](#typed-stores) is filled in or the
+app declares its type in the global `UIRouterAppTypes` interface. Cast `current`
+to reach a member of core's `StateDeclaration`:
 `(store.current as StateDeclaration | undefined)?.url`.
 
 ## Typed stores

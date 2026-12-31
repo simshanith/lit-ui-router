@@ -120,16 +120,16 @@ protocols.
 mirror of a router's current state, updated by its router's `onSuccess` and
 `onStart` hooks. It is `ui-router-mobx`'s `RouterStore`, re-exported.
 
-| Member                      | Description                                                                                                                        |
-| --------------------------- | ---------------------------------------------------------------------------------------------------------------------------------- |
-| `RouterStore.for(router)`   | The store for a router — memoized, one per router instance                                                                         |
-| `current`                   | The current state (`globals.current`), a structural `RouterStateDeclaration`; `data` is `unknown` unless `RouteTypes` is filled in |
-| `params`                    | The current `RouterParams` (`globals.params`), replaced per transition                                                             |
-| `transition`                | The most recent successful `Transition`                                                                                            |
-| `pending`                   | The newest transition still in flight, `undefined` when none is                                                                    |
-| `error`                     | The newest transition's `RejectType.ERROR` rejection, or `undefined`                                                               |
-| `includes(stateOrName, p?)` | Observable version of `StateService.includes` (supports globs like `'a.**'`)                                                       |
-| `attach(router)`            | Manual attachment, for self-managed store instances — idempotent per router, and returns a detach function                         |
+| Member                      | Description                                                                                                                                                     |
+| --------------------------- | --------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `RouterStore.for(router)`   | The store for a router — memoized, one per router instance                                                                                                      |
+| `current`                   | The current state (`globals.current`), a structural `RouterStateDeclaration`; `data` is `unknown` unless `RouteTypes` or the global `UIRouterAppTypes` types it |
+| `params`                    | The current `RouterParams` (`globals.params`), replaced per transition                                                                                          |
+| `transition`                | The most recent successful `Transition`                                                                                                                         |
+| `pending`                   | The newest transition still in flight, `undefined` when none is                                                                                                 |
+| `error`                     | The newest transition's `RejectType.ERROR` rejection, or `undefined`                                                                                            |
+| `includes(stateOrName, p?)` | Observable version of `StateService.includes` (supports globs like `'a.**'`)                                                                                    |
+| `attach(router)`            | Manual attachment, for self-managed store instances — idempotent per router, and returns a detach function                                                      |
 
 ### RouterReactionController
 
@@ -183,7 +183,9 @@ program](/packages/lit-ui-router#one-router-per-typescript-program). Annotate a
 selector declared on its own with `RouterStore<Transition, Rejection>`, both
 imported from `ui-router-runtime`.
 
-The runtime types `data` on a transition's state as `unknown`, so cast it:
+The runtime types `data` on a transition's state as `unknown` unless the app
+declares its type in the global `UIRouterAppTypes` interface. Without that, cast
+it:
 `(route.transition?.to().data as { title?: string } | undefined)?.title`.
 
 On `lit-ui-router` 1.26 to 1.30, import `lit-ui-router/runtime/tag-map` instead.
