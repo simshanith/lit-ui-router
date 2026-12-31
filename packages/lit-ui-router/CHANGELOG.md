@@ -2,6 +2,31 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router/).
 
+## 1.32.0 (2026-12-31)
+
+<!-- notes-through: a8a1775f6a2838b933775138f450998d066e168b -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router:** the ui-router-runtime peer narrows from ^0.9.0 to ^0.10.0.
+  An app on `ui-router-runtime` upgrades the packages it uses together:
+  `npm install ui-router-runtime@latest lit-ui-router@latest ui-router-registry@latest`.
+  Leave out a package you don't use. `npm update` refuses. An app on `@uirouter/core` has nothing to do.
+
+### Bug Fixes
+
+* **lit-ui-router:** follow an explicit router when SrefStatusController joins a connected host ([#3262](https://github.com/simshanith/lit-ui-router/issues/3262)) ([99723ca](https://github.com/simshanith/lit-ui-router/commit/99723cac9d52dc15f25b35eb4a634409b4d3a639)), closes [#3028](https://github.com/simshanith/lit-ui-router/issues/3028)
+
+### Build System
+
+* **lit-ui-router:** narrow the ui-router-runtime peer to ^0.10.0 ([#3296](https://github.com/simshanith/lit-ui-router/issues/3296)) ([45f91ce](https://github.com/simshanith/lit-ui-router/commit/45f91ce3f6d0385f20717ab8a7d90002fa9a2332))
+
+### Documentation
+
+* **lit-ui-router:** point to the runtime's replacements for core's members ([#3292](https://github.com/simshanith/lit-ui-router/issues/3292)) ([94d3161](https://github.com/simshanith/lit-ui-router/commit/94d3161f91432427d92319088efd9bcc57731ada)), references [#3097](https://github.com/simshanith/lit-ui-router/issues/3097)
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router/1.32.0/) · [Diff from 1.31.0](https://lit-ui-router.dev/releases/lit-ui-router/diff/1.31.0...1.32.0/)
+
 ## 1.31.0 (2026-12-30)
 
 <!-- notes-through: 331db798eeb8b844569e4b75b18dad372b902b94 -->

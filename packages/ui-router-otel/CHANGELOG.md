@@ -2,6 +2,27 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-otel/).
 
+## 0.4.3 (2026-12-31)
+
+<!-- notes-through: a8a1775f6a2838b933775138f450998d066e168b -->
+
+### Features
+
+* **shared:** read a state's data as the type an app declares ([#3263](https://github.com/simshanith/lit-ui-router/issues/3263)) ([0dabc3f](https://github.com/simshanith/lit-ui-router/commit/0dabc3f0e0ae06b1c1d07060ce1c8a63a282eaaa)), references [#3260](https://github.com/simshanith/lit-ui-router/issues/3260)
+
+### Bug Fixes
+
+* **shared:** with tracing attached, a navigation that changes a dynamic param from a null date to a date is no longer rejected before the app's guards run, and neither is a switch to a kept sticky state whose dynamic date param the state being left doesn't have ([#3271](https://github.com/simshanith/lit-ui-router/issues/3271)) ([f050d0a](https://github.com/simshanith/lit-ui-router/commit/f050d0a19df477ce3aeeaef3a9639180a2f2e614))
+* **shared:** `redaction: { params: undefined }` redacts every param value instead of rejecting navigations ([#3277](https://github.com/simshanith/lit-ui-router/issues/3277)) ([18979ef](https://github.com/simshanith/lit-ui-router/commit/18979efe4a67db6c641fd60c42e1f87a92ce24c4))
+  - Error messages are exported, as by default. Pass `messages: false` to drop
+    them.
+
+### Documentation
+
+* **ui-router-otel:** say to list `@uirouter/core` in your own dependencies ([#3290](https://github.com/simshanith/lit-ui-router/issues/3290)) ([b238b19](https://github.com/simshanith/lit-ui-router/commit/b238b1973084ed302937bb718980b26a48f2bf4e))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-otel/0.4.3/) · [Diff from 0.4.2](https://lit-ui-router.dev/releases/ui-router-otel/diff/0.4.2...0.4.3/)
+
 ## 0.4.2 (2026-12-27)
 
 <!-- notes-through: 7b820d01d9ea27d55bd186f48706145702aff17e -->
