@@ -107,7 +107,9 @@ const signals: RouterSignals<Transition, Rejection> = RouterSignals.for(router);
 ```
 
 `current` is the structural `RouterStateDeclaration` on every instance, with
-`data` typed `unknown`. Cast it to reach a member of core's `StateDeclaration`:
+`data` typed `unknown` unless the app declares its type in the global
+`UIRouterAppTypes` interface. Cast `current` to reach a member of core's
+`StateDeclaration`:
 `(signals.current.get() as StateDeclaration | undefined)?.url`.
 
 ## Typed snapshots

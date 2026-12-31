@@ -74,7 +74,8 @@ The selector receives `RouterSignals<Transition, Rejection>`, so its
 [the runtime's](#on-ui-router-runtime). Annotate a selector declared on its own
 with the same two; on `signal-polyfill` 0.2.0 and 0.2.1 one annotated with a
 bare `RouterSignals` does not compile. `current` and the route snapshot are
-structural, with `data` typed `unknown`; cast to reach a member of core's
+structural, with `data` typed `unknown` unless the app declares its type in the
+global `UIRouterAppTypes` interface; cast to reach a member of core's
 `StateDeclaration`: `(route.current.get() as StateDeclaration | undefined)?.url`.
 
 #### On `ui-router-runtime`
