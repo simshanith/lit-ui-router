@@ -215,7 +215,6 @@ export class SrefStatusController implements ReactiveController {
     this.host = host;
     this.options = options;
     this.targets.params = options;
-    host.addController(this);
 
     if (options.router) {
       // no DOM needed: the target and its status are known already, unless a relative name waits for the host's view
@@ -223,6 +222,9 @@ export class SrefStatusController implements ReactiveController {
       this.targets.setExplicit();
       this.compute();
     }
+
+    // last: a connected host calls hostConnected at once, which watches the router attached above
+    host.addController(this);
   }
 
   /**
