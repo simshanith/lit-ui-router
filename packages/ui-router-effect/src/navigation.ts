@@ -5,7 +5,7 @@ import {
   type SnapshotRouter,
   snapshotRoute,
 } from '@repo/route-snapshot';
-import { redactionOf, redactParams } from '@repo/router-events/redaction';
+import { defaultRedaction, redactParams } from '@repo/router-events/redaction';
 import type { Redaction } from '@repo/router-events/schema';
 import {
   invalidOf,
@@ -275,7 +275,11 @@ function errorToJson(error: SerializableError): GoErrorJson {
   const target = targets.get(error);
 
   try {
-    return redactedJson(error, target, redactionOf(target?.redaction));
+    // Not `redactionOf`: it reads undefined `params` as the default, which would show the message.
+    return redactedJson(error, target, {
+      ...defaultRedaction(),
+      ...target?.redaction,
+    });
   } catch {
     // A redaction that throws or has no usable `params` must not fail a log line, nor show more.
     return redactedJson(error, target, { params: [], messages: false });

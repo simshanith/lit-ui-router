@@ -219,25 +219,28 @@ describe('a failed transition', () => {
     ]);
   });
 
-  it('leaves the message out when the redaction drops messages', async () => {
-    const states = [
-      {
-        name: 'boom',
-        url: '/boom',
-        onEnter: () => {
-          throw new TypeError('user 42 not found');
+  it.each([false, undefined])(
+    'leaves the message out when the redaction has messages: %s',
+    async (messages) => {
+      const states = [
+        {
+          name: 'boom',
+          url: '/boom',
+          onEnter: () => {
+            throw new TypeError('user 42 not found');
+          },
         },
-      },
-    ];
+      ];
 
-    const dropped = setup(states, { redaction: { messages: false } });
-    dropped.plugin();
-    await dropped.go('boom');
-    const span = named(dropped.spans(), 'boom');
-    expect(span.status).toEqual({ code: SpanStatusCode.ERROR });
-    expect(span.events).toEqual([]);
-    expect(span.attributes['error.type']).toBe('TypeError');
-  });
+      const dropped = setup(states, { redaction: { messages } });
+      dropped.plugin();
+      await dropped.go('boom');
+      const span = named(dropped.spans(), 'boom');
+      expect(span.status).toEqual({ code: SpanStatusCode.ERROR });
+      expect(span.events).toEqual([]);
+      expect(span.attributes['error.type']).toBe('TypeError');
+    },
+  );
 
   it('reports invalid param values as invalid, naming the params by default', async () => {
     const { go, plugin, spans } = setup([
@@ -459,6 +462,18 @@ describe('params', () => {
       'uirouter.transition.param.folderId': '42',
       'uirouter.transition.param.tags': ['a', 'b'],
     });
+  });
+
+  it('stay off the span, and the navigation runs, when the redaction has undefined params', async () => {
+    const { router, plugin, spans } = setup(states, {
+      redaction: { params: undefined },
+    });
+
+    plugin();
+    await router.stateService.go('folder', { folderId: '42' });
+
+    expect(router.globals.current.name).toBe('folder');
+    expect(paramAttributes(named(spans(), 'folder'))).toEqual({});
   });
 });
 

@@ -73,6 +73,36 @@ it('counts cleared events as dropped and writes the envelope', async () => {
   router.dispose();
 });
 
+it('redacts every param value for undefined params, and drops messages for undefined messages', async () => {
+  const router = makeRouter();
+  router.stateRegistry.register({ name: 'item', params: { id: null } });
+  router.transitionService.onStart({ to: 'b' }, () => {
+    throw new Error('user 42 not found');
+  });
+  const recorder = record(router);
+  await router.stateService.go('item', { id: '42' });
+  await router.stateService.go('b').catch(() => {});
+  await settled(recorder);
+
+  const redacted = recorder.session({ params: undefined });
+  expect(redacted).toMatchObject({
+    redaction: { params: [], messages: true },
+    events: expect.arrayContaining([
+      expect.objectContaining({
+        type: 'transition',
+        toParams: expect.objectContaining({ id: '[redacted]' }),
+      }),
+    ]),
+  });
+  expect(JSON.stringify(redacted)).toContain('user 42 not found');
+
+  expect(
+    JSON.stringify(recorder.session({ messages: undefined })),
+  ).not.toContain('user 42 not found');
+  recorder.stop();
+  router.dispose();
+});
+
 it('mints a version 4 session id where randomUUID is missing, as outside a secure context', () => {
   const router = makeRouter();
   const real = crypto;

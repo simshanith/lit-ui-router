@@ -19,10 +19,13 @@ export const defaultRedaction = (): Redaction => ({
 });
 
 /** Fills the parts of a redaction the caller left out from the default. */
-export const redactionOf = (partial: Partial<Redaction> = {}): Redaction => ({
-  ...defaultRedaction(),
-  ...partial,
-});
+export const redactionOf = (partial: Partial<Redaction> = {}): Redaction => {
+  // Undefined `messages` stay undefined, which drops them; the default would show them.
+  // oxlint-disable-next-line typescript/no-useless-default-assignment -- an app without exactOptionalPropertyTypes can pass undefined
+  const { params = [], ...rest } = { ...defaultRedaction(), ...partial };
+
+  return { ...rest, params };
+};
 
 /** Keeps the values of the listed keys; every other non-null value becomes `[redacted]`. */
 export const redactParams = (

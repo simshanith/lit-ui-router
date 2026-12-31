@@ -852,6 +852,72 @@ describe('session files', () => {
     });
   });
 
+  it('exports with every param value redacted when the redaction option has undefined params', async () => {
+    const router = makeRouter();
+    router.stateRegistry.register({ name: 'item', url: '/item/:id' });
+
+    const { element } = router.plugin(DevtoolsPlugin, {
+      redaction: { params: undefined },
+    });
+
+    await router.stateService.go('item', { id: '7' });
+    await element.updateComplete;
+
+    const current = expect.objectContaining({
+      type: 'current',
+      params: expect.objectContaining({ id: '[redacted]' }),
+    });
+
+    expect(element.session()?.events).toContainEqual(current);
+    expect(panelOf(element)._exportSession()?.events).toContainEqual(current);
+  });
+
+  it("never shows more than the element's redaction for undefined parts of a call's", async () => {
+    const router = makeRouter();
+    router.stateRegistry.register({ name: 'item', url: '/item/:id' });
+    const { element } = router.plugin(DevtoolsPlugin);
+    router.transitionService.onStart({ to: 'home' }, () => {
+      throw new Error('user 42 not found');
+    });
+    router.stateService.defaultErrorHandler(() => {});
+    await router.stateService.go('item', { id: '7' });
+    await router.stateService.go('home').catch(() => {});
+    await element.updateComplete;
+
+    const [transition] = panelOf(element)._model.txs;
+    element.addSpan({
+      traceId: 'a'.repeat(32),
+      spanId: 'b'.repeat(16),
+      name: 'GET /api/users',
+      startTime: performance.timeOrigin + transition.t,
+      attributes: { 'url.full': 'https://example.test/users?token=x' },
+    });
+
+    const current = expect.objectContaining({
+      type: 'current',
+      params: expect.objectContaining({ id: '[redacted]' }),
+    });
+
+    for (const params of [[], ['id'], 'all'] as const) {
+      element.redaction = { params, messages: true };
+      const session = element.session({ params: undefined });
+
+      // Not the element's `params`: 'all' would show the span attribute, which undefined redacts.
+      expect(session?.redaction).toEqual({ params: [], messages: true });
+      expect(session?.events).toContainEqual(current);
+      expect(session?.spans?.map((span) => span.attributes)).toEqual([
+        { 'url.full': '[redacted]' },
+      ]);
+    }
+
+    for (const messages of [false, true]) {
+      element.redaction = { params: [], messages };
+      expect(
+        JSON.stringify(element.session({ messages: undefined })),
+      ).not.toContain('user 42 not found');
+    }
+  });
+
   it('notes at the end of the log how many events the recorder dropped', async () => {
     await page.viewport(1280, 800);
 
