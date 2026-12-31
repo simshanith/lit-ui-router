@@ -348,20 +348,42 @@ export interface NavigationLocationServiceOptions<
   /**
    * Called for each navigation this service starts, after the router
    * transition has committed. Its return value is handed to
-   * `event.intercept()` over a default `focusReset: 'manual'`.
+   * `event.intercept()` over a default `focusReset: 'manual'`. It may be
+   * typed with the DOM's `NavigationInterceptOptions`; the browser supplies
+   * the `precommitHandler`'s controller, whose `addHandler()` is newer than
+   * the rest of it, so check for that method before calling it.
    */
-  intercept?: (
-    event: UIRouterNavigateEvent<R>,
-  ) => BrowserNavigationInterceptOptions;
+  intercept?: (event: UIRouterNavigateEvent<R>) => Omit<
+    BrowserNavigationInterceptOptions,
+    'precommitHandler' | 'handler'
+  > & {
+    // A method, so a callback may take lib.dom's controller, whose addHandler() some browsers lack.
+    /** Runs before the navigation commits; a rejection cancels the navigation. */
+    precommitHandler?(
+      controller: BrowserNavigationPrecommitController,
+    ): void | PromiseLike<void>;
+    /** Governs `navigation.transition.finished`, focus reset, and scroll restoration. */
+    handler?: () => void | PromiseLike<void>;
+  };
   /**
    * Intercepts browser-initiated back/forward traversals so scroll restoration
    * waits until the router transition (including redirects) settles. Pass
    * `true` for the defaults, or a callback returning
-   * {@link NavigationTraverseInterceptOptions}.
+   * {@link NavigationTraverseInterceptOptions} or the DOM's
+   * `NavigationInterceptOptions`.
    */
   interceptTraverse?:
     | true
-    | ((event: BrowserNavigateEvent) => NavigationTraverseInterceptOptions<T>);
+    | ((event: BrowserNavigateEvent) => Omit<
+        NavigationTraverseInterceptOptions<T>,
+        'precommitHandler'
+      > & {
+        // A method, as `intercept`'s.
+        /** Runs before the navigation commits; a rejection cancels the navigation. */
+        precommitHandler?(
+          controller: BrowserNavigationPrecommitController,
+        ): void | PromiseLike<void>;
+      });
   /**
    * Runs the router transition of a push or replace navigation this service
    * did not start, such as a link or `navigation.navigate()`, before the
@@ -669,10 +691,11 @@ export class NavigationLocationService<
     if (event.info.uiRouter !== this.#router) return;
 
     // Focus stays put, as under pushStateLocationPlugin; the option's own focusReset wins.
+    // SAFETY: the browser takes a handler that returns nothing or a thenable, as the option's may.
     event.intercept({
       focusReset: 'manual',
       ...(this.#options.intercept?.(event) ?? { handler: resolved }),
-    });
+    } as BrowserNavigationInterceptOptions);
   };
 
   /**
@@ -1066,11 +1089,12 @@ export class NavigationLocationService<
     let settled: Promise<void> | undefined;
 
     try {
+      // SAFETY: the browser takes a precommitHandler that returns nothing or a thenable, as the option's may.
       event.intercept({
         focusReset: 'manual',
         ...options,
         handler: () => (settled ??= settle()),
-      });
+      } as BrowserNavigationInterceptOptions);
     } catch (error) {
       stopWatching();
       throw error;

@@ -504,6 +504,19 @@ export const navigationPlugin: UIRouterPlugin = router.plugin(
   navOptions,
 );
 
+// Annotated with the DOM's type: lib.dom's from TypeScript 6, @types/dom-navigation's before.
+const domIntercept = (): NavigationInterceptOptions => ({ scroll: 'manual' });
+
+export const domNavOptions: NavigationLocationPluginOptions = {
+  intercept: domIntercept,
+  interceptTraverse: domIntercept,
+};
+
+export const domHashNavOptions: HashNavigationLocationOptions = {
+  intercept: domIntercept,
+  interceptTraverse: domIntercept,
+};
+
 export const precommit: NavigationPrecommit = navigationPrecommit;
 
 const coreRouter = new CoreUIRouter();

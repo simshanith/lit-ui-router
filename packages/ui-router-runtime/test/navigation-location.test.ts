@@ -739,6 +739,27 @@ describe('isUIRouterNavigateEvent and navigate interception', () => {
 
     router.dispose();
   });
+
+  it("hands the browser an app's own precommitHandler, so its controller is the browser's (#3091)", () => {
+    const fake = createFakeNavigationHost();
+    const router = new UIRouter();
+    const precommitHandler = () => undefined;
+
+    router.plugin(navigationLocationPlugin, {
+      window: fake.window,
+      intercept: () => ({ precommitHandler }),
+      interceptTraverse: () => ({ precommitHandler }),
+    });
+
+    router.urlService!.url('/page', false);
+    const traverse = createFakeNavigateEvent({ navigationType: 'traverse' });
+    fake.dispatchNavigate(traverse.event);
+
+    for (const [options] of [fake.interceptCalls, traverse.interceptCalls])
+      assert.equal(options?.precommitHandler, precommitHandler);
+
+    router.dispose();
+  });
 });
 
 describe('currententrychange -> onChange filtering', () => {
