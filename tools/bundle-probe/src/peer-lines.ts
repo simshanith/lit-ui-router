@@ -73,7 +73,7 @@ export const readPeerLines = (packageDir: string): PeerLine[] => {
 
     if (!declared.includes(target.name)) continue;
 
-    // an exact dev pin of the installed version adds no line of its own
+    // a floor at the workspace version is skipped so one PR can change a core API and its adapter
     if (target.version === installed(packageDir, target.name)?.version) {
       continue;
     }

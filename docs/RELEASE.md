@@ -275,10 +275,11 @@ that the range needs widening. Adding that alias before the release keeps both
 sides of the bump green. `linkWorkspacePackages: false` in `pnpm-workspace.yaml`
 makes every alias resolve to the published package, even while the workspace
 package sits at the alias's exact version; only `workspace:` specs link.
+The alias's version must already be on npm.
 The bump commit carries a lockfile re-resolved by
 `pnpm install --lockfile-only --fix-lockfile` (a release-it `after:bump` hook
 in `bumpArgs`, `tools/release/src/steps/release-it.core.ts`). `floor-guard`
-names an alias a lockfile still links, and that command.
+fails on an alias the lockfile still links, and names that command.
 
 A peer range on a 0.x workspace package covers the dep's current minor alone.
 When the dep ships a new minor, the dependent narrows its range to that minor,

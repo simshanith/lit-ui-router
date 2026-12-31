@@ -84,13 +84,12 @@ export function proveLegs(input: FloorLegs): LegVerdict {
           `proves. Add ${alias}: npm:${dep}@${floor} to the ${floorCatalog} ` +
           `catalog, declare it as a devDependency, and reinstall.`,
       );
-    } else if (installed !== floor && input.linked?.has(alias) === true) {
+    } else if (input.linked?.has(alias) === true) {
       failures.push(
         `${alias} is linked to the workspace ${dep} (${installed}), not the ` +
           `registry ${dep}@${floor} the ${input.kind} range ${range} leg ` +
-          `"${leg}" needs: pnpm-lock.yaml recorded it as link: while the ` +
-          `workspace sat at ${floor}. Run pnpm install --lockfile-only ` +
-          '--fix-lockfile and commit pnpm-lock.yaml.',
+          `"${leg}" needs: pnpm-lock.yaml records it as link:. Run pnpm ` +
+          'install --lockfile-only --fix-lockfile and commit pnpm-lock.yaml.',
       );
     } else if (installed !== floor) {
       failures.push(

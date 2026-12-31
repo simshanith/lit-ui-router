@@ -250,7 +250,7 @@ describe('proveLegs', () => {
     assert.deepEqual(proveLegs(legs({ aliases })).failures, [failure]);
   });
 
-  it('passes a top-leg alias linked to the workspace package at its floor', () => {
+  it('fails a top-leg alias linked to the workspace package at its floor, naming the fix', () => {
     const verdict = proveLegs(
       legs({
         aliases: {
@@ -262,7 +262,13 @@ describe('proveLegs', () => {
       }),
     );
 
-    assert.deepEqual(verdict.failures, []);
+    assert.deepEqual(verdict.failures, [
+      'ui-router-server-0.3-floor is linked to the workspace ui-router-server ' +
+        '(0.3.0), not the registry ui-router-server@0.3.0 the peer range ' +
+        '^0.2.0 || ^0.3.0 leg ">=0.3.0 <0.4.0-0" needs: pnpm-lock.yaml ' +
+        'records it as link:. Run pnpm install --lockfile-only ' +
+        '--fix-lockfile and commit pnpm-lock.yaml.',
+    ]);
   });
 
   it('fails a top-leg alias still linked to the workspace after the bump, naming the fix', () => {
@@ -281,8 +287,8 @@ describe('proveLegs', () => {
       'ui-router-server-0.3-floor is linked to the workspace ui-router-server ' +
         '(0.4.0), not the registry ui-router-server@0.3.0 the peer range ' +
         '^0.2.0 || ^0.3.0 leg ">=0.3.0 <0.4.0-0" needs: pnpm-lock.yaml ' +
-        'recorded it as link: while the workspace sat at 0.3.0. Run pnpm ' +
-        'install --lockfile-only --fix-lockfile and commit pnpm-lock.yaml.',
+        'records it as link:. Run pnpm install --lockfile-only ' +
+        '--fix-lockfile and commit pnpm-lock.yaml.',
     ]);
   });
 
