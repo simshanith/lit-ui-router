@@ -2,6 +2,29 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-registry/).
 
+## 0.13.0 (2026-12-31)
+
+<!-- notes-through: a8a1775f6a2838b933775138f450998d066e168b -->
+
+### ⚠ BREAKING CHANGES
+
+* **ui-router-registry:** the ui-router-runtime peer narrows from ^0.9.0 to ^0.10.0.
+
+### Features
+
+* **ui-router-registry:** re-export the root entry's types from ui-router-registry/runtime ([#3270](https://github.com/simshanith/lit-ui-router/issues/3270)) ([ac03ca5](https://github.com/simshanith/lit-ui-router/commit/ac03ca5339f1d817f2037c799152dbe9ba916809)), closes [#3092](https://github.com/simshanith/lit-ui-router/issues/3092)
+* **ui-router-registry:** read a snapshot's data as the type an app declares ([#3294](https://github.com/simshanith/lit-ui-router/issues/3294)) ([cf30925](https://github.com/simshanith/lit-ui-router/commit/cf30925ae41841f8752b214facec532a9dea2d4d)), references [#3260](https://github.com/simshanith/lit-ui-router/issues/3260)
+
+### Bug Fixes
+
+* **ui-router-registry:** let functions that return a route snapshot emit declarations ([#3275](https://github.com/simshanith/lit-ui-router/issues/3275)) ([520201d](https://github.com/simshanith/lit-ui-router/commit/520201d20fe1b4eee207ed9754998cd94ab4e92f))
+
+### Build System
+
+* **lit-ui-router:** narrow the ui-router-runtime peer to ^0.10.0 ([#3296](https://github.com/simshanith/lit-ui-router/issues/3296)) ([45f91ce](https://github.com/simshanith/lit-ui-router/commit/45f91ce3f6d0385f20717ab8a7d90002fa9a2332))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-registry/0.13.0/) · [Diff from 0.12.0](https://lit-ui-router.dev/releases/ui-router-registry/diff/0.12.0...0.13.0/)
+
 ## 0.12.0 (2026-12-30)
 
 <!-- notes-through: 9e0f9a9b03ec494006e924dfb63c718be8f7548b -->
