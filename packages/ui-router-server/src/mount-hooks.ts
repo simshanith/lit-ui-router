@@ -2,6 +2,18 @@
 
 import type { RawParams } from '@uirouter/core';
 
+import type { RouterStateDeclaration } from '@repo/router-types';
+
+// Neither alias is exported: a consumer's declarations would print it as an import of our `dist`.
+// Inferred, not `['data']`, which adds `undefined` and reorders unions in a consumer's declarations.
+type StateData = RouterStateDeclaration extends { data?: infer D }
+  ? D
+  : unknown;
+
+// An alias, so an undeclared type prints as `unknown`, not `unknown | undefined`.
+// oxlint-disable-next-line typescript/no-redundant-type-constituents -- `unknown` only until an app declares it
+type InheritedData = StateData | undefined;
+
 /**
  * A state as a hook criterion sees it: core's `StateObject` narrowed to the
  * fields a simulate mount promises. `data` is inherited from the ancestors,
@@ -10,16 +22,16 @@ import type { RawParams } from '@uirouter/core';
 export interface SimulateState {
   /** The state's name. */
   readonly name: string;
-  /** The state's {@link index!RouteDeclaration.data | data}, merged over its ancestors'. */
-  readonly data: unknown;
+  /** The state's {@link index!RouteDeclaration.data | data}, merged over its ancestors': the type the app declares in `UIRouterAppTypes`, else `unknown`. */
+  readonly data: InheritedData;
 }
 
 /** A state declaration as `transition.to()` and `from()` return it. */
 export interface SimulateStateDeclaration {
   /** The state's name. */
   name?: string;
-  /** The state's own {@link index!RouteDeclaration.data | data}. */
-  data?: unknown;
+  /** The state's own {@link index!RouteDeclaration.data | data}: the type the app declares in `UIRouterAppTypes`, else `unknown`. */
+  data?: StateData;
 }
 
 /** The transition options a simulate mount's hooks read and pass to `target`. */

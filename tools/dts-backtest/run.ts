@@ -148,6 +148,7 @@ const BASE_CONFIG = 'tsconfig.fixture.json';
 const DECLARED_DATA_DIRS = [
   'ui-router-effect',
   'ui-router-mobx',
+  'ui-router-server',
   'ui-router-signals',
 ].map(distDir);
 
@@ -163,6 +164,12 @@ const DECLARED_DATA_PROGRAMS = [
   `declared-data/${dir}/tsconfig.fixture.exact.json`,
   `declared-data/${dir}/tsconfig.fixture.loose.json`,
 ]);
+
+// Loads the runtime, whose own declarations fail under exactOptionalPropertyTypes, so it runs with skipLibCheck.
+const TO_RUNTIME_PROGRAM =
+  'declared-data/to-runtime/tsconfig.fixture.exact.json';
+
+const TO_RUNTIME_DIRS = ['ui-router-runtime', 'ui-router-server'].map(distDir);
 
 // An augmentation is program-wide, so the registered consumer, whose registry
 // entry points fill the adapters' RouteTypes, is a program of its own.
@@ -329,6 +336,7 @@ const CONFIGS = new Map([
     config,
     DECLARED_DATA_DIRS,
   ]),
+  [TO_RUNTIME_PROGRAM, TO_RUNTIME_DIRS],
   ['registered/tsconfig.fixture.json', REGISTERED_DIRS],
   ['registered/tsconfig.fixture.nodenext.json', REGISTERED_DIRS],
   ['registry-runtime/tsconfig.fixture.json', REGISTRY_RUNTIME_DIRS],
