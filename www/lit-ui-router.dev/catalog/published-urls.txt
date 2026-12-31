@@ -72,6 +72,7 @@
 /packages/ui-router-otel ui-router-otel
 /packages/ui-router-registry ui-router-registry,ui-router-server
 /packages/ui-router-runtime lit-ui-router,lit-ui-router-effect,lit-ui-router-mobx,lit-ui-router-signals,lit-ui-router-ssr,ui-router-registry,ui-router-runtime,ui-router-server
+/packages/ui-router-runtime#what-replaces-each-core-member lit-ui-router
 /packages/ui-router-server lit-ui-router-ssr,ui-router-server
 /packages/ui-router-server#delegating-states ui-router-server
 /packages/ui-router-server#guards-on-simulate-mounts ui-router-server

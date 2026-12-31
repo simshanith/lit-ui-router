@@ -264,6 +264,12 @@ router.start();
 - `UIRouterLitWith<typeof urlRulesPlugin>` types a `UIRouterLit` with those
   plugins' services present, so `router.urlService.rules` needs no `!` or `?.`.
   Build one with `withPlugins` from `ui-router-runtime/installed`.
+- In a hook or a `redirectTo` function, `transition.router` is typed as a plain
+  router, so its `urlService` is optional. Call
+  `requireUrlService(transition.router)` from `ui-router-runtime/installed`.
+- The runtime's classes leave out some of core's members, such as
+  `transition.dynamic()`. See
+  [what replaces each one](/packages/ui-router-runtime#what-replaces-each-core-member).
 - A state declares `resolve` once the router installs `resolvesPlugin` from
   `ui-router-runtime/resolves`, and a view's `resolves` then holds its
   resolved values, as on core. Without the plugin, a state that declares
