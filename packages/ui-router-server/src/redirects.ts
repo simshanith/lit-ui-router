@@ -137,6 +137,30 @@ export interface RouteDeclaration {
 }
 
 /**
+ * The state fields this package adds, for a router whose `StateDeclaration`
+ * lacks them. Intersect it with `ui-router-runtime`'s to type a table, or a
+ * declaration read back off the router. `@uirouter/core`'s `StateDeclaration`
+ * has them once `ui-router-server` is imported.
+ *
+ * @example
+ * ```ts
+ * import type { StateDeclaration } from 'ui-router-runtime';
+ * import type { ServerStateFields } from 'ui-router-server';
+ *
+ * type AppState = StateDeclaration & ServerStateFields;
+ *
+ * export const states = [
+ *   { name: 'home', url: '/' },
+ *   { name: 'badge', url: '/badge.svg', response: true },
+ * ] as const satisfies readonly AppState[];
+ * ```
+ */
+export interface ServerStateFields extends Pick<
+  RouteDeclaration,
+  'delegate' | 'response' | 'redirectStatusCode'
+> {}
+
+/**
  * A redirect target in state terms; the matcher tier formats it back into a
  * path. `S` is the state names it may target: a mount's url-full,
  * non-abstract names when its routes are `as const`, `string` otherwise.

@@ -167,6 +167,53 @@ file read earlier that imports `ui-router-server`, even with `import type`, load
 first. An app's own `declare module '@uirouter/core'` splits the type the same way, and the `files`
 entry covers that too.
 
+### Typing states on ui-router-runtime
+
+Importing `ui-router-server` adds `response`, `delegate` and
+`redirectStatusCode` to core's `StateDeclaration`, so a `@uirouter/core` app
+needs nothing here. `ui-router-runtime`'s `StateDeclaration` doesn't have
+them. Type a runtime app's states one of two ways:
+
+- `as const satisfies readonly RouteDeclaration[]` for a data-only table: no
+  function `redirectTo`, `resolve` or component. It fits a mount and either
+  router's `stateRegistry.register()`.
+- `StateDeclaration & ServerStateFields` for everything else. With
+  `lit-ui-router/runtime`, intersect its `LitStateDeclaration` instead.
+
+```ts check
+import { UIRouter } from 'ui-router-runtime';
+import type { StateDeclaration, Transition } from 'ui-router-runtime';
+import type { ServerStateFields } from 'ui-router-server';
+
+type AppState = StateDeclaration & ServerStateFields;
+
+const states = [
+  { name: 'home', url: '/' },
+  { name: 'badge', url: '/badge.svg', response: true },
+  {
+    name: 'release',
+    url: '/releases/:tag',
+    redirectTo: (transition) =>
+      transition.params().tag === 'latest' ? 'home' : undefined,
+    redirectStatusCode: 307,
+  },
+] as const satisfies readonly AppState[];
+
+const router = new UIRouter();
+
+for (const state of states) router.stateRegistry.register(state);
+
+export const isResponse = (transition: Transition) =>
+  (transition.to() as AppState).response === true;
+```
+
+The runtime's router still returns its own `StateDeclaration`, so reading one
+of the fields off `transition.to()` takes the cast. `register()` also rejects
+the fields in an object literal written in the call, even one that `satisfies
+AppState`: register from the table or a typed constant. A mount takes only a
+data `redirectTo`, so keep a state with a function one, such as `release`, out
+of its `routes`.
+
 ## Simulate mounts
 
 A mount with `strategy: 'simulate'` replays each path through pooled headless `@uirouter/core`
