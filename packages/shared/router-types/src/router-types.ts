@@ -8,6 +8,21 @@
  * @module
  */
 
+declare global {
+  // No doc comment: ui-router-runtime's copy has it, and typedoc warns on a second one for a merged interface.
+  // oxlint-disable-next-line typescript/no-empty-object-type -- filled in by declaration merging
+  interface UIRouterAppTypes {}
+}
+
+// Not exported: a consumer's declarations would print it as an import of our `dist/shared`.
+/** What a state's `data` reads as: `UIRouterAppTypes`' `data`, or `unknown`. */
+type StateData = UIRouterAppTypes extends {
+  /** The declared type. */
+  data?: infer D;
+}
+  ? D
+  : unknown;
+
 /** Untyped parameter bag: core's and the runtime's `RawParams`. */
 export interface RouterParams {
   // oxlint-disable-next-line typescript/no-explicit-any, anti-slop/no-unsafe-dictionary-type -- core and runtime both type RawParams values as any
@@ -41,7 +56,7 @@ export interface RouterStateDeclaration {
   /** Whether the state is abstract. */
   readonly abstract?: boolean;
   /** The app's data for the state. */
-  readonly data?: unknown;
+  readonly data?: StateData;
 }
 
 /** A state name, declaration, or registered state object. */

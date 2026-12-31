@@ -144,6 +144,26 @@ const PACKAGE_DIRS = [
 
 const BASE_CONFIG = 'tsconfig.fixture.json';
 
+// The slot an app declares its state data in is global, so each way it is declared is a program too.
+const DECLARED_DATA_DIRS = [
+  'ui-router-effect',
+  'ui-router-mobx',
+  'ui-router-signals',
+].map(distDir);
+
+const DECLARED_DATA_PROGRAMS = [
+  'undeclared',
+  'any',
+  'any-optional',
+  'object',
+  'object-optional',
+  'other-member',
+].flatMap((dir) => [
+  `declared-data/${dir}/tsconfig.fixture.json`,
+  `declared-data/${dir}/tsconfig.fixture.exact.json`,
+  `declared-data/${dir}/tsconfig.fixture.loose.json`,
+]);
+
 // An augmentation is program-wide, so the registered consumer, whose registry
 // entry points fill the adapters' RouteTypes, is a program of its own.
 const REGISTERED_DIRS = [
@@ -283,6 +303,10 @@ const MIN_VERSION = new Map([
 const CONFIGS = new Map([
   [BASE_CONFIG, PACKAGE_DIRS],
   ['tsconfig.fixture.nodenext.json', PACKAGE_DIRS],
+  ...DECLARED_DATA_PROGRAMS.map((config): [string, string[]] => [
+    config,
+    DECLARED_DATA_DIRS,
+  ]),
   ['registered/tsconfig.fixture.json', REGISTERED_DIRS],
   ['registered/tsconfig.fixture.nodenext.json', REGISTERED_DIRS],
   ['registry-runtime/tsconfig.fixture.json', REGISTRY_RUNTIME_DIRS],

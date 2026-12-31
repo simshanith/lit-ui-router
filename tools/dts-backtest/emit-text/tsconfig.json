@@ -1,0 +1,4 @@
+{
+  // For lint/IDE tooling only; emit-text.ts drives tsconfig.fixture.json.
+  "extends": "./tsconfig.fixture.json"
+}
