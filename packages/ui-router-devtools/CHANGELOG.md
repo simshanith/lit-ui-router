@@ -2,6 +2,23 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-devtools/).
 
+## 0.5.2 (2026-12-31)
+
+<!-- notes-through: a8a1775f6a2838b933775138f450998d066e168b -->
+
+### Bug Fixes
+
+* **ui-router-devtools:** name the Navigation API location instead of Other ([#3266](https://github.com/simshanith/lit-ui-router/issues/3266)) ([9ebac46](https://github.com/simshanith/lit-ui-router/commit/9ebac46d6571253f80aca714e1a0726278939f84)), closes [#2950](https://github.com/simshanith/lit-ui-router/issues/2950)
+
+<details>
+<summary>Also touched this package (1)</summary>
+
+* **shared:** redact every param value when `redaction.params` is undefined ([#3277](https://github.com/simshanith/lit-ui-router/pull/3277))
+
+</details>
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-devtools/0.5.2/) · [Diff from 0.5.1](https://lit-ui-router.dev/releases/ui-router-devtools/diff/0.5.1...0.5.2/)
+
 ## 0.5.1 (2026-12-27)
 
 <!-- notes-through: 7b820d01d9ea27d55bd186f48706145702aff17e -->
