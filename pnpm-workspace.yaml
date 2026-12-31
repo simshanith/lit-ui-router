@@ -371,7 +371,7 @@ verifyDepsBeforeRun: false
 
 pmOnFail: ignore
 
-linkWorkspacePackages: true
+linkWorkspacePackages: false
 
 autoDedupe: true
 

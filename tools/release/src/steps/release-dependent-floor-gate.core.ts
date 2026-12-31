@@ -1,9 +1,8 @@
-// Pure decisions for the bump-time dependent floor gate. While a dependent's
-// <pkg>-floor alias equals the workspace version, pnpm links it to the
-// workspace copy and both floor-guard and the bundle probe accept it; the bump
-// moves the workspace off the floor, so this is the earliest point a dependent
-// can be proven against its published floor. The IO (install, turbo) lives in
-// ./release-dependent-floor-gate.ts.
+// Pure decisions for the bump-time dependent floor gate. typecheck:peer-floor is
+// not in the PR lane, and the bundle probe skips a <pkg>-floor alias at the
+// workspace version; the bump moves the workspace off the floor, so this is
+// where a dependent is proven against its published floor before the release.
+// The IO (install, turbo) lives in ./release-dependent-floor-gate.ts.
 
 import { catalogOf } from '@tools/pnpm/catalog.ts';
 import { isPublishable, type Member } from '@tools/pnpm/workspace.ts';

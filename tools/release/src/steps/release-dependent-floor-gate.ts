@@ -1,7 +1,7 @@
 #!/usr/bin/env node
 // Bump-time dependent floor gate — the bump's after:bump hook runs it once
-// `pnpm install --lockfile-only --fix-lockfile` has unlinked the floor aliases
-// the bump moved off the workspace, before release-it commits and pushes:
+// `pnpm install --lockfile-only --fix-lockfile` has re-resolved the lockfile
+// for the bumped version, before release-it commits and pushes:
 //   env in: PACKAGE (already bumped in its package.json)
 // Relinks the dependents' node_modules from the fixed lockfile, runs each
 // dependent's check:bundle and typecheck:peer-floor, and fails the bump

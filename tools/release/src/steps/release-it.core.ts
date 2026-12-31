@@ -98,7 +98,7 @@ export function releaseNotesCommand(options: {
   ].join(' ');
 }
 
-// only --fix-lockfile unlinks a floor alias pnpm linked while the workspace sat at its version
+// --fix-lockfile re-resolves a floor alias that an older lockfile recorded as link:
 function bumpHook(
   packageName: string,
   section: Parameters<typeof writeSectionCommand>[0] | undefined,
