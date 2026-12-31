@@ -6,9 +6,16 @@ Prereleases and canaries are not listed here; see [all releases](https://lit-ui-
 
 <!-- notes-through: a8a1775f6a2838b933775138f450998d066e168b -->
 
+### Features
+
+* **shared:** read a state's data as the type an app declares ([#3263](https://github.com/simshanith/lit-ui-router/issues/3263)) ([0dabc3f](https://github.com/simshanith/lit-ui-router/commit/0dabc3f0e0ae06b1c1d07060ce1c8a63a282eaaa)), references [#3260](https://github.com/simshanith/lit-ui-router/issues/3260)
+
 ### Bug Fixes
 
 * **ui-router-mobx:** make the `@uirouter/core` peer optional ([#3268](https://github.com/simshanith/lit-ui-router/issues/3268)) ([ff470ec](https://github.com/simshanith/lit-ui-router/commit/ff470ec0685b8b4e659e0e30dae844d5fadc719a)), closes [#2908](https://github.com/simshanith/lit-ui-router/issues/2908)
+  - An app that imports `@uirouter/core` must list it in its own dependencies.
+    npm and bun no longer install it for this package, and upgrading with npm
+    removes it if nothing else needs it.
 
 ### Documentation
 
