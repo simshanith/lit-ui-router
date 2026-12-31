@@ -16,12 +16,9 @@ import {
   type StateService,
 } from 'ui-router-runtime';
 
-import type {
-  ParamsOf,
-  TypedStateService as CoreTypedStateService,
-  UncheckedRef,
-} from '../index.js';
-import type { TypedStateService } from '../runtime.js';
+import type * as Root from '../index.js';
+import type * as Runtime from '../runtime.js';
+import type { ParamsOf, TypedStateService, UncheckedRef } from '../runtime.js';
 import type { Engine, TypedMethods } from '../typed-methods.js';
 
 declare function accepts<T>(value: T): T;
@@ -118,6 +115,23 @@ accepts<boolean | undefined>(stateService.includes('contacts.**'));
 
 // @ts-expect-error `is` takes no glob, unlike `includes`
 stateService.is('contacts.**');
+
+// -- the root's types, from one specifier -----------------------------------------
+
+type Contact = 'contacts.contact';
+
+type Args = TransitionOptions;
+
+accepts<
+  [
+    Same<Runtime.StateName, Root.StateName>,
+    Same<Runtime.RegisteredStates, Root.RegisteredStates>,
+    Same<Runtime.ParamsOf<Contact>, Root.ParamsOf<Contact>>,
+    Same<Runtime.ResolvedParamsOf<Contact>, Root.ResolvedParamsOf<Contact>>,
+    Same<Runtime.ParamArgs<Contact, Args>, Root.ParamArgs<Contact, Args>>,
+    Same<Runtime.TargetArgs<Contact, Args>, Root.TargetArgs<Contact, Args>>,
+  ]
+>([true, true, true, true, true, true]);
 
 // -- the runtime's returns and options, not core's --------------------------------
 
@@ -223,7 +237,7 @@ interface CoreEngine extends Engine {
 /** Which of the root's methods are identical to the template's. */
 type Pinned<E extends Engine> = {
   [K in keyof TypedMethods<E>]: Same<
-    CoreTypedStateService[K],
+    Root.TypedStateService[K],
     TypedMethods<E>[K]
   >;
 };

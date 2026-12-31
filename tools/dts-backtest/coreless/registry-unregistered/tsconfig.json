@@ -1,0 +1,4 @@
+{
+  // For lint and IDE tooling: keeps this registry's states out of the other programs.
+  "extends": "./tsconfig.fixture.json"
+}

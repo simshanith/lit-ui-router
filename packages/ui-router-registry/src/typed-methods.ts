@@ -1,12 +1,7 @@
 // The root, not ./registry.js: an app's `declare module 'ui-router-registry'` needs it loaded.
-import type {
-  ParamsOf,
-  StateGlob,
-  StateName,
-  TargetArgs,
-  UncheckedRef,
-} from './index.js';
+import type { StateGlob, StateName, UncheckedRef } from './index.js';
 import type { CheckRelative, LooseRelative } from './registry.js';
+import type { ParamsOf, TargetArgs } from './runtime-params.js';
 
 /** The types {@link TypedMethods} takes from the router a state service belongs to. */
 export interface Engine {
@@ -41,7 +36,8 @@ type Target<E extends Engine> =
 /**
  * The state service methods the registry types, over one router's own types.
  * The root's `TypedStateService` declares the same signatures by hand, to keep
- * them methods; `runtime.test-d.ts` pins the two together.
+ * them methods; `runtime.test-d.ts` pins the two together. Until an app
+ * registers, params fall back to the runtime's `RawParams`.
  */
 export interface TypedMethods<E extends Engine> {
   go<T extends Target<E>>(

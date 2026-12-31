@@ -202,6 +202,16 @@ const CORELESS_DIRS = [
   'ui-router-signals',
 ].map(distDir);
 
+// ui-router-registry/runtime names no core type either, though the root it loads does. Its types
+// differ once an app registers states, so each case is a program of its own.
+const CORELESS_REGISTRY_PROGRAMS = [
+  'registry-registered',
+  'registry-unregistered',
+].flatMap((dir) => [
+  `coreless/${dir}/tsconfig.fixture.json`,
+  `coreless/${dir}/tsconfig.fixture.nodenext.json`,
+]);
+
 // lit-ui-router/runtime/types (or runtime/tag-map) redeclares the root entry's tags, so its consumer gets its
 // own program, and so does each consumer that loads both tag maps.
 const TAG_MAP_DIRS = ['lit-ui-router', 'ui-router-runtime'].map(distDir);
@@ -348,6 +358,10 @@ const CONFIGS = new Map([
   ['runtime-root/tsconfig.fixture.nodenext.json', COMPAT_DIRS],
   ['coreless/tsconfig.fixture.json', CORELESS_DIRS],
   ['coreless/tsconfig.fixture.nodenext.json', CORELESS_DIRS],
+  ...CORELESS_REGISTRY_PROGRAMS.map((config): [string, string[]] => [
+    config,
+    REGISTRY_RUNTIME_DIRS,
+  ]),
   ...ROUTED_PROGRAMS.map((config): [string, string[]] => [config, ROUTED_DIRS]),
   ...TAG_MAP_PROGRAMS.map((config): [string, string[]] => [
     config,

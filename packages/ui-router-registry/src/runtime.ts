@@ -1,7 +1,10 @@
 /**
- * The typed state service for a `ui-router-runtime` router. Register states
- * through `ui-router-registry` as usual, and import `TypedStateService` from
- * here instead of the root. It emits nothing.
+ * The registry for a `ui-router-runtime` router: the root's types, with
+ * `TypedStateService` over the runtime's `StateService`. Register states with
+ * `declare module 'ui-router-registry'`, never on this entry: a program that
+ * augments both can lose the states registered here.
+ * The root's `TypedRouteSnapshot` and `RegisteredRouteTypes` name core's
+ * `Transition`, so they aren't here. It emits nothing.
  *
  * @experimental
  * @module
@@ -18,6 +21,27 @@ import type {
 } from 'ui-router-runtime';
 
 import type { TypedMethods } from './typed-methods.js';
+
+// The root, not ./registry.js: an app's `declare module 'ui-router-registry'` needs it loaded.
+export type {
+  AssertNoCollisions,
+  CollisionsOf,
+  LineageOf,
+  Register,
+  RegisteredStates,
+  RelativeRef,
+  StateGlob,
+  StateName,
+  StatesOf,
+  UncheckedRef,
+} from './index.js';
+
+export type {
+  ParamArgs,
+  ParamsOf,
+  ResolvedParamsOf,
+  TargetArgs,
+} from './runtime-params.js';
 
 interface RuntimeEngine {
   ref: StateDeclaration | StateObject;
