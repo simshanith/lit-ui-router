@@ -522,14 +522,19 @@ const untransitionedVerdict = (
   mount: Mount,
   subpath: string,
 ): Verdict | null => {
-  const matched = decodeUrl(() => matchedVerdict(router, mount, subpath));
+  try {
+    const matched = decodeUrl(() => matchedVerdict(router, mount, subpath));
 
-  if ('malformed' in matched) return malformedUrlVerdict(mount);
-  const decided = matched.value;
+    if ('malformed' in matched) return malformedUrlVerdict(mount);
+    const decided = matched.value;
 
-  return decided?.kind === 'response' || decided?.kind === 'delegate'
-    ? (respelledVerdict(mount, subpath, decided.state) ?? decided)
-    : decided;
+    return decided?.kind === 'response' || decided?.kind === 'delegate'
+      ? (respelledVerdict(mount, subpath, decided.state) ?? decided)
+      : decided;
+  } catch {
+    // Matching can throw synchronously; degrade to the shell, as the replay does.
+    return shellVerdict(mount);
+  }
 };
 
 // Whether the first of the request's transitions to settle succeeded. With a replay, a failure waits for the rest, whose hooks may yet throw.
@@ -546,30 +551,6 @@ const answered = async (
   return succeeded;
 };
 
-// Null when the transition failed or timed out: that router may still be mid-transition.
-const replayVerdict = async (
-  pooled: PooledRouter,
-  mount: Mount,
-  subpath: string,
-  bound: { locals: Locals } | undefined,
-  replay: Replay | undefined,
-): Promise<Verdict | null> => {
-  const { router } = pooled;
-
-  // A bound request ran these before awaiting its locals.
-  const decided =
-    bound === undefined ? untransitionedVerdict(router, mount, subpath) : null;
-
-  if (decided !== null) return decided;
-  const settled = answered(pooled.nextSettled(), replay);
-  router.urlService.url(subpath);
-  syncWith(router, bound);
-
-  return (await settledWithinTimeout(settled))
-    ? settledVerdict(router, mount, subpath)
-    : null;
-};
-
 const replayedVerdict = async (
   pooled: PooledRouter,
   mount: Mount,
@@ -577,21 +558,19 @@ const replayedVerdict = async (
   bound: { locals: Locals } | undefined,
   failure: MountFailure | undefined,
 ): Promise<Verdict> => {
+  const { router } = pooled;
   const replay: Replay = {};
-  replays.set(pooled.router, replay);
+  replays.set(router, replay);
 
   try {
-    const verdict = await replayVerdict(
-      pooled,
-      mount,
-      subpath,
-      bound,
-      failure && replay,
-    );
+    const settled = answered(pooled.nextSettled(), failure && replay);
+    router.urlService.url(subpath);
+    syncWith(router, bound);
 
     // Failed and timed-out transitions degrade to the shell — the client
     // router re-runs them with its full configuration; never a wrong redirect.
-    if (verdict !== null) return verdict;
+    if (await settledWithinTimeout(settled))
+      return settledVerdict(router, mount, subpath);
   } catch {
     // Matching and sync can throw synchronously; degrade to the shell —
     // the client router re-runs the url with its full configuration —
@@ -610,20 +589,6 @@ const replayedVerdict = async (
   return shellVerdict(mount);
 };
 
-// The untransitioned answers alone: null when the url needs a transition.
-const untransitionedOnly = (
-  { router }: PooledRouter,
-  mount: Mount,
-  subpath: string,
-): Verdict | null => {
-  try {
-    return untransitionedVerdict(router, mount, subpath);
-  } catch {
-    // The replay degrades the same throw to the shell.
-    return shellVerdict(mount);
-  }
-};
-
 const simulateVerdict = async (
   pool: MountPool,
   mount: Mount,
@@ -634,21 +599,15 @@ const simulateVerdict = async (
 
   if (pooled === null) return shellVerdict(mount);
 
-  // Only a mount with setup hooks reads locals.
-  if (mount.config.setup === undefined || locals === undefined)
-    return replayedVerdict(pooled, mount, subpath, undefined, pool.failure);
-  const decided = untransitionedOnly(pooled, mount, subpath);
+  const decided = untransitionedVerdict(pooled.router, mount, subpath);
 
   if (decided !== null) return decided;
 
-  // Awaited right before the transition that reads them; the router is this request's alone, so no other waits on the host's I/O.
-  return replayedVerdict(
-    pooled,
-    mount,
-    subpath,
-    { locals: await locals() },
-    pool.failure,
-  );
+  // Only a mount with setup hooks reads locals. Awaited right before the transition that reads them; the router is this request's alone, so no other waits on the host's I/O.
+  const bound =
+    mount.config.setup && locals ? { locals: await locals() } : undefined;
+
+  return replayedVerdict(pooled, mount, subpath, bound, pool.failure);
 };
 
 // Url matching only: no transition runs on the router.

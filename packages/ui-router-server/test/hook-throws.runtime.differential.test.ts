@@ -428,7 +428,7 @@ describe('what a request gets, by what a setup hook does', () => {
   });
 });
 
-// The pooled router's registry, past setup's narrow type.
+// The router's registry, past setup's narrow type.
 const registering =
   (state: {
     name: string;
@@ -437,7 +437,7 @@ const registering =
     onEnter?: () => never;
   }): Setup =>
   (router) => {
-    // SAFETY: setup gets the whole pooled router.
+    // SAFETY: setup gets the whole router.
     const { stateRegistry } = router as SimulateRouter & {
       readonly stateRegistry: { register(declaration: typeof state): void };
     };
@@ -778,44 +778,45 @@ it('rejects for a noted throw without waiting for a navigation still running', a
   assert.equal(ended, false);
 });
 
-describe('a router that served a throw or a timeout', () => {
-  it('is not pooled when its request timed out', async () => {
-    let built = 0;
-
-    const router = serve(runtime, (ui) => {
-      built++;
-      guard(() => new Promise(() => {}))(ui);
-    });
-
-    assert.deepEqual(await router.resolve('/app/page'), SHELL);
-    await router.resolve('/app/open');
-    assert.equal(built, 2);
-  });
-
-  it('is not pooled when its request rejected', async () => {
+describe('the router of a request', () => {
+  it('serves no other, after a throw or a timeout either', async () => {
     let built = 0;
 
     const router = serve(runtime, (ui) => {
       built++;
       guard(throws)(ui);
+      ui.transitionService.onBefore(
+        { to: 'login' },
+        () => new Promise(() => {}),
+      );
     });
 
-    await router.resolve('/app/open');
+    assert.deepEqual(await router.resolve('/app/open'), SHELL);
     await assert.rejects(router.resolve('/app/page'), isBoom);
-    assert.equal(built, 1);
-    await router.resolve('/app/open');
-    assert.equal(built, 2);
+    assert.deepEqual(await router.resolve('/app/login'), SHELL);
+    assert.deepEqual(await router.resolve('/app/open'), SHELL);
+    assert.equal(built, 4);
   });
 
-  it('keeps a late throw from the next request', async () => {
-    const router = serve(runtime, (ui) => {
-      starts(after(first))(ui);
-      ui.transitionService.onBefore({ to: 'login' }, () => false);
+  it("doesn't reject it for a navigation that setup started", async () => {
+    let caught = false;
+
+    const router = serve(runtime, ({ transitionService, stateService }) => {
+      transitionService.onBefore({ to: 'open' }, throws);
+      transitionService.onBefore(PAGE, () => false);
+
+      // SAFETY: both routers' state service has go().
+      const { go: start } = stateService as typeof stateService & {
+        go(name: string): Promise<object>;
+      };
+
+      void start.call(stateService, 'open').catch(() => {
+        caught = true;
+      });
     });
 
-    assert.deepEqual(await router.resolve('/app/page'), OPEN);
-    await delay(10);
-    assert.deepEqual(await router.resolve('/app/login'), SHELL);
+    assert.deepEqual(await router.resolve('/app/page'), SHELL);
+    assert.equal(caught, true);
   });
 });
 
@@ -830,15 +831,14 @@ const gate = () => {
   return { promise, resolve: () => resolve() };
 };
 
-// Known limits, wrong answers included: a pool that gives no router back with a hook's navigation running should flip these.
-describe('known limit: a navigation a hook leaves running reaches the next request on its router', () => {
+describe('a navigation a hook leaves running keeps to the router of its own request', () => {
   const SECRET = { to: 'secret' };
 
   for (const [name, simulate] of [
     ['core', core],
     ['the runtime', runtime],
   ] as const) {
-    it(`answers it the shell, its guard's redirect lost, as a superseded hook ends (${name})`, async () => {
+    it(`leaves the next request its guard's redirect, as a superseded hook ends (${name})`, async () => {
       const superseded = gate();
       const guarding = gate();
       const guarded = gate();
@@ -871,11 +871,11 @@ describe('known limit: a navigation a hook leaves running reaches the next reque
       superseded.resolve();
       await settled;
       guarded.resolve();
-      assert.deepEqual(await next, SHELL);
-      assert.equal(built, 1);
+      assert.deepEqual(await next, LOGIN);
+      assert.equal(built, 2);
     });
 
-    it(`redirects it to the navigation's url (${name})`, async () => {
+    it(`leaves the next request its own url (${name})`, async () => {
       const answered = gate();
       const hooked = gate();
       let built = 0;
@@ -883,9 +883,9 @@ describe('known limit: a navigation a hook leaves running reaches the next reque
       const router = serve(simulate, ({ transitionService }) => {
         built++;
         transitionService.onStart(PAGE, (transition) => {
-          void answered.promise.then(() =>
-            go(transition, 'user', { id: '42' }),
-          );
+          void answered.promise
+            .then(() => go(transition, 'user', { id: '42' }))
+            .then(() => hooked.resolve());
         });
         transitionService.onStart(SECRET, async () => {
           answered.resolve();
@@ -894,16 +894,12 @@ describe('known limit: a navigation a hook leaves running reaches the next reque
       });
 
       assert.deepEqual(await router.resolve('/app/page'), SHELL);
-      assert.deepEqual(await router.resolve('/app/secret'), {
-        ...LOGIN,
-        location: '/app/user/42',
-      });
-      hooked.resolve();
-      assert.equal(built, 1);
+      assert.deepEqual(await router.resolve('/app/secret'), SHELL);
+      assert.equal(built, 2);
     });
   }
 
-  it("rejects it with the navigation's error on the runtime", async () => {
+  it("doesn't reject the next request with the navigation's error on the runtime", async () => {
     const answered = gate();
     const hooked = gate();
 
@@ -921,7 +917,7 @@ describe('known limit: a navigation a hook leaves running reaches the next reque
     });
 
     assert.deepEqual(await router.resolve('/app/page'), SHELL);
-    await assert.rejects(router.resolve('/app/secret'), isBoom);
+    assert.deepEqual(await router.resolve('/app/secret'), SHELL);
   });
 });
 
@@ -965,7 +961,7 @@ describe('requests to one mount at once', () => {
     const ask = (failure?: Error) =>
       router.resolve('/app/page', { locals: () => ({ failure }) });
 
-    // Twice, so the second round meets the routers the first one pooled.
+    // Twice: on routers prewarm built, and on routers built for the request.
     for (let round = 0; round < 2; round++)
       assert.deepEqual(
         await Promise.allSettled([ask(first), ask(), ask(second), ask()]),
