@@ -324,7 +324,8 @@ export class RegisteredHook<T = unknown> {
     this.#registry = registry;
     this.eventType = eventType;
     this.callback = callback;
-    this.matchCriteria = matchCriteria;
+    // Nullish criteria, which the type rules out, match everything, as core's.
+    this.matchCriteria = matchCriteria ?? {};
     this.priority = options.priority || 0;
     this.bind = options.bind || null;
     this.invokeLimit = options.invokeLimit;
