@@ -129,14 +129,14 @@ The [registry-data consumers](./registry-data) each declare the global
 route snapshot reads a state's `data` as. Each also runs with
 `exactOptionalPropertyTypes` on and with `strictNullChecks` off.
 
-The [registry-transition consumers](./registry-transition) each add a
+The [registry-transition consumers](./registry-transition) check the `transition`
+of the registry's snapshots, narrowed or not. All but `effectless` add a
 `transition` member to `ui-router-effect`'s `RouteTypes` beside
-`ui-router-registry/effect`, and check that the registry's snapshots have it,
-narrowed or not. `runtime` declares the runtime's `Transition` with core
-installed, `coreless` is the same consumer without core, `core` declares core's,
-`structural` declares `ResolveTransition`, and `unregistered` registers no states. `effectless` declares
-nothing and has no `ui-router-effect`, and must read core's type. Each sets
-`declaration`.
+`ui-router-registry/effect`: `runtime` declares the runtime's `Transition` with
+core installed, `coreless` is the same consumer without core, `core` declares
+core's, `structural` declares `ResolveTransition`, and `unregistered` registers no
+states. `effectless` has no `ui-router-effect` to declare it in, and must read
+core's type. Each sets `declaration`.
 
 The [registry-loose consumer](./registry-loose) loads every `ui-router-registry`
 entry with `strict` off.
