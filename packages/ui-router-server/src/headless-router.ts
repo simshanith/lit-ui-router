@@ -80,10 +80,6 @@ export interface HeadlessRouter extends SimulateRouter, ResettableRouter {
     UrlConfigRouter['stateRegistry'] & {
       /** Each router types a declaration as its own. */
       register(state: never): void;
-      readonly matcher: { find(declaration: never): object | undefined };
-      onStatesChanged(
-        listener: (event: string, declarations: readonly object[]) => void,
-      ): () => void;
     };
   readonly stateService: SimulateRouter['stateService'] & {
     defaultErrorHandler(handler: () => void): void;

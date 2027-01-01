@@ -284,8 +284,8 @@ const router = createServerRouter({
 `ui-router-server/strategies/simulate-router` is the same strategy on routers
 you build, such as
 [`ui-router-runtime`](https://lit-ui-router.dev/packages/ui-router-runtime) ones, and imports no
-`@uirouter/core`. It is experimental, and some of its verdicts differ, as
-listed below.
+`@uirouter/core`. It is experimental, and some of its verdicts
+[differ](#where-the-runtime-and-core-differ).
 
 ```ts check
 // simulate.ts
@@ -317,45 +317,49 @@ call throws, or its router lacks one of the two required plugins, every
 `simulate` mount rejects with that error, and the factory isn't called again
 until you build a new server router.
 
-A guard can read a route's own fields off the state, as on
+A guard can read any field a route declares off the state, as on
 `/strategies/simulate`: `{ to: (state) => state.requiresAuth }` and
-`transition.$to().requiresAuth` both work. Verdicts match that strategy's except
-in two `urlPattern()` cases and for a guard that reads what a
-`ui-router-runtime` router leaves out:
+`transition.$to().requiresAuth` both work.
 
-- **Members only core has**, such as `state.root()`, `fqn()`, `is()` and
-  `parameters()`, or `transition.entering()`, `exiting()`, `retained()`,
-  `paramsChanged()` and `originalTransition()`. A guard that calls one throws, and
-  the mount answers the plain shell. See
-  [what replaces each core member](https://lit-ui-router.dev/packages/ui-router-runtime#what-replaces-each-core-member).
-- **`lazyLoad`**, and without `viewsPlugin` also `resolvePolicy`, `onEnter`,
-  `onExit` and `onRetain`: read them from `state.self`. `state.views` and
-  `state.resolvables` are never the declared values, as on core.
-- **A field changed after its state registered.** The state keeps the value it
-  registered with; `state.self` has the new one.
-- **A state registered in the same call as one that throws**, without
-  `viewsPlugin`. It stays registered but gets none of its fields, so a guard that
-  reads one doesn't run. Only a state registered after the mount's routes can hit
-  this. Install `viewsPlugin` to avoid it.
-
-To read a declared field the same way on every router, in the browser too, use
-`state.data`, `state.self.<field>` or `transition.to().<field>`. In a browser
-client on `ui-router-runtime`, `state.<field>` needs a registered state builder:
-`UIRouterLit` from
+A browser client on a plain runtime `UIRouter` has no such fields: there,
+`state.requiresAuth` is `undefined`, and the same guard silently never applies.
+They show with a location plugin from `ui-router-runtime/compat`, or once a state
+builder is registered, as `UIRouterLit` from
 [`lit-ui-router/runtime`](https://lit-ui-router.dev/packages/lit-ui-router#the-experimental-runtime-entry)
-registers one, and with a plain `UIRouter` the guard silently never applies.
+does. `state.data`, `state.self.<field>` and `transition.to().<field>` work
+everywhere.
 
-The two `urlPattern()` cases are where the two routers format a url differently
-([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)):
+#### Where the runtime and core differ
 
-- a `redirectTo` with a `bool` path param redirects to the url, such as
-  `/app/bool/1`; on core it redirects to the mount's base;
-- a `setup` hook that targets a value its group's regexp refuses, such as
-  `'bad'` for `:id(\d+)`, answers the shell; on core it redirects to the
-  mount's base.
+Where a `ui-router-runtime` router and `@uirouter/core` would answer a request
+differently, a runtime server entry matches core or refuses with a clear error. It
+never serves a page that a guard on core would have stopped.
+
+`/strategies/simulate-router` falls short of that in these known cases, each of
+which answers the plain shell where core redirects:
+
+- **A guard that calls a method only core has**, such as `state.root()`, `fqn()`,
+  `is()` or `parameters()`, or `transition.entering()`, `exiting()`, `retained()`,
+  `paramsChanged()` or `originalTransition()`. The call throws, and a hook that
+  throws is swallowed. See
+  [what replaces each core member](https://lit-ui-router.dev/packages/ui-router-runtime#what-replaces-each-core-member),
+  or use a `ui-router-runtime/compat` location plugin, which adds them.
+- **A guard that tests for such a method first**, as `state.is?.('admin')` does.
+  Nothing throws: the method is `undefined`, so the guard doesn't match. Write
+  `state.name === 'admin'`.
+- **A guard that reads a route field named `urlPattern` off the state**, where the
+  runtime keeps a member of its own. Read `state.self.urlPattern`.
+- **A `setup` hook that targets a `urlPattern()` value its group's regexp refuses**,
+  such as `'bad'` for `:id(\d+)`. Core redirects to the mount's base
+  ([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)).
+
+One more verdict differs, and stops no guard: a `redirectTo` with a `bool` path
+param in a `urlPattern()` url redirects to the url, such as `/app/bool/1`, where
+core redirects to the mount's base (#3009 too).
 
 This is tested against the `ui-router-runtime` in the same repository and the
-lowest version the peer range admits, from npm. The entry type-checks without `@uirouter/core` installed.
+lowest version the peer range admits, from npm.
+The entry type-checks without `@uirouter/core` installed.
 
 ## Guards on simulate mounts
 
@@ -418,8 +422,13 @@ export const handle = createFetchHandler(router, {
 ```
 
 A guard can read a route's own field too, such as `state.requiresAuth`. On
-[`/strategies/simulate-router`](#on-ui-router-runtime) a few members of the state
-and the transition are missing.
+`/strategies/simulate-router`, see
+[where the runtime and core differ](#where-the-runtime-and-core-differ).
+
+The server has none of the browser's session, so a client guard that reads one,
+such as `state.requiresAuth && !session.loggedIn`, redirects every hard load of a
+guarded url to login, signed-in visitors included. Have it read `locals` here, as
+above.
 
 An app can declare its state data's type once, in a file its `tsconfig.json` includes:
 

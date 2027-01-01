@@ -1,44 +1,21 @@
-// A ui-router-runtime state holds no custom field of its declaration, where core's reads through to it; imports no router.
+// A ui-router-runtime state holds no field of its declaration's own, where core's inherits them; imports no router.
 
 import type { HeadlessRouter } from './headless-router.ts';
 
-// 'views' and 'resolvables' are built, never declared; the rest the runtime reads off `self` until the state has its own, so a copy would hide a later edit.
-const NOT_COPIED: readonly PropertyKey[] = [
-  'views',
-  'resolvables',
-  'onEnter',
-  'onExit',
-  'onRetain',
-  'lazyLoad',
-  'resolvePolicy',
-];
+/** A declaration as it registers: the registry assigns `$$state` as it creates the state. */
+interface Registering {
+  $$state?: () => object;
+}
 
-const copyFields = (registry: HeadlessRouter['stateRegistry']): void => {
-  registry.onStatesChanged((event, declarations) => {
-    if (event !== 'registered') return;
+const UNSET = { value: undefined, writable: true, configurable: true };
 
-    for (const declaration of declarations) {
-      // Not $$state(), which another router's registration of the same object replaces.
-      // SAFETY: the registry's own declaration, which each router types as its own.
-      const state = registry.matcher.find(declaration as never);
-
-      if (!state) continue;
-
-      for (const key of Reflect.ownKeys(declaration))
-        if (!(key in state) && !NOT_COPIED.includes(key))
-          Object.defineProperty(
-            state,
-            key,
-            Object.getOwnPropertyDescriptor(declaration, key)!,
-          );
-    }
-  });
-};
+// Set by the runtime's plugins alone: a declaration's own value under these names is never theirs.
+const BUILT = { views: UNSET, resolvables: UNSET, _initNode: UNSET };
 
 /**
- * Gives each state the router registers from here on its declaration's own
- * fields, so a guard that reads one off the state runs as on core, whose
- * states have them already. Call it before any state registers.
+ * Makes each state the router registers from here on inherit its declaration,
+ * as core's do, so a guard that reads a declared field off the state runs as
+ * on core. Call it before any state registers.
  *
  * @internal
  */
@@ -48,17 +25,50 @@ export const withDeclaredFields = <
   router: R,
 ): R => {
   const { stateRegistry } = router;
+  const register = stateRegistry.register.bind(stateRegistry);
 
-  if (stateRegistry.decorator) {
-    // With any builder registered, the runtime's viewsPlugin copies the fields itself; this one changes nothing.
-    const builder = <S, B>(state: S, parent: (state: S) => B): B =>
-      parent(state);
+  // The state class's own, ahead of a declaration's as on core.
+  const members = {
+    // SAFETY: a registered state is an instance of a class.
+    ...Object.getOwnPropertyDescriptors(
+      Object.getPrototypeOf(stateRegistry.root()) as object,
+    ),
+    ...BUILT,
+  };
 
-    // SAFETY: each router types a builder's state as its own.
-    stateRegistry.decorator('self', builder as never);
-  } else {
-    copyFields(stateRegistry);
-  }
+  stateRegistry.register = (declaration: Registering) => {
+    let { $$state } = declaration;
+
+    // As the state is created: a url rule, a builder, a listener or a throw later in the call comes after.
+    Object.defineProperty(declaration, '$$state', {
+      configurable: true,
+      enumerable: true,
+      get: () => $$state,
+      set: (created: () => object) => {
+        $$state = created;
+        const state = created();
+
+        // Core's states inherit it already.
+        if (Object.prototype.isPrototypeOf.call(declaration, state)) return;
+
+        Object.setPrototypeOf(
+          state,
+          // SAFETY: Object.create gives an object.
+          Object.create(declaration, members) as object,
+        );
+      },
+    });
+
+    try {
+      // SAFETY: the declaration the caller passed, which each router types as its own.
+      return register(declaration as never);
+    } finally {
+      Object.defineProperty(declaration, '$$state', {
+        value: $$state,
+        writable: true,
+      });
+    }
+  };
 
   return router;
 };

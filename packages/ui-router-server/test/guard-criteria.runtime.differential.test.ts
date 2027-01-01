@@ -13,7 +13,8 @@ import { urlRulesPlugin as floorUrlRules } from 'ui-router-runtime-floor/url-rul
 import { viewsPlugin as floorViews } from 'ui-router-runtime-floor/views';
 
 import { createCoreRouter } from '../src/core-router.ts';
-import { createServerRouter } from '../src/index.ts';
+import { withDeclaredFields } from '../src/declared-fields.ts';
+import { createServerRouter, locals } from '../src/index.ts';
 import type {
   RouteDeclaration,
   SimulateLoader,
@@ -25,7 +26,7 @@ import type {
 } from '../src/index.ts';
 import { createSimulateStrategy } from '../src/strategies-simulate-router.ts';
 
-// A guard that reads a route's own fields runs on a runtime router as on core: with viewsPlugin through the copy the runtime makes once any builder is registered, without it through the entry's own. Each also runs on the published floor of the peer range.
+// A guard that reads a route's own fields runs on a runtime router as on core, with and without viewsPlugin, on the workspace runtime and on the published floor of the peer range.
 
 interface Guarded {
   readonly requiresAuth?: boolean;
@@ -33,6 +34,7 @@ interface Guarded {
 
 // What a JavaScript guard, or one shared with a core client, can reach past the types setup promises.
 interface CoreState extends SimulateState, Guarded {
+  toString(): string;
   readonly self: SimulateStateDeclaration & Guarded;
   readonly root?: () => CoreState;
   readonly fqn?: () => string;
@@ -47,7 +49,8 @@ interface CoreState extends SimulateState, Guarded {
   readonly onRetain?: () => void;
 }
 
-interface Declared extends SimulateStateDeclaration, Guarded {
+interface Declared extends SimulateStateDeclaration {
+  requiresAuth?: boolean;
   url?: string;
   lazyLoad?: () => Promise<{ states?: Declared[] }>;
   resolvePolicy?: object;
@@ -85,9 +88,12 @@ interface DrivenRouter extends SimulateRouter {
       name: string,
       builder: (state: CoreState) => undefined,
     ): () => void;
-    onStatesChanged(listener: () => void): () => void;
+    onStatesChanged(
+      listener: (event: string, states: readonly Declared[]) => void,
+    ): () => void;
   };
   readonly stateService: SimulateRouter['stateService'] & {
+    defaultErrorHandler(handler: () => void): void;
     go(name: string): Promise<object>;
   };
 }
@@ -125,18 +131,20 @@ const runtimes = [
   {
     name: 'ui-router-runtime',
     views: false,
-    simulate: on(runtimeRouter(false)),
+    createRouter: runtimeRouter(false),
   },
-  { name: 'ui-router-runtime', views: true, simulate: on(runtimeRouter(true)) },
+  { name: 'ui-router-runtime', views: true, createRouter: runtimeRouter(true) },
   {
     name: 'its published floor',
     views: false,
-    simulate: on(floorRouter(false)),
+    createRouter: floorRouter(false),
   },
-  { name: 'its published floor', views: true, simulate: on(floorRouter(true)) },
-].map((each) => ({
-  ...each,
-  label: `${each.name}, ${each.views ? 'with' : 'without'} viewsPlugin`,
+  { name: 'its published floor', views: true, createRouter: floorRouter(true) },
+].map(({ name, views, createRouter }) => ({
+  views,
+  createRouter,
+  simulate: on(createRouter),
+  label: `${name}, ${views ? 'with' : 'without'} viewsPlugin`,
 }));
 
 const page = {
@@ -258,6 +266,10 @@ const coreOnly: { reads: string; setup: Setup }[] = [
   { reads: 'state.fqn()', setup: byState((state) => state.fqn!() === 'page') },
   { reads: 'state.is()', setup: byState((state) => state.is!('page')) },
   {
+    reads: 'state.is?.()',
+    setup: byState((state) => state.is?.('page') ?? false),
+  },
+  {
     reads: 'state.parameters()',
     setup: byState((state) => Boolean(state.parameters!())),
   },
@@ -365,6 +377,15 @@ const READ = [true, true, true, true, true, true];
 
 const declared: Declared = { name: 'page', url: '/page', requiresAuth: true };
 
+class PageState implements Declared {
+  name = 'page';
+  url = '/page';
+
+  get requiresAuth(): boolean {
+    return true;
+  }
+}
+
 const scenarios: {
   when: string;
   name?: string;
@@ -415,6 +436,44 @@ const scenarios: {
     },
   },
   {
+    when: 'registered as an instance whose class has the field',
+    prepare: ({ stateRegistry }) => stateRegistry.register(new PageState()),
+  },
+  {
+    when: 'registered as an object that inherits the field',
+    prepare: ({ stateRegistry }) =>
+      stateRegistry.register(
+        // SAFETY: an object that inherits what the prototype holds.
+        Object.assign(Object.create({ requiresAuth: true }) as Declared, {
+          name: 'page',
+          url: '/page',
+        }),
+      ),
+  },
+  {
+    when: 'registered with the field non-enumerable',
+    prepare: ({ stateRegistry }) =>
+      stateRegistry.register(
+        Object.defineProperty({ name: 'page', url: '/page' }, 'requiresAuth', {
+          value: true,
+        }),
+      ),
+  },
+  {
+    when: 'edited after it registered',
+    prepare: ({ stateRegistry }) => {
+      stateRegistry.register({ ...declared, requiresAuth: false });
+      stateRegistry.get('page')!.requiresAuth = true;
+    },
+  },
+  {
+    when: 'whose batch then throws',
+    prepare: ({ stateRegistry }) => {
+      stateRegistry.register({ name: 'page.bad', url: '/{x:[}' });
+      assert.throws(() => stateRegistry.register({ ...declared }));
+    },
+  },
+  {
     when: 'the child of the state that declares it, which inherits only data',
     name: 'page.child',
     carries: false,
@@ -460,90 +519,275 @@ describe("a state's own field, read on a pooled router", () => {
     });
 });
 
-// Where a runtime router without viewsPlugin has only the entry's own copy.
-describe("what a router's own copy of the fields leaves out", () => {
-  const landing = async (simulate: SimulateLoader) => {
-    const router = await routerOn(simulate);
-    const { stateRegistry, stateService } = router;
-    byState(auth)(router);
-    stateRegistry.register({ name: 'page.bad', url: '/{x:[}' });
-    assert.throws(() => stateRegistry.register({ ...declared }));
-    await stateService.go('page');
+describe('a guard whatever the router and the route hold', () => {
+  const AUTH = Symbol('requiresAuth');
 
-    return router.globals.current.name;
-  };
-
-  it('guards a state whose batch then throws on core', async () => {
-    assert.equal(await landing(core), 'login');
-  });
-
-  for (const { label, views, simulate } of runtimes)
-    it(`${views ? 'guards' : 'misses'} a state whose batch then throws (${label})`, async () => {
-      assert.equal(await landing(simulate), views ? 'login' : 'page');
-    });
-
-  // Registered apart: a mount with setup rejects a route that declares a state hook.
-  const read = async (simulate: SimulateLoader) => {
-    const { stateRegistry } = await routerOn(simulate);
-
-    stateRegistry.register({
-      ...declared,
-      lazyLoad: () => Promise.resolve({}),
-      resolvePolicy: { when: 'EAGER' },
-      onEnter: () => undefined,
-      onExit: () => undefined,
-      onRetain: () => undefined,
-      views: {},
-      resolvables: 'declared',
-    });
-    const state = stateRegistry.matcher.find('page')!;
-
-    return {
-      lazyLoad: Boolean(state.lazyLoad),
-      resolvePolicy: Boolean(state.resolvePolicy),
-      hooks: [state.onEnter, state.onExit, state.onRetain].map(Boolean),
-      views: Boolean(state.views),
-      resolvables: state.resolvables === 'declared',
+  const toLogin =
+    (reads: (state: CoreState & { [AUTH]?: boolean }) => boolean): Setup =>
+    ({ transitionService, stateService }) => {
+      transitionService.onBefore(
+        { to: (state?: CoreState) => state?.name === 'page' && reads(state) },
+        () => stateService.target('login'),
+      );
     };
-  };
 
-  it('reads lazyLoad, resolvePolicy and the state hooks off the state on core', async () => {
-    assert.deepEqual(await read(core), {
-      lazyLoad: true,
-      resolvePolicy: true,
-      hooks: [true, true, true],
-      views: false,
-      resolvables: false,
+  const answer = (
+    createRouter: () => SimulateRouter,
+    extra: RouteDeclaration[],
+    setup: Setup,
+  ) =>
+    createServerRouter({
+      mounts: {
+        '/app': {
+          routes: [...routes.slice(0, 2), ...extra],
+          strategy: 'simulate',
+          setup,
+        },
+      },
+      simulate: on(createRouter),
+    }).resolve('/app/page');
+
+  // The factory's own listener, ahead of anything the entry adds.
+  const listening =
+    (
+      createRouter: () => SimulateRouter,
+      listen: (router: DrivenRouter) => void,
+    ) =>
+    (): SimulateRouter => {
+      const router = createRouter();
+      // SAFETY: the factory builds the whole router.
+      listen(router as DrivenRouter);
+
+      return router;
+    };
+
+  for (const { label, createRouter } of [
+    { label: '@uirouter/core', createRouter: createCoreRouter },
+    ...runtimes,
+  ]) {
+    it(`reads a symbol-keyed field (${label})`, async () => {
+      const row = { name: 'page', url: '/page', [AUTH]: true };
+
+      assert.deepEqual(
+        await answer(
+          createRouter,
+          [row],
+          toLogin((state) => Boolean(state[AUTH])),
+        ),
+        LOGIN,
+      );
     });
-  });
 
-  for (const { label, views, simulate } of runtimes) {
-    it(`reads ${views ? 'all but lazyLoad' : 'none of them'} (${label})`, async () => {
-      assert.deepEqual(await read(simulate), {
-        lazyLoad: false,
-        resolvePolicy: views,
-        hooks: [views, views, views],
-        views: false,
-        resolvables: false,
+    it(`serves a mount with a route named like a relative one (${label})`, async () => {
+      for (const name of ['.odd', '^odd'])
+        assert.deepEqual(
+          await answer(
+            createRouter,
+            [page, { name, url: '/odd' }],
+            toLogin(auth),
+          ),
+          LOGIN,
+        );
+    });
+
+    it(`runs past a factory listener that removes itself (${label})`, async () => {
+      const once = listening(createRouter, ({ stateRegistry }) => {
+        const off = stateRegistry.onStatesChanged((_event, states) => {
+          if (states.some(({ name }) => name === 'page')) off();
+        });
       });
+
+      assert.deepEqual(await answer(once, [page], toLogin(auth)), LOGIN);
     });
 
-    it(`keeps a field as it was when the state registered (${label})`, async () => {
-      const { stateRegistry } = await routerOn(simulate);
-      stateRegistry.register({ ...declared });
-      const state = stateRegistry.matcher.find('page')!;
-      Object.assign(state.self, { requiresAuth: false });
+    it(`runs for a transition a factory listener starts as the state registers (${label})`, async () => {
+      let started: Promise<object> | undefined;
 
-      assert.deepEqual([auth(state), auth(state.self)], [true, false]);
+      const eager = listening(
+        createRouter,
+        ({ stateRegistry, stateService }) => {
+          stateRegistry.onStatesChanged((_event, states) => {
+            if (states.some(({ name }) => name === 'page'))
+              started = stateService.go('page');
+          });
+        },
+      );
+
+      const router = await routerOn(on(eager));
+      toLogin(auth)(router);
+      router.stateRegistry.register({ ...declared });
+      await started;
+
+      assert.equal(router.globals.current.name, 'login');
+    });
+
+    it(`runs the hook a state is given after it registered (${label})`, async () => {
+      const { stateRegistry, stateService } = await routerOn(on(createRouter));
+      const ran: string[] = [];
+
+      stateRegistry.register({
+        ...declared,
+        onEnter: () => {
+          ran.push('old');
+        },
+      });
+      stateRegistry.get('page')!.onEnter = () => {
+        ran.push('new');
+      };
+
+      await stateService.go('page');
+
+      assert.deepEqual(ran, ['new']);
+    });
+
+    it(`keeps a declaration two routers share with each (${label})`, async () => {
+      const shared: Declared = {
+        name: 'area.page',
+        url: '/p',
+        requiresAuth: true,
+      };
+
+      const first = (await routerOn(on(createRouter))).stateRegistry;
+      const second = (await routerOn(on(createRouter))).stateRegistry;
+
+      first.register(shared);
+      second.register({ name: 'area', url: '/area' });
+      second.register(shared);
+      first.register({ name: 'area', url: '/area' });
+
+      const states = [first, second].map((registry) =>
+        registry.matcher.find('area.page')!,
+      );
+
+      assert.notEqual(states[0], states[1]);
+      assert.deepEqual(states.map(auth), [true, true]);
+    });
+
+    it(`reads the router's own views and resolvables, never the declared (${label})`, async () => {
+      const { stateRegistry } = await routerOn(on(createRouter));
+      const views = {};
+
+      stateRegistry.register({
+        ...declared,
+        views,
+        resolvables: 'declared',
+        lazyLoad: () => Promise.resolve({}),
+        resolvePolicy: { when: 'EAGER' },
+        onEnter: () => undefined,
+      });
+      const state = stateRegistry.matcher.find('page')!;
+
+      assert.notEqual(state.views, views);
+      assert.notEqual(state.resolvables, 'declared');
+      assert.ok(state.lazyLoad && state.resolvePolicy && state.onEnter);
+      assert.equal(String(state), 'page');
     });
   }
 
-  it('shows a later edit of the declaration on core', async () => {
-    const { stateRegistry } = await routerOn(core);
-    stateRegistry.register({ ...declared });
-    const state = stateRegistry.matcher.find('page')!;
-    Object.assign(state.self, { requiresAuth: false });
+  it("misses a field named urlPattern, the runtime state's own member", async () => {
+    const row = { ...page, urlPattern: 'mine' };
 
-    assert.equal(auth(state), false);
+    const reads = toLogin(
+      // SAFETY: the row declares it; the runtime's own holds a string or null.
+      (state) => (state as { urlPattern?: string }).urlPattern === 'mine',
+    );
+
+    assert.deepEqual(await answer(createCoreRouter, [row], reads), LOGIN);
+
+    for (const { createRouter } of runtimes)
+      assert.deepEqual(await answer(createRouter, [row], reads), SHELL);
+  });
+
+  it("leaves a core state's prototype as core made it", () => {
+    const chain = (wrap: boolean) => {
+      const router = createCoreRouter();
+
+      if (wrap) withDeclaredFields(router);
+
+      const declaration = { name: 'page', url: '/page' };
+      const state = router.stateRegistry.register(declaration);
+      const links: string[][] = [];
+
+      for (
+        let link: object | null = state;
+        link && link !== declaration;
+        // SAFETY: a prototype is an object or null.
+        link = Object.getPrototypeOf(link) as object | null
+      )
+        links.push(Object.getOwnPropertyNames(link));
+
+      return links;
+    };
+
+    assert.deepEqual(chain(true), chain(false));
+  });
+
+  it('leaves a router the entry never saw alone, when a declaration registers there too', () => {
+    const shared = { name: 'page', url: '/page', requiresAuth: true };
+    const wrapped = withDeclaredFields(runtimeRouter(false)());
+    const bare = runtimeRouter(false)();
+
+    wrapped.stateRegistry.register(shared);
+    bare.stateRegistry.register(shared);
+
+    const read = (router: SimulateRouter) =>
+      auth(registryOf(router).matcher.find('page'));
+
+    assert.equal(read(wrapped), true);
+    assert.equal(read(bare), false);
+  });
+
+  it('takes the state itself as a target and as a url rule', () => {
+    for (const createRouter of [runtimeRouter(false), floorRouter(false)]) {
+      const router = withDeclaredFields(createRouter());
+      router.stateRegistry.register(page);
+
+      const state = router.stateRegistry.matcher.find('page')!;
+      const { urlRuleFactory } = router.urlService!.rules!;
+
+      assert.equal(auth(registryOf(router).matcher.find('page')), true);
+      assert.equal(router.stateService.target(state).name(), 'page');
+      assert.equal(urlRuleFactory.create(state).type, 'STATE');
+    }
+  });
+
+  it("redirects every request on a client guard's browser-only state, and reads locals instead", async () => {
+    const session = { loggedIn: false };
+
+    for (const { createRouter } of runtimes) {
+      assert.deepEqual(
+        await answer(
+          createRouter,
+          [page],
+          toLogin((state) => auth(state) && !session.loggedIn),
+        ),
+        LOGIN,
+      );
+
+      const router = createServerRouter({
+        mounts: {
+          '/app': {
+            routes,
+            strategy: 'simulate',
+            setup({ transitionService, stateService }) {
+              transitionService.onBefore(
+                { to: (state?: CoreState) => auth(state) },
+                (transition) =>
+                  locals(transition)?.authenticated
+                    ? undefined
+                    : stateService.target('login'),
+              );
+            },
+          },
+        },
+        simulate: on(createRouter),
+      });
+
+      const ask = (authenticated: boolean) =>
+        router.resolve('/app/page', { locals: () => ({ authenticated }) });
+
+      assert.deepEqual(await ask(false), LOGIN);
+      assert.deepEqual(await ask(true), SHELL);
+    }
   });
 });
