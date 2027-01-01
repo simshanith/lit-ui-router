@@ -25,6 +25,7 @@ import { subpathIn } from './site-paths.ts';
 import { onOrigin, registerMountPolicies, respell } from './trailing-slash.ts';
 import { splitUrl } from '@repo/router-url/url-parts';
 
+// Deprecated without a `@deprecated` tag, which would also flag the fields on `StateDeclaration & ServerStateFields`.
 declare module '@uirouter/core' {
   interface StateDeclaration {
     /** The host handler key a server adapter answers this state's url with (see {@link RouteDeclaration.delegate}). */

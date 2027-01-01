@@ -166,14 +166,48 @@ import type {} from '@uirouter/sticky-states';
 An import above `ui-router-server` in one module isn't enough: import sorting can move it, and any
 file read earlier that imports `ui-router-server`, even with `import type`, loads that package
 first. An app's own `declare module '@uirouter/core'` splits the type the same way, and the `files`
-entry covers that too.
+entry covers that too. Typing the table as `StateDeclaration & ServerStateFields` doesn't avoid the
+split, so keep the entry while this package's [deprecated augmentation](#typing-states-on-ui-router-core)
+remains.
+
+### Typing states on UI-Router core
+
+Type a table that uses `delegate`, `response` or `redirectStatusCode` as
+`StateDeclaration & ServerStateFields`:
+
+```ts check
+import { UIRouter } from '@uirouter/core';
+import type { StateDeclaration, Transition } from '@uirouter/core';
+import type { ServerStateFields } from 'ui-router-server';
+
+type AppState = StateDeclaration & ServerStateFields;
+
+const states = [
+  { name: 'home', url: '/' },
+  { name: 'claims', url: '/claims', delegate: 'ledger' },
+  { name: 'badge', url: '/badge.svg', response: true },
+  { name: 'old', url: '/old', redirectTo: 'home', redirectStatusCode: 308 },
+] as const satisfies readonly AppState[];
+
+const router = new UIRouter();
+
+for (const state of states) router.stateRegistry.register(state);
+
+export const isResponse = (transition: Transition) =>
+  (transition.to() as AppState).response === true;
+```
+
+Importing `ui-router-server` also adds the three fields to core's
+`StateDeclaration` itself. That implicit augmentation is deprecated, and a later
+breaking release removes it. Until then a bare `StateDeclaration` still accepts
+the fields, and no compiler or editor warning marks them. Once it is removed,
+`register()` rejects the fields in an object literal written in the call, so
+register from the table, and reading one off `transition.to()` takes the cast.
 
 ### Typing states on ui-router-runtime
 
-Importing `ui-router-server` adds `response`, `delegate` and
-`redirectStatusCode` to core's `StateDeclaration`, so a `@uirouter/core` app
-needs nothing here. `ui-router-runtime`'s `StateDeclaration` doesn't have
-them. Type a runtime app's states one of two ways:
+`ui-router-runtime`'s `StateDeclaration` doesn't have `response`, `delegate` or
+`redirectStatusCode`. Type a runtime app's states one of two ways:
 
 - `as const satisfies readonly RouteDeclaration[]` for a data-only table: no
   function `redirectTo`, `resolve` or component. It fits a mount and either
