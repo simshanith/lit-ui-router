@@ -6,6 +6,8 @@ export const Star = Schema.Struct({
   spectralClass: Schema.String,
   constellation: Schema.String,
   distance: Schema.String,
+  apparentMagnitude: Schema.String,
+  funFact: Schema.String,
 });
 
 export type Star = typeof Star.Type;
@@ -17,6 +19,8 @@ const stars: readonly Star[] = [
     spectralClass: 'G2V',
     constellation: '(our star)',
     distance: '8.3 light-minutes',
+    apparentMagnitude: '-26.74',
+    funFact: "Contains 99.86% of the solar system's mass.",
   },
   {
     id: 'proxima-centauri',
@@ -24,6 +28,17 @@ const stars: readonly Star[] = [
     spectralClass: 'M5.5Ve',
     constellation: 'Centaurus',
     distance: '4.25 ly',
+    apparentMagnitude: '11.13',
+    funFact: 'Closest star to the Sun; hosts the exoplanet Proxima b.',
+  },
+  {
+    id: 'alpha-centauri-a',
+    name: 'Alpha Centauri A',
+    spectralClass: 'G2V',
+    constellation: 'Centaurus',
+    distance: '4.37 ly',
+    apparentMagnitude: '0.01',
+    funFact: 'A near-twin of the Sun in the nearest star system.',
   },
   {
     id: 'sirius',
@@ -31,6 +46,9 @@ const stars: readonly Star[] = [
     spectralClass: 'A1V',
     constellation: 'Canis Major',
     distance: '8.6 ly',
+    apparentMagnitude: '-1.46',
+    funFact:
+      'Brightest star in the night sky, with a white dwarf companion, Sirius B.',
   },
   {
     id: 'vega',
@@ -38,6 +56,9 @@ const stars: readonly Star[] = [
     spectralClass: 'A0V',
     constellation: 'Lyra',
     distance: '25 ly',
+    apparentMagnitude: '0.03',
+    funFact:
+      'First star ever photographed (1850) and the historic zero point of the magnitude scale.',
   },
   {
     id: 'arcturus',
@@ -45,6 +66,8 @@ const stars: readonly Star[] = [
     spectralClass: 'K1.5III',
     constellation: 'Boötes',
     distance: '36.7 ly',
+    apparentMagnitude: '-0.05',
+    funFact: "Its light was used to open the 1933 Chicago World's Fair.",
   },
   {
     id: 'polaris',
@@ -52,6 +75,8 @@ const stars: readonly Star[] = [
     spectralClass: 'F7Ib',
     constellation: 'Ursa Minor',
     distance: '~433 ly',
+    apparentMagnitude: '1.98',
+    funFact: 'The current North Star, and a pulsating Cepheid variable.',
   },
   {
     id: 'betelgeuse',
@@ -59,6 +84,9 @@ const stars: readonly Star[] = [
     spectralClass: 'M1-2Ia-Iab',
     constellation: 'Orion',
     distance: '~548 ly',
+    apparentMagnitude: '0.5 (variable)',
+    funFact:
+      "A red supergiant so large it would engulf Jupiter's orbit; famously dimmed in 2019-20.",
   },
   {
     id: 'rigel',
@@ -66,44 +94,41 @@ const stars: readonly Star[] = [
     spectralClass: 'B8Ia',
     constellation: 'Orion',
     distance: '~860 ly',
+    apparentMagnitude: '0.13',
+    funFact: 'A blue supergiant roughly 120,000 times as luminous as the Sun.',
+  },
+  {
+    id: 'antares',
+    name: 'Antares',
+    spectralClass: 'M1.5Iab-Ib',
+    constellation: 'Scorpius',
+    distance: '~550 ly',
+    apparentMagnitude: '1.06 (variable)',
+    funFact: 'Its name means "rival of Mars" for its similar reddish hue.',
   },
 ];
 
-const facts = new Map([
-  ['sun', "Contains 99.86% of the solar system's mass."],
-  [
-    'proxima-centauri',
-    'Closest star to the Sun; hosts the exoplanet Proxima b.',
-  ],
-  [
-    'sirius',
-    'Brightest star in the night sky, with a white dwarf companion, Sirius B.',
-  ],
-  [
-    'vega',
-    'First star ever photographed (1850) and the historic zero point of the magnitude scale.',
-  ],
-  ['arcturus', "Its light was used to open the 1933 Chicago World's Fair."],
-  ['polaris', 'The current North Star, and a pulsating Cepheid variable.'],
-  [
-    'betelgeuse',
-    "A red supergiant so large it would engulf Jupiter's orbit; famously dimmed in 2019-20.",
-  ],
-  ['rigel', 'A blue supergiant roughly 120,000 times as luminous as the Sun.'],
+// Approximate real star colors by spectral class letter (O hottest, M coolest)
+const spectralColors = new Map([
+  ['O', '#92b5ff'],
+  ['B', '#a5c0ff'],
+  ['A', '#cad8ff'],
+  ['F', '#f8f7ff'],
+  ['G', '#ffefc4'],
+  ['K', '#ffd2a1'],
+  ['M', '#ffab6e'],
 ]);
+
+export const spectralColor = (spectralClass: string): string =>
+  spectralColors.get(spectralClass[0]) ?? '#ffffff';
 
 /** The app's data service: it lives as long as the app, where a resolve lives as long as its state. */
 export class StarsApi extends Context.Service<
   StarsApi,
-  {
-    readonly list: Effect.Effect<readonly Star[]>;
-    readonly fact: (id: string) => Effect.Effect<string>;
-  }
->()('StarsApi') {
-  /** In-memory, with a simulated round trip so the pending indicator has something to show. */
+  { readonly fetchAll: Effect.Effect<readonly Star[]> }
+>()('hellogalaxy/StarsApi') {
+  /** In-memory, with a simulated round trip. */
   static readonly layer = Layer.succeed(StarsApi, {
-    list: Effect.succeed(stars).pipe(Effect.delay('200 millis')),
-    fact: (id) =>
-      Effect.succeed(facts.get(id) ?? '').pipe(Effect.delay('400 millis')),
+    fetchAll: Effect.succeed(stars).pipe(Effect.delay('200 millis')),
   });
 }

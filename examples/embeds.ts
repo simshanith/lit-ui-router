@@ -168,7 +168,7 @@ export const EXAMPLES = {
   'hellogalaxy-effect-ui': {
     title: 'Hello Galaxy (Effect UI)',
     summary:
-      "Experimental, with no Lit: a star list and detail drawn by [Effect UI], the `effect/ui` modules, over UI-Router's states and urls through [`ui-router-effect`]",
+      "Experimental: the same explorer drawn by [Effect UI], the `effect/ui` modules, in place of Lit, over UI-Router's states and urls through [`ui-router-effect`]",
     links: [
       {
         label: 'Effect UI',
@@ -176,7 +176,7 @@ export const EXAMPLES = {
       },
       { label: '`ui-router-effect`', package: 'ui-router-effect' },
     ],
-    height: '600px',
+    height: '980px',
     file: 'src/app.ts',
   },
   'hellogalaxy-signals': {

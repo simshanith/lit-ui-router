@@ -10,6 +10,7 @@
     "test": "node --test \"test/*.test.ts\""
   },
   "dependencies": {
+    "@google/model-viewer": "^4.4.0",
     "@uirouter/core": "^6.1.2",
     "effect": "^4.2.2",
     "ui-router-effect": "^0.7.1"

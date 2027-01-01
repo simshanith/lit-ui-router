@@ -1,54 +1,64 @@
 import { servicesPlugin, UIRouter } from '@uirouter/core';
 import {
   Context,
-  Data,
   Effect,
   Layer,
   Schedule,
+  Schema,
   Stream,
   SubscriptionRef,
 } from 'effect';
-import { declaredResolves, stateScope } from 'ui-router-effect';
+import {
+  declaredResolves,
+  effectResolve,
+  errorRef,
+  pendingRef,
+  routeRef,
+  stateScope,
+} from 'ui-router-effect';
 import type { StatesOf } from 'ui-router-registry';
 // Types routeRef's snapshots by the states registered below.
 import type {} from 'ui-router-registry/effect';
 
+import { ModelViewerLibrary } from './model-viewer.ts';
 import { provideResolve, provideResolveFrom } from './service-resolve.ts';
 import { type Star, StarsApi } from './stars.ts';
 
-/** What the `stars` state resolves: once on entry, then kept while any star is open. */
+/** What `galaxy.stars` resolves: once on entry, then kept while any star is open. */
 export class Catalog extends Context.Service<Catalog, readonly Star[]>()(
-  'Catalog',
+  'hellogalaxy/Catalog',
 ) {}
 
-/** What the `stars.star` state resolves for its `:starId`. */
-export class OpenStar extends Context.Service<
-  OpenStar,
-  { readonly star: Star; readonly fact: string }
->()('OpenStar') {}
+/** What `galaxy.stars.star` resolves for its `:starId`. */
+export class OpenStar extends Context.Service<OpenStar, Star>()(
+  'hellogalaxy/OpenStar',
+) {}
 
-export class StarNotFound extends Data.TaggedError('StarNotFound')<{
-  readonly message: string;
-}> {}
+export class StarNotFound extends Schema.TaggedError<StarNotFound>()(
+  'StarNotFound',
+  { starId: Schema.String },
+) {
+  override get message() {
+    return `No star named “${this.starId}”`;
+  }
+}
 
-const loadCatalog = () => Effect.flatMap(StarsApi, (api) => api.list);
+export const isStarNotFound = Schema.is(StarNotFound);
 
 const loadStar = Effect.fn('loadStar')(function* (starId: string) {
   // The parent's resolve, asked for as a service: no token string, and typed by its key.
   const catalog = yield* Catalog;
   const star = catalog.find(({ id }) => id === starId);
 
-  if (!star) {
-    return yield* new StarNotFound({ message: `No star named “${starId}”` });
-  }
-
-  const api = yield* StarsApi;
-
-  return { star, fact: yield* api.fact(star.id) };
+  return star ?? (yield* new StarNotFound({ starId }));
 });
 
 // Outside the `as const` table: core's StateDeclaration takes a mutable array.
-const starsResolves = [provideResolve(Catalog, loadCatalog)];
+const starsResolves = [
+  provideResolve(Catalog, () =>
+    Effect.flatMap(StarsApi, (api) => api.fetchAll),
+  ),
+];
 
 const starResolves = [
   provideResolveFrom(Catalog, OpenStar, (transition) =>
@@ -56,9 +66,19 @@ const starResolves = [
   ),
 ];
 
+// A resolve can wait for code, not just data: the state is entered once <model-viewer> is defined.
+const astronautResolves = [
+  effectResolve('modelViewer', () =>
+    Effect.flatMap(ModelViewerLibrary, (library) => library.load),
+  ),
+];
+
 const states = [
-  { name: 'stars', url: '/stars', resolve: starsResolves },
-  { name: 'stars.star', url: '/:starId', resolve: starResolves },
+  // Visiting the bare parent forwards to the star list
+  { name: 'galaxy', url: '/galaxy', redirectTo: 'galaxy.stars' },
+  { name: 'galaxy.stars', url: '/stars', resolve: starsResolves },
+  { name: 'galaxy.stars.star', url: '/:starId', resolve: starResolves },
+  { name: 'galaxy.astronaut', url: '/astronaut', resolve: astronautResolves },
 ] as const;
 
 declare module 'ui-router-registry' {
@@ -69,7 +89,7 @@ declare module 'ui-router-registry' {
 export class Observed extends Context.Service<
   Observed,
   SubscriptionRef.SubscriptionRef<number | null>
->()('Observed') {
+>()('hellogalaxy/Observed') {
   static readonly layer = Layer.effect(
     Observed,
     SubscriptionRef.make<number | null>(null),
@@ -94,8 +114,8 @@ export const createRouter = (): UIRouter => {
 
   states.forEach((state) => router.stateRegistry.register(state));
 
-  router.urlService.rules.initial({ state: 'stars' });
-  router.urlService.rules.otherwise({ state: 'stars' });
+  router.urlService.rules.initial({ state: 'galaxy.stars' });
+  router.urlService.rules.otherwise({ state: 'galaxy.stars' });
   // The page shows failures from errorRef; core would also log each superseded click.
   router.stateService.defaultErrorHandler(() => {});
 
@@ -103,15 +123,26 @@ export const createRouter = (): UIRouter => {
 };
 
 /** The router, as a service the page's Commands and Subscriptions ask for. */
-export class Router extends Context.Service<Router, UIRouter>()('Router') {
-  /** Binds the Effects the states need to `router`, then starts it. */
-  static readonly layer = (router: UIRouter) =>
+export class Router extends Context.Service<Router, UIRouter>()(
+  'hellogalaxy/Router',
+) {
+  /** Makes a router, binds the Effects its states need, then starts it; disposes it with the layer. */
+  static readonly layer = (make: () => UIRouter) =>
     Layer.effect(
       Router,
       Effect.gen(function* () {
-        yield* Effect.addFinalizer(() => Effect.sync(() => router.dispose()));
-        yield* declaredResolves<StarsApi>(router);
-        yield* stateScope(router, 'stars.star', observeOpenStar);
+        const router = yield* Effect.acquireRelease(
+          Effect.sync(make),
+          (router) => Effect.sync(() => router.dispose()),
+        );
+
+        yield* declaredResolves<StarsApi | ModelViewerLibrary>(router);
+        yield* stateScope(router, 'galaxy.stars.star', observeOpenStar);
+
+        // The refs start watching when first asked for; the page asks too late to see the first transition fail.
+        routeRef(router);
+        pendingRef(router);
+        errorRef(router);
 
         router.urlService.listen();
         router.urlService.sync();

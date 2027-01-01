@@ -4,63 +4,54 @@
     <meta charset="UTF-8" />
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <title>Hello Galaxy (Effect UI) - UI-Router Example</title>
+    <link rel="stylesheet" href="/src/styles.css" />
     <style>
       :root {
         color-scheme: dark;
       }
       body {
-        max-width: 760px;
-        margin: 32px auto;
-        padding: 0 20px;
-        background: #0b1020;
-        color: #e6edf3;
         font-family: system-ui, -apple-system, sans-serif;
+        max-width: 900px;
+        margin: 40px auto;
+        padding: 0 20px;
+        color: #e6edf3;
       }
-      h1 {
-        margin: 0;
+      @media (max-width: 480px) {
+        body {
+          margin: 16px auto;
+          padding: 0 12px;
+        }
       }
-      h2 {
-        margin-top: 0;
+      html {
+        min-height: 100%;
+        /* Loading fallback while the photo downloads */
+        background: radial-gradient(
+          ellipse at bottom,
+          #1b2735 0%,
+          #090a0f 100%
+        );
       }
-      a {
-        display: block;
-        padding: 8px 12px;
-        border-radius: 6px;
-        color: #c9d6ea;
+      /* Backdrop: the Milky Way's center in infrared, Spitzer Space Telescope.
+         Credit: NASA, JPL-Caltech, Susan Stolovy (SSC/Caltech) et al.
+         https://science.nasa.gov/image-detail/ssc2006-02a-0/ */
+      body::before {
+        content: '';
+        position: fixed;
+        inset: 0;
+        z-index: -1;
+        pointer-events: none;
+        background-image:
+          linear-gradient(rgba(9, 10, 15, 0.4), rgba(9, 10, 15, 0.7)),
+          url('https://science.nasa.gov/wp-content/uploads/2023/09/ssc2006-02a-0.jpg?w=2048');
+        background-size: cover;
+        background-position: center;
       }
-      a[aria-current='page'] {
-        background: #7aa2ff;
-        color: #0b1020;
-      }
-      ul {
-        margin: 0;
-        padding: 0;
-        list-style: none;
-      }
-      dt,
-      .muted {
-        color: #9db2ce;
-      }
-      dd {
-        margin: 0 0 8px;
-      }
-      /* Keeps its line while empty, so the page doesn't move as it fills. */
-      .status {
-        min-height: 1.5em;
-        margin: 8px 0;
-        color: #ffd2a1;
-      }
-      .error {
-        color: #ff9b9b;
-      }
-      .columns {
-        display: grid;
-        grid-template-columns: 200px 1fr;
-        gap: 32px;
-      }
-      @media (max-width: 560px) {
-        .columns {
-          grid-template-columns: 1fr;
+      @media (max-width: 640px) {
+        /* Smaller backdrop download for phones */
+        body::before {
+          background-image:
+            linear-gradient(rgba(9, 10, 15, 0.4), rgba(9, 10, 15, 0.7)),
+            url('https://science.nasa.gov/wp-content/uploads/2023/09/ssc2006-02a-0.jpg?w=1024');
         }
       }
     </style>
