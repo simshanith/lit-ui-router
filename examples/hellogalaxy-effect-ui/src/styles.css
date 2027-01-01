@@ -1,0 +1,283 @@
+/* The hellogalaxy examples' component styles, scoped by class: Effect UI draws into the page, with no shadow roots. */
+
+/* Page heading */
+h1 {
+  margin: 0 0 4px;
+  color: #f2f6fc;
+  font-size: 1.7rem;
+  letter-spacing: 0.02em;
+  text-shadow: 0 1px 6px rgba(0, 0, 0, 0.9);
+}
+
+.tagline {
+  color: #a7b8d0;
+  margin: 0 0 8px;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+.here {
+  display: inline-block;
+  margin: 0 0 24px;
+  padding: 4px 12px;
+  border-radius: 999px;
+  border: 1px solid #3d5a80;
+  background: rgba(9, 12, 20, 0.6);
+  color: #8fa1bb;
+  font-size: 0.8rem;
+}
+
+.here.on-stars {
+  color: #0b1020;
+  background: #7aa2ff;
+  border-color: #7aa2ff;
+}
+
+.error {
+  color: #ffab6e;
+  margin: 0 0 24px;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+/* Galaxy shell */
+.sections {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.sections a {
+  color: #c9d6ea;
+  text-decoration: none;
+  padding: 6px 14px;
+  border-radius: 999px;
+  border: 1px solid #3d5a80;
+  background: rgba(9, 12, 20, 0.6);
+}
+
+.sections a:hover {
+  color: #e6edf3;
+}
+
+.sections a.active {
+  color: #0b1020;
+  background: #7aa2ff;
+  border-color: #7aa2ff;
+}
+
+.panel {
+  background: rgba(9, 12, 20, 0.72);
+  border: 1px solid rgba(61, 90, 128, 0.5);
+  border-radius: 12px;
+  padding: 20px;
+  backdrop-filter: blur(6px);
+}
+
+.backdrop-credit {
+  color: #8fa1bb;
+  font-size: 0.75rem;
+  margin: 32px 0 0;
+  text-shadow: 0 1px 4px rgba(0, 0, 0, 0.9);
+}
+
+.backdrop-credit a {
+  color: #c9d6ea;
+}
+
+/* Star list and detail */
+.container {
+  display: flex;
+  gap: 24px;
+}
+
+.list {
+  flex: 0 0 220px;
+}
+
+.list h2 {
+  margin: 0 0 12px;
+  color: #9db2ce;
+  font-size: 0.8rem;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+}
+
+.list ul {
+  list-style: none;
+  padding: 0;
+  margin: 0;
+}
+
+.list li {
+  margin: 4px 0;
+}
+
+.list a {
+  color: #c9d6ea;
+  text-decoration: none;
+  padding: 6px 10px;
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  border-radius: 6px;
+}
+
+.list a:hover {
+  background: rgba(122, 162, 255, 0.12);
+}
+
+.list a.active {
+  background: rgba(122, 162, 255, 0.25);
+  color: #fff;
+}
+
+.dot {
+  width: 10px;
+  height: 10px;
+  border-radius: 50%;
+  flex: none;
+  box-shadow: 0 0 6px 1px currentColor;
+}
+
+.detail {
+  flex: 1;
+  padding: 20px;
+  background: rgba(13, 20, 33, 0.75);
+  border: 1px solid #263449;
+  border-radius: 12px;
+  min-height: 260px;
+}
+
+.hint {
+  color: #6b7c95;
+  font-style: italic;
+}
+
+.detail h3 {
+  margin: 0 0 4px;
+  font-size: 1.5rem;
+}
+
+.constellation {
+  color: #9db2ce;
+  margin: 0 0 16px;
+}
+
+.detail dl {
+  display: grid;
+  grid-template-columns: max-content 1fr;
+  gap: 6px 16px;
+  margin: 0 0 16px;
+}
+
+.detail dt {
+  color: #6b7c95;
+}
+
+.detail dd {
+  margin: 0;
+  color: #e6edf3;
+}
+
+.fact {
+  color: #c9d6ea;
+  line-height: 1.6;
+  border-left: 3px solid #7aa2ff;
+  padding-left: 12px;
+  margin: 0;
+}
+
+.observing {
+  color: #7aa2ff;
+  font-size: 0.8rem;
+  margin: 16px 0 0;
+  font-variant-numeric: tabular-nums;
+}
+
+/* Astronaut */
+.astronaut h2 {
+  margin: 0 0 12px;
+  font-size: 1.17em;
+}
+
+.astronaut p {
+  color: #9db2ce;
+  margin: 0 0 16px;
+}
+
+.astronaut model-viewer {
+  width: 100%;
+  height: 420px;
+  /* The glass panel mutes the page backdrop to near-black, so show
+     Webb's Cosmic Cliffs directly inside the viewer instead */
+  background: url('https://science.nasa.gov/wp-content/uploads/2023/09/web-first-images-release.png')
+    center / cover no-repeat;
+  border: 1px solid #263449;
+  border-radius: 12px;
+}
+
+.astronaut .attribution {
+  color: #6b7c95;
+  font-size: 0.8rem;
+  margin: 8px 0 0;
+}
+
+.attribution a {
+  color: #9db2ce;
+}
+
+@media (max-width: 640px) {
+  /* Stack the list above the detail pane on narrow screens */
+  .container {
+    flex-direction: column;
+    gap: 16px;
+  }
+
+  .list {
+    flex: none;
+  }
+
+  .list a {
+    padding: 10px 12px;
+  }
+
+  .detail {
+    padding: 16px;
+    min-height: 200px;
+  }
+
+  .astronaut model-viewer {
+    height: 320px;
+  }
+
+  /* Inflate link tap targets to ~44px without shifting layout */
+  .attribution a,
+  .backdrop-credit a {
+    display: inline-block;
+    padding: 15px 4px;
+    margin: -15px -4px;
+  }
+}
+
+/* Tighter panel, larger tap targets on touch-sized screens */
+@media (max-width: 480px) {
+  .sections a {
+    padding: 10px 16px;
+  }
+
+  .panel {
+    padding: 14px;
+  }
+}
+
+/* Stack label/value pairs on narrow screens */
+@media (max-width: 420px) {
+  .detail dl {
+    grid-template-columns: 1fr;
+    gap: 2px 0;
+  }
+
+  .detail dt {
+    margin-top: 8px;
+  }
+}
