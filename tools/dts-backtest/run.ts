@@ -415,6 +415,8 @@ const CONFIGS = new Map([
   [TO_RUNTIME_PROGRAM, TO_RUNTIME_DIRS],
   ['registered/tsconfig.fixture.json', REGISTERED_DIRS],
   ['registered/tsconfig.fixture.nodenext.json', REGISTERED_DIRS],
+  ['barrels/tsconfig.fixture.json', CORELESS_REGISTRY_DIRS],
+  ['barrels/tsconfig.fixture.nodenext.json', CORELESS_REGISTRY_DIRS],
   ['registry-runtime/tsconfig.fixture.json', REGISTRY_RUNTIME_DIRS],
   ['registry-runtime/tsconfig.fixture.nodenext.json', REGISTRY_RUNTIME_DIRS],
   ['compat/tsconfig.fixture.json', COMPAT_DIRS],
@@ -517,9 +519,17 @@ const CORELESS_SSR_PENDING = [
   'view-builder.d.ts',
 ].map((file) => ({ file: `${distDir('lit-ui-router')}${file}`, code: 2306 }));
 
+// The names the registry's root shares with a sibling: `TypedRouteSnapshot` alone, one TS2308 in each barrel.
+const SHARED_EXPORTS = ['effect.ts', 'signals.ts'].map((file) => ({
+  file: join(here, 'barrels', file),
+  code: 2308,
+}));
+
 const PENDING_ERRORS = new Map<string, { file: string; code: number }[]>([
   ['coreless/ssr-pending/tsconfig.fixture.json', CORELESS_SSR_PENDING],
   ['coreless/ssr-pending/tsconfig.fixture.nodenext.json', CORELESS_SSR_PENDING],
+  ['barrels/tsconfig.fixture.json', SHARED_EXPORTS],
+  ['barrels/tsconfig.fixture.nodenext.json', SHARED_EXPORTS],
 ]);
 
 type Reported = { code: number; fileName: string | undefined };

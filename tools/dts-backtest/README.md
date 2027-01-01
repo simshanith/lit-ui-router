@@ -74,7 +74,10 @@ consumer](./runtimeless) is its reverse: every entry but `headless/runtime`,
 `registry-unregistered` load every `ui-router-registry` entry without core, each
 also with `skipLibCheck` on, where a core type with no stand-in would read as
 `any` and report nothing. So they compare types by identity, and read each one
-wrong under `@ts-expect-error`. The [routed consumers](./routed), whose
+wrong under `@ts-expect-error`. The [barrels](./barrels)
+re-export the registry's root beside each sibling package. They must report
+exactly the TS2308 errors `SHARED_EXPORTS` in `run.ts` lists, so a new root
+export that takes a sibling's name fails. The [routed consumers](./routed), whose
 `lit-ui-router` components read the registry they're registered in, are three
 more, one per table:
 

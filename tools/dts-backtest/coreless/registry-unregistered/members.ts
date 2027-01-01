@@ -35,6 +35,9 @@ export const ancestor: string | undefined = service.$current?.parent?.name;
 
 export const self: string | undefined = service.$current?.self.name;
 
+export const rootName: string | undefined =
+  service.$current?.path[0]?.self.name;
+
 // @ts-expect-error -- no such member
 export const $currentMember: unknown = service.$current?.nope;
 
@@ -49,6 +52,10 @@ export const fromUrl: string | null | undefined = route.transition?.from().url;
 
 export const redirected: number | undefined =
   route.transition?.redirectedFrom()?.$id;
+
+export const enteredParam: unknown = route.transition?.params('entering').id;
+
+export const settledUrl = route.transition?.promise.then(({ url }) => url);
 
 export const typedParams = route.transition?.params<{ id: number }>().id;
 

@@ -3,7 +3,7 @@ import type {
   FallbackTransition,
   ParamsOf,
   RegisteredRouteTypes,
-  RouterParams,
+  FallbackParams,
   TypedRouteSnapshot,
   TypedStateService,
 } from 'ui-router-registry';
@@ -23,7 +23,7 @@ type Item = RegisteredRouteTypes['snapshots']['item'];
 export const registered: [
   Same<ParamsOf<'item'>, ItemParams>,
   Same<TypedStateService['current'], FallbackStateDeclaration>,
-  Same<TypedStateService['params'], RouterParams>,
+  Same<TypedStateService['params'], FallbackParams>,
   Same<ReturnType<TypedStateService['href']>, string>,
   Same<
     Awaited<ReturnType<TypedStateService['reload']>>,

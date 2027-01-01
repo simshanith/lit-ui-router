@@ -3,7 +3,7 @@ import type {
   FallbackTransition,
   ParamsOf,
   ResolvedParamsOf,
-  RouterParams,
+  FallbackParams,
   TargetArgs,
   TypedRouteSnapshot,
   TypedStateService,
@@ -14,11 +14,11 @@ import type { Same } from '../same.js';
 // The structural types stand in for core's. `Same` rejects `any`, but not an unresolved type: that takes the
 // `@ts-expect-error` lines below, which go unused, and fail, where a type is either.
 export const fallbacks: [
-  Same<ParamsOf<'home'>, RouterParams>,
-  Same<ResolvedParamsOf<'home'>, RouterParams>,
-  Same<TargetArgs<'home', never>, [params?: RouterParams, options?: never]>,
+  Same<ParamsOf<'home'>, FallbackParams>,
+  Same<ResolvedParamsOf<'home'>, FallbackParams>,
+  Same<TargetArgs<'home', never>, [params?: FallbackParams, options?: never]>,
   Same<TypedRouteSnapshot['current'], FallbackStateDeclaration | undefined>,
-  Same<TypedRouteSnapshot['params'], RouterParams>,
+  Same<TypedRouteSnapshot['params'], FallbackParams>,
   Same<TypedRouteSnapshot['transition'], FallbackTransition | undefined>,
   Same<TypedStateService['current'], FallbackStateDeclaration>,
   Same<

@@ -3,7 +3,7 @@ import { RouterStore } from 'ui-router-mobx';
 import type {
   FallbackStateDeclaration,
   FallbackTransition,
-  RouterParams,
+  FallbackParams,
   TypedRouteSnapshot,
 } from 'ui-router-registry';
 import type {} from 'ui-router-registry/effect';
@@ -22,7 +22,7 @@ export const filled: [
   Same<SignalsSnapshot['transition'], FallbackTransition | undefined>,
   Same<EffectSnapshot['current'], FallbackStateDeclaration | undefined>,
   Same<typeof store.current, FallbackStateDeclaration | undefined>,
-  Same<typeof store.params, RouterParams>,
+  Same<typeof store.params, FallbackParams>,
 ] = [true, true, true, true, true, true];
 
 export const inHome: boolean = store.includes('home.**', { id: '1' });

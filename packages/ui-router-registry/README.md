@@ -254,18 +254,31 @@ Install one copy of this package per app: two copies mean two registries, and th
 Where core is installed, the types are core's own. Where it isn't:
 
 - **`ui-router-registry/runtime`** has the runtime's own types. Import the [state service](#on-ui-router-runtime) from it.
-- **The root, `/signals`, `/effect` and `/mobx`** check names and params as they do with core, and describe the router's objects with structural types: `FallbackStateDeclaration`, `FallbackStateObject`, `FallbackTransition` and the other `Fallback*` exports, with `RouterParams`, `RouterParam` and `RouterRejection`. Your emitted declarations name those.
+- **The root, `/signals`, `/effect` and `/mobx`** check names and params as they do with core, and describe the router's objects with structural types, which the root exports: `FallbackStateDeclaration`, `FallbackStateObject`, `FallbackTransition` and the other `Fallback*` names. Your emitted declarations name those.
 
 The structural types hold what core's and the runtime's objects share, so `route.current?.url` and `route.transition?.isActive()` compile. They leave out members the runtime has:
 
-| Type               | Left out                                                                                         |
-| ------------------ | ------------------------------------------------------------------------------------------------ |
-| State declaration  | `redirectTo`, `resolve`, `resolvePolicy`, `onEnter`, `onExit`, `onRetain`, `lazyLoad`, `$$state` |
-| Registered state   | `url`, `urlPattern`                                                                              |
-| Transition         | `router`, `treeChanges`, `redirect`, `run`, and the hook methods such as `onSuccess`             |
-| Transition options | `redirectedFrom`, `reloadState`, `current`, which the router sets                                |
-| State service      | `getCurrentPath`, `dispose`, and `lazyLoad`, which a plugin adds                                 |
+| Type                                         | Left out                                                                                                                                                                  |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| State declaration, such as `route.current`   | `redirectTo`, `resolve`, `resolvePolicy`, `onEnter`, `onExit`, `onRetain`, `lazyLoad`, `$$state`                                                                          |
+| Registered state, such as `transition.$to()` | `url` and `urlPattern`; its declaration's pattern is `self.url`                                                                                                           |
+| Transition                                   | `router`, `treeChanges`, `redirect`, `run`, the hook methods such as `onSuccess`, and `injector`, `getResolveTokens` and `addResolvable`, which `resolvesPlugin` installs |
+| Transition options                           | `redirectedFrom`, `reloadState`, `current`, which the router sets                                                                                                         |
+| State service                                | `getCurrentPath`, `dispose`, and `lazyLoad`, which a plugin adds                                                                                                          |
 
-To read one of these, take the object from the router itself, such as `router.globals.current`, which has the runtime's own type. `current.data` is `unknown` until the app [declares its type](#the-type-of-data), as it is on the runtime. The root's `TypedStateService` also keeps core's return types, where the runtime's `href` can be `null` and its `is` and `includes` can be `undefined`; the one from `/runtime` has both.
+They also leave out what other runtime entries add, such as `ui-router-runtime/compat`.
+
+Because of those gaps, most of these types don't pass to code typed with the runtime's own. Given `const t = route.transition!`:
+
+| On the runtime's `stateService`, or your own helper                                                            |          |
+| -------------------------------------------------------------------------------------------------------------- | -------- |
+| `go(t.to(), t.params())`, `href(t.to())`, `go(route.current!)`, `go('home', {}, { relative: route.current! })` | Compiles |
+| A helper that takes the runtime's `Transition`, called with `t`                                                | TS2345   |
+| `go(t.$to())`, or options held in a `FallbackTransitionOptions` variable                                       | An error |
+| A `FallbackTargetState` or `FallbackTransitionPromise` where the runtime's type is expected                    | An error |
+
+In each case, and to read a member left out, take the object from the router, which has the runtime's own types: `router.globals.current` is the snapshot's declaration, and `router.globals.successfulTransitions.peekTail()` the transition that produced it. `router.globals.transition` is the one in flight. For the state service, and what its `go` and `target` return, import `TypedStateService` from `ui-router-registry/runtime`.
+
+`current.data` is `unknown` until the app [declares its type](#the-type-of-data), as it is on the runtime. The root's `TypedStateService` also keeps core's return types, where the runtime's `href` can be `null` and its `is` and `includes` can be `undefined`; the one from `/runtime` has both.
 
 <!-- #endregion dependencies -->

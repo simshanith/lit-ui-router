@@ -80,7 +80,7 @@ const ROOT_ONLY = ['RegisteredRouteTypes', 'TypedRouteSnapshot'];
 
 // What a coreless app's declarations name through the root. The runtime entry has the runtime's own types instead.
 const STAND_INS = [...root.keys()].filter((name) =>
-  /^(Fallback|Router)[A-Z]/.test(name),
+  name.startsWith('Fallback'),
 );
 
 describe('ui-router-registry/runtime', () => {
@@ -100,17 +100,16 @@ describe('ui-router-registry/runtime', () => {
   it('leaves the stand-ins on the root, which exports each by name', () => {
     assert.deepEqual(STAND_INS.sort(), [
       'FallbackHrefOptions',
+      'FallbackParam',
+      'FallbackParams',
+      'FallbackRejection',
       'FallbackStateDeclaration',
       'FallbackStateObject',
       'FallbackStateOrName',
-      'FallbackStateService',
       'FallbackTargetState',
       'FallbackTransition',
       'FallbackTransitionOptions',
       'FallbackTransitionPromise',
-      'RouterParam',
-      'RouterParams',
-      'RouterRejection',
     ]);
   });
 
