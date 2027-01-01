@@ -96,6 +96,14 @@
       "node": "./dist/development/location.js",
       "default": "./dist/location.js"
     },
+    "./location/runtime": {
+      "types": "./dist/location-runtime.d.ts",
+      "development": "./dist/development/location-runtime.js",
+      "production": "./dist/location-runtime.js",
+      "deno": "./dist/location-runtime.js",
+      "node": "./dist/development/location-runtime.js",
+      "default": "./dist/location-runtime.js"
+    },
     "./package.json": "./package.json",
     "./prerender": {
       "types": "./dist/prerender.d.ts",
@@ -257,6 +265,7 @@
     "typescript": "catalog:typescript6-compat",
     "typescript-7": "catalog:",
     "ui-router-runtime": "catalog:workspace",
+    "ui-router-runtime-floor": "catalog:peerFloor",
     "urlpattern-polyfill": "catalog:",
     "vite": "catalog:",
     "vite-7": "catalog:vite7-compat",
@@ -265,6 +274,7 @@
   "peerDependencies": {
     "@uirouter/core": "catalog:publishedPeer",
     "hono": "catalog:publishedPeer",
+    "ui-router-runtime": "catalog:publishedPeer",
     "vite": "catalog:publishedPeer"
   },
   "peerDependenciesMeta": {
@@ -272,6 +282,9 @@
       "optional": true
     },
     "hono": {
+      "optional": true
+    },
+    "ui-router-runtime": {
       "optional": true
     },
     "vite": {
@@ -285,6 +298,7 @@
     ".": {
       "free": [
         "@uirouter/core",
+        "ui-router-runtime",
         "lit",
         "@lit-labs/ssr",
         "lit-ui-router"
@@ -292,23 +306,42 @@
     },
     "./connect": {
       "free": [
-        "@uirouter/core"
+        "@uirouter/core",
+        "ui-router-runtime"
       ]
     },
     "./fetch": {
       "free": [
-        "@uirouter/core"
+        "@uirouter/core",
+        "ui-router-runtime"
+      ]
+    },
+    "./headless": {
+      "free": [
+        "ui-router-runtime"
       ]
     },
     "./hono": {
       "free": [
         "@uirouter/core",
+        "ui-router-runtime",
         "hono"
+      ]
+    },
+    "./location": {
+      "free": [
+        "ui-router-runtime"
+      ]
+    },
+    "./location/runtime": {
+      "free": [
+        "@uirouter/core"
       ]
     },
     "./prerender": {
       "free": [
         "@uirouter/core",
+        "ui-router-runtime",
         "@lit-labs/ssr",
         "hono",
         "lit",
@@ -320,7 +353,8 @@
     },
     "./redirects": {
       "free": [
-        "@uirouter/core"
+        "@uirouter/core",
+        "ui-router-runtime"
       ]
     },
     "./ssr": {
@@ -347,6 +381,11 @@
         "node:path"
       ]
     },
+    "./strategies/simulate": {
+      "free": [
+        "ui-router-runtime"
+      ]
+    },
     "./strategies/simulate-router": {
       "free": [
         "@uirouter/core",
@@ -361,7 +400,8 @@
     },
     "./url-matcher": {
       "free": [
-        "@uirouter/core"
+        "@uirouter/core",
+        "ui-router-runtime"
       ]
     },
     "./url-pattern": {
@@ -385,6 +425,7 @@
     "./vite": {
       "free": [
         "@uirouter/core",
+        "ui-router-runtime",
         "@lit-labs/ssr",
         "lit",
         "lit-ui-router",

@@ -15,6 +15,7 @@ import type { UrlCompileConfig } from '@repo/router-url/url-matcher';
 import { slashPolicies } from './slash-policies.ts';
 import { assertRespellable, respell, slashOf } from './trailing-slash.ts';
 import type { TrailingSlashPolicy } from './trailing-slash.ts';
+import { assertDecorator, assertUncompiled } from './url-config-guards.ts';
 
 export type { TrailingSlash, TrailingSlashPolicy } from './trailing-slash.ts';
 
@@ -124,21 +125,6 @@ const respellFormat = (router: UrlConfigRouter): void => {
   router.stateRegistry.decorator?.('url', builder as never);
 };
 
-const compiledUrl = (router: UrlConfigRouter): string | undefined => {
-  // The root state ('') always exists; its url never reaches a child's regexp.
-  const state = router.stateRegistry
-    .get()
-    .find(({ name, url }) => name !== '' && url);
-
-  if (state) return `state '${state.name}'`;
-
-  const rule = router.urlService?.rules
-    ?.rules()
-    .find(({ type }) => type === 'URLMATCHER');
-
-  return rule ? 'a url rule' : undefined;
-};
-
 /**
  * Applies {@link RouterUrlConfig} to `router` through
  * `urlService.config.strictMode`, `caseInsensitive` and
@@ -189,22 +175,14 @@ export function applyUrlConfig<T extends UrlConfigRouter>(
   router: T,
   config: RouterUrlConfig = {},
 ): T {
-  const compiled = compiledUrl(router);
-
-  if (compiled)
-    throw new Error(
-      `applyUrlConfig: ${compiled} is already registered, and core compiled its url under the previous config. Apply the url config before registering states or url rules.`,
-    );
+  assertUncompiled(router);
 
   if (!router.urlService?.rules)
     throw new Error(
       'applyUrlConfig needs the url service; on a ui-router-runtime router install urlRulesPlugin from ui-router-runtime/url-rules first',
     );
 
-  if (config.trailingSlash !== undefined && !router.stateRegistry.decorator)
-    throw new Error(
-      "applyUrlConfig: trailingSlash needs the state registry's decorator(); on a ui-router-runtime router install viewsPlugin from ui-router-runtime/views first",
-    );
+  assertDecorator(router, config);
 
   const urlConfig = router.urlService.config;
   urlConfig.strictMode(config.strict);

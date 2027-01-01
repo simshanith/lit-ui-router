@@ -9,6 +9,7 @@
     "src/prerender.ts",
     "src/headless.ts",
     "src/location.ts",
+    "src/location-runtime.ts",
     "src/url-config.ts",
     "src/url-pattern.ts",
     "src/url-pattern-client.ts",

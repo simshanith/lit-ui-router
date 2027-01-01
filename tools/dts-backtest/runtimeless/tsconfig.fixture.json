@@ -1,0 +1,11 @@
+{
+  // A @uirouter/core consumer without ui-router-runtime. A path to a missing file would fall back to node_modules, so it maps to a file that is not a module.
+  "extends": "../tsconfig.fixture.json",
+  "compilerOptions": {
+    "paths": {
+      "ui-router-runtime": ["./runtime-is-absent.d.ts"],
+      "ui-router-runtime/*": ["./runtime-is-absent.d.ts"]
+    }
+  },
+  "include": ["*.ts"]
+}

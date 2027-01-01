@@ -123,6 +123,7 @@ package's own esbuild probe:
 | `ui-router-server/strategies/simulate-router` | no; it drives the routers you build   | ~3.4 KiB gzip, ~22.7 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
 | `ui-router-server/headless`                   | yes (optional peer)                   | ~27.8 KiB gzip with core                  | a headless `@uirouter/core` router to drive yourself                                   |
 | `ui-router-server/location`                   | yes (optional peer)                   | ~1.0 KiB gzip                             | a path-shaped in-memory location for a server-side router                              |
+| `ui-router-server/location/runtime`           | no; `ui-router-runtime` instead       | ~1.1 KiB gzip, ~9.2 KiB with its plugins  | the same, for a `ui-router-runtime` router (experimental)                              |
 | `ui-router-server/url-config`                 | no; it configures the router you pass | ~0.8 KiB gzip                             | one url config for the client router, the mounts, and a server render                  |
 | `ui-router-server/url-pattern`                | no                                    | ~1.3 KiB gzip                             | a state url declared in URLPattern syntax, validated when declared (experimental)      |
 | `ui-router-server/url-pattern/client`         | no; it plugs into the router you pass | ~2.4 KiB gzip                             | match those urls in a client router with the platform `URLPattern`                     |
@@ -169,11 +170,13 @@ Picking one:
   `createHeadlessRouter(states, config)` builds core's headless router, and
   `onceSettled(router)` waits for its transition, for a server that drives one
   itself.
-- **`/location`** — you drive a real `@uirouter/core` or `ui-router-runtime` router yourself, on the
+- **`/location`** — you drive a real `@uirouter/core` router yourself, on the
   server, and want its `href()`s to match what the client writes: paths by
   default, for a [pushState](/guides/location-plugins#html5-pushstate) client,
   or `#` fragments under `html5Mode: false`.
   `installServerLocation(router, { url, baseHref, urlConfig, html5Mode, urlPattern })`.
+  [`/location/runtime`](#a-server-location-on-ui-router-runtime) is the same
+  call for a `ui-router-runtime` router.
 - **`/url-config`** — the client router and the mounts should compile urls
   alike. `applyUrlConfig(router, config)` applies a mount's `config` to any
   `@uirouter/core` or `ui-router-runtime` router before its states register, and imports no server
@@ -255,21 +258,17 @@ listed below.
 ```ts check
 // simulate.ts
 import { UIRouter } from 'ui-router-runtime';
-import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
-import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+import { installServerLocation } from 'ui-router-server/location/runtime';
 import { createSimulateStrategy } from 'ui-router-server/strategies/simulate-router';
 
-export const simulateStrategy = createSimulateStrategy(() => {
-  const router = new UIRouter();
-  router.plugin(memoryLocationPlugin, { html5Mode: true });
-  router.plugin(urlRulesPlugin);
-
-  return router;
-});
+export const simulateStrategy = createSimulateStrategy(() =>
+  installServerLocation(new UIRouter()),
+);
 ```
 
 Pass `simulate: () => import('./simulate.ts')` to `createServerRouter`. Every
-mount needs those two plugins. Add what your mounts use, or the mount's
+mount needs the two plugins [`installServerLocation`](#a-server-location-on-ui-router-runtime)
+installs, `urlRulesPlugin` and `memoryLocationPlugin`. Add what your mounts use, or the mount's
 requests reject with an error naming the mount, in production too:
 
 - `viewsPlugin` for a `trailingSlash` policy or `urlPattern`;
@@ -297,8 +296,7 @@ where the two routers format a url differently
   mount's base.
 
 This is tested against the `ui-router-runtime` in the same repository, not a
-published version, and `ui-router-server` doesn't declare it as a peer. The
-entry type-checks without `@uirouter/core` installed.
+published version. The entry type-checks without `@uirouter/core` installed.
 
 ### Guards on simulate mounts
 
@@ -451,6 +449,8 @@ npm install ui-router-server
 
 Nothing else is required: `@uirouter/core` (only for
 [`/strategies/simulate` and the `/headless` and `/location` entries](#the-tiers)),
+`ui-router-runtime` (only for
+[`/location/runtime`](#a-server-location-on-ui-router-runtime)),
 `hono`, and `vite` are **optional** peer
 dependencies, and the remaining adapters target a host you already have.
 
@@ -1190,7 +1190,8 @@ whichever registered last. `createHeadlessRouter` and simulate mounts copy
 their declarations already.
 
 `baseHref` is the mount prefix: it is added to every href, and `url` is
-passed without it, exactly as a `<base href>` client matches. `urlConfig`
+passed without it, exactly as a `<base href>` client matches. End `baseHref` with a `/`: as in
+a `<base href>`, what follows the last one is dropped, so `/app` adds nothing. `urlConfig`
 takes the same object as a mount's `config` and goes through
 [`applyUrlConfig`](/reference/ui-router-server/url-config/functions/applyUrlConfig)
 first, so it throws, leaving the router as it was, if a state's url already
@@ -1203,26 +1204,39 @@ router that installs its own plugins. Mounts on `/strategies/simulate` run on
 the same location; those on `/strategies/simulate-router` run on the one your
 factory installs.
 
-A `ui-router-runtime` router that has `urlRulesPlugin` goes through
-`installServerLocation` too, but `/location` imports `@uirouter/core`. To
-leave core out, use the runtime's own memory location and `/url-config`:
+### A server location on ui-router-runtime
+
+For a [`ui-router-runtime`](/packages/ui-router-runtime) router, `UIRouterLit` from
+`lit-ui-router/runtime` included, import `installServerLocation` from
+`ui-router-server/location/runtime`. It takes the same options and loads no `@uirouter/core`:
 
 ```ts check
 import { UIRouter } from 'ui-router-runtime';
-import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
-import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
-import { applyUrlConfig } from 'ui-router-server/url-config';
+import { installServerLocation } from 'ui-router-server/location/runtime';
 
-export function serverRouter(url: string): UIRouter {
-  const router = new UIRouter();
-  router.plugin(memoryLocationPlugin, { html5Mode: true, baseHref: '/app/' });
-  router.plugin(urlRulesPlugin);
-  applyUrlConfig(router, { strict: false });
-  router.urlService?.url(url);
-
-  return router;
-}
+const router = installServerLocation(new UIRouter(), {
+  url: '/sheet/7B',
+  baseHref: '/app/',
+  urlConfig: { strict: false },
+});
+router.stateRegistry.register({ name: 'sheet', url: '/sheet/:num' });
+router.stateService.href('sheet', { num: '7B' }); // '/app/sheet/7B'
 ```
+
+It installs the runtime's `urlRulesPlugin`, unless the router has it, and `memoryLocationPlugin`,
+and returns the router typed with both, so `router.urlService.rules` needs no `!`. Install what
+else your states use before the call, or it throws naming the import:
+
+- `viewsPlugin` for a `trailingSlash` policy or `urlPattern`; `UIRouterLit` has it already;
+- `customUrlMatchersPlugin` for `urlPattern`, which takes `urlPatternCompiler` or
+  `{ plugin: urlPatternPlugin }`; the second leaves the server compiler out of a bundle.
+
+States that declare `resolve` need `resolvesPlugin`, which their registration asks for.
+
+`ui-router-runtime` is an optional peer, and its range covers one runtime minor. An app that has
+another minor installed gets an `ERESOLVE` error from npm and a warning from pnpm, whether or not
+it imports this entry, so upgrade the two packages together. An app without the runtime needs
+nothing; importing the entry there fails with Node's `ERR_MODULE_NOT_FOUND`.
 
 ## Trailing slashes
 

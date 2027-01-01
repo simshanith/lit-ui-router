@@ -171,6 +171,8 @@ for (const bundler of bundlers) {
         'url-matcher',
         'strategies/simulate',
         'strategies/simulate-router',
+        'location',
+        'location/runtime',
       ]) {
         const entry = entries.find((candidate) => candidate.label === label);
         assert.ok(entry, `expected a ${label} export`);
@@ -351,6 +353,46 @@ for (const bundler of bundlers) {
       assert.ok(min <= SIMULATE_ROUTER_CEILING.min, `${min} KiB minified`);
       assert.ok(gzip <= SIMULATE_ROUTER_CEILING.gzip, `${gzip} KiB gzip`);
     });
+
+    // customUrlMatchersPlugin and viewsPlugin come with the options that need them, so the entry may not import either.
+    for (const build of ['production', 'development']) {
+      it(`bundles location/runtime (${build}) with the url rules and memory location alone`, async (t) => {
+        const entry = entries.find(
+          (candidate) => candidate.label === 'location/runtime',
+        );
+
+        assert.ok(entry, 'expected a location/runtime export');
+
+        const file =
+          build === 'production'
+            ? entry.file
+            : path.join(
+                path.dirname(entry.file),
+                'development',
+                basename(entry.file),
+              );
+
+        const { entry: chunk, inputs } = await bundleEntry(file, bundler, {
+          annotations: false,
+          define: DEVELOPMENT_DEFINE,
+          minify: true,
+        });
+
+        assert.ok(inputs.some((input) => input.endsWith('memory-location.js')));
+        assert.deepEqual(
+          inputs.filter((input) =>
+            /@uirouter[/\\]core|[/\\](custom-url-matchers|view|resolve|url-pattern)[^/\\]*\.js$/.test(
+              input,
+            ),
+          ),
+          [],
+        );
+
+        t.diagnostic(
+          `location/runtime with the runtime (${build}): ${chunk.bytes} B minified, ${gzipBytes(chunk.code)} B gzip`,
+        );
+      });
+    }
 
     it('reports the remaining entry sizes (visibility, not a gate)', async (t) => {
       for (const { label, file } of reported) {

@@ -12,6 +12,7 @@ import type { viewsPlugin } from 'ui-router-runtime/views';
 import type { HeadlessRouter } from '../src/headless-router.ts';
 import { installServerLocation } from '../src/location.ts';
 import type { ServerLocationRouter } from '../src/location.ts';
+import { installServerLocation as installOnRuntime } from '../src/location-runtime.ts';
 import type { SimulateRouter } from '../src/mount-hooks.ts';
 import { seed } from '../src/ssr-client.ts';
 import type { ResolvePayload, SeedOptions } from '../src/ssr-client.ts';
@@ -54,6 +55,28 @@ const runtime = new UIRouter();
 accepts<UIRouter>(applyUrlConfig(runtime));
 
 accepts<UIRouter>(installServerLocation(runtime));
+
+// The runtime's own entry also types in what it installs, and keeps the members of the router's class.
+class AppRouter extends UIRouter {
+  readonly app = 'app';
+}
+
+const appRouter = installOnRuntime(new AppRouter(), { url: '/' });
+
+accepts<AppRouter>(appRouter);
+
+accepts<RouterWith<typeof urlRulesPlugin | typeof memoryLocationPlugin>>(
+  appRouter,
+);
+
+appRouter.urlService.rules.otherwise('/home');
+
+accepts<'app'>(appRouter.app);
+
+accepts<boolean>(appRouter.locationConfig.html5Mode());
+
+// @ts-expect-error -- a core router goes through ui-router-server/location
+installOnRuntime(core);
 
 createSimulateStrategy(() => runtime);
 

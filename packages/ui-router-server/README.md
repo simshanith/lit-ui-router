@@ -18,6 +18,7 @@ npm install ui-router-server
 ```
 
 `@uirouter/core` (only for `/strategies/simulate` and the `/headless` and `/location` entries),
+`ui-router-runtime` (only for [`/location/runtime`](#a-server-location-on-ui-router-runtime)),
 `hono`, and `vite` are optional peer
 dependencies. The other entries also type-check without `@uirouter/core`, except
 `/ssr/client`, whose declarations import its `Transition` type: a TypeScript
@@ -205,21 +206,17 @@ listed below.
 ```ts check
 // simulate.ts
 import { UIRouter } from 'ui-router-runtime';
-import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
-import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+import { installServerLocation } from 'ui-router-server/location/runtime';
 import { createSimulateStrategy } from 'ui-router-server/strategies/simulate-router';
 
-export const simulateStrategy = createSimulateStrategy(() => {
-  const router = new UIRouter();
-  router.plugin(memoryLocationPlugin, { html5Mode: true });
-  router.plugin(urlRulesPlugin);
-
-  return router;
-});
+export const simulateStrategy = createSimulateStrategy(() =>
+  installServerLocation(new UIRouter()),
+);
 ```
 
 Pass `simulate: () => import('./simulate.ts')` to `createServerRouter`. Every
-mount needs those two plugins. Add what your mounts use, or the mount's
+mount needs the two plugins [`installServerLocation`](#a-server-location-on-ui-router-runtime)
+installs, `urlRulesPlugin` and `memoryLocationPlugin`. Add what your mounts use, or the mount's
 requests reject with an error naming the mount, in production too:
 
 - `viewsPlugin` for a `trailingSlash` policy or `urlPattern`;
@@ -247,8 +244,7 @@ where the two routers format a url differently
   mount's base.
 
 This is tested against the `ui-router-runtime` in the same repository, not a
-published version, and `ui-router-server` doesn't declare it as a peer. The
-entry type-checks without `@uirouter/core` installed.
+published version. The entry type-checks without `@uirouter/core` installed.
 
 ## Guards on simulate mounts
 
@@ -501,6 +497,49 @@ with a 405; the Connect adapter throws unless you pass `responses: 'next'`. `pre
 response state to its `respond` hook and writes a 2xx body at the path its url spells
 (`badge.svg`), or a 3xx as a `_redirects` line, counting it in `result.tally.response`. See
 [response states](https://lit-ui-router.dev/packages/ui-router-server#response-states).
+
+## Server-side hrefs
+
+`installServerLocation(router, { url, baseHref, urlConfig, html5Mode, urlPattern })` from
+`ui-router-server/location` puts a `@uirouter/core` router on an in-memory location, so the links
+a server render emits match the ones the client writes: paths by default, fragments under
+`html5Mode: false`. Pass `url` without the `baseHref`, which every href gets. End `baseHref` with a `/`: as in
+a `<base href>`, what follows the last one is dropped, so `/app` adds nothing.
+See [server-side hrefs](https://lit-ui-router.dev/packages/ui-router-server#server-side-hrefs).
+
+### A server location on ui-router-runtime
+
+For a [`ui-router-runtime`](https://lit-ui-router.dev/packages/ui-router-runtime) router, `UIRouterLit` from
+`lit-ui-router/runtime` included, import `installServerLocation` from
+`ui-router-server/location/runtime`. It takes the same options and loads no `@uirouter/core`:
+
+```ts check
+import { UIRouter } from 'ui-router-runtime';
+import { installServerLocation } from 'ui-router-server/location/runtime';
+
+const router = installServerLocation(new UIRouter(), {
+  url: '/sheet/7B',
+  baseHref: '/app/',
+  urlConfig: { strict: false },
+});
+router.stateRegistry.register({ name: 'sheet', url: '/sheet/:num' });
+router.stateService.href('sheet', { num: '7B' }); // '/app/sheet/7B'
+```
+
+It installs the runtime's `urlRulesPlugin`, unless the router has it, and `memoryLocationPlugin`,
+and returns the router typed with both, so `router.urlService.rules` needs no `!`. Install what
+else your states use before the call, or it throws naming the import:
+
+- `viewsPlugin` for a `trailingSlash` policy or `urlPattern`; `UIRouterLit` has it already;
+- `customUrlMatchersPlugin` for `urlPattern`, which takes `urlPatternCompiler` or
+  `{ plugin: urlPatternPlugin }`; the second leaves the server compiler out of a bundle.
+
+States that declare `resolve` need `resolvesPlugin`, which their registration asks for.
+
+`ui-router-runtime` is an optional peer, and its range covers one runtime minor. An app that has
+another minor installed gets an `ERESOLVE` error from npm and a warning from pnpm, whether or not
+it imports this entry, so upgrade the two packages together. An app without the runtime needs
+nothing; importing the entry there fails with Node's `ERR_MODULE_NOT_FOUND`.
 
 ## Trailing slashes
 
