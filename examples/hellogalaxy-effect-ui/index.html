@@ -1,0 +1,72 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hello Galaxy (Effect UI) - UI-Router Example</title>
+    <style>
+      :root {
+        color-scheme: dark;
+      }
+      body {
+        max-width: 760px;
+        margin: 32px auto;
+        padding: 0 20px;
+        background: #0b1020;
+        color: #e6edf3;
+        font-family: system-ui, -apple-system, sans-serif;
+      }
+      h1 {
+        margin: 0;
+      }
+      h2 {
+        margin-top: 0;
+      }
+      a {
+        display: block;
+        padding: 8px 12px;
+        border-radius: 6px;
+        color: #c9d6ea;
+      }
+      a[aria-current='page'] {
+        background: #7aa2ff;
+        color: #0b1020;
+      }
+      ul {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      dt,
+      .muted {
+        color: #9db2ce;
+      }
+      dd {
+        margin: 0 0 8px;
+      }
+      /* Keeps its line while empty, so the page doesn't move as it fills. */
+      .status {
+        min-height: 1.5em;
+        margin: 8px 0;
+        color: #ffd2a1;
+      }
+      .error {
+        color: #ff9b9b;
+      }
+      .columns {
+        display: grid;
+        grid-template-columns: 200px 1fr;
+        gap: 32px;
+      }
+      @media (max-width: 560px) {
+        .columns {
+          grid-template-columns: 1fr;
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="/src/main.ts"></script>
+  </body>
+</html>

@@ -165,6 +165,20 @@ export const EXAMPLES = {
     file: 'src/main.ts',
     devtools: true,
   },
+  'hellogalaxy-effect-ui': {
+    title: 'Hello Galaxy (Effect UI)',
+    summary:
+      "Experimental, with no Lit: a star list and detail drawn by [Effect UI], the `effect/ui` modules, over UI-Router's states and urls through [`ui-router-effect`]",
+    links: [
+      {
+        label: 'Effect UI',
+        href: 'https://github.com/Effect-TS/effect/tree/main/ai-docs/src/90_ui',
+      },
+      { label: '`ui-router-effect`', package: 'ui-router-effect' },
+    ],
+    height: '600px',
+    file: 'src/app.ts',
+  },
   'hellogalaxy-signals': {
     title: 'Hello Galaxy (Signals)',
     summary:
