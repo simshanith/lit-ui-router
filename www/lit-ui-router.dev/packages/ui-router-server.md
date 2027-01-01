@@ -372,8 +372,8 @@ One more verdict differs, and stops no guard: a `redirectTo` with a `bool` path
 param in a `urlPattern()` url redirects to the url, such as `/app/bool/1`, where
 core redirects to the mount's base (#3009 too).
 
-On [`/headless/runtime`](#a-headless-router-on-ui-router-runtime), a guard in the first three
-rows is skipped, so a state core stops is entered. The last two stop more than core does:
+[`/headless/runtime`](#a-headless-router-on-ui-router-runtime) can also enter a state that core stops:
+a guard in the first three rows is skipped there. The last two stop more than core does:
 
 | A guard that                                                                                | Does this there                                                           | Write instead                                                                  |
 | ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
@@ -1585,8 +1585,11 @@ export async function landOn(url: string): Promise<string | undefined> {
 await landOn('/me'); // '/users/42/'
 ```
 
-Each call registers copies of the declarations, so one array can back many routers at once. There
-are no plugins to install first. The router has:
+Each call registers copies of the declarations, so one array can back many routers at once. The
+copies share each state's `data` and `params`, so don't change those in a hook. Build a router for
+each request, as [simulate mounts do](#one-router-per-request).
+
+There are no plugins to install first. The router has:
 
 | Plugin                                   | For                                                                  |
 | ---------------------------------------- | -------------------------------------------------------------------- |
