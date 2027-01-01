@@ -98,6 +98,11 @@ export const CRITERIA: readonly Criterion[] = [
     core: 'runs',
     of: (name) => ({ length: 1.5, 0: 'none', 1: name }),
   },
+  {
+    label: 'a bigint length',
+    core: 'runs',
+    of: (name) => ({ length: 1n, 0: name }),
+  },
 
   {
     label: 'a hole first',
