@@ -34,7 +34,13 @@ const inherits = (state: Created): boolean =>
 const chainOf = (declaration: Declaration): Declaration =>
   declaration instanceof Object
     ? declaration
-    : new Proxy(declaration, { getPrototypeOf: () => Object.prototype });
+    : new Proxy(declaration, {
+        // Once it can't be extended, a proxy must report its target's own.
+        getPrototypeOf: (target) =>
+          Object.isExtensible(target)
+            ? Object.prototype
+            : Reflect.getPrototypeOf(target),
+      });
 
 /**
  * Makes each of the router's states inherit its declaration, as core's do, so
@@ -57,8 +63,8 @@ export const withDeclaredFields = <
   const { stateRegistry, _compileState: compile } = runtime;
   const root: Created = stateRegistry.root();
 
-  // Core's own.
-  if (!compile && inherits(root)) return router;
+  // Core's own: a compat location's states inherit too, over a registry that has _create.
+  if (!compile && !stateRegistry._create && inherits(root)) return router;
 
   if (!compile || !stateRegistry._create || !stateRegistry._states)
     throw new Error('needs ui-router-runtime 0.10.0 or later');
@@ -71,7 +77,8 @@ export const withDeclaredFields = <
   };
 
   const link = (state: Created): Created => {
-    if (!inherits(state)) {
+    // A compat location's state inherits a declaration without Object.prototype as it is.
+    if (!inherits(state) || !(state instanceof Object)) {
       // The state's own copy, made as it was created.
       Reflect.deleteProperty(state, 'abstract');
       // SAFETY: Object.create gives an object.

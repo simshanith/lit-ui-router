@@ -1691,6 +1691,30 @@ describe('a guard whatever the router and the route hold', () => {
     // SAFETY: the fields, on no prototype.
     Object.assign(Object.create(null) as Declared, fields);
 
+  // What a declaration's owner may do to it once it has registered.
+  const lockdowns: {
+    done: string;
+    lock(declaration: Declared): Declared;
+  }[] = [
+    { done: 'frozen', lock: Object.freeze },
+    { done: 'sealed', lock: Object.seal },
+    { done: 'made non-extensible', lock: Object.preventExtensions },
+  ];
+
+  const lazyBare = ({ stateRegistry }: DrivenRouter) => {
+    stateRegistry.register({
+      name: 'area.**',
+      url: '/area',
+      lazyLoad: () =>
+        Promise.resolve({
+          states: [
+            { name: 'area', url: '/area' },
+            bare({ ...page, name: 'area.page' }),
+          ],
+        }),
+    });
+  };
+
   const bareCases: {
     from: string;
     queue?(router: DrivenRouter): void;
@@ -1699,19 +1723,7 @@ describe('a guard whatever the router and the route hold', () => {
   }[] = [
     {
       from: 'loaded by lazyLoad',
-      register: ({ stateRegistry }) => {
-        stateRegistry.register({
-          name: 'area.**',
-          url: '/area',
-          lazyLoad: () =>
-            Promise.resolve({
-              states: [
-                { name: 'area', url: '/area' },
-                bare({ ...page, name: 'area.page' }),
-              ],
-            }),
-        });
-      },
+      register: lazyBare,
       url: '/app/area/page',
     },
     {
@@ -1729,6 +1741,30 @@ describe('a guard whatever the router and the route hold', () => {
         stateRegistry.register({ name: 'area', url: '' });
       },
     },
+    ...lockdowns.flatMap(({ done, lock }) => [
+      {
+        from: `registered in setup, then ${done}`,
+        register: ({ stateRegistry }: DrivenRouter) => {
+          const declaration = bare(page);
+          stateRegistry.register(declaration);
+          lock(declaration);
+        },
+      },
+      {
+        from: `loaded by lazyLoad, then ${done} by a listener`,
+        register: (router: DrivenRouter) => {
+          router.stateRegistry.onStatesChanged((event, states) => {
+            // Not the one that loads it, whose lazyLoad the router then removes.
+            if (event === 'registered')
+              states
+                .filter(({ name }) => name!.endsWith('page'))
+                .forEach((state) => lock(state));
+          });
+          lazyBare(router);
+        },
+        url: '/app/area/page',
+      },
+    ]),
   ];
 
   const bareReads = {
@@ -1768,6 +1804,39 @@ describe('a guard whatever the router and the route hold', () => {
 
           assert.deepEqual(verdict, LOGIN);
         });
+
+  for (const when of ['before it registers', 'while it waits for its parent'])
+    it(`rejects a mount whose declaration with no prototype is sealed ${when}, as the docs list`, async () => {
+      const verdictOn = (createRouter: () => SimulateRouter) => {
+        const waits = when !== 'before it registers';
+        let declaration: Declared = {};
+
+        return answer(
+          listening(createRouter, ({ stateRegistry }) => {
+            declaration = bare({ ...page, ...(waits && { parent: 'area' }) });
+
+            if (waits) stateRegistry.register(declaration);
+          }),
+          [],
+          (router) => {
+            Object.seal(declaration);
+            registryOf(router).register(
+              waits ? { name: 'area', url: '' } : declaration,
+            );
+            toLogin(auth)(router);
+          },
+        );
+      };
+
+      assert.deepEqual(await verdictOn(createCoreRouter), LOGIN);
+
+      for (const { label, createRouter } of runtimes)
+        await assert.rejects(
+          verdictOn(createRouter),
+          /mount '\/app' couldn't build its router: .*invalid 'what' in when\(\)/,
+          label,
+        );
+    });
 
   for (const internal of ['_compileState', '_create', '_states'])
     it(`rejects on a runtime without ${internal}, naming the version it needs`, async () => {
