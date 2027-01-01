@@ -217,7 +217,7 @@ bare({
 onCore({ onSeed: (t) => void t.redirectedFrom()?.injector });
 
 bare({
-  // @ts-expect-error -- its state is required
+  // @ts-expect-error -- optional, and its arguments are typed never
   onSeed: (t) => void t.addResolvable(resolvable),
 });
 
