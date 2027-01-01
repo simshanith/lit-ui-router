@@ -32,13 +32,8 @@ export const searchValues = (query: string): RawParams => {
 
     // defineProperty, so a `__proto__` key stays a key.
     Object.defineProperty(values, key, {
-      value:
-        prior === undefined
-          ? value
-          : Array.isArray(prior)
-            ? // SAFETY: an array here is one this loop built.
-              [...(prior as unknown[]), value]
-            : [prior, value],
+      // A third value on joins the list the second one built.
+      value: prior === undefined ? value : [prior, value].flat(),
       enumerable: true,
       writable: true,
       configurable: true,
@@ -67,9 +62,7 @@ export class MemoryLocationService implements LocationServices {
 
     const query = Object.entries(searchValues(search.slice(1)))
       .flatMap(([key, value]) =>
-        (Array.isArray(value) ? value : [value]).map(
-          (each) => `${key}=${String(each)}`,
-        ),
+        [value].flat().map((each) => `${key}=${String(each)}`),
       )
       .join('&');
 

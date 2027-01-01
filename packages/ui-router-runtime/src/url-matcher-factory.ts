@@ -415,11 +415,9 @@ export const compileStateUrl = (
   // Core leaves a builder's url unchecked; a value the router can't match fails here, by name.
   if (url && !factory._isMatcher(url)) throw invalidUrl(url, state);
 
-  const params = new Map<string, Param>();
-
-  if (url)
-    for (const param of url.parameters({ inherit: false }))
-      params.set(param.id, param);
+  const params = new Map(
+    url?.parameters({ inherit: false }).map((param) => [param.id, param]),
+  );
 
   for (const [id, raw] of Object.entries(declared)) {
     if (params.has(id)) continue;
