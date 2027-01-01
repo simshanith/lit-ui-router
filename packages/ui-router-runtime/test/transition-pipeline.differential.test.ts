@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import {
+  ALL_EVENTS,
   drain,
   recordPipeline,
   stockPipeline,
@@ -9,6 +10,7 @@ import {
 } from '@tools/router-oracle/pipeline';
 import type {
   PipelineEvent,
+  PipelineHooks,
   PipelineKit,
   PipelineRouter,
   PipelineState,
@@ -1942,6 +1944,99 @@ const cases: PipelineCase[] = [
       },
     },
   },
+  ...[null, undefined].map((criteria): PipelineCase => ({
+    label: `every hook registered with ${criteria} criteria runs for every transition`,
+    events: [],
+    async run({ router }, trace) {
+      const { stateService, transitionService } = router;
+
+      const registerAll = (hooks: PipelineHooks, owner: string) => {
+        for (const event of ALL_EVENTS)
+          // SAFETY: core matches every transition on nullish criteria, though its type omits them.
+          hooks[event](criteria as never, (trans, state) =>
+            trace.log(
+              [owner, event, ...(state ? names([state]) : [])].join(' '),
+              trans,
+            ),
+          );
+      };
+
+      registerAll(transitionService, 'service');
+
+      // SAFETY: as above.
+      transitionService.onCreate(criteria as never, (trans) => {
+        trace.log('service onCreate', trans);
+        registerAll(trans, 'own');
+      });
+
+      transitionService.onFinish({ to: 'd' }, () => false, { priority: -1 });
+
+      await trace.outcome('to a', stateService.transitionTo('a'));
+      await trace.outcome('to a.b', stateService.transitionTo('a.b'));
+      await trace.outcome('to d', stateService.transitionTo('d', { id: '1' }));
+    },
+    expected: {
+      events: [
+        '#0 service onCreate',
+        '#0 own onBefore',
+        '#0 service onBefore',
+        '#0 own onStart',
+        '#0 service onStart',
+        '#0 own onRetain (root)',
+        '#0 service onRetain (root)',
+        '#0 own onEnter a',
+        '#0 service onEnter a',
+        '#0 own onFinish',
+        '#0 service onFinish',
+        '#0 own onSuccess',
+        '#0 service onSuccess',
+        'to a resolved a',
+        '#1 service onCreate',
+        '#1 own onBefore',
+        '#1 service onBefore',
+        '#1 own onStart',
+        '#1 service onStart',
+        '#1 own onRetain (root)',
+        '#1 service onRetain (root)',
+        '#1 own onRetain a',
+        '#1 service onRetain a',
+        '#1 own onEnter a.b',
+        '#1 service onEnter a.b',
+        '#1 own onFinish',
+        '#1 service onFinish',
+        '#1 own onSuccess',
+        '#1 service onSuccess',
+        'to a.b resolved a.b',
+        '#2 service onCreate',
+        '#2 own onBefore',
+        '#2 service onBefore',
+        '#2 own onStart',
+        '#2 service onStart',
+        '#2 own onExit a.b',
+        '#2 service onExit a.b',
+        '#2 own onExit a',
+        '#2 service onExit a',
+        '#2 own onRetain (root)',
+        '#2 service onRetain (root)',
+        '#2 own onEnter d',
+        '#2 service onEnter d',
+        '#2 own onFinish',
+        '#2 service onFinish',
+        '#2 own onError',
+        '#2 service onError',
+        'to d rejected ABORTED "Hook aborted transition"',
+      ],
+      globals: {
+        current: 'a.b',
+        $current: 'a.b',
+        params: '{"#":null}',
+        transition: 'null',
+        lastStartedTransitionId: 2,
+        successful: '#1',
+        history: '#2',
+      },
+    },
+  })),
 ];
 
 describe('transition pipeline: differential oracle (#2636 R2b)', () => {
