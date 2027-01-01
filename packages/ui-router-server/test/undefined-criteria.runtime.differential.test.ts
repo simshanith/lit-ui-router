@@ -286,6 +286,24 @@ describe('the criteria a hook is matched by', () => {
         assert.deepEqual(await endsOf(create, setup), ends);
       });
 
+    it(`getHooks gives undefined for an event there is none of, on the service and on a transition (${name})`, () => {
+      const { transitionService, urlService } = create([
+        { name: 'b', url: '/b' },
+      ]);
+
+      const given: ReturnType<typeof transitionService.getHooks>[] = [];
+
+      transitionService.onCreate({}, (transition) => {
+        for (const source of [transitionService, transition])
+          given.push(source.getHooks('onNothing'));
+      });
+
+      urlService.url('/b');
+      urlService.sync();
+
+      assert.deepEqual(given, [undefined, undefined]);
+    });
+
     // Core reads a matching hook's criteria twice per event and the runtime once, so a getter that counts its reads can differ; this one keeps b out on both.
     it(`a getter that returns undefined every other time keeps b out (${name})`, async () => {
       for (const first of [0, 1]) {
