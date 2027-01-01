@@ -41,6 +41,7 @@ import {
   type StateScopeRouter,
   type HookOutcome,
   type ResolveLiteral,
+  type ResolveRequirementsOf,
   type TransitionAbort,
   type TransitionRedirect,
 } from 'ui-router-effect';
@@ -215,5 +216,23 @@ export const declared = Effect.all([
   declaredResolves(router),
   declaredResolves(runtimeRouter),
 ]);
+
+interface Api {
+  readonly api: string;
+}
+
+declare const needsApi: Effect.Effect<string, never, Api>;
+
+const needing = {
+  name: 'needing',
+  resolve: [effectResolve('data', () => needsApi)],
+};
+
+export const required: Effect.Effect<void, never, Scope.Scope | Api> =
+  declaredResolves<ResolveRequirementsOf<[typeof needing]>>(router);
+
+// @ts-expect-error -- nothing provides Api
+export const unprovided: Effect.Effect<void, never, Scope.Scope> =
+  declaredResolves<ResolveRequirementsOf<[typeof needing]>>(router);
 
 export const failureCause = causeOf(sampleRejection.detail);
