@@ -64,7 +64,11 @@ unresolvable for every file in the program. `server` loads every
 core, the same way, with hono and vite installed. It must report exactly the
 errors `PENDING_ERRORS` in `run.ts` lists, one line each, those of the
 declarations that still import core: a new one fails the run, and so does a
-listed one that is gone, until its line is deleted. The [runtimeless
+listed one that is gone, until its line is deleted. `ssr` loads
+`lit-ui-router-ssr/register` and `lit-ui-router-ssr/testing`, which check clean.
+`ssr-pending` loads that package's root, `client` and `vite` entries beside the
+runtime's tag map, and every error it lists is in `lit-ui-router` or
+`ui-router-server`. The [runtimeless
 consumer](./runtimeless) is its reverse: every entry but `location/runtime`, on
 core, with `ui-router-runtime` unresolvable. `registry-registered` and
 `registry-unregistered` do the same for `ui-router-registry/runtime`, with

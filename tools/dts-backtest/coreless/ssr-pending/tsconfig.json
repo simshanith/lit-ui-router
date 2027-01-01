@@ -1,0 +1,4 @@
+{
+  // For lint and IDE tooling: keeps the pending errors out of the coreless program.
+  "extends": "./tsconfig.fixture.json"
+}

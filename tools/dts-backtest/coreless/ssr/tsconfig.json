@@ -1,0 +1,4 @@
+{
+  // For lint and IDE tooling: keeps it apart from the other coreless programs.
+  "extends": "./tsconfig.fixture.json"
+}

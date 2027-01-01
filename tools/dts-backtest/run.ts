@@ -207,6 +207,18 @@ const CORELESS_SERVER_DIRS = ['ui-router-runtime', 'ui-router-server'].map(
   distDir,
 );
 
+// lit-ui-router-ssr/register and testing name no core type; the other entries reach core's through their peers.
+const CORELESS_SSR_DIRS = [
+  'lit-ui-router',
+  'lit-ui-router-ssr',
+  'ui-router-runtime',
+].map(distDir);
+
+const CORELESS_SSR_PENDING_DIRS = [
+  ...CORELESS_SSR_DIRS,
+  distDir('ui-router-server'),
+];
+
 // The other way round: a core app without the optional ui-router-runtime peer.
 const RUNTIMELESS_DIRS = ['ui-router-server'].map(distDir);
 
@@ -403,6 +415,13 @@ const CONFIGS = new Map([
   ['coreless/tsconfig.fixture.nodenext.json', CORELESS_DIRS],
   ['coreless/server/tsconfig.fixture.json', CORELESS_SERVER_DIRS],
   ['coreless/server/tsconfig.fixture.nodenext.json', CORELESS_SERVER_DIRS],
+  ['coreless/ssr/tsconfig.fixture.json', CORELESS_SSR_DIRS],
+  ['coreless/ssr/tsconfig.fixture.nodenext.json', CORELESS_SSR_DIRS],
+  ['coreless/ssr-pending/tsconfig.fixture.json', CORELESS_SSR_PENDING_DIRS],
+  [
+    'coreless/ssr-pending/tsconfig.fixture.nodenext.json',
+    CORELESS_SSR_PENDING_DIRS,
+  ],
   ['runtimeless/tsconfig.fixture.json', RUNTIMELESS_DIRS],
   ['runtimeless/tsconfig.fixture.nodenext.json', RUNTIMELESS_DIRS],
   ...CORELESS_REGISTRY_PROGRAMS.map((config): [string, string[]] => [
@@ -480,9 +499,25 @@ const CORELESS_SERVER_PENDING = [
   { file: `${distDir('ui-router-server')}ssr-client.d.ts`, code: 2306 },
 ];
 
+// No lit-ui-router-ssr file is here: lit-ui-router/context and lit-ui-router/view load the core router's declarations.
+const CORELESS_SSR_PENDING = [
+  ...[
+    'context.d.ts',
+    'core.d.ts',
+    'events.d.ts',
+    'interface.d.ts',
+    'lit-view-config.d.ts',
+    'ui-view.d.ts',
+    'view-builder.d.ts',
+  ].map((file) => ({ file: `${distDir('lit-ui-router')}${file}`, code: 2306 })),
+  ...CORELESS_SERVER_PENDING,
+];
+
 const PENDING_ERRORS = new Map<string, { file: string; code: number }[]>([
   ['coreless/server/tsconfig.fixture.json', CORELESS_SERVER_PENDING],
   ['coreless/server/tsconfig.fixture.nodenext.json', CORELESS_SERVER_PENDING],
+  ['coreless/ssr-pending/tsconfig.fixture.json', CORELESS_SSR_PENDING],
+  ['coreless/ssr-pending/tsconfig.fixture.nodenext.json', CORELESS_SSR_PENDING],
 ]);
 
 type Reported = { code: number; fileName: string | undefined };
