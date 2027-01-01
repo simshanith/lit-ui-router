@@ -15,7 +15,12 @@ import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
-import { EXAMPLE_NAMES, isDevtoolsExample, RESERVED_NAMES } from './embeds.ts';
+import {
+  EXAMPLE_NAMES,
+  type ExampleName,
+  isDevtoolsExample,
+  RESERVED_NAMES,
+} from './embeds.ts';
 
 const root = dirname(fileURLToPath(import.meta.url));
 
@@ -107,7 +112,7 @@ function importMap(example: string): Record<string, string> | undefined {
     readFileSync(join(root, example, page), 'utf8'),
   );
 
-  // SAFETY: an import map is `{ imports: { specifier: url } }`; esmShPin fails on a non-URL
+  // SAFETY: an import map is `{ imports: { specifier: url } }`; its example's pin rule fails on a non-URL
   return script
     ? (JSON.parse(script[1]) as { imports: Record<string, string> }).imports
     : undefined;
@@ -126,25 +131,56 @@ function esmShPin(url: string) {
   return { name: pin[1], version: pin[2] };
 }
 
+/** Package name and exact version from a jsDelivr URL for a published file or folder, such as `https://cdn.jsdelivr.net/npm/@scope/pkg@1.2.3/path.js`; `+esm` and `.min.js` URLs can be jsDelivr's own builds. */
+function jsDelivrFilePin(url: string) {
+  const { host, pathname } = new URL(url);
+
+  const pin =
+    /^\/npm\/((?:@[^/]+\/)?[^@/]+)@(\d+\.\d+\.\d+(?:-[^/]+)?)\/(?:.*(?:\/|(?<!\.min)\.js))?$/.exec(
+      pathname,
+    );
+
+  assert.ok(
+    host === 'cdn.jsdelivr.net' && pin,
+    `${url} is not a jsDelivr URL for a published file at an exact version`,
+  );
+
+  return { name: pin[1], version: pin[2] };
+}
+
+/** How each example with an import map writes its CDN URLs. */
+const PIN_RULES: Partial<Record<ExampleName, typeof esmShPin>> = {
+  'helloworld-buildless': esmShPin,
+  'helloworld-buildless-runtime': jsDelivrFilePin,
+};
+
 describe('import maps', () => {
+  it('have a pin rule for each example that has one', () => {
+    assert.deepEqual(
+      EXAMPLE_NAMES.filter((example) => importMap(example)),
+      Object.keys(PIN_RULES),
+    );
+  });
+
   // Example bumps regenerate package-lock.json; the CDN URLs only move by hand.
   it('pin each CDN URL to the version package-lock.json installs', () => {
     const maps = EXAMPLE_NAMES.flatMap((example) => {
       const imports = importMap(example);
+      const pinOf = PIN_RULES[example];
 
-      return imports ? [{ example, imports }] : [];
+      return imports && pinOf ? [{ example, imports, pinOf }] : [];
     });
 
     assert.notDeepEqual(maps, [], 'no example has an import map to check');
 
-    const drift = maps.flatMap(({ example, imports }) => {
+    const drift = maps.flatMap(({ example, imports, pinOf }) => {
       // SAFETY: npm lockfile v3 keys installed packages by `node_modules/<name>`
       const lock = JSON.parse(
         readFileSync(join(root, example, 'package-lock.json'), 'utf8'),
       ) as { packages: Record<string, { version?: string }> };
 
       return Object.values(imports).flatMap((url) => {
-        const { name, version } = esmShPin(url);
+        const { name, version } = pinOf(url);
         const locked = lock.packages[`node_modules/${name}`]?.version;
         const fixed = url.replace(`${name}@${version}`, `${name}@${locked}`);
 

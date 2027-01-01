@@ -1,7 +1,6 @@
 import { html, LitElement, css, nothing } from 'lit';
 import { customElement, property } from 'lit/decorators.js';
 import { render } from 'lit';
-import { hashLocationPlugin } from '@uirouter/core';
 import {
   Context,
   Data,
@@ -19,7 +18,9 @@ import {
   uiSref,
   uiSrefActive,
   type UIViewInjectedProps,
-} from 'lit-ui-router';
+} from 'lit-ui-router/runtime';
+// Types <ui-router>, <ui-view> and the router context for the runtime's router.
+import 'lit-ui-router/runtime/types';
 import {
   declaredResolves,
   effectResolve,
@@ -28,9 +29,14 @@ import {
   stateScope,
 } from 'ui-router-effect';
 import { RefController, RouterRefController } from 'lit-ui-router-effect';
-import type { TypedStateService } from 'ui-router-registry';
+import type { TypedStateService } from 'ui-router-registry/runtime';
 // Carries the registry into ui-router-effect's route ref.
 import type {} from 'ui-router-registry/effect';
+import { withPlugins } from 'ui-router-runtime/installed';
+import { hashLocationPlugin } from 'ui-router-runtime/location/hash';
+import { resolvesPlugin } from 'ui-router-runtime/resolves';
+import { tracePlugin } from 'ui-router-runtime/trace';
+import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 import type { DevtoolsPluginOptions } from 'ui-router-devtools/plugin';
 
 // Data Service
@@ -725,7 +731,14 @@ export class AppRoot extends LitElement {
 }
 
 // Router setup
-const router = new UIRouterLit();
+// The runtime starts headless: without urlRulesPlugin a state's url is not
+// compiled, and without resolvesPlugin a state with a `resolve` throws.
+const router = withPlugins(
+  new UIRouterLit(),
+  urlRulesPlugin,
+  resolvesPlugin,
+  tracePlugin,
+);
 
 router.plugin(hashLocationPlugin);
 
