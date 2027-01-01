@@ -65,6 +65,18 @@ export const EXAMPLES = {
     height: '190px',
     file: 'public/main.js',
   },
+  'helloworld-buildless-runtime': {
+    title: 'Hello World (No Build, Runtime)',
+    summary:
+      "Experimental: the no-build starter on the modular [`ui-router-runtime`]. An [import map] points at the packages' published files on [jsDelivr], which the CDN neither rewrites nor bundles: unlike core's, the runtime's files import each other with file extensions, so a browser loads them as they are",
+    links: [
+      { label: '`ui-router-runtime`', package: 'ui-router-runtime' },
+      IMPORT_MAP,
+      { label: 'jsDelivr', href: 'https://www.jsdelivr.com' },
+    ],
+    height: '190px',
+    file: 'public/main.js',
+  },
   'helloworld-nudeps': {
     title: 'Hello World (nudeps)',
     summary:
@@ -164,8 +176,11 @@ export const EXAMPLES = {
   'hellogalaxy-effect': {
     title: 'Hello Galaxy (Effect)',
     summary:
-      'The same explorer rebuilt on [Effect]: resolves and hooks as Effects, state-scoped fibers, and interruptible loads',
-    links: [{ label: 'Effect', href: 'https://effect.website' }],
+      'The same explorer rebuilt on [Effect], over the modular [`ui-router-runtime`]: resolves and hooks as Effects, state-scoped fibers, and interruptible loads',
+    links: [
+      { label: 'Effect', href: 'https://effect.website' },
+      { label: '`ui-router-runtime`', package: 'ui-router-runtime' },
+    ],
     // Tallest at the astronaut route, whose <model-viewer> mounts a frame
     // later than hellogalaxy's — re-measure over several runs, not one.
     height: '1120px',

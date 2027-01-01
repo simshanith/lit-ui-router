@@ -290,6 +290,15 @@ The first row matters most on a server. With an `onBefore` or `onStart` guard re
 
 `null` or `undefined` in place of the whole criteria object matches every transition, as on core. The registered hook's `matchCriteria`, which `transitionService.getHooks()` returns, then reads `{}`, where core keeps the `null` or `undefined`.
 
+## Objects shared between routers
+
+The runtime makes some of its built-in objects once, and every router in the process shares them. A change made through one router is visible to every router, which matters most on a server, where one process builds many. Treat these objects as read-only:
+
+- **The hook event types and tree-change paths,** which `transitionService._pluginapi` returns and a registered hook's `eventType` holds. Core makes its own for each router. To change what a transition does, register a hook with `transitionService.onBefore()` or another of the hook methods.
+- **The built-in param types `any`, `json` and `hash`,** which `urlService.config.type(name)` and `urlMatcherFactory.type(name)` return and a param's `type` holds. Core makes these for each router too. For other behaviour, register a type under a name of your own with `urlService.config.type(name, definition)`, which adds it to that router alone.
+- **The default `custom` object,** which a transition's `options()` holds when the navigation passed none. Core shares its default the same way. Pass an object of your own instead, as in `go('home', {}, { custom: { source: 'menu' } })`.
+- **The default injector, `services.$injector`,** which resolves fall back to for a token no state provides, and which `transition.injector()` holds as `native`. Core shares its default the same way. To provide a value, declare it in a state's `resolve`. Its `strictDi` setting is the exception: you can [set it](#resolves), and it applies to every router.
+
 ## Unknown targets
 
 A target that names no registered state rejects INVALID straight away. Core first runs the `stateService.onInvalid()` callbacks, which may redirect it; install `onInvalidPlugin` to get them:
