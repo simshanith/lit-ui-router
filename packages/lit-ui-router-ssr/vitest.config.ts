@@ -125,7 +125,7 @@ const runtimeAliases = [
   },
   {
     find: /^ui-router-server\/location$/,
-    replacement: source('./src/specs/on-runtime/server-location.ts'),
+    replacement: source('../ui-router-server/src/location-runtime.ts'),
   },
   ...peerAliases,
 ];
