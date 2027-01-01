@@ -30,6 +30,10 @@ const ALLOWED: SplitAllowance[] = [
     why: '@uirouter/visualizer 7 pins 2.0.0 under the sample apps; ui-router-devtools, its replacement, takes the catalog 3',
   },
   {
+    name: 'diff',
+    why: '@opentui/core pins 9.0.0 exactly, under the ledger-tui spike; the release tooling takes the catalog 10',
+  },
+  {
     name: 'effect',
     why: 'the effect-3 alias (catalogs.effect3-compat) runs test:effect3-compat beside the effect 4 line',
   },
