@@ -1,5 +1,6 @@
 {
-  // Every ui-router-server entry but headless and location, without @uirouter/core.
+  // Every ui-router-server entry but headless and location, without @uirouter/core. It emits declarations, so what an entry returns must be nameable.
   "extends": "../tsconfig.fixture.json",
+  "compilerOptions": { "declaration": true },
   "include": ["*.ts"]
 }

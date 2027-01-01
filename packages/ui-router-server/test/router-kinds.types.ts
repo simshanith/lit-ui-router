@@ -1,19 +1,23 @@
 import type {
+  StateDeclaration as CoreStateDeclaration,
   Transition as CoreTransition,
   UIRouter as CoreRouter,
 } from '@uirouter/core';
 import { UIRouter } from 'ui-router-runtime';
-import type { Transition } from 'ui-router-runtime';
+import type { StateDeclaration, Transition } from 'ui-router-runtime';
 import type { RouterWith } from 'ui-router-runtime/installed';
 import type { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
 import type { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 import type { viewsPlugin } from 'ui-router-runtime/views';
 
 import type { HeadlessRouter } from '../src/headless-router.ts';
+import { createHeadlessRouter } from '../src/headless-runtime.ts';
+import type { HeadlessRouter as RuntimeHeadlessRouter } from '../src/headless-runtime.ts';
 import { installServerLocation } from '../src/location.ts';
 import type { ServerLocationRouter } from '../src/location.ts';
 import { installServerLocation as installOnRuntime } from '../src/location-runtime.ts';
 import type { SimulateRouter } from '../src/mount-hooks.ts';
+import type { RouteDeclaration, ServerStateFields } from '../src/redirects.ts';
 import { seed } from '../src/ssr-client.ts';
 import type { ResolvePayload, SeedOptions } from '../src/ssr-client.ts';
 import { dehydrate, redirectedTo, resetRouter, settle } from '../src/ssr.ts';
@@ -77,6 +81,61 @@ accepts<boolean>(appRouter.locationConfig.html5Mode());
 
 // @ts-expect-error -- a core router goes through ui-router-server/location
 installOnRuntime(core);
+
+declare const coreStates: CoreStateDeclaration[];
+
+// @ts-expect-error -- its states are the runtime's StateDeclaration
+createHeadlessRouter(coreStates);
+
+createHeadlessRouter([
+  {
+    name: 'old',
+    redirectTo: 'new',
+    // @ts-expect-error -- a server field, which only core's StateDeclaration carries
+    redirectStatusCode: 301,
+  },
+]);
+
+const serverStates: (StateDeclaration & ServerStateFields)[] = [
+  {
+    name: 'old',
+    redirectTo: 'new',
+    redirectStatusCode: 301,
+    resolve: { token: () => 1 },
+    views: {},
+  },
+];
+
+createHeadlessRouter(serverStates);
+
+const constStates = [
+  { name: 'badge', url: '/badge.svg', response: true },
+  { name: 'old', redirectTo: () => 'badge', redirectStatusCode: 307 },
+] as const satisfies readonly (StateDeclaration & ServerStateFields)[];
+
+createHeadlessRouter(constStates);
+
+// The headless router's plugins are typed in, and a mount's own table registers on it.
+declare const routes: RouteDeclaration[];
+
+const headlessRuntime = createHeadlessRouter(routes, { strict: false });
+
+accepts<HeadlessRouter>(headlessRuntime);
+
+accepts<RuntimeHeadlessRouter>(headlessRuntime);
+
+headlessRuntime.urlService.rules.otherwise('/home');
+
+headlessRuntime.stateRegistry.decorator('views');
+
+headlessRuntime.viewService.sync();
+
+headlessRuntime.stateService.onInvalid(() => undefined);
+
+// @ts-expect-error -- tracePlugin is the caller's to install
+headlessRuntime.trace.enable();
+
+createSimulateStrategy(() => headlessRuntime);
 
 createSimulateStrategy(() => runtime);
 

@@ -18,7 +18,8 @@ npm install ui-router-server
 ```
 
 `@uirouter/core` (only for `/strategies/simulate` and the `/headless` and `/location` entries),
-`ui-router-runtime` (only for [`/location/runtime`](#a-server-location-on-ui-router-runtime)),
+`ui-router-runtime` (only for [`/headless/runtime`](#a-headless-router-on-ui-router-runtime) and
+[`/location/runtime`](#a-server-location-on-ui-router-runtime)),
 `hono`, and `vite` are optional peer
 dependencies. The other entries also type-check without `@uirouter/core`.
 Full docs:
@@ -402,6 +403,35 @@ throws and answers the shell, where a `ui-router-runtime/compat` router redirect
 One more verdict differs, and stops no guard: a `redirectTo` with a `bool` path
 param in a `urlPattern()` url redirects to the url, such as `/app/bool/1`, where
 core redirects to the mount's base (#3009 too).
+
+[`/headless/runtime`](#a-headless-router-on-ui-router-runtime) can also enter a state that core stops:
+a guard in the first three rows is skipped there. The last two stop more than core does:
+
+| A guard that                                                                                | Does this there                                                           | Write instead                                                                                           |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| tests for a method only core has: `state.is?.('admin')`                                     | never matches                                                             | `state.name === 'admin'`                                                                                |
+| compares a route field named `constructor`, `urlPattern` or `_initNode`, read off the state | compares the runtime's own member                                         | `state.self.urlPattern`                                                                                 |
+| matches on `String(transition)` or `transition.toString()`                                  | gets `[object Object]`                                                    | `transition.to().name`                                                                                  |
+| calls a method only core has: `transition.entering()`                                       | [throws](#a-headless-router-on-ui-router-runtime), so no state is entered | [what replaces it](https://lit-ui-router.dev/packages/ui-router-runtime#what-replaces-each-core-member) |
+| has a criterion of another type: `{ to: 0 }`, a `Set` or a `RegExp`                         | throws, so no state is entered, where core matches nothing                | a string, an array of strings or a function                                                             |
+
+A criterion set to `undefined`, such as `{ to: undefined }`, throws there as on core, so a
+guard whose `to` is missing by mistake enters nothing. Leave the key out to match every state.
+
+The `matchCriteria` of a hook that `getHooks()` returns is a read-only view there. Reading a key that
+was set works, but listing keys, `in`, spreading, cloning, `JSON.stringify` and comparing it with your
+object don't work as on core. A write or delete through it changes nothing, and writing a key that
+was set throws in strict mode. Change the object you registered instead: it is read live.
+
+A criteria getter whose value depends on how often it is read can give another result there, such as
+entering a state core stops: core reads the criteria of a hook that matches twice per event, the
+runtime once. A getter on a key the router doesn't know is never read there; core reads every key.
+
+A route field named `is`, `fqn`, `root`, `parameter` or `parameters` is the route's own value there,
+read off the state, where core's is its method. `state.self` has the route's value on both.
+
+A param's `array`, `raw`, `replace` and `config` are `undefined` there too, and its `location` is a
+name, such as `'path'`, where core's is a number. Read the route's own `state.self.params`.
 
 This is tested against the `ui-router-runtime` in the same repository and the
 lowest version the peer range admits, from npm.
@@ -806,6 +836,128 @@ States that declare `resolve` need `resolvesPlugin`, which their registration as
 another minor installed gets an `ERESOLVE` error from npm and a warning from pnpm, whether or not
 it imports this entry, so upgrade the two packages together. An app without the runtime needs
 nothing; importing the entry there fails with Node's `ERR_MODULE_NOT_FOUND`.
+
+## A headless router on ui-router-runtime
+
+`createHeadlessRouter` from `ui-router-server/headless/runtime` takes the arguments of the one in
+`ui-router-server/headless`, and builds a `ui-router-runtime` router instead. It loads no
+`@uirouter/core`, and is experimental:
+
+```ts check
+import type { StateDeclaration } from 'ui-router-runtime';
+import {
+  createHeadlessRouter,
+  onceSettled,
+} from 'ui-router-server/headless/runtime';
+import { urlPattern } from 'ui-router-server/url-pattern';
+import { urlPatternCompiler } from 'ui-router-server/url-pattern/server';
+
+const states: StateDeclaration[] = [
+  { name: 'user', url: urlPattern('/users/:id') },
+  {
+    name: 'me',
+    url: '/me',
+    redirectTo: { state: 'user', params: { id: '42' } },
+  },
+];
+
+export async function landOn(url: string): Promise<string | undefined> {
+  const router = createHeadlessRouter(
+    states,
+    { strict: false, trailingSlash: { pages: 'always' } },
+    { urlPattern: urlPatternCompiler },
+  );
+
+  const settled = onceSettled(router);
+  router.urlService.url(url);
+  router.urlService.sync();
+
+  return (await settled) ? router.urlService.url() : undefined;
+}
+
+await landOn('/me'); // '/users/42/'
+```
+
+Each call registers copies of the declarations, so one array can back many routers at once. The
+copies share each state's `data` and `params`, so don't change those in a hook. Build a router for
+each request, as [simulate mounts do](#one-router-per-request).
+
+There are no plugins to install first. The router has:
+
+| Plugin                                   | For                                                                  |
+| ---------------------------------------- | -------------------------------------------------------------------- |
+| `urlRulesPlugin`, `memoryLocationPlugin` | state urls, `href()`, and `when()` and `otherwise()` rules           |
+| `viewsPlugin`                            | states' `views`, and the `decorator()` a `trailingSlash` policy uses |
+| `customUrlMatchersPlugin`                | `urlPattern()` urls                                                  |
+| `resolvesPlugin`                         | states' `resolve`, and `transition.injector()`                       |
+| `lazyLoadPlugin`                         | states' `lazyLoad`, and future states (`name.**`)                    |
+| `onInvalidPlugin`                        | `stateService.onInvalid()`                                           |
+
+The exported `HeadlessRouter` type is the router with all of them typed in, so
+`router.urlService.rules` needs no `!`. `tracePlugin` is left to you: `router.trace` is `undefined`
+until you install it. To set a `baseHref` or hash urls, pass the router to
+[`installServerLocation`](#a-server-location-on-ui-router-runtime).
+
+The same states and urls give the same result as on core, except:
+
+- **Param configs:** a function default, such as `params: { since: () => Date.now() }`, or a
+  `replace` config throws as the state registers. In production the error is a code and the param's
+  name: `UIR37` for a function default and `UIR36` for `replace` on a param in the url, and `UIR19`
+  for either on any other param. Give the param a static default, such as `null`, and compute or map
+  the value where you read it. Importing
+  `ui-router-runtime/compat` lifts this only for params that aren't in the url.
+- **Urls that can't be built:** entering a state whose url can't be formatted leaves the url as it
+  was. Core writes an empty one.
+- **`urlPattern()` params:** a `bool` path param works, where core's `href()` is `null` and its url
+  opens no state ([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)).
+- **`router.urlRouter`:** there is none; use `router.urlService`.
+
+A guard can read a route's own fields off the state, as on core:
+`{ to: (state) => state.requiresAuth }` works. A few reads skip a guard here:
+[where the runtime and core differ](#where-the-runtime-and-core-differ) has them, each with what to
+write instead.
+
+Before `onSuccess`, a guard that calls a method the runtime leaves out keeps the state from being
+entered:
+
+- `Transition` has no `entering()`, `exiting()`, `retained()`, `paramsChanged()`, `dynamic()`,
+  `is()` or `originalTransition()`. `StateObject` has no `is()`, `fqn()`, `root()`, `parameter()` or
+  `parameters()`. [What replaces each one](https://lit-ui-router.dev/packages/ui-router-runtime#what-replaces-each-core-member), or import
+  `ui-router-runtime/compat`, which adds them back.
+- In a hook from `onBefore` to `onFinish`, the call throws a `TypeError` that rejects the
+  transition: no state is entered, `onceSettled` resolves `false`, and nothing is logged.
+- In an `onBefore` criterion, or an `onCreate` hook or criterion, no state is entered either. On the
+  url's first transition `router.urlService.sync()` throws the error, and `onceSettled` stays
+  pending. After a `redirectTo` or a lazy load, `sync()` has already returned, and `onceSettled`
+  rejects with the error.
+- `onSuccess` is too late to guard. A hook that throws there leaves the state entered. A criterion
+  that throws there is an unhandled rejection, which ends a Node process by default, and
+  `onceSettled` never settles.
+- An `onError` criterion that throws is an unhandled rejection too. If an error failed the
+  transition, such as one a hook threw, `onceSettled` rejects with it, where core's never settles. If
+  a hook aborted the transition, `onceSettled` never settles on either.
+
+Any other error thrown in these places does the same. Core differs in one: its `onceSettled` stays
+pending after a redirect or a lazy load too. A `redirectTo` that names no state also rejects here, and
+stays pending on core.
+
+`state.data`, `state.self.<field>` and `transition.to().<field>` read the same on both routers, and
+in the browser, where a client on `ui-router-runtime` [may need more](#on-ui-router-runtime) for
+`state.<field>`.
+
+As on core, `createHeadlessRouter` silences the router's error handler, so an error a hook throws
+isn't logged. While you move an app over, call
+`router.stateService.defaultErrorHandler(console.error)` on the router it returns.
+
+Two types change with the import:
+
+- **State arrays:** import `StateDeclaration` from `ui-router-runtime`. An array typed with core's
+  `StateDeclaration` doesn't compile here.
+- **Server fields:** `redirectStatusCode`, `response` and `delegate` aren't on the runtime's
+  `StateDeclaration`, so a state written with one in the array passed in doesn't compile. Type the
+  array as `(StateDeclaration & ServerStateFields)[]`, or see
+  [Typing states on ui-router-runtime](#typing-states-on-ui-router-runtime) for a table a mount
+  shares.
 
 ## Trailing slashes
 

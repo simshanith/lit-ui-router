@@ -22,7 +22,7 @@ import { urlPatternPlugin } from 'ui-router-server/url-pattern/client';
 import { urlPatternCompiler } from 'ui-router-server/url-pattern/server';
 import { serverRouterPlugin } from 'ui-router-server/vite';
 
-// An app on core alone: every entry but location/runtime checks without the optional ui-router-runtime peer.
+// An app on core alone: every entry but headless/runtime and location/runtime checks without the optional ui-router-runtime peer.
 export const entries = [
   createServerRouter,
   createConnectMiddleware,

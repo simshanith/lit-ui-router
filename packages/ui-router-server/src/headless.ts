@@ -1,18 +1,13 @@
 import type { StateDeclaration, UIRouter } from '@uirouter/core';
 
 import { createCoreRouter } from './core-router.ts';
+import { assertHeadlessOptions } from './headless-options.ts';
+import type { HeadlessRouterOptions } from './headless-options.ts';
 import { readyHeadlessRouter } from './headless-router.ts';
-import type { UrlPatternCompiler } from './redirects.ts';
+import { settleWith } from './once-settled.ts';
 import type { RouterUrlConfig } from './url-config.ts';
 
-/** Options for {@link createHeadlessRouter}, beside the url config. */
-export interface HeadlessRouterOptions {
-  /**
-   * The compiler for {@link url-pattern!urlPattern | urlPattern} urls:
-   * {@link url-pattern/server!urlPatternCompiler | `urlPatternCompiler`}.
-   */
-  urlPattern?: Pick<UrlPatternCompiler, 'plugin'>;
-}
+export type { HeadlessRouterOptions } from './headless-options.ts';
 
 /**
  * Core's own headless recipe: vanilla $q/$injector plus an in-memory location
@@ -34,11 +29,7 @@ export function createHeadlessRouter(
   config?: RouterUrlConfig,
   options: HeadlessRouterOptions = {},
 ): UIRouter {
-  // A JS caller can hand over urlPatternMatcherCompiler, whose type has no plugin.
-  if (options.urlPattern && !('plugin' in options.urlPattern))
-    throw new Error(
-      'createHeadlessRouter: urlPattern needs urlPatternCompiler; urlPatternMatcherCompiler carries no client plugin',
-    );
+  assertHeadlessOptions(options);
 
   const router = createCoreRouter();
   readyHeadlessRouter(router, {
@@ -56,10 +47,5 @@ export function createHeadlessRouter(
  * transition, so the final transition's outcome is the answer.
  */
 export function onceSettled(router: UIRouter): Promise<boolean> {
-  return new Promise((resolve) => {
-    router.transitionService.onSuccess({}, () => resolve(true));
-    router.transitionService.onError({}, (transition) => {
-      if (!transition.error().redirected) resolve(false);
-    });
-  });
+  return new Promise((resolve) => settleWith(router, resolve));
 }

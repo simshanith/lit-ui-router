@@ -165,6 +165,7 @@ for (const bundler of bundlers) {
         'index',
         'redirects',
         'headless',
+        'headless/runtime',
         'fetch',
         'connect',
         'hono',
@@ -390,6 +391,46 @@ for (const bundler of bundlers) {
 
         t.diagnostic(
           `location/runtime with the runtime (${build}): ${chunk.bytes} B minified, ${gzipBytes(chunk.code)} B gzip`,
+        );
+      });
+    }
+
+    // Batteries included: every plugin a state can need, and still no core.
+    for (const build of ['production', 'development']) {
+      it(`bundles headless/runtime (${build}) with its plugins and without @uirouter/core`, async (t) => {
+        const entry = entries.find(
+          (candidate) => candidate.label === 'headless/runtime',
+        );
+
+        assert.ok(entry, 'expected a headless/runtime export');
+
+        const file =
+          build === 'production'
+            ? entry.file
+            : path.join(
+                path.dirname(entry.file),
+                'development',
+                basename(entry.file),
+              );
+
+        const { entry: chunk, inputs } = await bundleEntry(file, bundler, {
+          annotations: false,
+          define: DEVELOPMENT_DEFINE,
+          minify: true,
+        });
+
+        assert.ok(inputs.some((input) => input.endsWith('resolve-context.js')));
+        assert.deepEqual(
+          inputs.filter((input) =>
+            /@uirouter[/\\]core|[/\\](url-pattern|trace|compat|go-after-abort)[^/\\]*\.js$/.test(
+              input,
+            ),
+          ),
+          [],
+        );
+
+        t.diagnostic(
+          `headless/runtime with the runtime (${build}): ${chunk.bytes} B minified, ${gzipBytes(chunk.code)} B gzip`,
         );
       });
     }

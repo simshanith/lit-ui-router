@@ -9,7 +9,7 @@ const read = (file: string): Promise<string> =>
   readFile(path.join(pkgDir, file), 'utf8');
 
 const BUILDS_RUNTIME_ROUTER =
-  /\bfrom\s+'ui-router-runtime|\bcreateRuntime\w*Router\b|(?:location-runtime|strategies-simulate-router)\.ts'/;
+  /\bfrom\s+'ui-router-runtime|\bcreateRuntime\w*Router\b|(?:headless-runtime|location-runtime|strategies-simulate-router)\.ts'/;
 
 describe('test:published-runtime', () => {
   it('runs floor-guard, then every test file that builds a runtime router', async () => {
