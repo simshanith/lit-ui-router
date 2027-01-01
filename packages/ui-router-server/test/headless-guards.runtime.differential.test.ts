@@ -10,7 +10,10 @@ import type {
 } from '@uirouter/core';
 
 import { createHeadlessRouter as createOnCore } from '../src/headless.ts';
-import { createHeadlessRouter } from '../src/headless-runtime.ts';
+import {
+  createHeadlessRouter,
+  onceSettled as onceRuntimeSettled,
+} from '../src/headless-runtime.ts';
 import { onceSettled } from '../src/headless.ts';
 import { urlPatternCompiler } from '../src/url-pattern-server.ts';
 
@@ -19,6 +22,11 @@ type Create = typeof createOnCore;
 // SAFETY: the specs read only members both routers have; the call itself is the same.
 // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- core's router type and the runtime's share no declared type
 const createOnRuntime = createHeadlessRouter as unknown as Create;
+
+// SAFETY: as above.
+const onceSettledOnRuntime =
+  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- core's router type and the runtime's share no declared type
+  onceRuntimeSettled as unknown as typeof onceSettled;
 
 const routers = [
   { name: '@uirouter/core', create: createOnCore },
@@ -315,6 +323,48 @@ describe("a guard on createHeadlessRouter's router", () => {
   }
 });
 
+const refused = new Error('refused');
+
+const refuse = (): never => {
+  throw refused;
+};
+
+const isHome = (state?: StateObject) => state?.name === 'home' && refuse();
+
+const throwers = {
+  'an onBefore criterion': ({ transitionService }) => {
+    transitionService.onBefore({ to: isHome }, () => undefined);
+  },
+  'an onCreate criterion': ({ transitionService }) => {
+    transitionService.onCreate({ to: isHome }, () => undefined);
+  },
+  'an onCreate hook': ({ transitionService }) => {
+    transitionService.onCreate({ to: 'home' }, refuse);
+  },
+} satisfies Record<string, Setup>;
+
+// What a visit to /old ends in, and where: onceSettled's result, its error, or 'pending' if it never settles.
+const endingOf = async (onCore: boolean, router: UIRouter, setup: Setup) => {
+  setup(router);
+
+  const settled = (onCore ? onceSettled : onceSettledOnRuntime)(router);
+  router.urlService.url('/old');
+  router.urlService.sync();
+
+  // The visit runs on promises alone, so the timer fires once it has ended.
+  const end = await Promise.race([
+    // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a hook can throw any value
+    settled.catch((error: unknown) => error),
+    new Promise<'pending'>((resolve) => {
+      setTimeout(() => {
+        resolve('pending');
+      }, 5);
+    }),
+  ]);
+
+  return [end, router.globals.current.name];
+};
+
 describe("a guard that throws on createHeadlessRouter's router", () => {
   for (const { name, create } of routers) {
     const onCore = create === createOnCore;
@@ -334,53 +384,77 @@ describe("a guard that throws on createHeadlessRouter's router", () => {
     };
 
     for (const [after, states] of Object.entries(later)) {
-      // What a visit ends in, 'pending' if onceSettled never settles.
-      const ending = async (setup: Setup) => {
-        const router = create(states);
-        const errors: Error[] = [];
+      const ending = (setup: Setup) => endingOf(onCore, create(states), setup);
 
-        router.stateService.defaultErrorHandler((error: Error) => {
-          errors.push(error);
+      it(`state.is() in an onBefore criterion, after ${after}: ${onCore ? 'guards' : 'rejects'} (${name})`, async () => {
+        const [end, current] = await ending(
+          byState((state) => state.name === 'home' && state.is('home')),
+        );
+
+        if (onCore) {
+          assert.deepEqual([end, current], [true, 'login']);
+
+          return;
+        }
+
+        assert.ok(end instanceof TypeError);
+        assert.match(end.message, /is is not a function/);
+        assert.equal(current, '');
+      });
+
+      for (const [thrower, setup] of Object.entries(throwers))
+        it(`${thrower} that throws, after ${after}: ${onCore ? 'never settles' : 'rejects with the error'} (${name})`, async () => {
+          const [end, current] = await ending(setup);
+
+          assert.equal(end, onCore ? 'pending' : refused);
+          assert.equal(current, '');
         });
-        setup(router);
 
-        const settled = onceSettled(router);
-        router.urlService.url('/old');
-        router.urlService.sync();
-
-        // The visit runs on promises alone, so the timer fires once it has ended.
-        const end = await Promise.race([
-          settled,
-          new Promise<'pending'>((resolve) => {
-            setTimeout(() => {
-              resolve('pending');
-            }, 5);
-          }),
-        ]);
-
-        return [end, router.globals.current.name, errors.length];
-      };
-
-      it(`state.is() in an onBefore criterion, after ${after}: ${onCore ? 'guards' : 'never settles'} (${name})`, async () => {
+      it(`an onBefore hook that throws, after ${after}: resolves false (${name})`, async () => {
         assert.deepEqual(
-          await ending(
-            byState((state) => state.name === 'home' && state.is('home')),
-          ),
-          onCore ? [true, 'login', 0] : ['pending', '', 0],
+          await ending(({ transitionService }) => {
+            transitionService.onBefore({ to: 'home' }, refuse);
+          }),
+          [false, ''],
         );
       });
 
-      it(`an error in an onCreate hook, after ${after}: never settles (${name})`, async () => {
+      it(`an onBefore hook that aborts, after ${after}: resolves false (${name})`, async () => {
         assert.deepEqual(
           await ending(({ transitionService }) => {
-            transitionService.onCreate({}, (transition) => {
-              if (transition.to().name === 'home') throw new Error('refused');
-            });
+            transitionService.onBefore({ to: 'home' }, () => false);
           }),
-          ['pending', '', 0],
+          [false, ''],
         );
       });
     }
+
+    it(`a redirect to no state: ${onCore ? 'never settles' : 'rejects'} (${name})`, async () => {
+      const router = create([{ name: 'old', url: '/old', redirectTo: 'nope' }]);
+      const [end, current] = await endingOf(onCore, router, () => undefined);
+
+      assert.match(String(end), onCore ? /^pending$/ : /^Error: .*nope/);
+      assert.equal(current, '');
+    });
+
+    for (const [thrower, setup] of Object.entries(throwers))
+      it(`${thrower} that throws on the first transition: throws from sync(), and never settles (${name})`, async () => {
+        const router = create([{ name: 'home', url: '/old' }]);
+
+        assert.deepEqual(
+          await endingOf(onCore, router, (each) => {
+            setup(each);
+
+            const { urlService } = each;
+            const sync = urlService.sync.bind(urlService);
+
+            urlService.sync = () => {
+              assert.throws(sync);
+            };
+          }),
+          ['pending', ''],
+        );
+      });
 
     it(`a hook with no criteria: ${onCore ? 'guards' : 'throws from sync()'} (${name})`, async () => {
       for (const criteria of [undefined, null]) {

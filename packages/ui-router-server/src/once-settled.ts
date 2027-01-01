@@ -1,12 +1,12 @@
 import type { HeadlessRouter } from './headless-router.ts';
 
-/** Each headless entry's `onceSettled`, which types the router as its own. */
-export const whenSettled = (
+/** Gives `resolve` what each headless entry's `onceSettled` resolves with. */
+export const settleWith = (
   router: Pick<HeadlessRouter, 'transitionService'>,
-): Promise<boolean> =>
-  new Promise((resolve) => {
-    router.transitionService.onSuccess({}, () => resolve(true));
-    router.transitionService.onError({}, (transition) => {
-      if (!transition.error()?.redirected) resolve(false);
-    });
+  resolve: (settled: boolean) => void,
+): void => {
+  router.transitionService.onSuccess({}, () => resolve(true));
+  router.transitionService.onError({}, (transition) => {
+    if (!transition.error()?.redirected) resolve(false);
   });
+};

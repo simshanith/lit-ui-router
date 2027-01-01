@@ -4,7 +4,7 @@ import { createCoreRouter } from './core-router.ts';
 import { assertHeadlessOptions } from './headless-options.ts';
 import type { HeadlessRouterOptions } from './headless-options.ts';
 import { readyHeadlessRouter } from './headless-router.ts';
-import { whenSettled } from './once-settled.ts';
+import { settleWith } from './once-settled.ts';
 import type { RouterUrlConfig } from './url-config.ts';
 
 export type { HeadlessRouterOptions } from './headless-options.ts';
@@ -47,5 +47,5 @@ export function createHeadlessRouter(
  * transition, so the final transition's outcome is the answer.
  */
 export function onceSettled(router: UIRouter): Promise<boolean> {
-  return whenSettled(router);
+  return new Promise((resolve) => settleWith(router, resolve));
 }

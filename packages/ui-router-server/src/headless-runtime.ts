@@ -12,7 +12,7 @@
  * @module headless/runtime
  */
 
-import { UIRouter } from 'ui-router-runtime';
+import { Rejection, RejectType, UIRouter } from 'ui-router-runtime';
 import type { StateDeclaration } from 'ui-router-runtime';
 import { customUrlMatchersPlugin } from 'ui-router-runtime/custom-url-matchers';
 import { withPlugins } from 'ui-router-runtime/installed';
@@ -29,7 +29,7 @@ import { assertHeadlessOptions } from './headless-options.ts';
 import type { HeadlessRouterOptions } from './headless-options.ts';
 import { readyHeadlessRouter } from './headless-router.ts';
 import { installServerLocation } from './location-runtime.ts';
-import { whenSettled } from './once-settled.ts';
+import { settleWith } from './once-settled.ts';
 import type { RouterUrlConfig } from './url-config.ts';
 
 export type { HeadlessRouterOptions } from './headless-options.ts';
@@ -123,7 +123,36 @@ export function createHeadlessRouter(
  * Resolves once the router's transition settles — true on success, false on a
  * real failure. Redirected rejections only hand off to a successor
  * transition, so the final transition's outcome is the answer.
+ *
+ * Unlike {@link headless!onceSettled | core's}, it rejects with the error an
+ * `onCreate` hook, or an `onCreate` or `onBefore` hook's criterion, throws
+ * after a redirect or a lazy load, where no transition is left to settle, and
+ * when a redirect names no state. On the url's first transition
+ * `urlService.sync()` throws that error instead, and this stays pending.
  */
 export function onceSettled(router: UIRouter): Promise<boolean> {
-  return whenSettled(router);
+  return new Promise((resolve, reject) => {
+    const { stateService } = router;
+    const transitionTo = stateService.transitionTo.bind(stateService);
+
+    settleWith(router, resolve);
+
+    // The navigation's promise is all that carries such an error.
+    stateService.transitionTo = (...args) => {
+      const navigation = transitionTo(...args);
+
+      // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a hook can throw any value
+      navigation.catch((reason: unknown) => {
+        // A criterion's error comes bare; an onCreate hook's in a Rejection, whose other types are outcomes.
+        const thrown =
+          !(reason instanceof Rejection) || reason.type === RejectType.ERROR;
+
+        if (thrown)
+          // oxlint-disable-next-line typescript/prefer-promise-reject-errors -- what the hook threw, as it threw it
+          reject(reason instanceof Rejection ? reason.detail : reason);
+      });
+
+      return navigation;
+    };
+  });
 }

@@ -908,15 +908,17 @@ entered:
   `ui-router-runtime/compat`, which adds them back.
 - In a hook from `onBefore` to `onFinish`, the call throws a `TypeError` that rejects the
   transition: no state is entered, `onceSettled` resolves `false`, and nothing is logged.
-- In an `onBefore` criterion, or an `onCreate` hook or criterion, no state is entered either, but
-  `onceSettled` never settles. On the url's first transition `router.urlService.sync()` throws. After
-  a `redirectTo` or a lazy load, `sync()` has already returned and nothing reports the error. Make
-  the call in the body of an `onBefore` hook instead, and race `onceSettled` against a timeout.
+- In an `onBefore` criterion, or an `onCreate` hook or criterion, no state is entered either. On the
+  url's first transition `router.urlService.sync()` throws the error, and `onceSettled` stays
+  pending. After a `redirectTo` or a lazy load, `sync()` has already returned, and `onceSettled`
+  rejects with the error.
 - `onSuccess` is too late to guard. A hook that throws there leaves the state entered. A criterion
   that throws there is an unhandled rejection, which ends a Node process by default, and
   `onceSettled` never settles.
 
-Any other error thrown in these places does the same, on core too.
+Any other error thrown in these places does the same. Core differs in one: its `onceSettled` stays
+pending after a redirect or a lazy load too. A `redirectTo` that names no state also rejects here, and
+stays pending on core.
 
 `state.data`, `state.self.<field>` and `transition.to().<field>` read the same on both routers, and
 in the browser, where a client on `ui-router-runtime` [may need more](#on-ui-router-runtime) for

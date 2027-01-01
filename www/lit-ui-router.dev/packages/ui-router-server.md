@@ -122,7 +122,7 @@ package's own esbuild probe:
 | `ui-router-server/strategies/simulate`        | yes (optional peer)                   | +~27.8 KiB, lazy                          | what would the real router do, for a `simulate` mount                                  |
 | `ui-router-server/strategies/simulate-router` | no; it drives the routers you build   | ~3.8 KiB gzip, ~23.1 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
 | `ui-router-server/headless`                   | yes (optional peer)                   | ~27.8 KiB gzip with core                  | a headless `@uirouter/core` router to drive yourself                                   |
-| `ui-router-server/headless/runtime`           | no; `ui-router-runtime` instead       | ~2.2 KiB gzip, ~21.5 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
+| `ui-router-server/headless/runtime`           | no; `ui-router-runtime` instead       | ~2.3 KiB gzip, ~21.5 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
 | `ui-router-server/location`                   | yes (optional peer)                   | ~1.0 KiB gzip                             | a path-shaped in-memory location for a server-side router                              |
 | `ui-router-server/location/runtime`           | no; `ui-router-runtime` instead       | ~1.6 KiB gzip, ~9.6 KiB with its plugins  | the same, for a `ui-router-runtime` router (experimental)                              |
 | `ui-router-server/url-config`                 | no; it configures the router you pass | ~0.8 KiB gzip                             | one url config for the client router, the mounts, and a server render                  |
@@ -1615,15 +1615,17 @@ entered:
   `ui-router-runtime/compat`, which adds them back.
 - In a hook from `onBefore` to `onFinish`, the call throws a `TypeError` that rejects the
   transition: no state is entered, `onceSettled` resolves `false`, and nothing is logged.
-- In an `onBefore` criterion, or an `onCreate` hook or criterion, no state is entered either, but
-  `onceSettled` never settles. On the url's first transition `router.urlService.sync()` throws. After
-  a `redirectTo` or a lazy load, `sync()` has already returned and nothing reports the error. Make
-  the call in the body of an `onBefore` hook instead, and race `onceSettled` against a timeout.
+- In an `onBefore` criterion, or an `onCreate` hook or criterion, no state is entered either. On the
+  url's first transition `router.urlService.sync()` throws the error, and `onceSettled` stays
+  pending. After a `redirectTo` or a lazy load, `sync()` has already returned, and `onceSettled`
+  rejects with the error.
 - `onSuccess` is too late to guard. A hook that throws there leaves the state entered. A criterion
   that throws there is an unhandled rejection, which ends a Node process by default, and
   `onceSettled` never settles.
 
-Any other error thrown in these places does the same, on core too.
+Any other error thrown in these places does the same. Core differs in one: its `onceSettled` stays
+pending after a redirect or a lazy load too. A `redirectTo` that names no state also rejects here, and
+stays pending on core.
 
 `state.data`, `state.self.<field>` and `transition.to().<field>` read the same on both routers, and
 in the browser, where a client on `ui-router-runtime` [may need more](#on-ui-router-runtime) for
