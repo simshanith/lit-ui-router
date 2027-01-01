@@ -60,21 +60,27 @@ its types, and every entry loads with core missing. An app on a `@uirouter/core`
 in its own dependencies. `ui-router-server`'s core peer is optional too: only its `/headless`,
 `/location` and `/strategies/simulate` entries load core.
 
-Installing this package still installs core, because its `lit-ui-router` peer requires it. With
-pnpm, an app on [`ui-router-runtime`](#on-ui-router-runtime) that needs core for nothing else can
-drop that peer in `pnpm-workspace.yaml`:
+The `lit-ui-router` peer still requires core, so npm, pnpm and bun install it with this package.
+Yarn installs no peers: it leaves core out and warns about the unmet peer. With pnpm, an app on
+[`ui-router-runtime`](#on-ui-router-runtime) that needs core for nothing else can drop that peer in
+`pnpm-workspace.yaml`:
 
 ```yaml
 overrides:
   'lit-ui-router>@uirouter/core': '-'
 ```
 
+A package that requires core itself, such as `@uirouter/sticky-states`, still brings it in.
+
 npm has no clean way to keep core out while `lit-ui-router` requires it. Its `legacy-peer-deps`
 setting does, but turns off peer checking for the whole install: npm then installs no peer for you
 and reports no mismatch. A runtime app's bundle leaves core out either way.
 
-With core out, keep TypeScript's `skipLibCheck` on, since `lit-ui-router`'s declarations still
-import core's types.
+With core out, `lit-ui-router` itself, `/pure`, `/register`, `/ui-router.register` and
+`/ui-view.register` fail on import with a missing-module error. `/context`, `/view`, `/runtime`,
+`/runtime/pure`, `/runtime/tag-map` and `/runtime/types` still load. Keep TypeScript's
+`skipLibCheck` on, since declarations in `lit-ui-router` and `ui-router-server` still import core's
+types.
 
 ## What this package owns
 
@@ -1132,7 +1138,7 @@ await bootstrap(router, root, page(router));
 - **`tracePlugin` supplies `router.trace`.** Without it, `registerTraceCategory`
   does nothing and [the hydration trace](#tracing-hydration) stays silent.
 
-A runtime app's bundle leaves `@uirouter/core` out. Installing still brings it in, through
+A runtime app's bundle leaves `@uirouter/core` out. Most package managers still install it, for
 `lit-ui-router`: see [Without core](#without-core).
 
 ## The hydration model
