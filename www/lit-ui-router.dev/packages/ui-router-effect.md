@@ -778,7 +778,12 @@ await runtime.runPromise(Effect.void);
 ```
 
 Write the argument even where no state needs a service yet, so that one added
-later is checked. Declare each state on its own, as above: with the states
+later is checked. `ResolveRequirementsOf` always includes `Scope`, which
+`declaredResolves` needs itself and `Layer.effectDiscard` provides. To annotate
+that `Layer`, exclude it:
+`Layer.Layer<never, never, Exclude<ResolveRequirementsOf<typeof states>, Scope.Scope>>`.
+
+Declare each state on its own, as above: with the states
 written inline in the `as const` list, their `resolve` arrays are readonly,
 which `stateRegistry.register` rejects. A service a parent's resolve supplies is
 provided inside the child's function, with `Effect.provideService`; left out, it
@@ -812,8 +817,8 @@ is untyped, so a parent's value of the wrong type reaches
 
 #### Collecting literals
 
-An array or a `Map` inferred from one `effectResolve` literal does not accept
-another that needs different services, through `push`, `concat` or `set`.
+An array or a `Map` inferred from `effectResolve` literals rejects one that needs
+a service they do not already cover, through `push`, `concat` or `set`.
 Annotate the collection with every service it may need, or with
 `ResolveLiteral` if you don't read its requirements:
 
