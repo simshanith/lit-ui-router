@@ -5,6 +5,7 @@ import { resolvesPlugin } from 'ui-router-runtime/resolves';
 import {
   abort,
   causeOf,
+  clearError,
   declaredResolves,
   effectResolve,
   errorRef,
@@ -60,6 +61,8 @@ export const runtimeRoute: SubscriptionRef.SubscriptionRef<RouteSnapshot> =
 export const runtimePending = pendingRef(runtimeRouter);
 
 export const runtimeError = errorRef(runtimeRouter);
+
+export const cleared: Effect.Effect<void> = clearError(router);
 
 const now: RouteSnapshot = snapshotRoute(router);
 
