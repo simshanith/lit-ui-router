@@ -357,8 +357,11 @@ a mount whose `setup` installs one over another location:
   answers the plain shell.
 
 A declaration with no prototype, from `Object.create(null)`, has to stay extensible until
-its state registers. If you freeze or seal one with a `url` before then, also while it is
-queued for its parent, the mount rejects its requests, where core runs the guard.
+its state registers. If you seal one with a `url` before then, also while it is queued for
+its parent, the mount rejects its requests, or answers the plain shell when the state or its
+parent is lazy loaded. Core runs the guard in both cases. A guard that calls
+`fqn()`, or `is()` with a name, on a state with such a declaration differs the other way: core
+throws and answers the shell, where a `ui-router-runtime/compat` router redirects.
 
 One more verdict differs, and stops no guard: a `redirectTo` with a `bool` path
 param in a `urlPattern()` url redirects to the url, such as `/app/bool/1`, where

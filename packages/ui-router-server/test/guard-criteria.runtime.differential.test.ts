@@ -1838,6 +1838,81 @@ describe('a guard whatever the router and the route hold', () => {
         );
     });
 
+  const lazyArea = (
+    { stateRegistry }: DrivenRouter,
+    children: readonly Declared[],
+  ) => {
+    stateRegistry.register({
+      name: 'area.**',
+      url: '/area',
+      lazyLoad: () =>
+        Promise.resolve({
+          states: [{ name: 'area', url: '/area' }, ...children],
+        }),
+    });
+  };
+
+  const sealedMisses: {
+    when: string;
+    queue?(router: DrivenRouter): Declared;
+    load(router: DrivenRouter, queued?: Declared): void;
+  }[] = [
+    {
+      when: 'sealed before lazyLoad returns it',
+      load: (router) => {
+        lazyArea(router, [
+          Object.seal(
+            bare({ ...page, ...{ parent: 'area' }, $$state: undefined }),
+          ),
+        ]);
+      },
+    },
+    {
+      when: 'sealed while it waits for a parent that lazyLoad brings',
+      queue: ({ stateRegistry }) => {
+        const declaration = bare({ ...page, ...{ parent: 'area' } });
+        stateRegistry.register(declaration);
+
+        return declaration;
+      },
+      load: (router, queued) => {
+        Object.seal(queued);
+        lazyArea(router, []);
+      },
+    },
+  ];
+
+  for (const { when, queue, load } of sealedMisses)
+    it(`misses a guard on a declaration with no prototype ${when}, as the docs list`, async () => {
+      const verdictOn = (createRouter: () => SimulateRouter) => {
+        let queued: Declared | undefined;
+
+        return createServerRouter({
+          mounts: {
+            '/app': {
+              routes: routes.slice(0, 2),
+              strategy: 'simulate',
+              setup(router) {
+                // SAFETY: setup gets the whole pooled router.
+                load(router as DrivenRouter, queued);
+                toLogin(auth)(router);
+              },
+            },
+          },
+          simulate: on(
+            listening(createRouter, (router) => {
+              queued = queue?.(router);
+            }),
+          ),
+        }).resolve('/app/area/page');
+      };
+
+      assert.deepEqual(await verdictOn(createCoreRouter), LOGIN);
+
+      for (const { label, createRouter } of runtimes)
+        assert.deepEqual(await verdictOn(createRouter), SHELL, label);
+    });
+
   for (const internal of ['_compileState', '_create', '_states'])
     it(`rejects on a runtime without ${internal}, naming the version it needs`, async () => {
       for (const { createRouter } of runtimes) {

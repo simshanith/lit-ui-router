@@ -31,6 +31,7 @@ interface CoreState extends SimulateState {
   readonly self: { readonly requiresAuth?: boolean };
   root(): CoreState;
   fqn(): string;
+  is(name: string): boolean;
 }
 
 interface CoreTransition extends SimulateTransition {
@@ -520,6 +521,28 @@ describe('a guard on a router with a ui-router-runtime/compat location', () => {
             },
           );
         });
+
+  for (const [reads, matches] of Object.entries({
+    'state.fqn()': (state: CoreState) => state.fqn() === 'page',
+    "state.is('page')": (state: CoreState) => state.is('page'),
+  }))
+    it(`runs a guard that calls ${reads} on a declaration with no prototype, where core's throws, as the docs list`, async () => {
+      for (const { label, build } of compatRouters) {
+        const { kind } = await answerBare(
+          () => build(),
+          (router) => {
+            registryOf(router).register(bare());
+          },
+          matches,
+        );
+
+        assert.equal(
+          kind,
+          label === '@uirouter/core' ? 'shell' : 'redirect',
+          label,
+        );
+      }
+    });
 
   it('rejects a mount whose queued declaration with no prototype is sealed before it registers, as the docs list', async () => {
     for (const { label, build } of compatRouters) {
