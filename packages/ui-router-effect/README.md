@@ -189,6 +189,48 @@ const runtime = ManagedRuntime.make(routing.pipe(Layer.provide(appLayer)));
 await runtime.runPromise(Effect.void);
 ```
 
+### Checking the services of declared resolves
+
+Write `declaredResolves` with `ResolveRequirementsOf`, even where no state needs a service yet, so that one added later is checked:
+
+```ts check
+import type { UIRouter } from '@uirouter/core';
+import { type Effect, Layer, type Scope } from 'effect';
+import {
+  declaredResolves,
+  effectResolve,
+  type ResolveRequirementsOf,
+} from 'ui-router-effect';
+
+interface Messages {
+  readonly folder: string;
+}
+
+declare const router: UIRouter;
+
+declare const loadMessages: Effect.Effect<readonly string[], Error, Messages>;
+
+const inbox = {
+  name: 'inbox',
+  url: '/inbox',
+  resolve: [effectResolve('messages', () => loadMessages)],
+};
+
+const states = [inbox] as const;
+
+export const resolvesLayer: Layer.Layer<
+  never,
+  never,
+  Exclude<ResolveRequirementsOf<typeof states>, Scope.Scope>
+> = Layer.effectDiscard(
+  declaredResolves<ResolveRequirementsOf<typeof states>>(router),
+);
+```
+
+`ResolveRequirementsOf` always includes `Scope`, while the default of `declaredResolves`'s type parameter is `never`. So the argument is never empty and never equals the default, and typescript-eslint's `no-unnecessary-type-arguments` and `no-redundant-type-constituents` leave it alone. A helper that left `Scope` out would trip one of them for some states, with `never` or `Scope.Scope` as the default, or with `Scope.Scope | …` written by hand ([why write it this way](https://lit-ui-router.dev/packages/ui-router-effect#why-write-it-this-way)).
+
+The `Layer` annotation excludes the `Scope` that `Layer.effectDiscard` (`Layer.scopedDiscard` on Effect 3) provides. Where the states need only `Scope`, or nothing, it equals the default of `Layer`'s own parameter and `no-unnecessary-type-arguments` does report it; let the type infer there.
+
 ### Tracing with `Effect.withSpan`
 
 Hooks and resolves add no spans of their own and strip any parent span active at registration time. Wrapping a hook or resolve Effect in `Effect.withSpan(...)` runs on the caller's captured Effect `Tracer` starting from no inherited registration span, without duplicating router-level spans from `ui-router-otel`.
