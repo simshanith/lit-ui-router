@@ -276,7 +276,7 @@ Most examples log each transition to the browser console with `router.trace.enab
 
 The lint example runs the same way; `npm run lint` gives you the same report in the terminal, and `npm run lint:watch` re-lints on save without a browser.
 
-In the monorepo, a root `pnpm install` also installs each example's own npm dependencies via this package's `postinstall` hook. pnpm skips lifecycle scripts when the workspace is already up to date, so to restore a manually deleted `examples/<example-name>/node_modules` run the hook directly:
+In the monorepo, a root `pnpm install` also installs each example's own npm dependencies via this package's `postinstall` hook. pnpm skips lifecycle scripts when the workspace is already up to date, so `mise run setup` then installs each example whose `node_modules` is missing or older than its `package.json` or `package-lock.json`. To reinstall by hand, run the hook directly:
 
 ```bash
 pnpm --filter examples postinstall

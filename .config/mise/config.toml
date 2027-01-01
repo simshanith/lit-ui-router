@@ -115,8 +115,12 @@ usage = '''
 flag "--release" help="Install only the release closure (RELEASE_CLOSURE)"
 flag "--filter <selector>" help="Install only the members one pnpm --filter selector picks"
 '''
-# unquoted on purpose: the closure is several pnpm --filter argv words
-run = 'pnpm install ${usage_release:+$RELEASE_CLOSURE} ${usage_filter:+--filter "$usage_filter"}'
+run = [
+  # unquoted on purpose: the closure is several pnpm --filter argv words
+  'pnpm install ${usage_release:+$RELEASE_CLOSURE} ${usage_filter:+--filter "$usage_filter"}',
+  # a narrowed install leaves the examples out
+  '[ -n "${usage_release:-}${usage_filter:-}" ] || mise run setup_examples',
+]
 
 [tasks.setup.env]
 RELEASE_CLOSURE = "{{vars.release_closure}}"
