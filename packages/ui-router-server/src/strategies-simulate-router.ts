@@ -38,13 +38,14 @@
  * @module strategies/simulate-router
  */
 
+import { asGlobs } from './criterion-globs.ts';
 import { withDeclaredFields } from './declared-fields.ts';
 import type { HeadlessRouter } from './headless-router.ts';
+import { mountFailure } from './mount-failure.ts';
 import type { SimulateRouter } from './mount-hooks.ts';
 import { simulateStrategyBrand } from './server-router.ts';
 import type { SimulateStrategy } from './server-router.ts';
 import { createSimulateTier } from './simulate-tier.ts';
-import type { CriterionView } from './simulate-tier.ts';
 
 export type { SimulateRouter } from './mount-hooks.ts';
 
@@ -69,38 +70,6 @@ const checked = (router: SimulateRouter): HeadlessRouter => {
 
   // SAFETY: a router has every other member from construction, and the two that plugins add are there.
   return router as HeadlessRouter;
-};
-
-// Core reads any other criterion as globs, by its live `length`, holes included and a Set's or a number's as none; the runtime calls its `some`. `undefined`, which throws on core, matches nothing here.
-const asGlobs: CriterionView = (criterion) => {
-  if (
-    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core's union: globs or a boolean
-    typeof criterion === 'string' ||
-    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- as above
-    typeof criterion === 'boolean' ||
-    criterion === undefined
-  )
-    return undefined;
-
-  const globs: readonly string[] = criterion;
-
-  // SAFETY: the value itself is the target, so what getHooks() returns reads and writes it.
-  return new Proxy<never>(Object(globs) as never, {
-    get: (_, key) =>
-      key === 'some'
-        ? (
-            matches: (
-              ...entry: [string | undefined, number, object]
-            ) => boolean,
-          ) => {
-            for (let index = 0; index < globs.length; index++)
-              if (matches(globs[index], index, globs)) return true;
-
-            return false;
-          }
-        : // SAFETY: a router reads the length and entries of any value but undefined.
-          globs[key as never],
-  });
 };
 
 /** What either router's transition service has past a mount's types: its events, and the live list of each one's hooks. */
@@ -151,7 +120,8 @@ const unused = (router: HeadlessRouter): HeadlessRouter => {
  * - `viewsPlugin` for a `trailingSlash` policy or `urlPattern`;
  * - `customUrlMatchersPlugin` for `urlPattern`;
  * - `resolvesPlugin` and `lazyLoadPlugin` for routes that declare `resolve`
- *   or `lazyLoad`.
+ *   or `lazyLoad`;
+ * - `onInvalidPlugin` for a `setup` that calls `stateService.onInvalid()`.
  *
  * A state the factory registers itself, or queues for its parent, is guarded as
  * on core, except in the cases the package README lists. One with a `url` goes
@@ -197,20 +167,7 @@ export const createSimulateStrategy = (
 
     return createSimulateTier(
       () => withDeclaredFields(create()),
-      ({ base }, error, what) => {
-        let thrown = 'an object';
-
-        try {
-          thrown = String(error);
-        } catch {
-          // One with no string form, such as Object.create(null).
-        }
-
-        return new Error(
-          `createSimulateStrategy: mount '${base}' ${what}: ${thrown}`,
-          error === undefined ? undefined : { cause: error },
-        );
-      },
+      mountFailure('createSimulateStrategy'),
       asGlobs,
     );
   },

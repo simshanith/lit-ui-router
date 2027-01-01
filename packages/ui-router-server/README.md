@@ -18,8 +18,9 @@ npm install ui-router-server
 ```
 
 `@uirouter/core` (only for `/strategies/simulate` and the `/headless` and `/location` entries),
-`ui-router-runtime` (only for [`/headless/runtime`](#a-headless-router-on-ui-router-runtime) and
-[`/location/runtime`](#a-server-location-on-ui-router-runtime)),
+`ui-router-runtime` (only for [`/headless/runtime`](#a-headless-router-on-ui-router-runtime),
+[`/location/runtime`](#a-server-location-on-ui-router-runtime) and
+[`/strategies/simulate-runtime`](#on-ui-router-runtime)),
 `hono`, and `vite` are optional peer
 dependencies. The other entries also type-check without `@uirouter/core`.
 Full docs:
@@ -33,7 +34,7 @@ bundles into one file, and type-checks, without `@uirouter/core`. See
 [matcher-only routers](https://lit-ui-router.dev/packages/ui-router-server#matcher-only-routers).
 
 A router with a `'simulate'` mount on `/strategies/simulate` needs `@uirouter/core` installed, since
-its loader imports it; [`/strategies/simulate-router`](#on-ui-router-runtime) doesn't.
+its loader imports it; the two [runtime strategies](#on-ui-router-runtime) don't.
 Either bundle it or keep it out of the entry chunk:
 
 - Leave `@uirouter/core` out of `external`. A single file then builds and loads, with core inside
@@ -285,11 +286,48 @@ A simulate mount builds a router for every request and never reuses one. See
 
 ### On ui-router-runtime
 
+Three entries carry the strategy. They take the same mount config, so a mount moves between them by
+its loader alone:
+
+| Entry                          | Router                                      | Use it when                                                    |
+| ------------------------------ | ------------------------------------------- | -------------------------------------------------------------- |
+| `/strategies/simulate`         | `@uirouter/core`                            | the client runs on core, or you have no reason to pick another |
+| `/strategies/simulate-runtime` | `ui-router-runtime`, with the plugins below | the client runs on `ui-router-runtime`                         |
+| `/strategies/simulate-router`  | the one your factory builds                 | you pick the plugins, or add your own                          |
+
+The last two, the runtime strategies, import no `@uirouter/core` and are experimental. Some of their verdicts
+[differ from core's](#where-the-runtime-and-core-differ).
+
+`ui-router-server/strategies/simulate-runtime` builds
+[`ui-router-runtime`](https://lit-ui-router.dev/packages/ui-router-runtime) routers itself:
+
+```ts check
+import { createServerRouter } from 'ui-router-server';
+
+export const router = createServerRouter({
+  mounts: {
+    '/': {
+      routes: [
+        { name: 'home', url: '' },
+        { name: 'legacy', url: '/legacy', redirectTo: 'home' },
+      ],
+      strategy: 'simulate',
+    },
+  },
+  simulate: () => import('ui-router-server/strategies/simulate-runtime'),
+});
+```
+
+It imports `ui-router-runtime`, an [optional peer](#a-server-location-on-ui-router-runtime). Without it installed, the loader's
+import fails, and every `simulate` mount rejects with Node's `ERR_MODULE_NOT_FOUND`.
+
+A mount whose router fails to build rejects its requests, in production too, with an error naming the
+mount and the cause, where `/strategies/simulate` answers the shell. Other mounts keep serving. The
+runtime refuses some routes core accepts, those with a param outside the url that has a function
+default or a `replace` config, and a shell for every url would skip the mount's guards without a word.
+
 `ui-router-server/strategies/simulate-router` is the same strategy on routers
-you build, such as
-[`ui-router-runtime`](https://lit-ui-router.dev/packages/ui-router-runtime) ones, and imports no
-`@uirouter/core`. It is experimental, and some of its verdicts
-[differ](#where-the-runtime-and-core-differ).
+you build:
 
 ```ts check
 // simulate.ts
@@ -310,7 +348,8 @@ requests reject with an error naming the mount, in production too:
 - `viewsPlugin` for a `trailingSlash` policy or `urlPattern`;
 - `customUrlMatchersPlugin` for `urlPattern`;
 - `resolvesPlugin` and `lazyLoadPlugin` for routes that declare `resolve` or
-  `lazyLoad`.
+  `lazyLoad`;
+- `onInvalidPlugin` for a `setup` that calls `stateService.onInvalid()`.
 
 A router that fails to build for any other reason, such as a `setup` that
 throws, rejects its mount's requests the same way, where
@@ -328,8 +367,8 @@ before, for example to another server router, every `simulate` mount rejects wit
 that error, and the factory isn't called again until you build a new server
 router.
 
-A guard can read any field a route declares off the state, as on
-`/strategies/simulate`: `{ to: (state) => state.requiresAuth }` and
+On both runtime strategies a guard can read any field a route declares off the
+state, as on `/strategies/simulate`: `{ to: (state) => state.requiresAuth }` and
 `transition.$to().requiresAuth` both work.
 
 A browser client on a plain runtime `UIRouter` has no such fields: there,
@@ -352,10 +391,14 @@ that way: `state.root()`, `fqn()`, `is()` or `parameters()`, or
 `originalTransition()`. The call throws, and
 [a hook that throws](#a-setup-hook-that-throws) rejects the request. See
 [what replaces each core member](https://lit-ui-router.dev/packages/ui-router-runtime#what-replaces-each-core-member),
-or use a `ui-router-runtime/compat` location plugin, which adds them.
+or install a `ui-router-runtime/compat` location plugin, which adds them, in a
+`/strategies/simulate-router` factory.
 
-`/strategies/simulate-router` falls short of that in these known cases, each of
-which answers the plain shell where core redirects:
+Both runtime strategies fall short of that in these known cases, each of which
+answers the plain shell where core redirects. A case about your factory is for
+`/strategies/simulate-router` alone. `/strategies/simulate-runtime` builds the
+router itself, with `viewsPlugin` and `resolvesPlugin`, so a case about a router
+without either isn't for it:
 
 - **A guard your factory registers that calls such a method.** Only the hooks that
   `setup` registers reject a request by throwing. Register it in `setup`.
@@ -364,12 +407,28 @@ which answers the plain shell where core redirects:
   Nothing throws: the method is `undefined`, so the guard doesn't match. Write
   `state.name === 'admin'`.
 - **A guard that reads data only core keeps**: `raw`, `array`, `replace` or `config`
-  on one of the state's params, or `state.resolvables` without `resolvesPlugin`. It
-  is `undefined`. Read the route's own `state.self.params` or `state.self.resolve`.
+  on one of the state's params, a member of its `type` such as `inherit`, `equals` or
+  `$asArray`, or `state.resolvables` without `resolvesPlugin`. It is `undefined`, except
+  `equals` on some types. Read the route's own `state.self.params` or `state.self.resolve`, or
+  what a `type` has on both: `name`, `pattern`, `is`, `encode` and `decode`.
   A `ui-router-runtime/compat` location plugin adds the params' members, except
-  `config`.
-- **A guard that reads a route field named `urlPattern` or `_initNode` off the
-  state**, where the runtime keeps a member of its own. Read it from `state.self`.
+  `config`, and of those on a `type` only `equals`.
+- **A guard that compares a param's `location` with core's number.** It is a name, such as
+  `'path'`. Read the route's own `state.self.params`.
+- **A guard that reads a route field named `constructor`, `urlPattern` or `_initNode` off
+  the state**, where the runtime keeps a member of its own. Read it from `state.self`.
+- **A guard that matches on the text of a transition, its target, a param or its `type`**:
+  `String(transition)`, `String(transition.targetState())`, `String(state.params.id)` or
+  `String(state.params.id.type)`, or their `toString()`. Each is `[object Object]`, and the
+  `constructor.name` of a `type` is `Object`. Write `transition.to().name`,
+  `transition.targetState().name()`, the param's `id` or its `type.name`. A state's own
+  text is its name on both.
+- **A guard that tests a route field named `is`, `fqn`, `root`, `parameter` or `parameters`, read
+  off the state.** Core has its method there, whatever the route declares, so `state.root` is
+  truthy on core for a route with `root: false`, and for one without the field. Here it is the
+  route's own value, or `undefined`, so the guard doesn't match. The other way round,
+  a guard that compares it with the route's value matches here and not on core. Read
+  `state.self.root`, which is the route's value on both.
 - **A hook with `null` or `undefined` criteria registered after your factory returns**, on
   `ui-router-runtime` 0.10.0: one that your factory's `onStatesChanged` listener registers,
   one that its own hooks register on a mount without `setup`, or one registered through a
@@ -400,10 +459,12 @@ which answers the plain shell where core redirects:
   one from `stateRegistry.matcher.find()`, without `viewsPlugin`. It never runs. Assign it to
   the declaration, or use `transitionService.onEnter()`.
 - **A `setup` hook that targets a `urlPattern()` value its group's regexp refuses**,
-  such as `'bad'` for `:id(\d+)`. Core redirects to the mount's base
+  such as `'bad'` for `:id(\d+)`. Core redirects to the mount's base. Give the target
+  a value the pattern accepts
   ([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)).
 
-Install a `ui-router-runtime/compat` location plugin in your factory, not in `setup`. On
+Install a `ui-router-runtime/compat` location plugin in a `/strategies/simulate-router`
+factory, not in `setup`, which is the only place `/strategies/simulate-runtime` has for it. On
 a mount whose `setup` installs one over another location:
 
 - registering a class marked `__uiRouterState` throws, so the mount rejects its requests;
@@ -411,15 +472,13 @@ a mount whose `setup` installs one over another location:
   answers the plain shell.
 
 Otherwise, `setup` hooks with a criterion that is a list, or of another type, match as on core.
-Where core throws on a list, at a hole, a number or a nested array it reaches before a match,
-`/strategies/simulate-router` answers the shell too. Three more differences stop no guard that core
-runs:
+Where core throws on a list, at a hole, a number or a nested array it reaches before a match, both
+runtime strategies answer the shell too. Two more differences stop no
+guard that core runs:
 
-- **`{ to: undefined }` in `setup`.** Core throws and answers the shell. Here that hook matches
-  nothing, and the mount's other guards still run.
-- **A list whose `length` changes between reads.** Core reads the criteria of a hook that matches
-  twice per event and the runtime once, so a guard can run here where core throws and answers the
-  shell.
+- **A criterion that changes between reads**: a list whose `length` does, or a function that
+  matches only on its first call. Core reads the criteria of a hook that matches twice per event and
+  the runtime once, so a guard can run here where core throws and answers the shell.
 - **A criterion read back through `transitionService.getHooks()`.** An array reads and writes as
   the one you registered, but it is a view of it: not the same object, and `structuredClone`
   throws for it. Its `some` ignores a `thisArg` and visits holes. The methods of a `Set`, a `Map` or
@@ -428,13 +487,58 @@ runs:
 A declaration with no prototype, from `Object.create(null)`, has to stay extensible until
 its state registers. If you seal one with a `url` before then, also while it is queued for
 its parent, the mount rejects its requests, or answers the plain shell when the state or its
-parent is lazy loaded. Core runs the guard in both cases. A guard that calls
+parent is lazy loaded. Core runs the guard in both cases if the declaration had a `$$state` key when
+you sealed it, as one that was registered before does. Without the key core can't register it
+either, and answers the shell. A guard that calls
 `fqn()`, or `is()` with a name, on a state with such a declaration differs the other way: core
 throws and answers the shell, where a `ui-router-runtime/compat` router redirects.
 
-One more verdict differs, and stops no guard: a `redirectTo` with a `bool` path
-param in a `urlPattern()` url redirects to the url, such as `/app/bool/1`, where
-core redirects to the mount's base (#3009 too).
+More verdicts differ, and stop no guard. The first three are for `urlPattern()` urls
+(#3009 too):
+
+- **A redirect to a `bool` path param** redirects to the url, such as `/app/bool/1`,
+  where core redirects to the mount's base. Type the param `int` for one answer.
+- **A `bool` path param's url in the spelling its `trailingSlash` policy refuses**,
+  such as `/app/bool/1` under `always`, answers a `308` to `/app/bool/1/`, where core
+  answers the shell. Type the param `int` here too.
+- **A `redirectTo` or redirect rule to a value its group's regexp refuses** answers the
+  shell, or a `308` if the `trailingSlash` policy refuses the spelling of the url that
+  redirected. Core redirects to the mount's base. Give the target a value the pattern
+  accepts.
+- **A hook with a criterion set to `undefined`**, as `onBefore({ to: undefined }, guard)`
+  is. No router runs it. Core throws as it looks for the hooks to run, so a request that
+  starts a transition gets the shell, also where another guard redirects or the mount's
+  `otherwise` state answers an unknown url. Core never reads `exiting` while no transition
+  exits a state, as a request's first exits none, and an unknown url on a mount without
+  `otherwise` starts no transition: those requests get the same answer on every entry.
+  `/strategies/simulate-runtime` and `/strategies/simulate-router` both answer as if that
+  hook weren't registered. On an `onError` hook, core's answers don't change. On an
+  `onSuccess` or `onError` hook, core also leaves an unhandled rejection. Leave the key
+  out to match every state.
+- **A route the runtime refuses to register**, whose param outside the url has a
+  function default or a `replace` config, rejects the mount's requests, where core
+  answers them. Declare a constant default, or keep the mount on
+  `/strategies/simulate`. In the url, `createServerRouter` throws for either one on
+  every strategy.
+- **A `setup` that uses what only core's router has** rejects the mount's requests too:
+  installing `StickyStatesPlugin`, which a server router doesn't need, reading
+  `router.urlRouter`, where `urlService` has the same rules, calling
+  `router.trace.enable()`, or registering a class marked `static __uiRouterState = true`,
+  unless your factory installs a compat location. Leave `StickyStatesPlugin` to the client, and register an
+  instance of the class. For `router.trace`, install `tracePlugin` from `ui-router-runtime/trace` first.
+- **A mount neither router builds** rejects too, where core hides the failure behind
+  the shell:
+  - a `setup` that throws: fix it;
+  - a param of `array: 'auto'` outside the url: declare `array: true`;
+  - a `setup` that calls `urlService.compile()`: call `urlMatcherFactory.compile()`;
+  - a `setup` that calls what `rules.when()` returns, which is the rule: pass it to
+    `rules.removeRule()`;
+  - an arrow function as a plugin, as both call it with `new`: write a `function` or a
+    class.
+
+No entry awaits `setup`, so an `async` one that rejects is an unhandled rejection, not a
+build failure: the mount serves with the hooks registered so far. Register every hook
+before the first `await`.
 
 [`/headless/runtime`](#a-headless-router-on-ui-router-runtime) can also enter a state that core stops:
 a guard in the first three rows is skipped there. The last two stop more than core does:
@@ -471,10 +575,10 @@ name, such as `'path'`, where core's is a number. Read the route's own `state.se
 #### A setup hook that throws
 
 A hook that throws gives no answer about the request. On
-`/strategies/simulate-router` the request rejects with its error, where
-`/strategies/simulate` answers the plain shell at `200`:
+`/strategies/simulate-runtime` and `/strategies/simulate-router` the request rejects with its
+error, where `/strategies/simulate` answers the plain shell at `200`:
 
-| What the hook does                                                      | `/strategies/simulate`                           | `/strategies/simulate-router`                                           |
+| What the hook does                                                      | `/strategies/simulate`                           | Both runtime strategies                                                 |
 | ----------------------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------- |
 | throws an `Error`                                                       | the shell                                        | rejects with that error                                                 |
 | returns a promise that rejects with an `Error`                          | the shell                                        | rejects with that error                                                 |
@@ -486,7 +590,8 @@ A hook that throws gives no answer about the request. On
 That covers every hook that can redirect, from `onBefore` to `onFinish`, an
 `onCreate` hook, and a function in any hook's criteria. What an `onSuccess` or
 `onError` hook throws is ignored on both, as is an async `onCreate` hook's
-rejection: nothing waits for them.
+rejection: nothing waits for them. A `stateService.onInvalid()` callback is no hook: when it
+throws, the request gets the shell on every entry.
 
 The rejection reaches your host: the fetch handler's promise rejects, Hono calls
 `onError`, Connect calls `next(error)`, and `prerender` fails on that path. So a
@@ -524,7 +629,7 @@ factory registers, not `setup`, and that throws. The first three do so on
 
 This is tested against the `ui-router-runtime` in the same repository and the
 lowest version the peer range admits, from npm.
-The entry type-checks without `@uirouter/core` installed.
+Both entries type-check without `@uirouter/core` installed.
 
 ### One router per request
 
@@ -533,6 +638,8 @@ runs with it. A navigation that a hook, a `resolve`, an `onEnter` or a
 `lazyLoad` leaves running on a router that a later request then uses can answer
 that request with another request's redirect, or with the shell. So every
 request on a simulate mount gets its own router, with or without `setup`.
+
+`/strategies/simulate-runtime` builds that router itself, so it has none to reuse.
 
 **Don't pool routers in the factory** you pass to `createSimulateStrategy`.
 Return a new router from every call. The strategy refuses a router the factory
@@ -583,6 +690,9 @@ For a mount of 102 states, on Node 24:
 The time is the median of three runs. The memory is the growth of the heap over
 40 requests, with no garbage collection in between, divided by 40. It is garbage
 once the request answers.
+
+The second row is a router with only the two required plugins. `/strategies/simulate-runtime`
+installs the [five listed for a factory](#on-ui-router-runtime) too, which takes a little more: 1.2 ms and 1.7 MiB.
 
 With the fetch and Hono adapters, a request that isn't a navigation pays for a
 build too, on a mount with a `delegate` or `response` state: its url is matched on
@@ -656,7 +766,7 @@ export const handle = createFetchHandler(router, {
 ```
 
 A guard can read a route's own field too, such as `state.requiresAuth`. On
-`/strategies/simulate-router`, see
+`/strategies/simulate-runtime` and `/strategies/simulate-router`, see
 [where the runtime and core differ](#where-the-runtime-and-core-differ).
 
 The server has none of the browser's session, so a client guard that reads one,
@@ -731,7 +841,7 @@ A direct request for the login url is a page.
 Delegating and response states never reach a guard; they keep their auth in
 their handlers. A hook should redirect rather than return `false` or throw, since
 an aborted or failed transition degrades to the plain shell; on
-[`/strategies/simulate-router`](#a-setup-hook-that-throws) a throw rejects the
+the [runtime strategies](#a-setup-hook-that-throws) a throw rejects the
 request. A hook may be `async` and return its target state directly. Only a
 target a hook returns is tracked as a guard's answer; a hook that calls `urlService.url()` or `stateService.go()`
 itself isn't, so return the target, or await the navigation: one left running
@@ -924,7 +1034,7 @@ States that declare `resolve` need `resolvesPlugin`, which their registration as
 
 `ui-router-runtime` is an optional peer, and its range covers one runtime minor. An app that has
 another minor installed gets an `ERESOLVE` error from npm and a warning from pnpm, whether or not
-it imports this entry, so upgrade the two packages together. An app without the runtime needs
+it imports this entry or `/strategies/simulate-runtime`, so upgrade the two packages together. An app without the runtime needs
 nothing; importing the entry there fails with Node's `ERR_MODULE_NOT_FOUND`.
 
 ## A headless router on ui-router-runtime

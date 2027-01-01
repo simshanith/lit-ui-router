@@ -1163,7 +1163,8 @@ export const simulateStrategyBrand: unique symbol = Symbol.for(
 
 /**
  * The 'simulate' strategy: `ui-router-server/strategies/simulate` exports one
- * on `@uirouter/core`, and `createSimulateStrategy` from
+ * on `@uirouter/core`, `ui-router-server/strategies/simulate-runtime` one on
+ * `ui-router-runtime`, and `createSimulateStrategy` from
  * `ui-router-server/strategies/simulate-router` makes one on routers you
  * build. Opaque: resolve `createServerRouter`'s `simulate` loader to it.
  */
@@ -1179,8 +1180,10 @@ export interface SimulateStrategy {
  * `() => import('ui-router-server/strategies/simulate')`. `createServerRouter`
  * calls it once, at construction, when a mount is 'simulate'. The import is
  * yours, so a config without one never bundles `@uirouter/core`. To leave
- * core out of a 'simulate' mount too, resolve it to a `simulateStrategy` from
- * `ui-router-server/strategies/simulate-router`'s `createSimulateStrategy`.
+ * core out of a 'simulate' mount too, import
+ * `ui-router-server/strategies/simulate-runtime`, or resolve it to a
+ * `simulateStrategy` from `ui-router-server/strategies/simulate-router`'s
+ * `createSimulateStrategy`.
  */
 export type SimulateLoader = () => Promise<{
   /** The strategy, under the name `ui-router-server/strategies/simulate` exports it. */
