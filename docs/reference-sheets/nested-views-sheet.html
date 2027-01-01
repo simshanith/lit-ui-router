@@ -279,7 +279,7 @@ notes([[1,"EACH STATE FILLS ITS PARENT'S VIEW: T = $DEFAULT@^"],[2,'URL CHAIN, T
 
 /* ---- tables ---- */
 {const T={
- st:[['S0','(root)',"'' · D0"],['S1','galaxy','D1 · C1 galaxy-shell'],['S2','galaxy.stars','D2 · C2 stars-container'],['S3','galaxy.stars.star','D3 · C3 star-detail'],['S4','galaxy.astronaut','D2 · C4 astronaut-view'],['C0','app-root','static host, not a state'],['D(S)','depth','D(parent) + 1']],
+ st:[['S0','(root)',"'' · D0"],['S1','galaxy','D1 · C1 galaxy-shell'],['S2','galaxy.stars','D2 · C2 stars-container'],['S3','galaxy.stars.star','D3 · C3 star-detail'],['S4','galaxy.astronaut','D2 · C4 astronaut-detail'],['C0','app-root','static host, not a state'],['D(S)','depth','D(parent) + 1']],
  url:[['U0','hash plugin','#'],['U1','S1.url','/galaxy'],['U2','S2.url','/stars'],['U3','S3.url','/:starId'],['U4','S4.url','/astronaut'],['URL(S2)','U1+U2','/galaxy/stars'],['URL(S3)','U1+U2+U3','/galaxy/stars/:starId'],['URL(S4)','U1+U4','/galaxy/astronaut'],['HREF(S)','U0+URL(S)','#/galaxy/…']],
  vp:[['V1','in C0','name $default'],['V2','in C1','name $default'],['V3','in C2','name $default'],['fqn(Vn)','fqn(Vn−1).name','$default.$default.$default'],['ctx(Vn)','creationContext','S(n−1): S0 · S1 · S2'],['|V|','viewport count','1 + |{S1, S2}| = 3'],['F','V3 fallback','authored · shown in A']],
  tg:[['T(S)','$default@^','$default@parent(S)'],['T1','S1 view','$default@ (S0)'],['T2','S2 view','$default@galaxy'],['T3','S3 view','$default@galaxy.stars'],['T4','S4 view','$default@galaxy'],['fills','match rule','anchor = ctx(V)']],
