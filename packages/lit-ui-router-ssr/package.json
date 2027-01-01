@@ -156,6 +156,9 @@
   "peerDependenciesMeta": {
     "@lit-labs/ssr-client": {
       "optional": true
+    },
+    "@uirouter/core": {
+      "optional": true
     }
   },
   "engines": {
