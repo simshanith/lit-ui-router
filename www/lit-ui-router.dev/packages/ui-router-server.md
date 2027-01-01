@@ -1576,7 +1576,16 @@ until you install it. To set a `baseHref` or hash urls, pass the router to
 The same states and urls give the same result as on core, except:
 
 - **Param configs:** a function default, such as `params: { since: () => Date.now() }`, or a
-  `replace` config throws as the state registers. Use a static default.
+  `replace` config throws as the state registers. In production the error is a code and the param's
+  name: `UIR37` for a function default and `UIR36` for `replace` on a param in the url, and `UIR19`
+  for either on any other param. Give the param a static default, such as `null`, and compute or map
+  the value where you read it. Importing
+  `ui-router-runtime/compat` lifts this only for params that aren't in the url.
+- **Missing methods:** `Transition` has no `entering()`, `exiting()`, `retained()`,
+  `paramsChanged()`, `dynamic()`, `is()` or `originalTransition()`, and `StateObject` has no `is()`,
+  `fqn()`, `root()`, `parameter()` or `parameters()`. Calling one throws a `TypeError`: a guard that
+  does rejects its transition, so no state is entered, and in `onSuccess` the transition still
+  succeeds. [What replaces each one](/packages/ui-router-runtime#what-replaces-each-core-member).
 - **Hook criteria:** the state passed to a criterion function has its `data`, but not the
   declaration's other fields. `{ to: (state) => state.requiresAuth }` never matches, so a guard
   written that way doesn't run. Read `state.self.requiresAuth`, which works on both routers, or keep
@@ -1586,6 +1595,19 @@ The same states and urls give the same result as on core, except:
 - **`urlPattern()` params:** a `bool` path param works, where core's `href()` is `null` and its url
   opens no state ([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)).
 - **`router.urlRouter`:** there is none; use `router.urlService`.
+
+As on core, `createHeadlessRouter` silences the router's error handler, so an error a hook throws
+isn't logged. While you move an app over, call
+`router.stateService.defaultErrorHandler(console.error)` on the router it returns.
+
+Two types change with the import:
+
+- **State arrays:** import `StateDeclaration` from `ui-router-runtime`. An array typed with core's
+  `StateDeclaration` doesn't compile here.
+- **Server fields:** `redirectStatusCode`, `response` and `delegate` aren't on the runtime's
+  `StateDeclaration`, so a state written with one in the array passed in doesn't compile. Type the
+  array as `RouteDeclaration[]`, from `ui-router-server`, or as
+  `(StateDeclaration & RouteDeclaration)[]` if its states also have a `resolve` or `views`.
 
 ## Trailing slashes
 

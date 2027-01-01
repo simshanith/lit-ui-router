@@ -1,9 +1,10 @@
 import type {
+  StateDeclaration as CoreStateDeclaration,
   Transition as CoreTransition,
   UIRouter as CoreRouter,
 } from '@uirouter/core';
 import { UIRouter } from 'ui-router-runtime';
-import type { Transition } from 'ui-router-runtime';
+import type { StateDeclaration, Transition } from 'ui-router-runtime';
 import type { RouterWith } from 'ui-router-runtime/installed';
 import type { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
 import type { urlRulesPlugin } from 'ui-router-runtime/url-rules';
@@ -80,6 +81,32 @@ accepts<boolean>(appRouter.locationConfig.html5Mode());
 
 // @ts-expect-error -- a core router goes through ui-router-server/location
 installOnRuntime(core);
+
+declare const coreStates: CoreStateDeclaration[];
+
+// @ts-expect-error -- its states are the runtime's StateDeclaration
+createHeadlessRouter(coreStates);
+
+createHeadlessRouter([
+  {
+    name: 'old',
+    redirectTo: 'new',
+    // @ts-expect-error -- a server field, which only core's StateDeclaration carries
+    redirectStatusCode: 301,
+  },
+]);
+
+const serverStates: (StateDeclaration & RouteDeclaration)[] = [
+  {
+    name: 'old',
+    redirectTo: 'new',
+    redirectStatusCode: 301,
+    resolve: { token: () => 1 },
+    views: {},
+  },
+];
+
+createHeadlessRouter(serverStates);
 
 // The headless router's plugins are typed in, and a mount's own table registers on it.
 declare const routes: RouteDeclaration[];

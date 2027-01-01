@@ -212,15 +212,16 @@ path.
 The package prices its capabilities as separate entry points, measured
 min+gzip by its bundle probe under esbuild and rolldown:
 
-| import                                 | needs `@uirouter/core` at runtime?    | cost                                   | what it answers                                                                        |
-| -------------------------------------- | ------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------- |
-| `ui-router-server/url-matcher`         | no                                    | ~7.2 KiB min / ~3.1 KiB gzip           | does this pathname match this pattern, with which params — and the inverse, `format()` |
-| `ui-router-server/redirects`           | no                                    | ~12.0 KiB min / ~4.8 KiB gzip          | given routes and a redirect table, where does this pathname go                         |
-| `ui-router-server` (root)              | no; a `simulate` mount loads it       | ~22.6 KiB min / ~8.5 KiB gzip          | mounts in, verdict out, in one file with no `@uirouter/core`                           |
-| `ui-router-server/strategies/simulate` | yes (optional peer)                   | +~93 KiB min / ~27.8 KiB gzip, lazy    | what would the real router do, for a `simulate` mount                                  |
-| `ui-router-server/headless`            | yes (optional peer)                   | ~93 KiB min / ~27.8 KiB gzip with core | a headless `@uirouter/core` router to drive yourself                                   |
-| `ui-router-server/location`            | yes (optional peer)                   | ~2.1 KiB min / ~1.0 KiB gzip           | a path-shaped in-memory location for a server-side router                              |
-| `ui-router-server/url-config`          | no; it configures the router you pass | ~1.5 KiB min / ~0.8 KiB gzip           | one url config for the client router, the mounts, and a server render                  |
+| import                                 | needs `@uirouter/core` at runtime?    | cost                                            | what it answers                                                                        |
+| -------------------------------------- | ------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `ui-router-server/url-matcher`         | no                                    | ~7.2 KiB min / ~3.1 KiB gzip                    | does this pathname match this pattern, with which params — and the inverse, `format()` |
+| `ui-router-server/redirects`           | no                                    | ~12.0 KiB min / ~4.8 KiB gzip                   | given routes and a redirect table, where does this pathname go                         |
+| `ui-router-server` (root)              | no; a `simulate` mount loads it       | ~22.6 KiB min / ~8.5 KiB gzip                   | mounts in, verdict out, in one file with no `@uirouter/core`                           |
+| `ui-router-server/strategies/simulate` | yes (optional peer)                   | +~93 KiB min / ~27.8 KiB gzip, lazy             | what would the real router do, for a `simulate` mount                                  |
+| `ui-router-server/headless`            | yes (optional peer)                   | ~93 KiB min / ~27.8 KiB gzip with core          | a headless `@uirouter/core` router to drive yourself                                   |
+| `ui-router-server/headless/runtime`    | no; `ui-router-runtime` instead       | ~58.4 KiB min / ~21.2 KiB gzip with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
+| `ui-router-server/location`            | yes (optional peer)                   | ~2.1 KiB min / ~1.0 KiB gzip                    | a path-shaped in-memory location for a server-side router                              |
+| `ui-router-server/url-config`          | no; it configures the router you pass | ~1.5 KiB min / ~0.8 KiB gzip                    | one url config for the client router, the mounts, and a server render                  |
 
 <DiagramEmbed src="/diagrams/server-route-matching-package-tiers.svg">
 

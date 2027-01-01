@@ -61,6 +61,7 @@ export type HeadlessRouter = RouterWith<
  * - a function param default, or a `replace` param config, throws as its state registers
  * - the state a hook criterion gets has `data`, but not the declaration's other fields, such as `redirectTo` or your own: read those from `state.self`, as works on core too
  * - a state whose url can't be built leaves the url as it was, where core writes `''`
+ * - `Transition` and `StateObject` lack some of core's methods, such as `entering()` and `parameters()`: calling one in a guard throws, which rejects the transition; the {@link https://lit-ui-router.dev/packages/ui-router-runtime#what-replaces-each-core-member | runtime's table} has each replacement
  * - there is no `router.urlRouter`, and no `router.trace` until `tracePlugin` is installed
  *
  * @param states - the state declarations to register

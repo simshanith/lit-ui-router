@@ -2,7 +2,12 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { StateDeclaration, Transition, UIRouter } from '@uirouter/core';
+import type {
+  HookResult,
+  StateDeclaration,
+  Transition,
+  UIRouter,
+} from '@uirouter/core';
 import type { UIRouterPlugin } from 'ui-router-runtime';
 import { tracePlugin } from 'ui-router-runtime/trace';
 
@@ -411,6 +416,52 @@ describe('where createHeadlessRouter on ui-router-runtime differs from core', ()
     const own = (state: { needsAuth?: boolean }) => Boolean(state.needsAuth);
     assert.equal(await guarded(createOnCore, own), 'login');
     assert.equal(await guarded(createOnRuntime, own), 'a');
+  });
+
+  it('lacks core methods such as entering(): a guard that calls one enters nothing, and onSuccess still succeeds', async () => {
+    const calling = (
+      create: Create,
+      event: 'onBefore' | 'onSuccess',
+      errors: string[],
+    ) =>
+      outcome(create, {
+        url: '/a',
+        args: () => [
+          [
+            { name: 'a', url: '/a' },
+            { name: 'login', url: '/login' },
+          ],
+        ],
+        prepare: ({ stateService, transitionService }) => {
+          stateService.defaultErrorHandler((error) => {
+            errors.push(String(error));
+          });
+          transitionService[event]({ to: 'a' }, (transition): HookResult =>
+            transition.entering().some(({ name }) => name === 'a')
+              ? stateService.target('login')
+              : undefined,
+          );
+        },
+      }).then((read) =>
+        'threw' in read ? read : [read.settled, read.current],
+      );
+
+    const onCore: string[] = [];
+    assert.deepEqual(await calling(createOnCore, 'onBefore', onCore), [
+      true,
+      'login',
+    ]);
+    assert.deepEqual(onCore, []);
+
+    for (const [event, expected] of [
+      ['onBefore', [false, '']],
+      ['onSuccess', [true, 'a']],
+    ] as const) {
+      const errors: string[] = [];
+      assert.deepEqual(await calling(createOnRuntime, event, errors), expected);
+      assert.equal(errors.length, 1);
+      assert.match(errors[0], /entering is not a function/);
+    }
   });
 
   it("keeps the url when a state's own can't be built, where core empties it", async () => {
