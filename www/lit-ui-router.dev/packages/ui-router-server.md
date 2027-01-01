@@ -120,7 +120,7 @@ package's own esbuild probe:
 | `ui-router-server/redirects`                  | no                                    | ~4.8 KiB gzip                             | given routes and a redirect table, where does this pathname go                         |
 | `ui-router-server` (root)                     | no; a `simulate` mount loads it       | ~8.5 KiB gzip                             | mounts in, verdicts out, in one file with no `@uirouter/core`                          |
 | `ui-router-server/strategies/simulate`        | yes (optional peer)                   | +~27.8 KiB, lazy                          | what would the real router do, for a `simulate` mount                                  |
-| `ui-router-server/strategies/simulate-router` | no; it drives the routers you build   | ~3.8 KiB gzip, ~23.1 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
+| `ui-router-server/strategies/simulate-router` | no; it drives the routers you build   | ~3.7 KiB gzip, ~23.1 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
 | `ui-router-server/headless`                   | yes (optional peer)                   | ~27.8 KiB gzip with core                  | a headless `@uirouter/core` router to drive yourself                                   |
 | `ui-router-server/location`                   | yes (optional peer)                   | ~1.0 KiB gzip                             | a path-shaped in-memory location for a server-side router                              |
 | `ui-router-server/location/runtime`           | no; `ui-router-runtime` instead       | ~1.4 KiB gzip, ~9.5 KiB with its plugins  | the same, for a `ui-router-runtime` router (experimental)                              |
@@ -281,9 +281,9 @@ throws, rejects its mount's requests the same way, where
 `/strategies/simulate` answers the shell. Other mounts keep serving.
 
 A state your factory registers itself is guarded as on `@uirouter/core`, except for
-what its own [builders read](#where-the-runtime-and-core-differ). Register
-one with a `url` in the mount's `routes` or `setup` instead: on either router, every
-request to the mount rejects if the factory registered it, unless it still waits for
+[one without a `url` that it registers after a builder](#where-the-runtime-and-core-differ).
+Register one with a `url` in the mount's `routes` or `setup` instead: on either router,
+every request to the mount rejects if the factory registered it, unless it still waits for
 its parent.
 
 The strategy also calls your factory once as it loads, to check it. If that
@@ -328,19 +328,21 @@ which answers the plain shell where core redirects:
   `config`.
 - **A guard that reads a route field named `urlPattern` or `_initNode` off the
   state**, where the runtime keeps a member of its own. Read it from `state.self`.
-- **A hook with `null` or `undefined` criteria registered after your factory returns**,
-  other than through `setup`'s own router, such as one that the factory's listener or
-  `onCreate` hook registers. It is skipped until the runtime accepts such criteria, and
-  one on `onSuccess` also leaves an unhandled rejection. Pass `{}`.
-- **A builder your factory adds with `stateRegistry.decorator()`**, when it reads an
-  inherited or non-enumerable field, such as a class getter, off a state the factory
-  registered too. It is `undefined`. Read it from `state.self`.
-- **A field with both a getter and a setter, on a state your factory queued**, if the getter
-  gives a new object each time and a builder, `trailingSlash` or `urlPattern` is in use.
-  The state keeps what it gave at first. Read it from `state.self`.
+- **A guard that reads `state.abstract`**, once the declaration's `abstract` changes. The
+  state keeps the value it was created with. Read `state.self.abstract`, or install a
+  `ui-router-runtime/compat` location plugin in your factory.
+- **A hook with `null` or `undefined` criteria registered after your factory returns**, on
+  `ui-router-runtime` 0.10.0: one that your factory's `onStatesChanged` listener registers,
+  one that its own hooks register on a mount without `setup`, or one registered through a
+  copy of a method such as `transitionService.onBefore` that the factory saved. It is
+  skipped, and one on `onSuccess` also leaves an unhandled rejection. Pass `{}`.
+- **A state without a `url` that your factory registered after it added a builder** with
+  `stateRegistry.decorator()`. The builder can't read an inherited, non-enumerable or
+  symbol-keyed field off it, and the state keeps the fields it had, whatever changes on its
+  declaration later. Register it in `routes` or `setup`, or read `state.self`.
 - **A state queued before a `ui-router-runtime/compat` location plugin installs**, if a
-  builder or `trailingSlash` is in use and its declaration changes later. The state keeps
-  the earlier value. Install the location first.
+  builder, `trailingSlash` or `urlPattern` is in use and its declaration changes later. The
+  state keeps the earlier value. Install the location first.
 - **A `setup` hook that targets a `urlPattern()` value its group's regexp refuses**,
   such as `'bad'` for `:id(\d+)`. Core redirects to the mount's base
   ([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)).
@@ -349,9 +351,8 @@ Install a `ui-router-runtime/compat` location plugin in your factory, not in `se
 a mount whose `setup` installs one over another location:
 
 - registering a class marked `__uiRouterState` throws, so the mount rejects its requests;
-- `for…in` over a state doesn't show `$$state`;
-- `abstract` is the state's own property, so a later change to the declaration's doesn't
-  show on the state.
+- `for…in` over a state doesn't show `$$state`, so a guard that looks for it there
+  answers the plain shell.
 
 One more verdict differs, and stops no guard: a `redirectTo` with a `bool` path
 param in a `urlPattern()` url redirects to the url, such as `/app/bool/1`, where

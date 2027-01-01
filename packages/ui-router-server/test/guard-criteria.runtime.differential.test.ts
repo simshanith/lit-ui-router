@@ -33,11 +33,14 @@ import { urlPatternCompiler } from '../src/url-pattern-server.ts';
 interface Guarded {
   readonly requiresAuth?: boolean;
   readonly roles?: readonly string[];
+  readonly level?: number;
 }
 
 // What a JavaScript guard, or one shared with a core client, can reach past the types setup promises.
 interface CoreState extends SimulateState, Guarded {
   toString(): string;
+  readonly parent?: CoreState | null;
+  readonly abstract?: boolean;
   readonly self: SimulateStateDeclaration & Guarded;
   readonly root?: () => CoreState;
   readonly fqn?: () => string;
@@ -55,6 +58,8 @@ interface CoreState extends SimulateState, Guarded {
 interface Declared extends SimulateStateDeclaration {
   requiresAuth?: boolean;
   roles?: readonly string[];
+  level?: number;
+  abstract?: boolean;
   url?: string;
   lazyLoad?: () => Promise<{ states?: Declared[] }>;
   resolvePolicy?: object;
@@ -90,7 +95,7 @@ interface DrivenRouter extends SimulateRouter {
     readonly matcher: { find(name: string): CoreState | undefined };
     decorator?(
       name: string,
-      builder: (state: CoreState) => undefined,
+      builder: (state: CoreState) => boolean | object | undefined,
     ): () => void;
     onStatesChanged(
       listener: (event: string, states: readonly Declared[]) => void,
@@ -814,6 +819,41 @@ describe('a guard whatever the router and the route hold', () => {
     }
   });
 
+  it('links a queued state as it is created, and once', () => {
+    for (const createRouter of [runtimeRouter(false), floorRouter(false)]) {
+      const registry = registryOf(withDeclaredFields(createRouter()));
+      const declaration: Declared = { ...page, ...{ parent: 'area' } };
+      registry.register(declaration);
+
+      const state = declaration.$$state!();
+      const linked: unknown = Object.getPrototypeOf(state);
+      assert.equal(auth(state), true);
+
+      registry.register({ name: 'area', url: '' });
+      assert.equal(Object.getPrototypeOf(state), linked);
+    }
+  });
+
+  it('reads a state registered after setup installs viewsPlugin and a builder', () => {
+    const routers = [
+      [runtimeRouter(false), viewsPlugin],
+      [floorRouter(false), floorViews],
+    ] as const;
+
+    for (const [createRouter, views] of routers) {
+      const router = withDeclaredFields(createRouter());
+      // SAFETY: each router gets its own version's plugin.
+      router.plugin(views);
+
+      const registry = registryOf(router);
+      registry.decorator!('probe', () => undefined);
+      registry.register({ ...page, requiresAuth: false });
+      registry.get('page')!.requiresAuth = true;
+
+      assert.equal(auth(registry.matcher.find('page')), true);
+    }
+  });
+
   it('leaves $$state on a declaration as the runtime does', () => {
     const described = (router: UIRouter) => {
       const declaration = { name: 'page', url: '/page' };
@@ -1283,54 +1323,260 @@ describe('a guard whatever the router and the route hold', () => {
       });
     }
 
-    for (const { label, createRouter } of withBuilders)
-      it(`redirects on a url-less state whose field setup changes, with a builder from the factory (${label})`, async () => {
-        const factory = listening(createRouter, (router) => {
-          probe(router);
-          router.stateRegistry.register({ name: 'gate', requiresAuth: false });
+    it("misses a later change to a url-less state registered after the factory's builder, as the docs list", async () => {
+      const verdictOn = (createRouter: Factory) =>
+        answer(
+          listening(createRouter, (router) => {
+            probe(router);
+            router.stateRegistry.register({
+              name: 'gate',
+              requiresAuth: false,
+            });
+          }),
+          [{ name: 'page', url: '/page' }],
+          (router) => {
+            registryOf(router).get('gate')!.requiresAuth = true;
+            guard(router);
+          },
+        );
+
+      assert.deepEqual(await verdictOn(createCoreRouter), LOGIN);
+
+      for (const { createRouter } of runtimes.filter(({ views }) => views))
+        assert.deepEqual(await verdictOn(createRouter), SHELL);
+    });
+
+    const change =
+      (fields: Partial<Declared>) =>
+      (router: SimulateRouter): void => {
+        Object.assign(registryOf(router).get('page')!, fields);
+      };
+
+    const roleOf = (state: Guarded) => Boolean(state.roles?.includes('admin'));
+
+    const onLogin =
+      ({ stateService }: SimulateRouter) =>
+      () =>
+        stateService.target('login');
+
+    // What a builder returns, writes or reads on a state the factory queued.
+    const built: {
+      when: string;
+      queue(router: DrivenRouter): void;
+      edit?(router: SimulateRouter): void;
+      reads?(state: CoreState & { [AUTH]?: boolean }): boolean;
+      gives?: typeof LOGIN | typeof SHELL;
+    }[] = [
+      {
+        when: "a builder returned the field's value, which then changes",
+        queue: ({ stateRegistry }) => {
+          stateRegistry.decorator!('requiresAuth', auth);
+          stateRegistry.register({ ...waiting });
+        },
+        edit: change({ requiresAuth: false }),
+      },
+      {
+        when: 'a builder returned false, and the field then changes',
+        queue: ({ stateRegistry }) => {
+          stateRegistry.decorator!('requiresAuth', auth);
+          stateRegistry.register({ ...waiting, requiresAuth: false });
+        },
+        edit: change({ requiresAuth: true }),
+        gives: SHELL,
+      },
+      {
+        when: 'a builder returned its onEnter, which is then removed',
+        queue: (router) => {
+          router.stateRegistry.decorator!('onEnter', ({ onEnter }) => onEnter);
+          router.stateRegistry.register({
+            ...waiting,
+            requiresAuth: false,
+            onEnter: onLogin(router),
+          });
+        },
+        edit: change({ onEnter: undefined }),
+      },
+      {
+        when: 'a builder returned no onEnter, which is then added',
+        queue: ({ stateRegistry }) => {
+          stateRegistry.decorator!('onEnter', ({ onEnter }) => onEnter);
+          stateRegistry.register({ ...waiting, requiresAuth: false });
+        },
+        edit: (router) => {
+          change({ onEnter: onLogin(router) })(router);
+        },
+        gives: SHELL,
+      },
+      {
+        when: 'a builder defined the field over a getter',
+        queue: ({ stateRegistry }) => {
+          stateRegistry.decorator!('probe', (state) => {
+            if (state.name === 'page')
+              Object.defineProperty(state, 'requiresAuth', { value: true });
+
+            return undefined;
+          });
+          stateRegistry.register({
+            ...waiting,
+            get requiresAuth() {
+              return false;
+            },
+          });
+        },
+      },
+      {
+        when: 'a builder gave it its own field',
+        queue: ({ stateRegistry }) => {
+          stateRegistry.decorator!('requiresAuth', auth);
+          stateRegistry.register({ ...waiting });
+        },
+        reads: (state) => Object.hasOwn(state, 'requiresAuth'),
+      },
+      {
+        when: 'the factory wrote an equal value on it',
+        queue: ({ stateRegistry }) => {
+          stateRegistry.decorator!('probe', () => undefined);
+          const declaration: Declared = { ...waiting };
+          stateRegistry.register(declaration);
+          Object.assign(declaration.$$state!(), { requiresAuth: true });
+        },
+        edit: change({ requiresAuth: false }),
+      },
+      {
+        when: 'its field was NaN',
+        queue: ({ stateRegistry }) => {
+          stateRegistry.decorator!('probe', () => undefined);
+          stateRegistry.register({ ...waiting, level: NaN });
+        },
+        edit: change({ level: 5 }),
+        reads: ({ level }) => level === 5,
+      },
+      {
+        when: 'the root state has the field too',
+        queue: ({ stateRegistry }) => {
+          stateRegistry.decorator!('probe', () => undefined);
+          Object.assign(stateRegistry.matcher.find('')!, {
+            requiresAuth: false,
+          });
+          stateRegistry.register({ ...waiting, requiresAuth: false });
+        },
+        edit: change({ requiresAuth: true }),
+      },
+      {
+        when: "a builder wrote through the declaration's setter",
+        queue: ({ stateRegistry }) => {
+          let roles: readonly string[] = [];
+
+          stateRegistry.decorator!('probe', (state) => {
+            if (state.name === 'page')
+              Object.assign(state, { roles: ['admin'] });
+
+            return undefined;
+          });
+          stateRegistry.register({
+            ...waiting,
+            get roles() {
+              return roles;
+            },
+            set roles(next) {
+              roles = next;
+            },
+          });
+        },
+        reads: ({ self }) => roleOf(self),
+      },
+      {
+        when: 'it has a getter, and a setter, that reads the state',
+        queue: ({ stateRegistry }) => {
+          stateRegistry.decorator!('probe', () => undefined);
+          stateRegistry.register({
+            ...waiting,
+            get requiresAuth() {
+              return 'includes' in this;
+            },
+            set requiresAuth(_next) {
+              // Only so that the field has one.
+            },
+          });
+        },
+      },
+      {
+        when: 'a builder reads a symbol-keyed field',
+        queue: ({ stateRegistry }) => {
+          stateRegistry.decorator!(
+            'probe',
+            (state: CoreState & { [AUTH]?: boolean }) => state[AUTH],
+          );
+          stateRegistry.register({ ...waiting, ...{ [AUTH]: true } });
+        },
+        reads: (state) => 'probe' in state && state.probe === true,
+      },
+      {
+        when: "a builder reads a class's getter",
+        queue: ({ stateRegistry }) => {
+          stateRegistry.decorator!('probe', auth);
+          stateRegistry.register(
+            Object.assign(new PageState(), { parent: 'area' }),
+          );
+        },
+        reads: (state) => 'probe' in state && state.probe === true,
+      },
+    ];
+
+    for (const { when, queue, edit, reads = auth, gives = LOGIN } of built)
+      for (const { label, createRouter } of withBuilders)
+        it(`answers a queued state as core does when ${when} (${label})`, async () => {
+          assert.deepEqual(
+            await answer(listening(createRouter, queue), [area], (router) => {
+              edit?.(router);
+              toLogin(reads)(router);
+            }),
+            gives,
+          );
         });
 
-        const setup: Setup = (router) => {
-          registryOf(router).get('gate')!.requiresAuth = true;
-          guard(router);
-        };
+    for (const { label, createRouter } of withBuilders)
+      it(`rejects a builder's write over a field with only a getter (${label})`, async () => {
+        const factory = listening(createRouter, ({ stateRegistry }) => {
+          stateRegistry.decorator!('probe', (state) => {
+            if (state.name === 'page')
+              Object.assign(state, { requiresAuth: true });
 
-        assert.deepEqual(
-          await answer(factory, [{ name: 'page', url: '/page' }], setup),
-          LOGIN,
+            return undefined;
+          });
+          stateRegistry.register({
+            ...waiting,
+            get requiresAuth() {
+              return false;
+            },
+          });
+        });
+
+        await assert.rejects(
+          answer(factory, [area], toLogin(auth)),
+          /couldn't build its router: .*only a getter/,
         );
       });
 
-    it("misses an inherited field that a factory's builder reads off a queued state, as the docs list", async () => {
-      const open: Setup = ({ transitionService, stateService }) => {
-        transitionService.onBefore(
-          {
-            to: (state?: CoreState & { probe?: boolean }) =>
-              Boolean(state?.probe),
-          },
-          () => stateService.target('login'),
-        );
-      };
+    for (const { label, createRouter } of routers)
+      it(`gives $$state() the state of the router that built last, when routers share a queued declaration (${label})`, async () => {
+        const shared = { ...waiting };
 
-      const reading = ({ stateRegistry }: DrivenRouter) => {
-        // SAFETY: a builder's result is the state's to hold.
-        stateRegistry.decorator!('probe', auth as never);
-        stateRegistry.register(
-          Object.assign(new PageState(), { parent: 'area' }),
-        );
-      };
+        const factory = prebuilt(registering(createRouter, () => shared));
 
-      assert.deepEqual(
-        await answer(listening(createCoreRouter, reading), [area], open),
-        LOGIN,
-      );
-
-      for (const { createRouter } of runtimes.filter(({ views }) => views))
         assert.deepEqual(
-          await answer(listening(createRouter, reading), [area], open),
-          SHELL,
+          await answer(
+            factory,
+            [area],
+            byTransition(
+              (transition) =>
+                transition.to().$$state!() === transition.$to() &&
+                auth(transition.to().$$state!()),
+            ),
+          ),
+          LOGIN,
         );
-    });
+      });
 
     it('keeps a field that a builder wrote over on a queued state', async () => {
       for (const { label, createRouter } of withBuilders) {
@@ -1394,11 +1640,9 @@ describe('a guard whatever the router and the route hold', () => {
         );
     });
 
-    it('misses a later write to a getter with a setter that gives a new array, as the docs list', async () => {
-      assert.deepEqual(await settable(createCoreRouter), LOGIN);
-
-      for (const { createRouter } of runtimes.filter(({ views }) => views))
-        assert.deepEqual(await settable(createRouter), SHELL);
+    it('shows a later write to a getter with a setter that gives a new array', async () => {
+      for (const { label, createRouter } of withBuilders)
+        assert.deepEqual(await settable(createRouter), LOGIN, label);
     });
 
     it("keeps what a builder set on a queued state, even the declaration's own views", async () => {
@@ -1408,7 +1652,7 @@ describe('a guard whatever the router and the route hold', () => {
 
         const factory = listening(createRouter, ({ stateRegistry }) => {
           // SAFETY: a 'views' builder returns the views.
-          stateRegistry.decorator!('views', (() => views) as never);
+          stateRegistry.decorator!('views', () => views);
           stateRegistry.register({ ...waiting, views });
         });
 
@@ -1422,6 +1666,23 @@ describe('a guard whatever the router and the route hold', () => {
         );
       }
     });
+  });
+
+  it("misses a change to its parent's abstract, as the docs list", async () => {
+    const rows = [
+      { name: 'area', url: '' },
+      { name: 'page', url: '/page', parent: 'area' },
+    ];
+
+    const setup: Setup = (router) => {
+      registryOf(router).get('area')!.abstract = true;
+      toLogin(({ parent }) => Boolean(parent?.abstract))(router);
+    };
+
+    assert.deepEqual(await answer(createCoreRouter, rows, setup), LOGIN);
+
+    for (const { createRouter } of runtimes)
+      assert.deepEqual(await answer(createRouter, rows, setup), SHELL);
   });
 
   // Each asks which fields a state has, not what they hold.
