@@ -312,7 +312,8 @@ A router that fails to build for any other reason, such as a `setup` that
 throws, rejects its mount's requests the same way, where
 `/strategies/simulate` answers the shell. Other mounts keep serving.
 
-A state your factory registers itself is guarded as on `@uirouter/core`. Register
+A state your factory registers itself is guarded as on `@uirouter/core`, except for
+what its own [builders read](#where-the-runtime-and-core-differ). Register
 one with a `url` in the mount's `routes` or `setup` instead: on either router, every
 request to the mount rejects if the factory registered it, unless it still waits for
 its parent.
@@ -359,12 +360,30 @@ which answers the plain shell where core redirects:
   `config`.
 - **A guard that reads a route field named `urlPattern` or `_initNode` off the
   state**, where the runtime keeps a member of its own. Read it from `state.self`.
-- **A guard with `null` or `undefined` criteria that your factory's `onCreate` hook
-  registers on the transition**, on a mount without a `setup`. Pass `{}`. Anywhere
-  else, such a guard runs for every transition as on core.
+- **A hook with `null` or `undefined` criteria registered after your factory returns**,
+  other than through `setup`'s own router, such as one that the factory's listener or
+  `onCreate` hook registers. It is skipped until the runtime accepts such criteria, and
+  one on `onSuccess` also leaves an unhandled rejection. Pass `{}`.
+- **A builder your factory adds with `stateRegistry.decorator()`**, when it reads an
+  inherited or non-enumerable field, such as a class getter, off a state the factory
+  registered too. It is `undefined`. Read it from `state.self`.
+- **A field with both a getter and a setter, on a state your factory queued**, if the getter
+  gives a new object each time and a builder, `trailingSlash` or `urlPattern` is in use.
+  The state keeps what it gave at first. Read it from `state.self`.
+- **A state queued before a `ui-router-runtime/compat` location plugin installs**, if a
+  builder or `trailingSlash` is in use and its declaration changes later. The state keeps
+  the earlier value. Install the location first.
 - **A `setup` hook that targets a `urlPattern()` value its group's regexp refuses**,
   such as `'bad'` for `:id(\d+)`. Core redirects to the mount's base
   ([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)).
+
+Install a `ui-router-runtime/compat` location plugin in your factory, not in `setup`. On
+a mount whose `setup` installs one over another location:
+
+- registering a class marked `__uiRouterState` throws, so the mount rejects its requests;
+- `for…in` over a state doesn't show `$$state`;
+- `abstract` is the state's own property, so a later change to the declaration's doesn't
+  show on the state.
 
 One more verdict differs, and stops no guard: a `redirectTo` with a `bool` path
 param in a `urlPattern()` url redirects to the url, such as `/app/bool/1`, where

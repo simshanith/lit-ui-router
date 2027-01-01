@@ -5,9 +5,11 @@ import { memoryLocationPlugin, UIRouter } from 'ui-router-runtime/compat';
 import { memoryLocationPlugin as plainLocation } from 'ui-router-runtime/location/memory';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 
+import { createCoreRouter } from '../src/core-router.ts';
 import { withDeclaredFields } from '../src/declared-fields.ts';
 import { createServerRouter } from '../src/index.ts';
 import type {
+  SimulateRouter,
   SimulateState,
   SimulateStateDeclaration,
   SimulateTransition,
@@ -170,5 +172,81 @@ describe('a guard on a router with a ui-router-runtime/compat location', () => {
       assert.equal(state?.requiresAuth, true);
       assert.equal(state.root(), stateRegistry.root());
     }
+  });
+
+  // Core's marker for a class it registers as an instance of.
+  class MarkedState {
+    static readonly __uiRouterState = true;
+    name = 'page';
+    url = '/page';
+    requiresAuth = true;
+  }
+
+  const plainRouter = (): UIRouter => {
+    const router = new UIRouter();
+    router.plugin(plainLocation, { html5Mode: true });
+    router.plugin(urlRulesPlugin);
+
+    return router;
+  };
+
+  // Registers a marked class in setup, after `install`.
+  const marked = (
+    factory: () => SimulateRouter,
+    install: (router: UIRouter) => void = () => undefined,
+  ) =>
+    createServerRouter({
+      mounts: {
+        '/app': {
+          routes: [{ name: 'login', url: '/login' }],
+          strategy: 'simulate',
+          setup(router) {
+            // SAFETY: setup gets the whole pooled router.
+            const pooled = router as UIRouter;
+            install(pooled);
+            // SAFETY: a marked class stands for its instance, past the types.
+            pooled.stateRegistry.register(MarkedState as never);
+            router.transitionService.onBefore(
+              { to: (state?: CoreState) => Boolean(state?.requiresAuth) },
+              () => router.stateService.target('login'),
+            );
+          },
+        },
+      },
+      simulate: () =>
+        Promise.resolve({ simulateStrategy: createSimulateStrategy(factory) }),
+    }).resolve('/app/page');
+
+  it('guards a class marked __uiRouterState, as on @uirouter/core, when the factory installs the location', async () => {
+    for (const factory of [createCoreRouter, createRouter])
+      assert.equal((await marked(factory)).kind, 'redirect');
+  });
+
+  it('rejects a mount whose setup registers one after installing the location itself', async () => {
+    await assert.rejects(
+      marked(plainRouter, (router) => {
+        router.plugin(memoryLocationPlugin, { html5Mode: true });
+      }),
+      /mount '\/app' couldn't build its router: .*__uiRouterState/,
+    );
+  });
+
+  it('shows no $$state in for…in, and an own abstract, when the location installs after the link', () => {
+    const keysOf = (router: UIRouter) => {
+      router.stateRegistry.register({ name: 'page', url: '/page' });
+
+      const state = router.stateRegistry.matcher.find('page')!;
+      const keys: string[] = [];
+
+      for (const key in state) keys.push(key);
+
+      return [keys.includes('$$state'), Object.hasOwn(state, 'abstract')];
+    };
+
+    const late = withDeclaredFields(plainRouter());
+    late.plugin(memoryLocationPlugin, { html5Mode: true });
+
+    assert.deepEqual(keysOf(createRouter()), [true, false]);
+    assert.deepEqual(keysOf(late), [false, true]);
   });
 });
