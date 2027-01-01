@@ -472,8 +472,15 @@ request, and a throw after that changes nothing. If it failed, the request
 rejects with the first error thrown on any of them, a superseded one included.
 When none has thrown yet, it waits for the others, up to the settle timeout of
 100 ms, and gets the shell if none does.
-A navigation started after its request was answered belongs to whichever request
-then holds the router, and so does its throw.
+
+A hook must never leave a `go()` running. Return the target instead, or await the
+navigation and end the hook there. Routers are reused, and nothing ties a
+navigation to the request that started it, so one a hook leaves running can give
+the next request on that router a wrong answer: a redirect to the navigation's
+url, the shell without its guard's answer, or here the navigation's error. The
+same happens when a hook keeps running after its own `go()` has answered the
+request. No hook has to throw for it. Apart from the error, `/strategies/simulate`
+has the same limit.
 
 Three guards still fail without an error, on both: one that takes longer than the
 settle timeout, one that redirects to a state the mount doesn't have, and guards

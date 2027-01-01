@@ -55,6 +55,8 @@ const routes: MountConfig['routes'] = [
   { name: 'page', url: '/page' },
   { name: 'login', url: '/login' },
   { name: 'open', url: '/open' },
+  { name: 'secret', url: '/secret' },
+  { name: 'user', url: '/user/:id' },
   ...failing,
 ];
 
@@ -109,13 +111,19 @@ const guard =
     transitionService.onBefore(PAGE, hook);
 
 // A navigation a hook starts, past setup's narrow type.
-const go = ({ router }: SimulateTransition, name: string) => {
+const go = (
+  { router }: SimulateTransition,
+  name: string,
+  params?: Record<string, string>,
+) => {
   // SAFETY: both routers' state service has go().
   const { stateService } = router as SimulateRouter & {
-    readonly stateService: { go(name: string): Promise<object> };
+    readonly stateService: {
+      go(name: string, params?: Record<string, string>): Promise<object>;
+    };
   };
 
-  return stateService.go(name);
+  return stateService.go(name, params);
 };
 
 // Each throws on a request for the page, and on no other.
@@ -809,25 +817,111 @@ describe('a router that served a throw or a timeout', () => {
     await delay(10);
     assert.deepEqual(await router.resolve('/app/login'), SHELL);
   });
+});
 
-  // Nothing ties such a navigation to the request whose hook started it.
-  it('charges a navigation started after its request answered to the request then on the router', async () => {
-    let started = false;
+// A promise a test resolves when its order calls for it.
+const gate = () => {
+  let resolve = (): void => undefined;
+
+  const promise = new Promise<void>((done) => {
+    resolve = done;
+  });
+
+  return { promise, resolve: () => resolve() };
+};
+
+// Known limits, wrong answers included: a pool that gives no router back with a hook's navigation running should flip these.
+describe('known limit: a navigation a hook leaves running reaches the next request on its router', () => {
+  const SECRET = { to: 'secret' };
+
+  for (const [name, simulate] of [
+    ['core', core],
+    ['the runtime', runtime],
+  ] as const) {
+    it(`answers it the shell, its guard's redirect lost, as a superseded hook ends (${name})`, async () => {
+      const superseded = gate();
+      const guarding = gate();
+      const guarded = gate();
+      let settled: Settled = Promise.resolve();
+      let built = 0;
+
+      const router = serve(simulate, ({ transitionService }) => {
+        built++;
+        transitionService.onStart(PAGE, async (transition) => {
+          // SAFETY: both routers' transitions carry their promise; the public surface leaves it out.
+          const { promise } = transition as SimulateTransition & {
+            readonly promise: Settled;
+          };
+
+          settled = Promise.allSettled([promise]);
+          void go(transition, 'open');
+          await superseded.promise;
+        });
+        transitionService.onBefore(SECRET, async (transition) => {
+          guarding.resolve();
+          await guarded.promise;
+
+          return toLogin(transition);
+        });
+      });
+
+      assert.deepEqual(await router.resolve('/app/page'), OPEN);
+      const next = router.resolve('/app/secret');
+      await guarding.promise;
+      superseded.resolve();
+      await settled;
+      guarded.resolve();
+      assert.deepEqual(await next, SHELL);
+      assert.equal(built, 1);
+    });
+
+    it(`redirects it to the navigation's url (${name})`, async () => {
+      const answered = gate();
+      const hooked = gate();
+      let built = 0;
+
+      const router = serve(simulate, ({ transitionService }) => {
+        built++;
+        transitionService.onStart(PAGE, (transition) => {
+          void answered.promise.then(() =>
+            go(transition, 'user', { id: '42' }),
+          );
+        });
+        transitionService.onStart(SECRET, async () => {
+          answered.resolve();
+          await hooked.promise;
+        });
+      });
+
+      assert.deepEqual(await router.resolve('/app/page'), SHELL);
+      assert.deepEqual(await router.resolve('/app/secret'), {
+        ...LOGIN,
+        location: '/app/user/42',
+      });
+      hooked.resolve();
+      assert.equal(built, 1);
+    });
+  }
+
+  it("rejects it with the navigation's error on the runtime", async () => {
+    const answered = gate();
+    const hooked = gate();
 
     const router = serve(runtime, ({ transitionService }) => {
       transitionService.onStart(PAGE, (transition) => {
-        setTimeout(() => {
-          started = true;
-          void go(transition, 'open');
-        }, 5);
+        void answered.promise.then(() =>
+          go(transition, 'open').catch(() => hooked.resolve()),
+        );
       });
-      transitionService.onStart({ to: 'login' }, later(20));
+      transitionService.onStart(SECRET, async () => {
+        answered.resolve();
+        await hooked.promise;
+      });
       transitionService.onBefore({ to: 'open' }, throws);
     });
 
     assert.deepEqual(await router.resolve('/app/page'), SHELL);
-    await assert.rejects(router.resolve('/app/login'), isBoom);
-    assert.equal(started, true);
+    await assert.rejects(router.resolve('/app/secret'), isBoom);
   });
 });
 

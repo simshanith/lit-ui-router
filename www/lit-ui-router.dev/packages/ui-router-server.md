@@ -120,7 +120,7 @@ package's own esbuild probe:
 | `ui-router-server/redirects`                  | no                                    | ~4.8 KiB gzip                             | given routes and a redirect table, where does this pathname go                         |
 | `ui-router-server` (root)                     | no; a `simulate` mount loads it       | ~8.5 KiB gzip                             | mounts in, verdicts out, in one file with no `@uirouter/core`                          |
 | `ui-router-server/strategies/simulate`        | yes (optional peer)                   | +~27.8 KiB, lazy                          | what would the real router do, for a `simulate` mount                                  |
-| `ui-router-server/strategies/simulate-router` | no; it drives the routers you build   | ~4.0 KiB gzip, ~23.3 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
+| `ui-router-server/strategies/simulate-router` | no; it drives the routers you build   | ~4.1 KiB gzip, ~23.4 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
 | `ui-router-server/headless`                   | yes (optional peer)                   | ~27.8 KiB gzip with core                  | a headless `@uirouter/core` router to drive yourself                                   |
 | `ui-router-server/headless/runtime`           | no; `ui-router-runtime` instead       | ~2.6 KiB gzip, ~21.9 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
 | `ui-router-server/location`                   | yes (optional peer)                   | ~1.0 KiB gzip                             | a path-shaped in-memory location for a server-side router                              |
@@ -440,8 +440,15 @@ request, and a throw after that changes nothing. If it failed, the request
 rejects with the first error thrown on any of them, a superseded one included.
 When none has thrown yet, it waits for the others, up to the settle timeout of
 100 ms, and gets the shell if none does.
-A navigation started after its request was answered belongs to whichever request
-then holds the router, and so does its throw.
+
+A hook must never leave a `go()` running. Return the target instead, or await the
+navigation and end the hook there. Routers are reused, and nothing ties a
+navigation to the request that started it, so one a hook leaves running can give
+the next request on that router a wrong answer: a redirect to the navigation's
+url, the shell without its guard's answer, or here the navigation's error. The
+same happens when a hook keeps running after its own `go()` has answered the
+request. No hook has to throw for it. Apart from the error, `/strategies/simulate`
+has the same limit.
 
 Three guards still fail without an error, on both: one that takes longer than the
 settle timeout, one that redirects to a state the mount doesn't have, and guards
