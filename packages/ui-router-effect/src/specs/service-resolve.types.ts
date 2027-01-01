@@ -145,8 +145,23 @@ export const wrongValues = [
 // These programs set `declaration`: what an app exports from a literal has to print.
 export const literal = provideResolve(Catalog, () => fetchAll);
 
+export const spread = { ...provideResolve(Catalog, () => fetchAll) };
+
 export const makeLiteral = () =>
   provideResolve(OpenStar, () => firstStar, { parent: Catalog });
+
+export const makeSpread = () => ({
+  ...provideResolve(OpenStar, () => firstStar, { parent: Catalog }),
+});
+
+const withSpread = { name: 'spread', resolve: [spread, makeSpread()] };
+
+export const fromSpread: Runs<StarsApi> =
+  declaredResolves<ResolveRequirementsOf<[typeof withSpread]>>(coreRouter);
+
+// @ts-expect-error -- a spread literal keeps its services
+export const spreadMissing: Runs<never> =
+  declaredResolves<ResolveRequirementsOf<[typeof withSpread]>>(coreRouter);
 
 export const annotated = [
   provideResolve(Title, (transition: CoreTransition) =>

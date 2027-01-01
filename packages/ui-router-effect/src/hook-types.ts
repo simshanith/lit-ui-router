@@ -1,3 +1,5 @@
+import type { Scope } from 'effect';
+
 import type {
   RouterDeregisterFn,
   RouterParams,
@@ -126,8 +128,6 @@ export interface ResolveLiteral {
   deps?: any[];
 }
 
-declare const requirements: unique symbol;
-
 /**
  * The literal `effectResolve` builds: a {@link ResolveLiteral} that records, for
  * the compiler alone, the services `R` its Effect needs. A literal annotated
@@ -135,15 +135,22 @@ declare const requirements: unique symbol;
  */
 export interface EffectResolveLiteral<R = never> extends ResolveLiteral {
   /** Never set: carries `R` from `effectResolve` to {@link ResolveRequirementsOf}. */
-  readonly [requirements]?: () => R;
+  // A string key, inlined: declaration emit cannot name an unexported symbol in a spread copy.
+  readonly '~ui-router-effect/requirements'?: () => R;
 }
 
 // A plain literal needs no service; one whose `resolveFn` is the bare `Function` may be a widened `effectResolve`.
 type LiteralRequirements<L> = unknown extends L
   ? unknown
   : L extends unknown
-    ? typeof requirements extends keyof L
-      ? L extends EffectResolveLiteral<infer R>
+    ? '~ui-router-effect/requirements' extends keyof L
+      ? // The key alone, `undefined` included: a spread can widen `policy`, and emitted declarations spell the optional out.
+        L extends {
+          /** The services the literal's Effect needs. */
+          readonly '~ui-router-effect/requirements'?:
+            | (() => infer R)
+            | undefined;
+        }
         ? R
         : unknown
       : L extends {
@@ -175,14 +182,23 @@ type StateRequirements<S> = unknown extends S
  * need, for `declaredResolves`:
  * `declaredResolves<ResolveRequirementsOf<typeof states>>(router)`.
  *
+ * It always includes `Scope`, which `declaredResolves` needs itself, so it is
+ * `Scope.Scope` where the states need nothing. `Layer.effectDiscard` on Effect
+ * 4 and `Layer.scopedDiscard` on Effect 3 provide the scope: exclude it when
+ * annotating the `Layer` they build, with
+ * `Exclude<ResolveRequirementsOf<typeof states>, Scope.Scope>`.
+ *
  * It is `unknown`, which no runtime provides, when a type no longer says what
  * is needed: a state annotated `StateDeclaration`, or an array of states that
  * is not a tuple. Declare the list `as const`, or write `[typeof inbox]`.
+ *
+ * A state whose type has lost its `resolve`, or that the tuple leaves out, adds
+ * nothing, so what it needs goes unchecked.
  */
 export type ResolveRequirementsOf<TStates extends readonly unknown[]> =
   number extends TStates['length']
     ? unknown
-    : StateRequirements<TStates[number]>;
+    : Scope.Scope | StateRequirements<TStates[number]>;
 
 /** Structural shape of a resolve injector: core's `UIInjector`. */
 export interface ResolveInjector {

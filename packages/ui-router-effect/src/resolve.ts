@@ -413,7 +413,8 @@ export function effectResolve<
  * that nothing provides is then a type error where the Effect runs. One that
  * a parent state's resolve supplies is provided inside the child's
  * `resolveFn`, with `Effect.provideService`; left out, it is required here
- * too. Left off or written by hand, `R` is not checked against the
+ * too. Keep the argument where no state needs a service yet, so that a later
+ * one is checked. Left off or written by hand, `R` is not checked against the
  * declarations, and a missing service fails the resolve that asks for it, as
  * a defect. Lazy-loaded states the type does not list are bound all the same.
  *

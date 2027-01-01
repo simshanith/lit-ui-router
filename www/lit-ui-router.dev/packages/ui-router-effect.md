@@ -777,13 +777,57 @@ const runtime = ManagedRuntime.make(
 await runtime.runPromise(Effect.void);
 ```
 
-Keep each state's own type: a state annotated `StateDeclaration` forgets what
-its resolves need, and so does a list that is not a tuple. Check a state with
-`satisfies StateDeclaration` and the list with `as const`. A forgotten
-requirement is `unknown`, which no runtime provides, so it fails to compile
-rather than passing unseen. A service a parent's resolve supplies is provided
-inside the child's function, with `Effect.provideService`; left out, it is
-required of the runtime too.
+Write the argument even where no state needs a service yet, so that one added
+later is checked. `ResolveRequirementsOf` always includes `Scope`, which
+`declaredResolves` needs itself and `Layer.effectDiscard` provides. To annotate
+that `Layer`, exclude it:
+`Layer.Layer<never, never, Exclude<ResolveRequirementsOf<typeof states>, Scope.Scope>>`.
+
+Declare each state on its own, as above: with the states
+written inline in the `as const` list, their `resolve` arrays are readonly,
+which `stateRegistry.register` rejects. A service a parent's resolve supplies is
+provided inside the child's function, with `Effect.provideService`; left out, it
+is required of the runtime too.
+
+#### What the check sees
+
+Keep each state's own type. Check a state with `satisfies StateDeclaration` and
+the list with `as const`. These forget what is needed, and the requirement
+becomes `unknown`, which no runtime provides, so the program fails to compile:
+
+- a state annotated `StateDeclaration`
+- a literal annotated `ResolveLiteral`
+- a list that is not a tuple
+
+These pass unseen, and a missing service fails the navigation:
+
+- a state whose type has no `resolve`, such as one that went through an
+  interface or a helper typed without it
+- `flag ? a : b` on two variables when one's type is a supertype of the
+  other's: only the supertype is left, so a state with no `resolve` hides the
+  other's
+- a literal cast to a type with another function type, or widened to `{ token }`
+- a state whose `resolve` is typed `unknown`
+- a state that is not in the list, lazy-loaded ones included
+
+The check covers which services are provided, not every value. `injector.get()`
+is untyped, so a parent's value of the wrong type reaches
+`Effect.provideService` unseen. `injector.get<T>()` has the compiler compare
+`T` with the service's type, but `T` itself is your word.
+
+#### Collecting literals
+
+An array or a `Map` inferred from `effectResolve` literals rejects one that needs
+a service they do not already cover, through `push`, `concat` or `set`.
+Annotate the collection with every service it may need, or with
+`ResolveLiteral` if you don't read its requirements:
+
+```ts
+import type { EffectResolveLiteral, ResolveLiteral } from 'ui-router-effect';
+
+const checked: EffectResolveLiteral<Messages | Session>[] = [];
+const unchecked: ResolveLiteral[] = [];
+```
 
 ### Resolves under a service key
 
@@ -880,10 +924,11 @@ declare it as
 - **`NOWAIT`**: the router's injector returns a promise for a `NOWAIT`
   resolve, which `readResolve`'s type does not show. Read one with
   `injector.getAsync(key.key)`.
-- **Lazy-loaded states**: `ResolveRequirementsOf` cannot see into them. The
-  resolve still runs, but a service it needs that nothing provides fails the
-  navigation instead of the build. Name the lazy module's states beside the
-  rest to have them checked; the type import loads nothing:
+- **Lazy-loaded states**: `ResolveRequirementsOf`
+  [cannot see into them](#what-the-check-sees). The resolve still runs, but a
+  service it needs that nothing provides fails the navigation instead of the
+  build. Name the lazy module's states beside the rest to have them checked;
+  the type import loads nothing:
 
   ```ts
   declaredResolves<
