@@ -95,6 +95,14 @@ describe('catalog/redirects.ts', () => {
         '/reference/ui-router-registry/index/type-aliases/TypedRouteSnapshot',
         '/reference/ui-router-registry/index/interfaces/TypedRouteSnapshot',
       ],
+      [
+        '/reference/ui-router-runtime/location/navigation/interfaces/BrowserWindow',
+        '/reference/ui-router-runtime/location/hash-history/interfaces/BrowserWindow',
+      ],
+      [
+        '/reference/ui-router-runtime/location/navigation/type-aliases/NavigationLocationFallback',
+        '/reference/ui-router-runtime/location/hash-navigation/type-aliases/NavigationLocationFallback',
+      ],
     ]) {
       assert.deepEqual(
         matchRedirect(lines, from),
