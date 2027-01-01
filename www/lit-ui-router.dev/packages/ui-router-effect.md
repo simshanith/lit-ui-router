@@ -1028,9 +1028,12 @@ declare it as
 - **`NOWAIT`**: the router's injector returns a promise for a `NOWAIT`
   resolve, which `readResolve`'s type does not show. Read one with
   `injector.getAsync(key.key)`.
-- **Route snapshots**: a snapshot's `transition` has no `injector()` in its
-  type. Cast it to your router's `Transition` to read from one:
-  `readResolve((snapshot.transition as Transition).injector(), OpenStar)`.
+- **Route snapshots**: to read from one,
+  [declare the type of its `transition`](#the-type-of-the-transition):
+  `snapshot.transition && readResolve(snapshot.transition.injector(), OpenStar)`
+  then compiles. Undeclared, the type has no `injector()`, unless
+  `ui-router-registry/effect` fills it in, and the transition needs a cast:
+  `(snapshot.transition as Transition).injector()`.
 - **Lazy-loaded states**: `ResolveRequirementsOf`
   [cannot see into them](#what-the-check-sees). The resolve still runs, but a
   service it needs that nothing provides fails the navigation instead of the

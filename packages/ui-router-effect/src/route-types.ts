@@ -20,9 +20,33 @@ import type { RouteSnapshot } from '@repo/route-snapshot';
  * declare module 'ui-router-effect' {
  *   interface RouteTypes {
  *     snapshot: AppRouteSnapshot;
- *     transition: Transition;
  *   }
  * }
+ * ```
+ *
+ * @example
+ * Read a resolve from the settled route, on either router:
+ *
+ * ```ts
+ * import { Effect, SubscriptionRef } from 'effect';
+ * import {
+ *   type ResolveTransition,
+ *   routeRef,
+ *   type RouteRefRouter,
+ * } from 'ui-router-effect';
+ *
+ * declare module 'ui-router-effect' {
+ *   interface RouteTypes {
+ *     transition: ResolveTransition;
+ *   }
+ * }
+ *
+ * declare const router: RouteRefRouter;
+ *
+ * export const messages = Effect.map(
+ *   SubscriptionRef.get(routeRef(router)),
+ *   (route) => route.transition?.injector().get<string[]>('messages'),
+ * );
  * ```
  *
  * @category types

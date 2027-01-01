@@ -330,7 +330,7 @@ The key is Effect 4's `Context.Key` or Effect 3's `Context.Tag`: on Effect 3, de
 - Nothing checks that the state or an ancestor declares the `parent`. When none does, the navigation fails with a `TransitionError` naming the key. `readResolve` of a key that no active state declares returns what the router returns for an unknown token, usually `undefined`.
 - `parent` is one key, other than the key being declared. Pass it unconditionally: with a union of keys, `load` still requires both services, and the types do not see that it may be `undefined`. Read a second resolve from `load`'s `injector` argument, and list its `key` in `deps`.
 - For a `NOWAIT` resolve, the router's injector returns a promise, which `readResolve`'s type does not show. Read one with `injector.getAsync(key.key)`.
-- A route snapshot's `transition` has no `injector()` in its type. Cast it to your router's `Transition` to read from one: `readResolve((snapshot.transition as Transition).injector(), OpenStar)`.
+- To read from a route snapshot, [declare the type of its `transition`](#the-type-of-the-transition): `snapshot.transition && readResolve(snapshot.transition.injector(), OpenStar)` then compiles. Undeclared, the type has no `injector()`, unless `ui-router-registry/effect` fills it in, and the transition needs a cast: `(snapshot.transition as Transition).injector()`.
 - `ResolveRequirementsOf` cannot see into a lazy-loaded state. The resolve still runs, but a service it needs that nothing provides fails the navigation instead of the build. Name the lazy module's states beside the rest to have them checked; the type import loads nothing:
 
   ```ts

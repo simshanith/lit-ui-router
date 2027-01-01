@@ -1,6 +1,7 @@
 import { Effect, SubscriptionRef } from 'effect';
 import {
   go,
+  readResolve,
   routeRef,
   snapshotRoute,
   type GoError,
@@ -32,6 +33,21 @@ export const transition: Equal<
 > = true;
 
 export const messages = route.transition?.injector().get<string[]>('messages');
+
+declare const OpenStar: {
+  readonly key: string;
+  readonly Service: { readonly id: string };
+  readonly Identifier: 'OpenStar';
+};
+
+export const star: { readonly id: string } | undefined =
+  route.transition && readResolve(route.transition.injector(), OpenStar);
+
+declare const undeclared: RouteSnapshot;
+
+// @ts-expect-error -- what `transition` is with nothing declared
+export const uncast: keyof NonNullable<(typeof undeclared)['transition']> =
+  'injector';
 
 export const isActive = route.transition?.isActive();
 
