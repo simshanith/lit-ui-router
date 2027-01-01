@@ -791,10 +791,8 @@ await runtime.runPromise(Effect.void);
 ```
 
 Write the argument even where no state needs a service yet, so that one added
-later is checked. `ResolveRequirementsOf` always includes `Scope`, which
-`declaredResolves` needs itself and `Layer.effectDiscard` provides. To annotate
-that `Layer`, exclude it:
-`Layer.Layer<never, never, Exclude<ResolveRequirementsOf<typeof states>, Scope.Scope>>`.
+later is checked. [Why write it this way](#why-write-it-this-way) has the
+reasons, and how to annotate the `Layer`.
 
 Declare each state on its own, as above: with the states
 written inline in the `as const` list, their `resolve` arrays are readonly,
@@ -827,6 +825,95 @@ The check covers which services are provided, not every value. `injector.get()`
 is untyped, so a parent's value of the wrong type reaches
 `Effect.provideService` unseen. `injector.get<T>()` has the compiler compare
 `T` with the service's type, but `T` itself is your word.
+
+#### Why write it this way
+
+`declaredResolves<ResolveRequirementsOf<typeof states>>(router)` is the
+recommended form. It follows the states, so a service added to one is checked
+with no edit here, and it can stay as written whatever the states need.
+
+A linter could otherwise ask you to drop the argument. `ResolveRequirementsOf`
+always includes `Scope`, which `declaredResolves` needs itself and
+`Layer.effectDiscard` provides, while the default of `declaredResolves`'s type
+parameter is `never`. So the argument is never empty and never equals the
+default, and typescript-eslint's `no-unnecessary-type-arguments` and
+`no-redundant-type-constituents` leave it alone:
+
+```ts check
+import type { UIRouter } from '@uirouter/core';
+import { Effect, Layer } from 'effect';
+import {
+  declaredResolves,
+  effectResolve,
+  type ResolveRequirementsOf,
+} from 'ui-router-effect';
+
+declare const router: UIRouter;
+
+const home = { name: 'home', url: '/' };
+
+const about = {
+  name: 'about',
+  url: '/about',
+  resolve: [effectResolve('version', () => Effect.succeed('1.0'))],
+};
+
+const states = [home, about] as const;
+
+// No state needs a service yet, and the argument is still not the default.
+export const resolvesLayer = Layer.effectDiscard(
+  declaredResolves<ResolveRequirementsOf<typeof states>>(router),
+);
+```
+
+A helper that left `Scope` out would trip one of these rules for some states:
+
+- With `never` as the default, states that need nothing make the argument equal
+  it: `no-unnecessary-type-arguments`.
+- With `Scope.Scope` as the default, states that need only `Scope` do the same.
+- With `Scope.Scope | …` written by hand around the helper, states that need
+  nothing add `never` to the union: `no-redundant-type-constituents`.
+
+To annotate the `Layer`, exclude the `Scope` that `Layer.effectDiscard`
+provides:
+
+```ts check
+import type { UIRouter } from '@uirouter/core';
+import { type Effect, Layer, type Scope } from 'effect';
+import {
+  declaredResolves,
+  effectResolve,
+  type ResolveRequirementsOf,
+} from 'ui-router-effect';
+
+interface Messages {
+  readonly folder: string;
+}
+
+declare const router: UIRouter;
+
+declare const loadMessages: Effect.Effect<readonly string[], Error, Messages>;
+
+const inbox = {
+  name: 'inbox',
+  url: '/inbox',
+  resolve: [effectResolve('messages', () => loadMessages)],
+};
+
+const states = [inbox] as const;
+
+export const resolvesLayer: Layer.Layer<
+  never,
+  never,
+  Exclude<ResolveRequirementsOf<typeof states>, Scope.Scope>
+> = Layer.effectDiscard(
+  declaredResolves<ResolveRequirementsOf<typeof states>>(router),
+);
+```
+
+Where the states need only `Scope`, or nothing, that `Exclude` is `never`, the
+default of `Layer`'s own parameter, so `no-unnecessary-type-arguments` does
+report the annotation. Let the type infer there.
 
 #### Collecting literals
 
