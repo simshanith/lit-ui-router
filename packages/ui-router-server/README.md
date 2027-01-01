@@ -317,29 +317,33 @@ call throws, or its router lacks one of the two required plugins, every
 `simulate` mount rejects with that error, and the factory isn't called again
 until you build a new server router.
 
-Verdicts match `/strategies/simulate`'s except in two `urlPattern()` cases and for
-a guard that reads a custom field off the state.
+A guard can read a route's own fields off the state, as on
+`/strategies/simulate`: `{ to: (state) => state.requiresAuth }` and
+`transition.$to().requiresAuth` both work. Verdicts match that strategy's except
+in two `urlPattern()` cases and for a guard that reads what a
+`ui-router-runtime` router leaves out:
 
-> [!WARNING]
-> **A guard that reads a custom field off the state silently never applies.**
-> A state on a `ui-router-runtime` router built as above
-> [doesn't read through to its declaration](https://lit-ui-router.dev/packages/ui-router-runtime#what-compat-changes),
-> so `{ to: (state) => state.requiresAuth }` never matches and
-> `transition.$to().requiresAuth` is always `undefined`. Nothing errors: a
-> signed-out request for the guarded url gets the plain shell. Read
-> `state.data`, `state.self.<field>` or `transition.to().<field>` instead, which
-> work on both routers.
+- **Members only core has**, such as `state.root()`, `fqn()`, `is()` and
+  `parameters()`, or `transition.entering()`, `exiting()`, `retained()`,
+  `paramsChanged()` and `originalTransition()`. A guard that calls one throws, and
+  the mount answers the plain shell. See
+  [what replaces each core member](https://lit-ui-router.dev/packages/ui-router-runtime#what-replaces-each-core-member).
+- **`lazyLoad`**, and without `viewsPlugin` also `resolvePolicy`, `onEnter`,
+  `onExit` and `onRetain`: read them from `state.self`. `state.views` and
+  `state.resolvables` are never the declared values, as on core.
+- **A field changed after its state registered.** The state keeps the value it
+  registered with; `state.self` has the new one.
+- **A state registered in the same call as one that throws**, without
+  `viewsPlugin`. It stays registered but gets none of its fields, so a guard that
+  reads one doesn't run. Only a state registered after the mount's routes can hit
+  this. Install `viewsPlugin` to avoid it.
 
-For a guard on a route that declares `requiresAuth: true`, both as its own
-field and in its `data`:
-
-| The guard reads                                      | `/strategies/simulate` | `/strategies/simulate-router` |
-| ---------------------------------------------------- | ---------------------- | ----------------------------- |
-| `state.requiresAuth`, as a criterion                 | `302` to login         | plain shell                   |
-| `transition.$to().requiresAuth`                      | `302` to login         | plain shell                   |
-| `state.root`, a method only on core's states         | `302` to login         | plain shell                   |
-| `state.data.requiresAuth`, `state.self.requiresAuth` | `302` to login         | `302` to login                |
-| `transition.to().requiresAuth`                       | `302` to login         | `302` to login                |
+To read a declared field the same way on every router, in the browser too, use
+`state.data`, `state.self.<field>` or `transition.to().<field>`. In a browser
+client on `ui-router-runtime`, `state.<field>` needs a registered state builder:
+`UIRouterLit` from
+[`lit-ui-router/runtime`](https://lit-ui-router.dev/packages/lit-ui-router#the-experimental-runtime-entry)
+registers one, and with a plain `UIRouter` the guard silently never applies.
 
 The two `urlPattern()` cases are where the two routers format a url differently
 ([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)):
@@ -413,13 +417,9 @@ export const handle = createFetchHandler(router, {
 });
 ```
 
-> [!WARNING]
-> On [`/strategies/simulate-router`](#on-ui-router-runtime), a guard that reads a
-> custom field off the state, as `{ to: (state) => state.requiresAuth }` or
-> `transition.$to().requiresAuth`, silently never applies: the field is
-> `undefined`, nothing errors, and the guarded url answers the plain shell. Read
-> `state.data`, as above, `state.self.<field>` or `transition.to().<field>`
-> instead.
+A guard can read a route's own field too, such as `state.requiresAuth`. On
+[`/strategies/simulate-router`](#on-ui-router-runtime) a few members of the state
+and the transition are missing.
 
 An app can declare its state data's type once, in a file its `tsconfig.json` includes:
 

@@ -38,6 +38,7 @@
  * @module strategies/simulate-router
  */
 
+import { withDeclaredFields } from './declared-fields.ts';
 import type { HeadlessRouter } from './headless-router.ts';
 import type { SimulateRouter } from './mount-hooks.ts';
 import { simulateStrategyBrand } from './server-router.ts';
@@ -92,10 +93,10 @@ const checked = (router: SimulateRouter): HeadlessRouter => {
  * its router lacks a location or url rules, every 'simulate' mount rejects
  * with that error until you build a new server router.
  *
- * On a `ui-router-runtime` router, a guard that reads a custom field off the
- * state, such as `state.requiresAuth` or `transition.$to().requiresAuth`,
- * silently never applies, where it does on core. Read `state.data`,
- * `state.self.<field>` or `transition.to().<field>` instead.
+ * A guard may read a route's own fields off the state, such as
+ * `state.requiresAuth` or `transition.$to().requiresAuth`, as on core. Members
+ * only core's states and transitions have, such as `state.root()`, stay absent
+ * on a `ui-router-runtime` router.
  *
  * @param createRouter - builds one router; called once as the strategy loads to check it, then once per pooled router
  * @returns the strategy, to resolve as the loader's `simulateStrategy`
@@ -108,7 +109,7 @@ export const createSimulateStrategy = (
     checked(createRouter());
 
     return createSimulateTier(
-      () => checked(createRouter()),
+      () => withDeclaredFields(checked(createRouter())),
       ({ base }, error) =>
         new Error(
           `createSimulateStrategy: mount '${base}' couldn't build its router: ${String(error)}`,
