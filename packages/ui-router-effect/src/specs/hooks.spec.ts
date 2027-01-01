@@ -977,8 +977,8 @@ function defineHookSuite<
     it('produces no unhandled rejections across abort, supersede, error, and scope close', async () => {
       const unhandled: unknown[] = [];
 
-      const onUnhandled: NodeJS.UnhandledRejectionListener = (reason) => {
-        unhandled.push(reason);
+      const onUnhandled = (cause: unknown): void => {
+        unhandled.push(cause);
       };
 
       process.on('unhandledRejection', onUnhandled);
