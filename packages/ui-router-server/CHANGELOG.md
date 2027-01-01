@@ -2,6 +2,53 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-server/).
 
+## 0.18.0 (2027-01-01)
+
+<!-- notes-through: 455637829d388cc0c8b0d08bb026e0b26b416a4c -->
+
+### ⚠ BREAKING CHANGES
+
+* **ui-router-server:** a bare `SeedOptions` whose callback or options rely on
+  `@uirouter/core`'s `Transition` type, including its stricter types for shared
+  members such as `error()` and `treeChanges()`, no longer compiles. Write
+  `SeedOptions<Transition>`.
+
+### Features
+
+* **ui-router-server:** add headless/runtime, a headless router on ui-router-runtime ([#3313](https://github.com/simshanith/lit-ui-router/issues/3313)) ([8e93e79](https://github.com/simshanith/lit-ui-router/commit/8e93e7951306334d5b3d00395ef36a08b2d1d392)), references [#2916](https://github.com/simshanith/lit-ui-router/issues/2916)
+* **ui-router-server:** add location/runtime, a server location for ui-router-runtime ([#3311](https://github.com/simshanith/lit-ui-router/issues/3311)) ([fc14363](https://github.com/simshanith/lit-ui-router/commit/fc1436370bc83a0d877bef3c605682cc995edab6)), references [#2916](https://github.com/simshanith/lit-ui-router/issues/2916)
+* **ui-router-server:** add strategies/simulate-runtime, a simulate strategy on ui-router-runtime ([#3322](https://github.com/simshanith/lit-ui-router/issues/3322)) ([be2e8de](https://github.com/simshanith/lit-ui-router/commit/be2e8de81b64536a926fe701d6dff3fc5a583456)), references [#2916](https://github.com/simshanith/lit-ui-router/issues/2916)
+* **ui-router-server:** default SeedOptions to the structural transition type ([#3314](https://github.com/simshanith/lit-ui-router/issues/3314)) ([95d56ff](https://github.com/simshanith/lit-ui-router/commit/95d56fff0d115ab7556ed21e2434fa4abcfc8685)), references [#2916](https://github.com/simshanith/lit-ui-router/issues/2916)
+* **ui-router-server:** export ServerStateFields to type states on ui-router-runtime ([#3310](https://github.com/simshanith/lit-ui-router/issues/3310)) ([c82a2fa](https://github.com/simshanith/lit-ui-router/commit/c82a2fa7d3e643c32862d9232fd67e96a073e369)), references [#2916](https://github.com/simshanith/lit-ui-router/issues/2916)
+
+### Bug Fixes
+
+* **ui-router-server:** apply guards that read custom state fields on simulate-router ([#3315](https://github.com/simshanith/lit-ui-router/issues/3315)) ([dd69c99](https://github.com/simshanith/lit-ui-router/commit/dd69c9974bb1aad25afef2276189810f3ccf6e57)), references [#2916](https://github.com/simshanith/lit-ui-router/issues/2916)
+* **ui-router-server:** build a router for every request on simulate mounts ([#3324](https://github.com/simshanith/lit-ui-router/issues/3324)) ([c4e84b9](https://github.com/simshanith/lit-ui-router/commit/c4e84b983cb8650031bf43edf0cd789f3f1dc4be))
+* **ui-router-server:** match core for hook criteria of other types on simulate-router ([#3335](https://github.com/simshanith/lit-ui-router/issues/3335)) ([369fe4e](https://github.com/simshanith/lit-ui-router/commit/369fe4e692463622d39d9e50e57ceaeb8cb04272)), references [#2916](https://github.com/simshanith/lit-ui-router/issues/2916)
+* **ui-router-server:** reject a request whose setup hook throws on simulate-router ([#3321](https://github.com/simshanith/lit-ui-router/issues/3321)) ([e861d89](https://github.com/simshanith/lit-ui-router/commit/e861d89ec6d8c4cc66fe608de149195688530abe))
+* **ui-router-server:** type the stateless entries without `@uirouter/core`'s types ([#3309](https://github.com/simshanith/lit-ui-router/issues/3309)) ([b42b31a](https://github.com/simshanith/lit-ui-router/commit/b42b31ab6ced9738e42cd9cefdd531b32a65619c)), references [#2916](https://github.com/simshanith/lit-ui-router/issues/2916)
+
+### Performance Improvements
+
+* **ui-router-server:** hold less memory per state on simulate-router ([#3326](https://github.com/simshanith/lit-ui-router/issues/3326)) ([52fc03b](https://github.com/simshanith/lit-ui-router/commit/52fc03b8d9a80010fd8c4de789922d89aa56d5a3))
+
+### Build System
+
+* **ui-router-server:** build runtime types before typecheck:runtime-globals ([#3330](https://github.com/simshanith/lit-ui-router/issues/3330)) ([28ac9b7](https://github.com/simshanith/lit-ui-router/commit/28ac9b71a844039f75eebee639f01364b3253f06))
+
+### Documentation
+
+* **ui-router-server:** deprecate the implicit StateDeclaration augmentation ([#3319](https://github.com/simshanith/lit-ui-router/issues/3319)) ([bfea16c](https://github.com/simshanith/lit-ui-router/commit/bfea16cbaba95cbdd3f5c2d9b46d8be377ae5cf4)), references [#2916](https://github.com/simshanith/lit-ui-router/issues/2916)
+* **ui-router-server:** name the runtime versions that throw for other hook criteria ([#3356](https://github.com/simshanith/lit-ui-router/issues/3356)) ([92bcebc](https://github.com/simshanith/lit-ui-router/commit/92bcebc30193831a0d2e4ab604723a3a1e56f4bf)), references [#3338](https://github.com/simshanith/lit-ui-router/issues/3338)
+* **ui-router-server:** state that the settle timeout is wall-clock time ([#3365](https://github.com/simshanith/lit-ui-router/issues/3365)) ([019bb61](https://github.com/simshanith/lit-ui-router/commit/019bb61cf544144f2620c63c2af8cdb2f6b2d00f))
+
+### Peer Dependencies
+
+* **ui-router-server:** adds the optional ui-router-runtime peer at ^0.10.0.
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-server/0.18.0/) · [Diff from 0.17.3](https://lit-ui-router.dev/releases/ui-router-server/diff/0.17.3...0.18.0/)
+
 ## 0.17.3 (2026-12-31)
 
 <!-- notes-through: a8a1775f6a2838b933775138f450998d066e168b -->

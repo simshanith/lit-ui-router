@@ -1,0 +1,5 @@
+{
+  // The same consumer with skipLibCheck on, where an unresolved core type in our .d.ts would read as `any`.
+  "extends": "./tsconfig.fixture.json",
+  "compilerOptions": { "skipLibCheck": true }
+}

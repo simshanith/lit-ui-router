@@ -541,21 +541,24 @@ build failure: the mount serves with the hooks registered so far. Register every
 before the first `await`.
 
 [`/headless/runtime`](#a-headless-router-on-ui-router-runtime) can also enter a state that core stops:
-a guard in the first three rows is skipped there. The last two stop more than core does:
+a guard in the first three rows is skipped there. The last two stop more than core does, the
+last only on `ui-router-runtime` 0.10.0 to 0.10.2:
 
-| A guard that                                                                                | Does this there                                                           | Write instead                                                                                           |
-| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| tests for a method only core has: `state.is?.('admin')`                                     | never matches                                                             | `state.name === 'admin'`                                                                                |
-| compares a route field named `constructor`, `urlPattern` or `_initNode`, read off the state | compares the runtime's own member                                         | `state.self.urlPattern`                                                                                 |
-| matches on `String(transition)` or `transition.toString()`                                  | gets `[object Object]`                                                    | `transition.to().name`                                                                                  |
-| calls a method only core has: `transition.entering()`                                       | [throws](#a-headless-router-on-ui-router-runtime), so no state is entered | [what replaces it](https://lit-ui-router.dev/packages/ui-router-runtime#what-replaces-each-core-member) |
-| has a criterion of another type: `{ to: 0 }`, a `Set` or a `RegExp`                         | throws, so no state is entered, where core matches nothing                | a string, an array of strings or a function                                                             |
+| A guard that                                                                                | Does this there                                                                 | Write instead                                                                                           |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| tests for a method only core has: `state.is?.('admin')`                                     | never matches                                                                   | `state.name === 'admin'`                                                                                |
+| compares a route field named `constructor`, `urlPattern` or `_initNode`, read off the state | compares the runtime's own member                                               | `state.self.urlPattern`                                                                                 |
+| matches on `String(transition)` or `transition.toString()`                                  | gets `[object Object]`                                                          | `transition.to().name`                                                                                  |
+| calls a method only core has: `transition.entering()`                                       | [throws](#a-headless-router-on-ui-router-runtime), so no state is entered       | [what replaces it](https://lit-ui-router.dev/packages/ui-router-runtime#what-replaces-each-core-member) |
+| has a criterion of another type: `{ to: 0 }`, a `Set` or a `RegExp`                         | on 0.10.0 to 0.10.2, throws, so no state is entered, where core matches nothing | a string, an array of strings or a function                                                             |
 
 A criterion set to `undefined`, such as `{ to: undefined }`, throws there as on core, so a
 guard whose `to` is missing by mistake enters nothing. Leave the key out to match every state.
 
 With `ui-router-runtime` 0.10.0 to 0.10.2, a criterion of another type on an `onSuccess` or
-`onError` hook there is an unhandled rejection, which ends a Node process by default.
+`onError` hook there is an unhandled rejection, which ends a Node process by default. Later
+versions read one as core does on every hook, so a guard with one from the table never runs, and the
+state is entered.
 
 The `matchCriteria` of a hook that `getHooks()` returns is a read-only view there. Reading a key that
 was set works, but listing keys, `in`, spreading, cloning, `JSON.stringify` and comparing it with your
@@ -626,6 +629,11 @@ takes longer than the settle timeout, one that redirects to a state the mount
 doesn't have, guards that redirect to each other in a loop, and one that your
 factory registers, not `setup`, and that throws. The first three do so on
 `/strategies/simulate` too.
+
+The settle timeout is wall-clock time from the start of the request's transition,
+so time the process spends on other requests counts toward it. Under a stall, a
+guard that waits on a timer or I/O can get the shell where it would have thrown
+or redirected.
 
 This is tested against the `ui-router-runtime` in the same repository and the
 lowest version the peer range admits, from npm.
