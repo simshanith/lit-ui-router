@@ -1,0 +1,9 @@
+{
+  // The same consumer on effect 3, for our declarations too.
+  "extends": "./tsconfig.fixture.json",
+  "compilerOptions": {
+    "paths": {
+      "effect": ["../../node_modules/effect-3/dist/dts/index.d.ts"]
+    }
+  }
+}

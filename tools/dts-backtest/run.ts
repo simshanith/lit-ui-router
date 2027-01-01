@@ -366,6 +366,24 @@ const REGISTRY_EMIT_PROGRAMS = [
 // A spread of an `effectResolve` literal has to be nameable too, the key that carries its services included.
 const EFFECT_EMIT_DIRS = ['ui-router-effect'].map(distDir);
 
+// RouteTypes' `transition` is program-wide too: alone, beside the registry's snapshot, and beside an app's own.
+const ROUTE_TRANSITION_PROGRAMS = Object.entries({
+  runtime: ['ui-router-effect', 'ui-router-runtime'],
+  registry: ['ui-router-effect', 'ui-router-registry', 'ui-router-runtime'],
+  snapshot: ['ui-router-effect'],
+  undeclared: ['ui-router-effect'],
+}).flatMap(([dir, packages]): [string, string[]][] => [
+  [`route-transition/${dir}/tsconfig.fixture.json`, packages.map(distDir)],
+  [
+    `route-transition/${dir}/tsconfig.fixture.nodenext.json`,
+    packages.map(distDir),
+  ],
+]);
+
+// The same consumer on the effect 3 alias, the older major in the peer range.
+const ROUTE_TRANSITION_EFFECT3 =
+  'route-transition/runtime/tsconfig.fixture.effect3.json';
+
 // `UIRouterAppTypes` is global, so each way an app declares it, or doesn't, is a program of its own.
 const REGISTRY_DATA_DIRS = ['ui-router-registry', 'ui-router-signals'].map(
   distDir,
@@ -473,6 +491,11 @@ const CONFIGS = new Map([
   ]),
   ['effect-emit/tsconfig.fixture.json', EFFECT_EMIT_DIRS],
   ['effect-emit/tsconfig.fixture.nodenext.json', EFFECT_EMIT_DIRS],
+  ...ROUTE_TRANSITION_PROGRAMS,
+  [
+    ROUTE_TRANSITION_EFFECT3,
+    ['ui-router-effect', 'ui-router-runtime'].map(distDir),
+  ],
   ...REGISTRY_DATA_PROGRAMS.map((config): [string, string[]] => [
     config,
     REGISTRY_DATA_DIRS,
