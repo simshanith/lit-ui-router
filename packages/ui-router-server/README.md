@@ -20,10 +20,7 @@ npm install ui-router-server
 `@uirouter/core` (only for `/strategies/simulate` and the `/headless` and `/location` entries),
 `ui-router-runtime` (only for [`/location/runtime`](#a-server-location-on-ui-router-runtime)),
 `hono`, and `vite` are optional peer
-dependencies. The other entries also type-check without `@uirouter/core`, except
-`/ssr/client`, whose declarations import its `Transition` type: a TypeScript
-project that loads that entry without core either installs it as a dev
-dependency or keeps `skipLibCheck` on.
+dependencies. The other entries also type-check without `@uirouter/core`.
 Full docs:
 [lit-ui-router.dev/packages/ui-router-server](https://lit-ui-router.dev/packages/ui-router-server).
 

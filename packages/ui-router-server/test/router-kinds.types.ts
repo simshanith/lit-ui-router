@@ -113,10 +113,19 @@ seed(runtime, payload, {
   onSeed: (transition) => accepts<Transition>(transition),
 });
 
-// Named options default to core's transition, and name the runtime's.
-declare const coreOptions: SeedOptions;
+// Bare options go to either router; named ones, to the router they name.
+declare const bareOptions: SeedOptions;
+
+seed(core, payload, bareOptions);
+
+seed(runtime, payload, bareOptions);
+
+declare const coreOptions: SeedOptions<CoreTransition>;
 
 seed(core, payload, coreOptions);
+
+// @ts-expect-error a bare SeedOptions is handed only what both routers' transitions share
+export const coreAsBare: SeedOptions = coreOptions;
 
 declare const runtimeOptions: SeedOptions<Transition>;
 

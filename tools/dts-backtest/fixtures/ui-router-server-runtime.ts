@@ -92,7 +92,7 @@ const onRuntimeSeed: SeedOptions<Transition> = {
   onSeed: (transition) => void transition.treeChanges('entering'),
 };
 
-const onCoreSeed: SeedOptions = {
+const onCoreSeed: SeedOptions<CoreTransition> = {
   onSeed: (transition) => void transition.entering(),
 };
 
