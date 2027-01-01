@@ -544,6 +544,33 @@ describe('a guard on a router with a ui-router-runtime/compat location', () => {
       }
     });
 
+  it('gives a declaration with no prototype the same chain as a plain one, where the location installs first', () => {
+    const { stateRegistry } = withDeclaredFields(createRouter());
+
+    // SAFETY: both fields are assigned here.
+    const bare = Object.assign(
+      Object.create(null) as { name: string; requiresAuth: boolean },
+      { name: 'bare', requiresAuth: false },
+    );
+
+    stateRegistry.register(bare);
+    stateRegistry.register({ name: 'plain' });
+    bare.requiresAuth = true;
+
+    const state = stateRegistry.matcher.find('bare')!;
+
+    const members = (name: string) =>
+      Reflect.ownKeys(
+        // SAFETY: a linked state's prototype is an object.
+        Object.getPrototypeOf(stateRegistry.matcher.find(name)) as object,
+      );
+
+    assert.ok(state instanceof Object);
+    // SAFETY: the declaration above has the field.
+    assert.equal((state as { requiresAuth?: boolean }).requiresAuth, true);
+    assert.deepEqual(members('bare'), members('plain'));
+  });
+
   it('rejects a mount whose queued declaration with no prototype is sealed before it registers, as the docs list', async () => {
     for (const { label, build } of compatRouters) {
       let declaration = bare();
