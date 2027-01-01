@@ -17,11 +17,11 @@ This repo uses [mise](https://mise.jdx.dev) to provision the toolchain used by c
 # Install mise: https://mise.jdx.dev/getting-started.html
 mise trust
 mise install     # provisions node, pnpm, npm, actionlint, zizmor
-mise run setup   # pnpm install
+mise run setup   # pnpm install, then any example with a stale npm install
 turbo build
 ```
 
-`mise install` provisions the pinned Node and pnpm. `mise run setup` is the bootstrap layer pnpm scripts can't own (there is no `node_modules` yet): `pnpm install` runs — frozen-lockfile automatically in CI.
+`mise install` provisions the pinned Node and pnpm. `mise run setup` is the bootstrap layer pnpm scripts can't own (there is no `node_modules` yet): `pnpm install` runs — frozen-lockfile automatically in CI — and then [`setup_examples`](../.config/mise/tasks/setup_examples) reinstalls the examples that changed when pnpm had nothing to do.
 
 The mise pin is **the version that runs**. `pnpm-workspace.yaml` sets `pmOnFail: ignore`, which turns off pnpm's swap to `packageManager` and with it the environment document pnpm would otherwise prepend to `pnpm-lock.yaml` — a second YAML document that GitHub's dependency graph and pnpm's own prune settings do not read. `packageManager` stays the version authority: [`tools/repo-checks/pnpm-pin.test.ts`](../tools/repo-checks/pnpm-pin.test.ts) holds the mise config and `mise.lock` equal to it and keeps `pnpm-lock.yaml` a single document, and [Cloudflare Workers Builds](../www/DEPLOY.md) installs the exact version it names. mise tasks always run the pinned pnpm; a bare `pnpm` runs whatever is first on `PATH`, and nothing swaps it, so check `pnpm --version` before a lockfile change. The aqua backend needs no Node, makes no first-use network fetch, and records a checksum **per platform** in `mise.lock` plus GitHub artifact attestations. corepack can also install pnpm 12 (the published package ships a `bin/pnpm.mjs` that fetches the pinned native binary on first use), and a contributor whose environment reaches for it still gets an integrity-checked binary: it enforces the `+sha512` carried in `packageManager`. No separate `nvm use`, `pnpm add --global`, or global turbo needed. With mise active, `node_modules/.bin` is on `PATH`, so bare `turbo` (and every other workspace binary) runs the workspace-pinned version; everything after bootstrap belongs to turbo/pnpm scripts. mise-owned binaries (actionlint, zizmor) are invoked via mise tasks; package.json scripts delegate with `mise run`, never `mise exec`.
 
