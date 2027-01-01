@@ -1299,7 +1299,7 @@ describe('the hydration signature', () => {
   }) => {
     skip(
       inject('router') === 'runtime',
-      'ui-router-runtime rejects a function param default: #2920',
+      'a function param default needs ui-router-runtime/compat, which the runtime lanes do not load',
     );
 
     interface Cyclic {
