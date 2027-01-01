@@ -14,6 +14,8 @@ A types-only registry for typed routes — state names and params — on a [UI-R
 npm install --save-dev ui-router-registry
 ```
 
+It types the router the app already has. `@uirouter/core` is an optional peer: an app that runs on [`ui-router-runtime`](https://lit-ui-router.dev/packages/ui-router-runtime) alone installs that and this package, and no core. See [Dependencies](#dependencies).
+
 <!-- #endregion installation -->
 
 <!-- #region features -->
@@ -27,7 +29,7 @@ npm install --save-dev ui-router-registry
 - **`urlPattern()` urls**: a state whose `url` is a [`ui-router-server`](https://lit-ui-router.dev/packages/ui-router-server#urlpattern-urls) `urlPattern()` gets its params from the pattern's literal, as from a string url: each `:name` or `:name(regexp)` group as a `:name` placeholder, each declared query name as a `?name` one, and a `params` declaration overrides them the same way. The registry reads the type's phantom `~urlPattern` key and takes no dependency on `ui-router-server`. The inference works with `ui-router-server` 0.12.0, the first release with `urlPattern()`, and later. A pathname widened to `string` gives no path params, and a query list widened to `readonly string[]` gives no query params; the other part still types.
 - **`TypedStateService`**: a view of core's `StateService` whose `go`, `transitionTo`, `target`, `href`, `is`, `includes` and `reload` take registered names and their params. Relative refs are checked by their tail with loose params; object targets and `UncheckedRef` stay loose. It extends `StateService`, so the two are assignable both ways: a typed getter needs no cast, and the view, or a `UIRouter` whose `stateService` is typed with it, passes wherever core's type is expected.
 - **`ui-router-registry/runtime`** (experimental): the root's types for a [`ui-router-runtime`](https://lit-ui-router.dev/packages/ui-router-runtime) router, with `TypedStateService` over the runtime's `StateService`. See [below](#on-ui-router-runtime).
-- **`TypedRouteSnapshot`**: a view of the route snapshot the reactive packages share. `includes(name)` is a type predicate that narrows `current` and `params` to that state's subtree. `current.data` has the type the app [declares](#the-type-of-data), or core's `any`. In a project that emits declarations and has registered states, a function that returns `includes` copied out of a snapshot needs a return type. `{ ...snapshot }`, `const { current, ...others } = snapshot` and `({ includes }) => includes` all copy it, and the inferred type is too long to emit: TypeScript 7 reports TS7056, and 5.x and 6.0 run out of memory or time. `TypedRouteSnapshot & { extra: number }` types a spread, and `RegisteredRouteTypes['snapshots']['item'] & { extra: number }` keeps its narrowing to `item`.
+- **`TypedRouteSnapshot`**: a view of the route snapshot the reactive packages share. `includes(name)` is a type predicate that narrows `current` and `params` to that state's subtree. `current.data` has the type the app [declares](#the-type-of-data), or core's `any` (`unknown` without core). In a project that emits declarations and has registered states, a function that returns `includes` copied out of a snapshot needs a return type. `{ ...snapshot }`, `const { current, ...others } = snapshot` and `({ includes }) => includes` all copy it, and the inferred type is too long to emit: TypeScript 7 reports TS7056, and 5.x and 6.0 run out of memory or time. `TypedRouteSnapshot & { extra: number }` types a spread, and `RegisteredRouteTypes['snapshots']['item'] & { extra: number }` keeps its narrowing to `item`.
 - **`ui-router-registry/signals`, `/effect` and `/mobx`**: type-only entry points that fill the `RouteTypes` interface of `ui-router-signals`, `ui-router-effect` and `ui-router-mobx` from the registry, so their route snapshots are `TypedRouteSnapshot`s. `RegisteredRouteTypes` holds the members they fill in.
 
 <!-- #endregion features -->
@@ -128,7 +130,7 @@ Its seven typed members are properties rather than methods, which rules out two 
 
 Code that serves both routers can't take a union of the two `TypedStateService`s: calling any of the seven except `reload` on it is a TS2349 error.
 
-The entry is experimental: its surface may change in a minor release. Its types name none of `@uirouter/core`'s, but it loads the root, whose declarations import them. Keep core installed, as a dev dependency if you like, even when your app runs on the runtime alone; without it, `tsc` needs `skipLibCheck`.
+The entry is experimental: its surface may change in a minor release. It needs no `@uirouter/core`, with `skipLibCheck` on or off, and neither do the adapter entry points.
 
 ### Collisions across modules
 
@@ -182,9 +184,9 @@ interface UIRouterAppTypes {
 }
 ```
 
-A snapshot's `current.data` then has that type, or `undefined`, through the reactive adapters too. In a file with an `import` or `export`, wrap the interface in `declare global { }` and export the type it names, or declaration emit may fail with TS4023. `data:` and `data?:` mean the same, and `data: any`, or no declaration, keeps core's `any`.
+A snapshot's `current.data` then has that type, or `undefined`, through the reactive adapters too. In a file with an `import` or `export`, wrap the interface in `declare global { }` and export the type it names, or declaration emit may fail with TS4023. `data:` and `data?:` mean the same, and `data: any`, or no declaration, keeps core's `any`. Without core installed, no declaration reads as `unknown`.
 
-That holds on `ui-router-runtime` too, where a snapshot's `current.data` is `unknown` without the registry's adapter entry and `any` with it. Declare the type on a runtime app to have it checked.
+That holds on `ui-router-runtime` too, where a snapshot's `current.data` is `unknown`, unless core is installed and the registry's adapter entry makes it `any`. Declare the type on a runtime app to have it checked.
 
 One type covers every state, so make its fields optional. Only an app declares it, never a library, and nothing checks it at run time.
 
@@ -239,6 +241,14 @@ A template written inline on the state declaration is inferred the same way, so 
 
 ## Dependencies
 
-`@uirouter/core` is a peer dependency, for its types only. `ui-router-signals`, `ui-router-effect`, `ui-router-mobx` and `ui-router-runtime` are optional peers, each needed only by its entry point. Install one copy of this package per app: two copies mean two registries, and the augmentations type only one.
+Every peer is optional. `@uirouter/core` is one for its types only; `ui-router-signals`, `ui-router-effect`, `ui-router-mobx` and `ui-router-runtime` are each needed only by their entry point.
+
+Where core is installed, the types are core's own. Where it isn't, the root's `TypedStateService` and `TypedRouteSnapshot` use structural types that cover what core and `ui-router-runtime` share, so names and params are still checked:
+
+- An app on `ui-router-runtime` alone installs the runtime and this package. For its state service, import from [`ui-router-registry/runtime`](#on-ui-router-runtime), which has the runtime's own types.
+- An app on `@uirouter/core` lists core in its own `package.json`. Package managers don't install an optional peer that nothing else asks for, so an app that never listed core, and had it only through this package, must add it.
+- A `lit-ui-router` app still gets core, which `lit-ui-router` requires.
+
+Install one copy of this package per app: two copies mean two registries, and the augmentations type only one.
 
 <!-- #endregion dependencies -->

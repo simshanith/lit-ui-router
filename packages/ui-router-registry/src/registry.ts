@@ -8,16 +8,56 @@
  * `string` and `RawParams`. Nothing here emits JavaScript.
  */
 import type {
-  HrefOptions,
-  RawParams,
-  StateDeclaration,
-  StateObject,
-  TargetState,
-  Transition,
-  TransitionOptions,
-  TransitionPromise,
-  StateService,
-} from '@uirouter/core';
+  RouterParams,
+  RouterStateDeclaration,
+  RouterStateObject,
+  RouterTransition,
+} from '@repo/router-types';
+
+import type {
+  FallbackHrefOptions,
+  FallbackStateService,
+  FallbackTargetState,
+  FallbackTransitionOptions,
+  FallbackTransitionPromise,
+} from './core-fallbacks.js';
+
+// One JSDoc line over a one-line import: the emitted declarations keep both, and an app without core needs them there.
+// oxlint-disable-next-line typescript/ban-ts-comment -- core is an optional peer, and @ts-expect-error fails where it is installed
+/** @ts-ignore -- `@uirouter/core` is an optional peer */
+import type * as Core from '@uirouter/core';
+
+// An unresolved import is `any`, the only type here keyed by every symbol. Without `strictNullChecks`,
+// `[unknown] extends [T]` would hold for core's all-optional types too.
+type Installed<T, Fallback> = [symbol] extends [keyof T] ? Fallback : T;
+
+// Core's own types where it is installed. Unexported, as an app's emitted declarations would otherwise name this file.
+type HrefOptions = Installed<Core.HrefOptions, FallbackHrefOptions>;
+
+type RawParams = Installed<Core.RawParams, RouterParams>;
+
+type StateDeclaration = Installed<
+  Core.StateDeclaration,
+  RouterStateDeclaration
+>;
+
+type StateObject = Installed<Core.StateObject, RouterStateObject>;
+
+type StateService = Installed<Core.StateService, FallbackStateService>;
+
+type TargetState = Installed<Core.TargetState, FallbackTargetState>;
+
+type Transition = Installed<Core.Transition, RouterTransition>;
+
+type TransitionOptions = Installed<
+  Core.TransitionOptions,
+  FallbackTransitionOptions
+>;
+
+type TransitionPromise = Installed<
+  Core.TransitionPromise,
+  FallbackTransitionPromise
+>;
 
 // A class-declared state (`static __uiRouterState`) contributes its instance.
 type Declaration<D> = D extends abstract new (...args: never) => infer I
@@ -996,7 +1036,7 @@ export type TargetArgs<T, Options> = T extends StateName
   : [params?: RawParams, options?: Options];
 
 /**
- * A typed view of core's `StateService`. It is assignable both ways: core's
+ * A typed view of core's {@link "@uirouter/core"!StateService | StateService}. It is assignable both ways: core's
  * class fills a typed getter or field with no cast and emits nothing, and the
  * view passes wherever a `StateService` is expected.
  */

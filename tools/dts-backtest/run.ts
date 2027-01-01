@@ -222,14 +222,21 @@ const CORELESS_SSR_PENDING_DIRS = [
 // The other way round: a core app without the optional ui-router-runtime peer.
 const RUNTIMELESS_DIRS = ['ui-router-server'].map(distDir);
 
-// ui-router-registry/runtime names no core type either, though the root it loads does. Its types
-// differ once an app registers states, so each case is a program of its own.
+// Every ui-router-registry entry, whose core types have structural stand-ins. They differ once an app registers
+// states, so each case is a program of its own, and with skipLibCheck on one left unresolved would read as `any`.
+const CORELESS_REGISTRY_DIRS = [
+  ...REGISTERED_DIRS,
+  distDir('ui-router-runtime'),
+];
+
 const CORELESS_REGISTRY_PROGRAMS = [
   'registry-registered',
   'registry-unregistered',
 ].flatMap((dir) => [
   `coreless/${dir}/tsconfig.fixture.json`,
   `coreless/${dir}/tsconfig.fixture.nodenext.json`,
+  `coreless/${dir}/tsconfig.fixture.skiplib.json`,
+  `coreless/${dir}/tsconfig.fixture.skiplib.nodenext.json`,
 ]);
 
 // lit-ui-router/runtime/types (or runtime/tag-map) redeclares the root entry's tags, so its consumer gets its
@@ -429,7 +436,7 @@ const CONFIGS = new Map([
   ['runtimeless/tsconfig.fixture.nodenext.json', RUNTIMELESS_DIRS],
   ...CORELESS_REGISTRY_PROGRAMS.map((config): [string, string[]] => [
     config,
-    REGISTRY_RUNTIME_DIRS,
+    CORELESS_REGISTRY_DIRS,
   ]),
   ...ROUTED_PROGRAMS.map((config): [string, string[]] => [config, ROUTED_DIRS]),
   ...TAG_MAP_PROGRAMS.map((config): [string, string[]] => [

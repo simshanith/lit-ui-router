@@ -64,6 +64,7 @@
   },
   "devDependencies": {
     "@release-it/conventional-changelog": "catalog:",
+    "@repo/router-types": "catalog:workspace",
     "@tools/compat-guards": "catalog:workspace",
     "@tools/oxc-emit": "catalog:workspace",
     "@tools/release-config": "catalog:workspace",
@@ -104,6 +105,9 @@
     "ui-router-signals": "catalog:publishedPeerSignals"
   },
   "peerDependenciesMeta": {
+    "@uirouter/core": {
+      "optional": true
+    },
     "ui-router-effect": {
       "optional": true
     },

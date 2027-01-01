@@ -69,12 +69,13 @@ runtime's tag map. It must report exactly the errors `PENDING_ERRORS` in
 import core: a new one fails the run, and so does a listed one that is gone,
 until its line is deleted. The [runtimeless
 consumer](./runtimeless) is its reverse: every entry but `headless/runtime` and
-`location/runtime`, on core, with `ui-router-runtime` unresolvable. `registry-registered` and
-`registry-unregistered` do the same for `ui-router-registry/runtime`, with
-`skipLibCheck` on because the registry's root, which the entry loads, imports
-core. A core type there would read as `any`, so they compare each type by
-identity. The [routed consumers](./routed), whose `lit-ui-router` components
-read the registry they're registered in, are three more, one per table:
+`location/runtime`, on core, with `ui-router-runtime` unresolvable.
+`registry-registered` and `registry-unregistered` load every
+`ui-router-registry` entry without core, each also with `skipLibCheck` on, where
+a core type with no stand-in would read as `any` and report nothing. So they
+compare types by identity. The [routed consumers](./routed), whose
+`lit-ui-router` components read the registry they're registered in, are three
+more, one per table:
 
 - `classes` and `templates` check `TypedLitStateDeclaration`. `MIN_VERSION`
   in `run.ts` skips `templates` on legs older than TypeScript 5.5.
