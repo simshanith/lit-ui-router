@@ -19,6 +19,8 @@ export const dynamic: boolean | undefined = service.current.dynamic;
 
 export const parent = service.current.parent;
 
+export const gotName: string | undefined = service.get('home')?.name;
+
 // @ts-expect-error -- no such member
 export const currentMember: unknown = service.current.nope;
 
@@ -40,6 +42,10 @@ export const $currentMember: unknown = service.$current?.nope;
 export const active: boolean | undefined = route.transition?.isActive();
 
 export const entered: string | undefined = route.transition?.$to().name;
+
+export const toUrl: string | null | undefined = route.transition?.to().url;
+
+export const fromUrl: string | null | undefined = route.transition?.from().url;
 
 export const redirected: number | undefined =
   route.transition?.redirectedFrom()?.$id;
@@ -78,6 +84,14 @@ void reloading.then((declaration) => {
 const target = service.target('home');
 
 export const retargeted = target.withParams({ id: 1 }).withState('away');
+
+export const $stateName: string | undefined = target.$state()?.name;
+
+export const stateName: string | undefined = target.state()?.name;
+
+export const invalid: string | undefined = target.valid()
+  ? undefined
+  : target.error();
 
 // @ts-expect-error -- no such member
 export const targetMember: unknown = target.nope;

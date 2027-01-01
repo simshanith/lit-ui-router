@@ -92,8 +92,6 @@ export interface FallbackTransitionOptions {
   source?: 'sref' | 'url' | 'redirect' | 'otherwise' | 'unknown';
 }
 
-type PathName = 'to' | 'from' | 'entering' | 'exiting' | 'retained';
-
 /** Stands in for core's `Transition` in an app without core. */
 export interface FallbackTransition extends RouterTransition {
   /** Settles when the transition does, with the entered state's declaration. */
@@ -111,10 +109,12 @@ export interface FallbackTransition extends RouterTransition {
   /** The target the transition was created with. */
   targetState(): FallbackTargetState;
   /** The param values of a path, the `to` path by default. */
-  params(pathname?: PathName): RouterParams;
+  params(
+    pathname?: 'to' | 'from' | 'entering' | 'exiting' | 'retained',
+  ): RouterParams;
   /** The same values, as the type the caller names. */
   // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- both routers' own overload
-  params<T>(pathname?: PathName): T;
+  params<T>(pathname?: 'to' | 'from' | 'entering' | 'exiting' | 'retained'): T;
   /** The transition this one was redirected from. */
   redirectedFrom(): FallbackTransition | null;
   /** The options the transition was started with. */
@@ -162,9 +162,6 @@ export interface FallbackTargetState {
   ): FallbackTargetState;
 }
 
-// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a caught value is untyped across both cores
-type FallbackErrorHandler = (error: unknown) => void;
-
 /**
  * Stands in for core's `StateService` in an app without core, but for the
  * seven members `TypedStateService` declares itself.
@@ -186,5 +183,9 @@ export interface FallbackStateService {
     base?: FallbackStateOrName,
   ): FallbackStateDeclaration | null;
   /** Gets, or sets, the handler of the errors no caller catches. */
-  defaultErrorHandler(handler?: FallbackErrorHandler): FallbackErrorHandler;
+  // oxlint-disable anti-slop/no-unknown-parameters -- a caught value is untyped across both cores
+  defaultErrorHandler(
+    handler?: (error: unknown) => void,
+  ): (error: unknown) => void;
+  // oxlint-enable anti-slop/no-unknown-parameters
 }

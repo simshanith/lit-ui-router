@@ -81,7 +81,7 @@ stateService.go('contacts.contact', { contactId: 'c1' });
 
 ### On ui-router-runtime
 
-The root's `TypedStateService` describes `@uirouter/core`'s `StateService`. For a `ui-router-runtime` router, import from `ui-router-registry/runtime` instead. It exports the root's types under the same names, with a `TypedStateService` of its own, so moving a file to the runtime changes one specifier. Two types stay on the root alone: `TypedRouteSnapshot` and `RegisteredRouteTypes`, whose transition is core's `Transition`, or [`FallbackTransition`](#without-core) without core.
+The root's `TypedStateService` describes `@uirouter/core`'s `StateService`. For a `ui-router-runtime` router, import from `ui-router-registry/runtime` instead. It exports the root's types under the same names, with a `TypedStateService` of its own, so moving a file to the runtime changes one specifier. Two types stay on the root alone: `TypedRouteSnapshot` and `RegisteredRouteTypes`, whose transition is core's `Transition`, or [`FallbackTransition`](#without-core) without core. So do the structural types an app without core needs.
 
 On `@uirouter/core`:
 
@@ -254,7 +254,7 @@ Install one copy of this package per app: two copies mean two registries, and th
 Where core is installed, the types are core's own. Where it isn't:
 
 - **`ui-router-registry/runtime`** has the runtime's own types. Import the [state service](#on-ui-router-runtime) from it.
-- **The root, `/signals`, `/effect` and `/mobx`** check names and params as they do with core, and describe the router's objects with structural types: `FallbackStateDeclaration`, `FallbackStateObject`, `FallbackTransition` and the other `Fallback*` exports. Your emitted declarations name those.
+- **The root, `/signals`, `/effect` and `/mobx`** check names and params as they do with core, and describe the router's objects with structural types: `FallbackStateDeclaration`, `FallbackStateObject`, `FallbackTransition` and the other `Fallback*` exports, with `RouterParams`, `RouterParam` and `RouterRejection`. Your emitted declarations name those.
 
 The structural types hold what core's and the runtime's objects share, so `route.current?.url` and `route.transition?.isActive()` compile. They leave out members the runtime has:
 
