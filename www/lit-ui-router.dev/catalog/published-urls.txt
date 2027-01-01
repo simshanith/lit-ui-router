@@ -37,7 +37,7 @@
 /packages/eslint-plugin-lit-ui-router eslint-plugin-lit-ui-router
 /packages/lit-ui-router#attribute-part-forms lit-ui-router
 /packages/lit-ui-router#one-router-per-typescript-program lit-ui-router,lit-ui-router-mobx,lit-ui-router-signals
-/packages/lit-ui-router#the-experimental-runtime-entry lit-ui-router
+/packages/lit-ui-router#the-experimental-runtime-entry lit-ui-router,ui-router-server
 /packages/lit-ui-router-effect lit-ui-router-effect
 /packages/lit-ui-router-mobx lit-ui-router-mobx
 /packages/lit-ui-router-signals lit-ui-router-signals
@@ -72,7 +72,7 @@
 /packages/ui-router-otel ui-router-otel
 /packages/ui-router-registry ui-router-registry,ui-router-server
 /packages/ui-router-runtime lit-ui-router,lit-ui-router-effect,lit-ui-router-mobx,lit-ui-router-signals,lit-ui-router-ssr,ui-router-registry,ui-router-runtime,ui-router-server
-/packages/ui-router-runtime#what-replaces-each-core-member lit-ui-router
+/packages/ui-router-runtime#what-replaces-each-core-member lit-ui-router,ui-router-server
 /packages/ui-router-server lit-ui-router-ssr,ui-router-server
 /packages/ui-router-server#delegating-states ui-router-server
 /packages/ui-router-server#guards-on-simulate-mounts ui-router-server

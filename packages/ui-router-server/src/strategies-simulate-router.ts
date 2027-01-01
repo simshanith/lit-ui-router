@@ -38,6 +38,7 @@
  * @module strategies/simulate-router
  */
 
+import { withDeclaredFields } from './declared-fields.ts';
 import type { HeadlessRouter } from './headless-router.ts';
 import type { SimulateRouter } from './mount-hooks.ts';
 import { simulateStrategyBrand } from './server-router.ts';
@@ -69,19 +70,47 @@ const checked = (router: SimulateRouter): HeadlessRouter => {
   return router as HeadlessRouter;
 };
 
+/** What either router's transition service has past a mount's types: its events, and the live list of each one's hooks. */
+interface FactoryHooks {
+  readonly transitionService: {
+    readonly _pluginapi: {
+      _getEvents(): readonly { readonly name: string }[];
+    };
+    getHooks(event: string): readonly { matchCriteria: object | null }[];
+  };
+}
+
+// A hook the factory registers never passes the wrapper a setup's do, which gives missing criteria `{}`: a runtime router throws for them.
+const withCriteria = <R extends HeadlessRouter>(router: R): R => {
+  // SAFETY: as above, on either router.
+  const { transitionService } = router as R & FactoryHooks;
+
+  for (const { name } of transitionService._pluginapi._getEvents())
+    for (const hook of transitionService.getHooks(name))
+      // Readonly in the runtime's types, which assign it once, as the hook registers.
+      hook.matchCriteria ??= {};
+
+  return router;
+};
+
 /**
  * The strategy `createServerRouter`'s `simulate` loader resolves to, on
  * routers `createRouter` builds. Experimental: names and shape may change.
  *
- * The factory returns a new router with a memory location and url rules, and
- * no states; the strategy applies the mount's `config`, `urlPattern` plugin,
- * routes, redirects and `setup` to it. On a `ui-router-runtime` router,
+ * The factory returns a new router with a memory location and url rules; the
+ * strategy applies the mount's `config`, `urlPattern` plugin, routes,
+ * redirects and `setup` to it. On a `ui-router-runtime` router,
  * install `memoryLocationPlugin` and `urlRulesPlugin`, and what the mounts use:
  *
  * - `viewsPlugin` for a `trailingSlash` policy or `urlPattern`;
  * - `customUrlMatchersPlugin` for `urlPattern`;
  * - `resolvesPlugin` and `lazyLoadPlugin` for routes that declare `resolve`
  *   or `lazyLoad`.
+ *
+ * A state the factory registers itself, or queues for its parent, is guarded as
+ * on core, except in the cases the package README lists. One with a `url` goes
+ * in `routes` or `setup`: on either router, every 'simulate' mount rejects its
+ * requests if the factory registered one, unless it still waits for its parent.
  *
  * A mount whose router fails to build, such as one missing a plugin its
  * routes use, rejects its requests with an error naming the mount; other
@@ -92,6 +121,11 @@ const checked = (router: SimulateRouter): HeadlessRouter => {
  * its router lacks a location or url rules, every 'simulate' mount rejects
  * with that error until you build a new server router.
  *
+ * A guard may read any field a route declares off the state, such as
+ * `state.requiresAuth` or `transition.$to().requiresAuth`, as on core. One that
+ * uses a member only core has, such as `state.root()`, doesn't redirect on a
+ * `ui-router-runtime` router without a `ui-router-runtime/compat` location.
+ *
  * @param createRouter - builds one router; called once as the strategy loads to check it, then once per pooled router
  * @returns the strategy, to resolve as the loader's `simulateStrategy`
  */
@@ -100,10 +134,11 @@ export const createSimulateStrategy = (
 ): SimulateStrategy => ({
   [simulateStrategyBrand]: true,
   createSimulateTier: () => {
-    checked(createRouter());
+    const create = () => withCriteria(checked(createRouter()));
+    create();
 
     return createSimulateTier(
-      () => checked(createRouter()),
+      () => withDeclaredFields(create()),
       ({ base }, error) =>
         new Error(
           `createSimulateStrategy: mount '${base}' couldn't build its router: ${String(error)}`,

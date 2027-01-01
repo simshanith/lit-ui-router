@@ -13,6 +13,7 @@ import type { Locals, ResolveOptions } from './locals.ts';
 import { createRouterPool } from './router-pool.ts';
 import type { PooledRouter, RouterPool } from './router-pool.ts';
 import type {
+  SimulateHookCriteria,
   SimulateHookOptions,
   SimulateTransition,
   SimulateTransitionService,
@@ -76,9 +77,15 @@ type HookCallback = (
   ...rest: never[]
 ) => unknown;
 
-// The redirecting hooks' registration, on a transition service or a transition; each router types the criteria and callback as its own.
+// What core takes, past the types: nullish criteria match every transition there, and throw in the runtime.
+type AnyCriteria = SimulateHookCriteria | null | undefined;
+
+const criteriaOf = (criteria: AnyCriteria): SimulateHookCriteria =>
+  criteria ?? {};
+
+// A hook's registration, on a transition service or a transition; each router types the callback as its own.
 type RegisterHook = (
-  criteria: never,
+  criteria: AnyCriteria,
   callback: HookCallback,
   options?: HookOptions,
 ) => unknown;
@@ -91,16 +98,18 @@ type RedirectingHook =
   | 'onEnter'
   | 'onFinish';
 
-type HookRegistry = Record<RedirectingHook, RegisterHook>;
+type HookName = RedirectingHook | 'onSuccess' | 'onError';
 
-const REDIRECTING_HOOKS: readonly RedirectingHook[] = [
+type HookRegistry = Record<HookName, RegisterHook>;
+
+const REDIRECTING_HOOKS: readonly HookName[] = [
   'onBefore',
   'onStart',
   'onExit',
   'onRetain',
   'onEnter',
   'onFinish',
-];
+] satisfies RedirectingHook[];
 
 // A router calls a hook with its options' `bind` as `this`, so the wrapper does too.
 const tracked =
@@ -128,15 +137,20 @@ const trackHooks = (
   registry: SimulateTransition | SimulateTransitionService,
   isTarget: IsTarget,
 ): void => {
-  // SAFETY: both routers' transition service and transition carry every redirecting hook's registration method.
+  // SAFETY: both routers' transition service and transition carry each of these hooks' registration methods.
   // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the public surface leaves a transition's own hooks out
   const hooks = registry as unknown as HookRegistry;
 
-  for (const name of REDIRECTING_HOOKS) {
+  for (const name of [...REDIRECTING_HOOKS, 'onSuccess', 'onError'] as const) {
     const register = hooks[name].bind(registry);
+    const redirects = REDIRECTING_HOOKS.includes(name);
 
     hooks[name] = (criteria, callback, options) =>
-      register(criteria, tracked(callback, options, isTarget), options);
+      register(
+        criteriaOf(criteria),
+        redirects ? tracked(callback, options, isTarget) : callback,
+        options,
+      );
   }
 };
 
@@ -152,7 +166,7 @@ const prepareFirst = (
 
   service.onCreate = (criteria, callback, options?: HookOptions) =>
     onCreate(
-      criteria,
+      criteriaOf(criteria),
       (transition) => {
         prepare(transition);
 

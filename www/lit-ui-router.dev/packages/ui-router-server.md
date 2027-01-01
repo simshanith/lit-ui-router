@@ -120,7 +120,7 @@ package's own esbuild probe:
 | `ui-router-server/redirects`                  | no                                    | ~4.8 KiB gzip                             | given routes and a redirect table, where does this pathname go                         |
 | `ui-router-server` (root)                     | no; a `simulate` mount loads it       | ~8.5 KiB gzip                             | mounts in, verdicts out, in one file with no `@uirouter/core`                          |
 | `ui-router-server/strategies/simulate`        | yes (optional peer)                   | +~27.8 KiB, lazy                          | what would the real router do, for a `simulate` mount                                  |
-| `ui-router-server/strategies/simulate-router` | no; it drives the routers you build   | ~3.4 KiB gzip, ~22.7 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
+| `ui-router-server/strategies/simulate-router` | no; it drives the routers you build   | ~3.8 KiB gzip, ~23.1 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
 | `ui-router-server/headless`                   | yes (optional peer)                   | ~27.8 KiB gzip with core                  | a headless `@uirouter/core` router to drive yourself                                   |
 | `ui-router-server/location`                   | yes (optional peer)                   | ~1.0 KiB gzip                             | a path-shaped in-memory location for a server-side router                              |
 | `ui-router-server/location/runtime`           | no; `ui-router-runtime` instead       | ~1.4 KiB gzip, ~9.5 KiB with its plugins  | the same, for a `ui-router-runtime` router (experimental)                              |
@@ -252,8 +252,8 @@ same `simulate` option for a table it compiles.
 `ui-router-server/strategies/simulate-router` is the same strategy on routers
 you build, such as
 [`ui-router-runtime`](/packages/ui-router-runtime) ones, and imports no
-`@uirouter/core`. It is experimental, and two of its verdicts differ, as
-listed below.
+`@uirouter/core`. It is experimental, and some of its verdicts
+[differ](#where-the-runtime-and-core-differ).
 
 ```ts check
 // simulate.ts
@@ -280,23 +280,96 @@ A router that fails to build for any other reason, such as a `setup` that
 throws, rejects its mount's requests the same way, where
 `/strategies/simulate` answers the shell. Other mounts keep serving.
 
+A state your factory registers itself, or queues for its parent, is guarded as on
+`@uirouter/core`, except in the cases listed under
+[Where the runtime and core differ](#where-the-runtime-and-core-differ). Register one with
+a `url` in the mount's `routes` or `setup` instead: on either router, every request to the
+mount rejects if the factory registered it, unless it still waits for its parent.
+
 The strategy also calls your factory once as it loads, to check it. If that
 call throws, or its router lacks one of the two required plugins, every
 `simulate` mount rejects with that error, and the factory isn't called again
 until you build a new server router.
 
-Verdicts match `/strategies/simulate`'s except in two `urlPattern()` cases,
-where the two routers format a url differently
-([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)):
+A guard can read any field a route declares off the state, as on
+`/strategies/simulate`: `{ to: (state) => state.requiresAuth }` and
+`transition.$to().requiresAuth` both work.
 
-- a `redirectTo` with a `bool` path param redirects to the url, such as
-  `/app/bool/1`; on core it redirects to the mount's base;
-- a `setup` hook that targets a value its group's regexp refuses, such as
-  `'bad'` for `:id(\d+)`, answers the shell; on core it redirects to the
-  mount's base.
+A browser client on a plain runtime `UIRouter` has no such fields: there,
+`state.requiresAuth` is `undefined`, and the same guard silently never applies.
+They show with a location plugin from `ui-router-runtime/compat`, or once a state
+builder is registered, as `UIRouterLit` from
+[`lit-ui-router/runtime`](/packages/lit-ui-router#the-experimental-runtime-entry)
+does. `state.data`, `state.self.<field>` and `transition.to().<field>` work
+everywhere.
+
+##### Where the runtime and core differ
+
+Where a `ui-router-runtime` router and `@uirouter/core` would answer a request
+differently, a runtime server entry matches core or refuses with a clear error. It
+never serves a page that a guard on core would have stopped.
+
+`/strategies/simulate-router` falls short of that in these known cases, each of
+which answers the plain shell where core redirects:
+
+- **A guard that calls a method only core has**, such as `state.root()`, `fqn()`,
+  `is()` or `parameters()`, or `transition.entering()`, `exiting()`, `retained()`,
+  `paramsChanged()` or `originalTransition()`. The call throws, and a hook that
+  throws is swallowed. See
+  [what replaces each core member](/packages/ui-router-runtime#what-replaces-each-core-member),
+  or use a `ui-router-runtime/compat` location plugin, which adds them.
+- **A guard that tests for such a method first**, as `state.is?.('admin')` does.
+  Nothing throws: the method is `undefined`, so the guard doesn't match. Write
+  `state.name === 'admin'`.
+- **A guard that reads data only core keeps**: `raw`, `array`, `replace` or `config`
+  on one of the state's params, or `state.resolvables` without `resolvesPlugin`. It
+  is `undefined`. Read the route's own `state.self.params` or `state.self.resolve`.
+  A `ui-router-runtime/compat` location plugin adds the params' members, except
+  `config`.
+- **A guard that reads a route field named `urlPattern` or `_initNode` off the
+  state**, where the runtime keeps a member of its own. Read it from `state.self`.
+- **A hook with `null` or `undefined` criteria registered after your factory returns**, on
+  `ui-router-runtime` 0.10.0: one that your factory's `onStatesChanged` listener registers,
+  one that its own hooks register on a mount without `setup`, or one registered through a
+  copy of a method such as `transitionService.onBefore` that the factory saved. It is
+  skipped, and one on `onSuccess` also leaves an unhandled rejection. Pass `{}`.
+- **A state without a `url` that your factory registered after it added a builder** with
+  `stateRegistry.decorator()`. The builder can't read an inherited, non-enumerable or
+  symbol-keyed field off it, and the state keeps the fields it had, whatever changes on its
+  declaration later. Register it in `routes` or `setup`, or read `state.self`.
+- **A state your factory queued for its parent**, in three cases. Until it registers,
+  `declaration.$$state()` gives a state without the declared fields: read the declaration.
+  A `parent` you change on its declaration isn't followed: set it before you register the
+  state. If `setup` installs `viewsPlugin` and a builder is in use, later changes to its
+  declaration don't show: install `viewsPlugin` in your factory.
+- **An `onEnter`, `onExit` or `onRetain` that `setup` assigns to the state object**, such as
+  one from `stateRegistry.matcher.find()`, without `viewsPlugin`. It never runs. Assign it to
+  the declaration, or use `transitionService.onEnter()`.
+- **A `setup` hook that targets a `urlPattern()` value its group's regexp refuses**,
+  such as `'bad'` for `:id(\d+)`. Core redirects to the mount's base
+  ([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)).
+
+Install a `ui-router-runtime/compat` location plugin in your factory, not in `setup`. On
+a mount whose `setup` installs one over another location:
+
+- registering a class marked `__uiRouterState` throws, so the mount rejects its requests;
+- `for…in` over a state doesn't show `$$state`, so a guard that looks for it there
+  answers the plain shell.
+
+A declaration with no prototype, from `Object.create(null)`, has to stay extensible until
+its state registers. If you seal one with a `url` before then, also while it is queued for
+its parent, the mount rejects its requests, or answers the plain shell when the state or its
+parent is lazy loaded. Core runs the guard in both cases. A guard that calls
+`fqn()`, or `is()` with a name, on a state with such a declaration differs the other way: core
+throws and answers the shell, where a `ui-router-runtime/compat` router redirects.
+
+One more verdict differs, and stops no guard: a `redirectTo` with a `bool` path
+param in a `urlPattern()` url redirects to the url, such as `/app/bool/1`, where
+core redirects to the mount's base (#3009 too).
 
 This is tested against the `ui-router-runtime` in the same repository and the
-lowest version the peer range admits, from npm. The entry type-checks without `@uirouter/core` installed.
+lowest version the peer range admits, from npm.
+The entry type-checks without `@uirouter/core` installed.
 
 ### Guards on simulate mounts
 
@@ -357,6 +430,15 @@ export const handle = createFetchHandler(router, {
   vary: ['Cookie'],
 });
 ```
+
+A guard can read a route's own field too, such as `state.requiresAuth`. On
+`/strategies/simulate-router`, see
+[where the runtime and core differ](#where-the-runtime-and-core-differ).
+
+The server has none of the browser's session, so a client guard that reads one,
+such as `state.requiresAuth && !session.loggedIn`, redirects every hard load of a
+guarded url to login, signed-in visitors included. Have it read `locals` here, as
+above.
 
 An app can declare its state data's type once, in a file its `tsconfig.json` includes:
 
