@@ -291,6 +291,22 @@ A cast is the short form. It compiles, but nothing checks the value at run time:
 const { title } = (transition.to().data ?? {}) as { title?: string };
 ```
 
+## Hook criteria and core
+
+Pass a string, a glob, an array of them, a function or `true` as a hook's criterion, and it matches as on core. Leave a key out instead of setting it to `undefined`. Other values differ:
+
+| Criteria                                                                                                               | Core                                                                              | Runtime                                          |
+| ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------ |
+| A key set to `undefined`, such as `{ to: undefined }` or `{ exiting: undefined }`                                      | throws a `TypeError` when a transition with a state on that path reaches the hook | doesn't throw, and the hook doesn't run          |
+| A key set to `null`, such as `{ to: null }`                                                                            | throws a `TypeError` at the same point                                            | throws one too, with a different message         |
+| A number, a plain object, a `Set` or a boxed boolean, such as `{ to: 0 }`, `{ to: {} }` or `{ to: new Boolean(true) }` | matches nothing, so the hook doesn't run                                          | throws `criterion.some is not a function`        |
+| An array-like object, such as `{ to: { length: 1, 0: 'home' } }`, or a boxed string                                    | matches as a list of globs; a boxed string is a list of its characters            | throws `criterion.some is not a function`        |
+| A non-enumerable `to` of the criteria object's own                                                                     | ignores it, so the hook runs for every target                                     | reads it, so the hook runs only where it matches |
+
+The first row matters most on a server. With an `onBefore` or `onStart` guard registered for `{ to: undefined }`, `settle(router, url)` from `ui-router-server/ssr` rejects on core and lands on the page on the runtime; the guard runs on neither.
+
+`null` or `undefined` in place of the whole criteria object matches every transition, as on core. The registered hook's `matchCriteria`, which `transitionService.getHooks()` returns, then reads `{}`, where core keeps the `null` or `undefined`.
+
 ## Unknown targets
 
 A target that names no registered state rejects INVALID straight away. Core first runs the `stateService.onInvalid()` callbacks, which may redirect it; install `onInvalidPlugin` to get them:
