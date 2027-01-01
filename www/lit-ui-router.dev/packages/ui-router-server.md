@@ -289,9 +289,10 @@ a `url` in the mount's `routes` or `setup` instead: on either router, every requ
 mount rejects if the factory registered it, unless it still waits for its parent.
 
 The strategy also calls your factory once as it loads, to check it. If that
-call throws, or its router lacks one of the two required plugins, every
-`simulate` mount rejects with that error, and the factory isn't called again
-until you build a new server router.
+call throws, or its router lacks one of the two required plugins or was returned
+before, for example to another server router, every `simulate` mount rejects with
+that error, and the factory isn't called again until you build a new server
+router.
 
 A guard can read any field a route declares off the state, as on
 `/strategies/simulate`: `{ to: (state) => state.requiresAuth }` and
@@ -383,8 +384,9 @@ request on a simulate mount gets its own router, with or without `setup`.
 
 **Don't pool routers in the factory** you pass to `createSimulateStrategy`.
 Return a new router from every call. The strategy refuses a router the factory
-has returned before, and the mount's requests reject with an error that says so.
-Reuse wouldn't be faster, because each request registers the mount's routes
+has returned before: a request whose build is refused rejects with an error that
+says so. A refused `prewarm` build is dropped silently, and requests build their
+own. Reuse wouldn't be faster, because each request registers the mount's routes
 again. If part of your router is slow to build, build that part once and install
 it on each new router. In a test, keep a reference to the router your factory
 last built.

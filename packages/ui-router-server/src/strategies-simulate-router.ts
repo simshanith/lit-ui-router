@@ -93,7 +93,7 @@ const withCriteria = <R extends HeadlessRouter>(router: R): R => {
   return router;
 };
 
-// Every router a factory has returned, the one the load checks included, in any strategy.
+// Every router a factory has returned, the one the load checks included, to any strategy from this loaded copy of the package.
 const returned = new WeakSet<HeadlessRouter>();
 
 const unused = (router: HeadlessRouter): HeadlessRouter => {
@@ -131,11 +131,13 @@ const unused = (router: HeadlessRouter): HeadlessRouter => {
  * answers the shell.
  *
  * The first call checks the factory as the strategy loads. If it throws, or
- * its router lacks a location or url rules, every 'simulate' mount rejects
- * with that error until you build a new server router.
+ * its router lacks a location or url rules or was returned before, for example
+ * to another server router, every 'simulate' mount rejects with that error
+ * until you build a new server router.
  *
  * The strategy refuses a router that a factory has returned before, the one
- * from that first call included: the build fails, and so does its request. A
+ * from that first call included. A request whose build is refused rejects. A
+ * refused `prewarm` build is dropped silently, and requests build their own. A
  * factory that always returns the same router is refused from the first
  * request.
  *
