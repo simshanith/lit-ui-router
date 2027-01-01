@@ -120,7 +120,7 @@ package's own esbuild probe:
 | `ui-router-server/redirects`                  | no                                    | ~4.8 KiB gzip                             | given routes and a redirect table, where does this pathname go                         |
 | `ui-router-server` (root)                     | no; a `simulate` mount loads it       | ~8.5 KiB gzip                             | mounts in, verdicts out, in one file with no `@uirouter/core`                          |
 | `ui-router-server/strategies/simulate`        | yes (optional peer)                   | +~27.8 KiB, lazy                          | what would the real router do, for a `simulate` mount                                  |
-| `ui-router-server/strategies/simulate-router` | no; it drives the routers you build   | ~3.8 KiB gzip, ~23.2 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
+| `ui-router-server/strategies/simulate-router` | no; it drives the routers you build   | ~3.8 KiB gzip, ~23.1 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
 | `ui-router-server/headless`                   | yes (optional peer)                   | ~27.8 KiB gzip with core                  | a headless `@uirouter/core` router to drive yourself                                   |
 | `ui-router-server/location`                   | yes (optional peer)                   | ~1.0 KiB gzip                             | a path-shaped in-memory location for a server-side router                              |
 | `ui-router-server/location/runtime`           | no; `ui-router-runtime` instead       | ~1.4 KiB gzip, ~9.5 KiB with its plugins  | the same, for a `ui-router-runtime` router (experimental)                              |
@@ -280,8 +280,10 @@ A router that fails to build for any other reason, such as a `setup` that
 throws, rejects its mount's requests the same way, where
 `/strategies/simulate` answers the shell. Other mounts keep serving.
 
-Return the router with no states of its own: register them in the mount's `routes`
-or `setup`.
+A state your factory registers itself is guarded as on `@uirouter/core`. Register
+one with a `url` in the mount's `routes` or `setup` instead: on either router, every
+request to the mount rejects if the factory registered it, unless it still waits for
+its parent.
 
 The strategy also calls your factory once as it loads, to check it. If that
 call throws, or its router lacks one of the two required plugins, every
@@ -331,11 +333,6 @@ which answers the plain shell where core redirects:
 - **A `setup` hook that targets a `urlPattern()` value its group's regexp refuses**,
   such as `'bad'` for `:id(\d+)`. Core redirects to the mount's base
   ([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)).
-
-It refuses a router your factory registered states on, where core takes one that is
-queued for its parent or has no url: every request to the mount rejects, with an
-error that says to register them in `routes` or `setup`. A router with a
-`ui-router-runtime/compat` location answers as on core.
 
 One more verdict differs, and stops no guard: a `redirectTo` with a `bool` path
 param in a `urlPattern()` url redirects to the url, such as `/app/bool/1`, where

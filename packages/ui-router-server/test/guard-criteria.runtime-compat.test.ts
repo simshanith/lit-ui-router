@@ -2,6 +2,8 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { memoryLocationPlugin, UIRouter } from 'ui-router-runtime/compat';
+import { memoryLocationPlugin as plainLocation } from 'ui-router-runtime/location/memory';
+import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 
 import { withDeclaredFields } from '../src/declared-fields.ts';
 import { createServerRouter } from '../src/index.ts';
@@ -125,4 +127,48 @@ describe('a guard on a router with a ui-router-runtime/compat location', () => {
 
       assert.equal(kind, 'redirect');
     });
+
+  it('leaves a side router with one alone, where the factory returns a plain runtime router', async () => {
+    const page = { ...{ requiresAuth: true }, name: 'page', url: '/page' };
+    const sides: UIRouter[] = [];
+
+    const factory = (): UIRouter => {
+      const side = createRouter();
+      side.stateRegistry.register(page);
+      sides.push(side);
+
+      const router = new UIRouter();
+      router.plugin(plainLocation, { html5Mode: true });
+      router.plugin(urlRulesPlugin);
+
+      return router;
+    };
+
+    const { kind } = await createServerRouter({
+      mounts: {
+        '/app': {
+          routes: [{ name: 'login', url: '/login' }, page],
+          strategy: 'simulate',
+          setup({ transitionService, stateService }) {
+            transitionService.onBefore(
+              { to: (state?: CoreState) => Boolean(state?.requiresAuth) },
+              () => stateService.target('login'),
+            );
+          },
+        },
+      },
+      simulate: () =>
+        Promise.resolve({ simulateStrategy: createSimulateStrategy(factory) }),
+    }).resolve('/app/page');
+
+    assert.equal(kind, 'redirect');
+
+    for (const { stateRegistry } of sides) {
+      // SAFETY: a compat location's states inherit their declarations.
+      const state = stateRegistry.matcher.find('page') as CoreState | undefined;
+
+      assert.equal(state?.requiresAuth, true);
+      assert.equal(state.root(), stateRegistry.root());
+    }
+  });
 });

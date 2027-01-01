@@ -26,58 +26,21 @@ const inheritsDeclared = (registry: StateRegistry): boolean => {
   return root.self.isPrototypeOf(root);
 };
 
-/** The `register` of a registry's class. */
-interface RegistryClass {
-  register(this: StateRegistry, declaration: never): void;
+interface RuntimeRegistry {
+  /** Internal to the runtime: every registered state, queued ones left out. */
+  _states(): readonly Created[];
+  /** Internal to the runtime: runs as each state registers, ahead of every listener. */
+  _onState(hooks: {
+    registered(state: Created): void;
+    deregistered(): void;
+  }): void;
 }
 
 /**
- * `createRouter`, refusing to give it states: `withDeclaredFields` comes too
- * late for those. Routers whose states inherit their declarations, such as
- * core's, may have some.
- *
- * @param createRouter - builds one router
- * @param sample - a router it built
- *
- * @internal
- */
-export const refusingStates = <R extends Pick<HeadlessRouter, 'stateRegistry'>>(
-  createRouter: () => R,
-  { stateRegistry }: R,
-): (() => R) => {
-  if (inheritsDeclared(stateRegistry)) return createRouter;
-
-  // SAFETY: a registry is an instance of its class.
-  const registryClass = Object.getPrototypeOf(stateRegistry) as RegistryClass;
-
-  const refuse = () => {
-    throw new Error('register states in routes or setup, not in the factory');
-  };
-
-  return () => {
-    const { register } = registryClass;
-
-    // On the class while the factory runs, as a state queued for its parent shows nowhere on the registry.
-    registryClass.register = refuse;
-
-    try {
-      const router = createRouter();
-
-      // Registered before the factory ran.
-      if (router.stateRegistry.get()[1]) refuse();
-
-      return router;
-    } finally {
-      registryClass.register = register;
-    }
-  };
-};
-
-/**
- * Makes each state the router registers from here on inherit its declaration,
- * as core's do, so a guard that reads a declared field off the state runs as
- * on core. Call it before any state registers. A router whose states already
- * do, such as core's, is left as it is.
+ * Makes each of the router's states inherit its declaration, as core's do, so
+ * a guard that reads a declared field off the state runs as on core: those
+ * registered or queued already, and those that register later. A router whose
+ * states already do, such as core's, is left as it is.
  *
  * @internal
  */
@@ -108,11 +71,27 @@ export const withDeclaredFields = <
     );
   };
 
-  // So a second call returns above.
-  link(root);
+  // SAFETY: a registry whose states don't inherit their declarations is the runtime's.
+  const registry = stateRegistry as StateRegistry & RuntimeRegistry;
+
+  // A state the wrapped register below didn't link, such as one the factory queued.
+  const linkOther = (state: Created): void => {
+    if (!Object.prototype.isPrototypeOf.call(state.self, state)) link(state);
+  };
+
+  // The root too, so a second call returns above.
+  registry._states().forEach(linkOther);
+  registry._onState({ registered: linkOther, deregistered: () => undefined });
 
   stateRegistry.register = (declaration: Registering) => {
+    // SAFETY: the declaration the caller passed, which each router types as its own.
+    const create = () => register(declaration as never);
+
     const before = Object.getOwnPropertyDescriptor(declaration, '$$state');
+
+    // Sealed since an earlier registration: linkOther links its state.
+    if (before?.configurable === false) return create();
+
     let linked = false;
 
     const define = (descriptor: PropertyDescriptor): void => {
@@ -120,28 +99,22 @@ export const withDeclaredFields = <
     };
 
     // As the state is created: a url rule, a builder, a listener or a throw later in the call comes after.
-    if (before?.configurable !== false)
-      define({
-        configurable: true,
-        enumerable: true,
-        set: (created: () => Created) => {
-          // Plain again at once, as a listener may register it on another router.
-          define({ value: created, writable: true });
-          linked = true;
-          link(created());
-        },
-      });
+    define({
+      configurable: true,
+      enumerable: true,
+      set: (created: () => Created) => {
+        // Plain again at once, as a listener may register it on another router.
+        define({ value: created, writable: true });
+        linked = true;
+        link(created());
+      },
+    });
 
     try {
-      // SAFETY: the declaration the caller passed, which each router types as its own.
-      return register(declaration as never);
+      return create();
     } finally {
       if (!linked) {
-        const { $$state } = declaration;
-
-        // A sealed declaration's state, once the call is over; else none was created.
-        if ($$state && $$state !== before?.value) link($$state());
-        else if (before) define(before);
+        if (before) define(before);
         else delete declaration.$$state;
       }
     }

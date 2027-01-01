@@ -38,7 +38,7 @@
  * @module strategies/simulate-router
  */
 
-import { refusingStates, withDeclaredFields } from './declared-fields.ts';
+import { withDeclaredFields } from './declared-fields.ts';
 import type { HeadlessRouter } from './headless-router.ts';
 import type { SimulateRouter } from './mount-hooks.ts';
 import { simulateStrategyBrand } from './server-router.ts';
@@ -97,9 +97,9 @@ const withCriteria = <R extends HeadlessRouter>(router: R): R => {
  * The strategy `createServerRouter`'s `simulate` loader resolves to, on
  * routers `createRouter` builds. Experimental: names and shape may change.
  *
- * The factory returns a new router with a memory location and url rules, and
- * no states; the strategy applies the mount's `config`, `urlPattern` plugin,
- * routes, redirects and `setup` to it. On a `ui-router-runtime` router,
+ * The factory returns a new router with a memory location and url rules; the
+ * strategy applies the mount's `config`, `urlPattern` plugin, routes,
+ * redirects and `setup` to it. On a `ui-router-runtime` router,
  * install `memoryLocationPlugin` and `urlRulesPlugin`, and what the mounts use:
  *
  * - `viewsPlugin` for a `trailingSlash` policy or `urlPattern`;
@@ -107,9 +107,10 @@ const withCriteria = <R extends HeadlessRouter>(router: R): R => {
  * - `resolvesPlugin` and `lazyLoadPlugin` for routes that declare `resolve`
  *   or `lazyLoad`.
  *
- * Register states in the mount's `routes` or `setup`, not in the factory: on a
- * `ui-router-runtime` router without a `ui-router-runtime/compat` location,
- * every 'simulate' mount rejects its requests if the factory registered any.
+ * A state the factory registers itself is guarded as on core. One with a `url`
+ * goes in `routes` or `setup`: on either router, every 'simulate' mount rejects
+ * its requests if the factory registered one, unless it still waits for its
+ * parent.
  *
  * A mount whose router fails to build, such as one missing a plugin its
  * routes use, rejects its requests with an error naming the mount; other
@@ -134,10 +135,10 @@ export const createSimulateStrategy = (
   [simulateStrategyBrand]: true,
   createSimulateTier: () => {
     const create = () => withCriteria(checked(createRouter()));
-    const build = refusingStates(create, create());
+    create();
 
     return createSimulateTier(
-      () => withDeclaredFields(build()),
+      () => withDeclaredFields(create()),
       ({ base }, error) =>
         new Error(
           `createSimulateStrategy: mount '${base}' couldn't build its router: ${String(error)}`,

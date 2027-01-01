@@ -506,17 +506,28 @@ describe("a state's own field, read on a pooled router", () => {
     ...runtimes.filter(({ views }) => views),
   ])
     it(`shows in a builder (${label})`, async () => {
-      const { stateRegistry } = await routerOn(simulate);
-      const seen: boolean[] = [];
+      for (const declare of [
+        () => ({ ...declared }),
+        () => new PageState(),
+        () =>
+          Object.defineProperty(
+            { name: 'page', url: '/page' },
+            'requiresAuth',
+            { value: true },
+          ),
+      ]) {
+        const { stateRegistry } = await routerOn(simulate);
+        const seen: boolean[] = [];
 
-      stateRegistry.decorator!('probe', (state) => {
-        seen.push(auth(state));
+        stateRegistry.decorator!('probe', (state) => {
+          seen.push(auth(state));
 
-        return undefined;
-      });
-      stateRegistry.register({ ...declared });
+          return undefined;
+        });
+        stateRegistry.register(declare());
 
-      assert.deepEqual(seen, [true]);
+        assert.deepEqual(seen, [true]);
+      }
     });
 });
 
@@ -758,6 +769,27 @@ describe('a guard whatever the router and the route hold', () => {
     assert.equal(auth(registryOf(bare).matcher.find('page')), false);
   });
 
+  it('links a state once, before its builders run', () => {
+    for (const createRouter of [runtimeRouter(true), floorRouter(true)]) {
+      const registry = registryOf(withDeclaredFields(createRouter()));
+      const linked: object[] = [];
+
+      registry.decorator!('probe', (state) => {
+        // SAFETY: a linked state's prototype is an object.
+        linked.push(Object.getPrototypeOf(state) as object);
+
+        return undefined;
+      });
+      registry.register({ ...page });
+
+      assert.equal(linked.length, 1);
+      assert.equal(
+        Object.getPrototypeOf(registry.matcher.find('page')),
+        linked[0],
+      );
+    }
+  });
+
   it('leaves $$state on a declaration as the runtime does', () => {
     const described = (router: UIRouter) => {
       const declaration = { name: 'page', url: '/page' };
@@ -872,92 +904,218 @@ describe('a guard whatever the router and the route hold', () => {
     };
 
     const waiting = { ...page, parent: 'area' };
+    const area = { name: 'area', url: '' };
 
-    // What the factory registers, and the mount's own routes that lead there.
-    const factories = [
+    type Factory = () => SimulateRouter;
+
+    // One router per call, all built ahead: one to check, and one per request.
+    const prebuilt = (createRouter: Factory): Factory => {
+      const pool = Array.from({ length: 9 }, createRouter);
+
+      return () => pool.pop()!;
+    };
+
+    const registering = (createRouter: Factory, state: () => Declared) =>
+      listening(createRouter, ({ stateRegistry }) => {
+        stateRegistry.register(state());
+      });
+
+    // What the factory does, and the mount's own routes that lead to the guarded state.
+    const cases: {
+      when: string;
+      factory(createRouter: Factory): Factory;
+      rows: RouteDeclaration[];
+      setup?: Setup;
+      url?: string;
+      requests?: number;
+    }[] = [
       {
-        has: 'a queued state',
-        state: waiting,
-        rows: [{ name: 'area', url: '' }],
+        when: 'queues a state whose parent is a route',
+        factory: (createRouter) =>
+          registering(createRouter, () => ({ ...waiting })),
+        rows: [area],
       },
       {
-        has: 'a url-less state',
-        state: { name: 'gate', requiresAuth: true },
+        when: 'queues a state whose parent a lazyLoad brings',
+        factory: (createRouter) =>
+          registering(createRouter, () => ({ ...page, name: 'area.page' })),
+        rows: [],
+        setup: (router) => {
+          registryOf(router).register({
+            name: 'area.**',
+            url: '/area',
+            lazyLoad: () =>
+              Promise.resolve({ states: [{ name: 'area', url: '/area' }] }),
+          });
+          guard(router);
+        },
+        url: '/app/area/page',
+      },
+      {
+        when: 'queues a state whose parent never arrives',
+        factory: (createRouter) =>
+          registering(createRouter, () => ({ ...waiting, name: 'orphan' })),
+        rows: [page],
+      },
+      {
+        when: 'queues a state and returns the same router each time',
+        factory: (createRouter) => {
+          const router = registering(createRouter, () => ({ ...waiting }))();
+
+          return () => router;
+        },
+        rows: [area],
+      },
+      {
+        when: 'registers a url-less state, which a hook targets',
+        factory: (createRouter) =>
+          registering(createRouter, () => ({
+            name: 'gate',
+            requiresAuth: true,
+          })),
         rows: [{ name: 'page', url: '/page' }],
+      },
+      {
+        when: 'returns routers built ahead, each with its own queued state',
+        factory: (createRouter) =>
+          prebuilt(registering(createRouter, () => ({ ...waiting }))),
+        rows: [area],
+        requests: 8,
+      },
+      {
+        when: 'returns routers built ahead, which share one queued declaration',
+        factory: (createRouter) => {
+          const shared = { ...waiting };
+
+          return prebuilt(registering(createRouter, () => shared));
+        },
+        rows: [area],
+        requests: 8,
+      },
+      {
+        when: 'registers the route on a side router',
+        factory: (createRouter) => () => {
+          registryOf(createRouter()).register(page);
+
+          return createRouter();
+        },
+        rows: [page],
+      },
+      {
+        when: 'wraps register, as a plugin may',
+        factory: (createRouter) =>
+          listening(createRouter, ({ stateRegistry }) => {
+            const register = stateRegistry.register.bind(stateRegistry);
+            stateRegistry.register = (state) => register(state);
+          }),
+        rows: [page],
+      },
+      {
+        when: 'registers a state and removes it',
+        factory: (createRouter) =>
+          listening(createRouter, ({ stateRegistry }) => {
+            stateRegistry.register({ ...page });
+            stateRegistry.deregister('page');
+          }),
+        rows: [page],
+      },
+      {
+        when: 'queues a state beside a route named like a relative one',
+        factory: (createRouter) =>
+          registering(createRouter, () => ({ ...waiting })),
+        rows: [area, { name: '.odd', url: '/odd' }],
       },
     ];
 
-    const refusal = {
-      message:
-        "createSimulateStrategy: mount '/app' couldn't build its router: Error: register states in routes or setup, not in the factory",
-    };
+    const routers = [
+      { label: '@uirouter/core', createRouter: createCoreRouter },
+      ...runtimes,
+    ];
 
-    for (const { has, state, rows } of factories) {
-      const listen = ({ stateRegistry }: DrivenRouter) => {
-        stateRegistry.register({ ...state });
-      };
+    for (const { when, factory, rows, requests = 1, ...rest } of cases)
+      for (const { label, createRouter } of routers)
+        it(`redirects when it ${when} (${label})`, async () => {
+          const router = createServerRouter({
+            mounts: {
+              '/app': {
+                routes: [...routes.slice(0, 2), ...rows],
+                strategy: 'simulate',
+                setup: rest.setup ?? guard,
+              },
+            },
+            simulate: on(factory(createRouter)),
+          });
 
-      it(`redirects on @uirouter/core, with ${has}`, async () => {
-        assert.deepEqual(
-          await answer(listening(createCoreRouter, listen), rows, guard),
-          LOGIN,
+          const verdicts = await Promise.all(
+            Array.from({ length: requests }, () =>
+              router.resolve(rest.url ?? '/app/page'),
+            ),
+          );
+
+          assert.deepEqual(
+            verdicts,
+            Array.from({ length: requests }, () => LOGIN),
+          );
+        });
+
+    for (const { label, createRouter } of routers) {
+      it(`refuses a registered state with a url (${label})`, async () => {
+        const factory = registering(createRouter, () => ({ ...page }));
+
+        await assert.rejects(
+          answer(factory, [], guard),
+          /mount '\/app' couldn't build its router: .*state 'page' is already registered/,
         );
       });
 
-      for (const { label, createRouter } of runtimes)
-        it(`refuses ${has}, whatever the routes (${label})`, async () => {
-          const factory = listening(createRouter, listen);
+      it(`shows a queued state's fields to the factory's listener (${label})`, async () => {
+        const seen: boolean[] = [];
 
-          await assert.rejects(answer(factory, rows, guard), refusal);
-          await assert.rejects(answer(factory, [], guard), refusal);
-        });
-    }
-
-    it('refuses a state with a url', async () => {
-      for (const { createRouter } of runtimes) {
         const factory = listening(createRouter, ({ stateRegistry }) => {
-          stateRegistry.register({ ...page });
+          stateRegistry.onStatesChanged((_event, states) => {
+            if (states.some(({ name }) => name === 'page'))
+              seen.push(auth(stateRegistry.matcher.find('page')));
+          });
+          stateRegistry.register({ ...waiting });
         });
 
-        await assert.rejects(answer(factory, [], guard), refusal);
-      }
-    });
+        await answer(factory, [area], guard);
 
-    it('refuses a router built with a state before the factory ran', async () => {
-      for (const { createRouter } of runtimes) {
-        const router = createRouter();
-        registryOf(router).register({ name: 'gate', requiresAuth: true });
+        assert.deepEqual(seen, [true]);
+      });
 
-        await assert.rejects(
-          answer(() => router, [], guard),
-          refusal,
-        );
-      }
-    });
-
-    it("puts the registry class's own register back, after a factory that throws too", async () => {
-      for (const { createRouter } of runtimes) {
+      it(`keeps the factory's patch of the registry class (${label})`, async () => {
         // SAFETY: a registry is an instance of its class.
         const registryClass = Object.getPrototypeOf(
           registryOf(createRouter()),
         ) as DrivenRouter['stateRegistry'];
 
         const { register } = registryClass;
-        let calls = 0;
+        const names: (string | undefined)[] = [];
+
+        const patched = function (
+          this: DrivenRouter['stateRegistry'],
+          state: Declared,
+        ): void {
+          names.push(state.name);
+          register.call(this, state);
+        };
 
         const factory = () => {
-          if (++calls === 2) throw new Error('down');
+          registryClass.register = patched;
 
           return createRouter();
         };
 
-        await assert.rejects(answer(factory, [page], toLogin(auth)), /down/);
-        assert.equal(registryClass.register, register);
-
-        await answer(createRouter, [page], toLogin(auth));
-        assert.equal(registryClass.register, register);
-      }
-    });
+        try {
+          assert.deepEqual(await answer(factory, [page], guard), LOGIN);
+          assert.equal(registryClass.register, patched);
+          assert.ok(names.includes('page'));
+        } finally {
+          registryClass.register = register;
+        }
+      });
+    }
   });
 
   // What a core state or param holds that a runtime one doesn't, as the README lists.
