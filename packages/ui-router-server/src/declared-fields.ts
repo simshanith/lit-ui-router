@@ -2,13 +2,12 @@
 
 import type { HeadlessRouter } from './headless-router.ts';
 
-/** A declaration as it registers: the registry assigns `$$state` as it creates the state. */
-interface Registering {
-  $$state?: () => Created;
+interface Declaration {
+  readonly name?: string;
 }
 
 interface Created {
-  readonly self: Registering;
+  readonly self: Declaration;
 }
 
 const UNSET = { writable: true };
@@ -27,6 +26,8 @@ const inheritsDeclared = (registry: StateRegistry): boolean => {
 };
 
 interface RuntimeRegistry {
+  /** Internal to the runtime: builds a state, ahead of every url rule, builder and listener. */
+  _create(declaration: Declaration, name: string): Created;
   /** Internal to the runtime: every registered state, queued ones left out. */
   _states(): readonly Created[];
   /** Internal to the runtime: runs as each state registers, ahead of every listener. */
@@ -54,7 +55,6 @@ export const withDeclaredFields = <
   if (inheritsDeclared(stateRegistry)) return router;
 
   const root: Created = stateRegistry.root();
-  const register = stateRegistry.register.bind(stateRegistry);
 
   // The state class's own, ahead of a declaration's as on core.
   const members = {
@@ -63,62 +63,44 @@ export const withDeclaredFields = <
     ...BUILT,
   };
 
-  const link = (state: Created): void => {
+  const link = <S extends Created>(state: S): S =>
+    // SAFETY: setPrototypeOf returns the state it was given.
     Object.setPrototypeOf(
       state,
       // SAFETY: Object.create gives an object.
       Object.create(state.self, members) as object,
-    );
-  };
+    ) as S;
 
   // SAFETY: a registry whose states don't inherit their declarations is the runtime's.
   const registry = stateRegistry as StateRegistry & RuntimeRegistry;
 
-  // A state the wrapped register below didn't link, such as one the factory queued.
+  // A state created before this, such as one the factory queued.
   const linkOther = (state: Created): void => {
-    if (!Object.prototype.isPrototypeOf.call(state.self, state)) link(state);
+    if (Object.prototype.isPrototypeOf.call(state.self, state)) return;
+
+    // A builder left it copies of its declaration's fields, which would hide later edits.
+    for (const [key, value] of Object.entries(state)) {
+      const own = Object.getOwnPropertyDescriptor(state.self, key);
+
+      // A getter may give a new object each time; one with a setter may hold what a builder wrote.
+      if (
+        !(key in root) &&
+        ((own?.get && !own.set) ||
+          // oxlint-disable-next-line anti-slop/no-reflect-get -- property access can't pass the receiver
+          value === Reflect.get(state.self, key, state))
+      )
+        Reflect.deleteProperty(state, key);
+    }
+
+    link(state);
   };
 
+  const create = registry._create.bind(registry);
+
+  registry._create = (declaration, name) => link(create(declaration, name));
   // The root too, so a second call returns above.
   registry._states().forEach(linkOther);
   registry._onState({ registered: linkOther, deregistered: () => undefined });
-
-  stateRegistry.register = (declaration: Registering) => {
-    // SAFETY: the declaration the caller passed, which each router types as its own.
-    const create = () => register(declaration as never);
-
-    const before = Object.getOwnPropertyDescriptor(declaration, '$$state');
-
-    // Sealed since an earlier registration: linkOther links its state.
-    if (before?.configurable === false) return create();
-
-    let linked = false;
-
-    const define = (descriptor: PropertyDescriptor): void => {
-      Object.defineProperty(declaration, '$$state', descriptor);
-    };
-
-    // As the state is created: a url rule, a builder, a listener or a throw later in the call comes after.
-    define({
-      configurable: true,
-      enumerable: true,
-      set: (created: () => Created) => {
-        // Plain again at once, as a listener may register it on another router.
-        define({ value: created, writable: true });
-        linked = true;
-        link(created());
-      },
-    });
-
-    try {
-      return create();
-    } finally {
-      if (!linked) {
-        if (before) define(before);
-        else delete declaration.$$state;
-      }
-    }
-  };
 
   return router;
 };
