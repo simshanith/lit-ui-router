@@ -347,8 +347,13 @@ which answers the plain shell where core redirects:
 - **A guard that tests for such a method first**, as `state.is?.('admin')` does.
   Nothing throws: the method is `undefined`, so the guard doesn't match. Write
   `state.name === 'admin'`.
-- **A guard that reads a route field named `urlPattern` off the state**, where the
-  runtime keeps a member of its own. Read `state.self.urlPattern`.
+- **A guard that reads data only core keeps**: `raw`, `array`, `replace` or `config`
+  on one of the state's params, or `state.resolvables` without `resolvesPlugin`. It
+  is `undefined`. Read the route's own `state.self.params` or `state.self.resolve`.
+  A `ui-router-runtime/compat` location plugin adds the params' members, except
+  `config`.
+- **A guard that reads a route field named `urlPattern` or `_initNode` off the
+  state**, where the runtime keeps a member of its own. Read it from `state.self`.
 - **A `setup` hook that targets a `urlPattern()` value its group's regexp refuses**,
   such as `'bad'` for `:id(\d+)`. Core redirects to the mount's base
   ([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)).

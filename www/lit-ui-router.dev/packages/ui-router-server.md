@@ -120,7 +120,7 @@ package's own esbuild probe:
 | `ui-router-server/redirects`                  | no                                    | ~4.8 KiB gzip                             | given routes and a redirect table, where does this pathname go                         |
 | `ui-router-server` (root)                     | no; a `simulate` mount loads it       | ~8.5 KiB gzip                             | mounts in, verdicts out, in one file with no `@uirouter/core`                          |
 | `ui-router-server/strategies/simulate`        | yes (optional peer)                   | +~27.8 KiB, lazy                          | what would the real router do, for a `simulate` mount                                  |
-| `ui-router-server/strategies/simulate-router` | no; it drives the routers you build   | ~3.6 KiB gzip, ~23.0 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
+| `ui-router-server/strategies/simulate-router` | no; it drives the routers you build   | ~3.7 KiB gzip, ~23.0 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
 | `ui-router-server/headless`                   | yes (optional peer)                   | ~27.8 KiB gzip with core                  | a headless `@uirouter/core` router to drive yourself                                   |
 | `ui-router-server/location`                   | yes (optional peer)                   | ~1.0 KiB gzip                             | a path-shaped in-memory location for a server-side router                              |
 | `ui-router-server/location/runtime`           | no; `ui-router-runtime` instead       | ~1.4 KiB gzip, ~9.5 KiB with its plugins  | the same, for a `ui-router-runtime` router (experimental)                              |
@@ -315,8 +315,13 @@ which answers the plain shell where core redirects:
 - **A guard that tests for such a method first**, as `state.is?.('admin')` does.
   Nothing throws: the method is `undefined`, so the guard doesn't match. Write
   `state.name === 'admin'`.
-- **A guard that reads a route field named `urlPattern` off the state**, where the
-  runtime keeps a member of its own. Read `state.self.urlPattern`.
+- **A guard that reads data only core keeps**: `raw`, `array`, `replace` or `config`
+  on one of the state's params, or `state.resolvables` without `resolvesPlugin`. It
+  is `undefined`. Read the route's own `state.self.params` or `state.self.resolve`.
+  A `ui-router-runtime/compat` location plugin adds the params' members, except
+  `config`.
+- **A guard that reads a route field named `urlPattern` or `_initNode` off the
+  state**, where the runtime keeps a member of its own. Read it from `state.self`.
 - **A `setup` hook that targets a `urlPattern()` value its group's regexp refuses**,
   such as `'bad'` for `:id(\d+)`. Core redirects to the mount's base
   ([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)).

@@ -2,6 +2,7 @@ import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
 import { UIRouter } from 'ui-router-runtime';
+import type { StateDeclaration } from 'ui-router-runtime';
 import { lazyLoadPlugin } from 'ui-router-runtime/lazy-load';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
@@ -698,28 +699,78 @@ describe('a guard whatever the router and the route hold', () => {
       assert.deepEqual(await answer(createRouter, [row], reads), SHELL);
   });
 
-  it("leaves a core state's prototype as core made it", () => {
-    const chain = (wrap: boolean) => {
-      const router = createCoreRouter();
+  it('leaves a router whose states inherit their declarations as it is', () => {
+    const router = createCoreRouter();
+    const { register } = router.stateRegistry;
+    const twice = withDeclaredFields(runtimeRouter(false)());
+    const { register: linking } = twice.stateRegistry;
 
-      if (wrap) withDeclaredFields(router);
+    withDeclaredFields(router);
+    withDeclaredFields(twice);
 
-      const declaration = { name: 'page', url: '/page' };
-      const state = router.stateRegistry.register(declaration);
-      const links: string[][] = [];
+    assert.equal(router.stateRegistry.register, register);
+    assert.equal(twice.stateRegistry.register, linking);
+  });
 
-      for (
-        let link: object | null = state;
-        link && link !== declaration;
-        // SAFETY: a prototype is an object or null.
-        link = Object.getPrototypeOf(link) as object | null
-      )
-        links.push(Object.getOwnPropertyNames(link));
+  const registries = [
+    { on: 'another linked router', wrap: withDeclaredFields },
+    { on: 'a router the entry never saw', wrap: (router: UIRouter) => router },
+  ];
 
-      return links;
-    };
+  for (const { on: where, wrap } of registries)
+    it(`gives $$state() the last state created, when a listener registers the declaration on ${where}`, () => {
+      const shared: StateDeclaration = { name: 'page', url: '/page' };
+      const first = withDeclaredFields(runtimeRouter(false)());
+      const second = wrap(runtimeRouter(false)());
 
-    assert.deepEqual(chain(true), chain(false));
+      first.stateRegistry.onStatesChanged(() => {
+        second.stateRegistry.register(shared);
+      });
+      first.stateRegistry.register(shared);
+
+      assert.equal(shared.$$state!(), registryOf(second).matcher.find('page'));
+    });
+
+  it('links a declaration sealed since an earlier registration', () => {
+    const shared = { name: 'page', url: '/page', requiresAuth: true };
+    runtimeRouter(false)().stateRegistry.register(shared);
+    Object.seal(shared);
+
+    const router = withDeclaredFields(runtimeRouter(false)());
+    router.stateRegistry.register(shared);
+
+    assert.equal(auth(registryOf(router).matcher.find('page')), true);
+  });
+
+  it('leaves a declaration that fails to register as it was', () => {
+    const { stateRegistry } = withDeclaredFields(runtimeRouter(false)());
+    const fresh = { name: 'page.**' };
+    const used = { name: 'page', url: '/page' };
+    runtimeRouter(false)().stateRegistry.register(used);
+    stateRegistry.register({ name: 'page' });
+    stateRegistry.register({
+      name: 'page.**',
+      lazyLoad: () => Promise.resolve({}),
+    });
+
+    for (const declaration of [fresh, used]) {
+      const before = Object.getOwnPropertyDescriptors(declaration);
+
+      assert.throws(() => stateRegistry.register(declaration));
+      assert.deepEqual(Object.getOwnPropertyDescriptors(declaration), before);
+    }
+  });
+
+  it('guards a route that declares a field the runtime calls on its own states', async () => {
+    for (const { createRouter } of runtimes)
+      assert.deepEqual(
+        await answer(
+          createRouter,
+          [{ ...page, ...{ _initNode: 'mine' } }],
+          toLogin(auth),
+        ),
+        LOGIN,
+      );
   });
 
   it('leaves a router the entry never saw alone, when a declaration registers there too', () => {
@@ -750,6 +801,49 @@ describe('a guard whatever the router and the route hold', () => {
       assert.equal(urlRuleFactory.create(state).type, 'STATE');
     }
   });
+
+  // What a core state or param holds that a runtime one doesn't, as the README lists.
+  interface CoreData extends CoreState {
+    readonly params: {
+      readonly id: {
+        readonly raw?: boolean;
+        readonly array?: boolean;
+        readonly replace?: readonly object[];
+        readonly config?: object;
+      };
+    };
+    readonly _initNode?: string;
+  }
+
+  const coreData = {
+    'params.id.raw': ({ params }) => params.id.raw === true,
+    'params.id.array': ({ params }) => params.id.array === false,
+    'params.id.replace': ({ params }) => Array.isArray(params.id.replace),
+    'params.id.config': ({ params }) => Boolean(params.id.config),
+    'resolvables, without resolvesPlugin': (state) =>
+      Array.isArray(state.resolvables),
+    _initNode: (state) => state._initNode === 'mine',
+  } satisfies Record<string, (state: CoreData) => boolean>;
+
+  for (const [reads, matches] of Object.entries(coreData))
+    it(`doesn't run a guard that reads state.${reads}, as core does`, async () => {
+      const row = {
+        ...{ _initNode: 'mine' },
+        name: 'page',
+        url: '/page',
+        params: { id: { value: 'a', raw: true } },
+      };
+
+      const guard = toLogin((state) =>
+        // SAFETY: the members core has; the runtime's lack them.
+        matches(state as CoreData),
+      );
+
+      assert.deepEqual(await answer(createCoreRouter, [row], guard), LOGIN);
+
+      for (const { createRouter } of runtimes)
+        assert.deepEqual(await answer(createRouter, [row], guard), SHELL);
+    });
 
   it("redirects every request on a client guard's browser-only state, and reads locals instead", async () => {
     const session = { loggedIn: false };

@@ -3,6 +3,7 @@ import { describe, it } from 'node:test';
 
 import { memoryLocationPlugin, UIRouter } from 'ui-router-runtime/compat';
 
+import { withDeclaredFields } from '../src/declared-fields.ts';
 import { createServerRouter } from '../src/index.ts';
 import type {
   SimulateState,
@@ -73,4 +74,13 @@ describe('a guard on a router with a ui-router-runtime/compat location', () => {
         status: 302,
       });
     });
+
+  it('keeps its own register, as its states inherit their declarations already', () => {
+    const router = createRouter();
+    const { register } = router.stateRegistry;
+
+    withDeclaredFields(router);
+
+    assert.equal(router.stateRegistry.register, register);
+  });
 });
