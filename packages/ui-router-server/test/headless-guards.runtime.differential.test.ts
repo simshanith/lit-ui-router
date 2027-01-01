@@ -1,4 +1,4 @@
-// A guard on createHeadlessRouter's router, by what it reads off a state: each lands where it does on core. headless-guards.floor.test.ts runs this file on the published floor.
+// A guard on createHeadlessRouter's router, by what it reads off a state: each lands where it does on core. test:published-runtime runs this file on the published floor.
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
@@ -27,6 +27,7 @@ const routers = [
 
 interface Guarded {
   readonly requiresAuth?: boolean;
+  readonly urlPattern?: string;
 }
 
 type Declared = StateDeclaration & Guarded;
@@ -222,37 +223,49 @@ describe("a guard on createHeadlessRouter's router", () => {
     });
   }
 
-  // What the docs list as different.
   for (const { name, create } of routers) {
-    const onCore = create === createOnCore;
+    it(`reads a later edit of the declaration off the state (${name})`, async () => {
+      const router = create([...open, { ...page, requiresAuth: false }]);
+      byState(auth)(router);
+      assert.equal(await visit(router, '/page'), 'page');
 
-    const registered = (fields: Partial<StateDeclaration>) => {
-      const { stateRegistry } = create([{ ...page, ...fields }]);
+      Object.assign(router.stateRegistry.get('page'), { requiresAuth: true });
+      await visit(router, '/home');
 
-      return stateRegistry.matcher.find('page');
-    };
-
-    it(`${onCore ? 'shows' : 'keeps its first value after'} a later edit of the declaration (${name})`, () => {
-      const state = registered({});
-      Object.assign(state.self, { requiresAuth: false });
-
-      assert.deepEqual([auth(state), auth(state.self)], [!onCore, false]);
+      assert.equal(await visit(router, '/page'), 'login');
     });
 
-    it(`reads ${onCore ? 'every' : 'every one but lazyLoad'} built-in field off the state (${name})`, () => {
+    it(`reads lazyLoad off the state before the load (${name})`, async () => {
+      const router = create([
+        ...open,
+        { ...page, lazyLoad: () => Promise.resolve({}) },
+      ]);
+
+      router.transitionService.onBefore(
+        { to: (state) => Boolean(state?.lazyLoad) },
+        () => router.stateService.target('login'),
+        { priority: 1000 },
+      );
+
+      assert.equal(await visit(router, '/page'), 'login');
+    });
+
+    it(`reads the built-in fields off the state (${name})`, () => {
       const hook = () => undefined;
 
-      const state = registered({
-        lazyLoad: () => Promise.resolve({}),
-        redirectTo: 'login',
-        resolvePolicy: { when: 'EAGER' },
-        onEnter: hook,
-        onExit: hook,
-        onRetain: hook,
-      });
+      const { stateRegistry } = create([
+        {
+          ...page,
+          redirectTo: 'login',
+          resolvePolicy: { when: 'EAGER' },
+          onEnter: hook,
+          onExit: hook,
+          onRetain: hook,
+        },
+      ]);
 
-      assert.equal(Boolean(state.lazyLoad), onCore);
-      assert.ok(state.self.lazyLoad);
+      const state = stateRegistry.matcher.find('page');
+
       assert.equal(state.redirectTo, 'login');
       assert.deepEqual(state.resolvePolicy, { when: 'EAGER' });
       assert.deepEqual(
@@ -260,6 +273,11 @@ describe("a guard on createHeadlessRouter's router", () => {
         [hook, hook, hook],
       );
     });
+  }
+
+  // What the docs list as different.
+  for (const { name, create } of routers) {
+    const onCore = create === createOnCore;
 
     for (const [method, call] of Object.entries(coreOnly))
       it(`${method} in a hook: ${onCore ? 'enters the state' : 'enters nothing'} (${name})`, async () => {
@@ -295,7 +313,7 @@ describe("a guard on createHeadlessRouter's router", () => {
       assert.equal(router.globals.current.name, '');
     });
 
-    // What the docs list under known remaining differences, each with its replacement.
+    // Each of these enters a state core stops; the docs give the replacement.
     const denied = async (router: UIRouter, setup: Setup) => {
       setup(router);
 
@@ -320,48 +338,23 @@ describe("a guard on createHeadlessRouter's router", () => {
       );
     });
 
-    it(`a field set after the state registered: ${onCore ? 'guards' : 'never guards'}, and state.self guards (${name})`, async () => {
-      const edited = () => {
-        const router = create([...open, { ...page, requiresAuth: false }]);
-        Object.assign(router.stateRegistry.get('page'), { requiresAuth: true });
+    it(`a field named urlPattern: ${onCore ? 'guards' : 'never guards'}, and state.self guards (${name})`, async () => {
+      const named = () => create([...open, { ...page, urlPattern: 'auth' }]);
 
-        return router;
-      };
-
-      assert.equal(await denied(edited(), byState(auth)), onCore);
-      assert.ok(
-        await denied(
-          edited(),
-          byState(({ self }) => auth(self)),
-        ),
-      );
-    });
-
-    it(`lazyLoad, in a guard that runs before the load: ${onCore ? 'guards' : 'never guards'}, and state.self.lazyLoad guards (${name})`, async () => {
-      const reading =
-        (reads: (state: StateObject) => boolean): Setup =>
-        ({ stateService, transitionService }) => {
-          transitionService.onBefore(
-            { to: (state) => Boolean(state && reads(state)) },
-            () => stateService.target('login'),
-            { priority: 1000 },
-          );
-        };
-
-      const lazy = () =>
-        create([...open, { ...page, lazyLoad: () => Promise.resolve({}) }]);
+      const reads = (from: (StateObject | StateDeclaration) & Guarded) =>
+        from.urlPattern === 'auth';
 
       assert.equal(
         await denied(
-          lazy(),
-          reading(({ lazyLoad }) => Boolean(lazyLoad)),
+          named(),
+          byState((state) => reads(state)),
         ),
         onCore,
       );
       assert.ok(
         await denied(
-          lazy(),
-          reading(({ self }) => Boolean(self.lazyLoad)),
+          named(),
+          byState(({ self }) => reads(self)),
         ),
       );
     });

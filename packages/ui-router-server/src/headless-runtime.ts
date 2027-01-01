@@ -60,7 +60,7 @@ export type HeadlessRouter = RouterWith<
  * The arguments are those of {@link headless!createHeadlessRouter | core's `createHeadlessRouter`}.
  * What differs on this router:
  * - a function param default, or a `replace` param config, throws as its state registers
- * - a state has its declaration's fields, your own included, as they were when it registered, and no `lazyLoad`: a guard that reads `lazyLoad` or a later edit off the state is skipped, so read those from `state.self`
+ * - a state has its declaration's fields, your own included, except one named `urlPattern`: read that from `state.self`
  * - a state whose url can't be built leaves the url as it was, where core writes `''`
  * - `Transition` and `StateObject` lack some of core's methods, such as `entering()` and `parameters()`: calling one in a guard throws, which rejects the transition; the {@link https://lit-ui-router.dev/packages/ui-router-runtime#what-replaces-each-core-member | runtime's table} has each replacement
  * - there is no `router.urlRouter`, and no `router.trace` until `tracePlugin` is installed

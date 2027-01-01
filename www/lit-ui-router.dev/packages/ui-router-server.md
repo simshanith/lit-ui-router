@@ -372,6 +372,15 @@ One more verdict differs, and stops no guard: a `redirectTo` with a `bool` path
 param in a `urlPattern()` url redirects to the url, such as `/app/bool/1`, where
 core redirects to the mount's base (#3009 too).
 
+On [`/headless/runtime`](#a-headless-router-on-ui-router-runtime), two reads fall short, and a
+third stops more than core does:
+
+| A guard that                                                  | Does this there                                            | Write instead                                                                  |
+| ------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------ |
+| tests for a method only core has: `state.is?.('admin')`       | never matches, so the state is entered                     | `state.name === 'admin'`                                                       |
+| compares a route field named `urlPattern`, read off the state | compares the runtime's own member, so the state is entered | `state.self.urlPattern`                                                        |
+| calls a method only core has: `transition.entering()`         | throws, so no state is entered                             | [what replaces it](/packages/ui-router-runtime#what-replaces-each-core-member) |
+
 This is tested against the `ui-router-runtime` in the same repository and the
 lowest version the peer range admits, from npm.
 The entry type-checks without `@uirouter/core` installed.
@@ -1588,8 +1597,9 @@ The same states and urls give the same result as on core, except:
 - **`router.urlRouter`:** there is none; use `router.urlService`.
 
 A guard can read a route's own fields off the state, as on core:
-`{ to: (state) => state.requiresAuth }` works. The reads that skip a guard are under
-[Known remaining differences](#known-remaining-differences).
+`{ to: (state) => state.requiresAuth }` works. Two reads skip a guard here:
+[where the runtime and core differ](#where-the-runtime-and-core-differ) has them, each with what to
+write instead.
 
 Before `onSuccess`, a guard that calls a method the runtime leaves out keeps the state from being
 entered:
@@ -1622,19 +1632,6 @@ Two types change with the import:
   array as `(StateDeclaration & ServerStateFields)[]`, or see
   [Typing states on ui-router-runtime](#typing-states-on-ui-router-runtime) for a table a mount
   shares.
-
-### Known remaining differences
-
-On the router `createHeadlessRouter` builds here, a guard that reads one of these off the state is
-skipped without an error, so a state it stops on core is entered:
-
-| The guard reads                                                         | Here it gets                 | Write instead                                                                                                       |
-| ----------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------- |
-| A method only core has, if it's there: `state.is?.('admin')`            | `undefined`                  | `state.name === 'admin'`, or the method's [replacement](/packages/ui-router-runtime#what-replaces-each-core-member) |
-| A field set or changed after its state registered: `state.requiresAuth` | the value it registered with | `state.self.requiresAuth`                                                                                           |
-| `state.lazyLoad`                                                        | `undefined`                  | `state.self.lazyLoad`                                                                                               |
-
-Each replacement reads the same on core.
 
 ## Trailing slashes
 
