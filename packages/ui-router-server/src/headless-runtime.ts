@@ -24,6 +24,7 @@ import { resolvesPlugin } from 'ui-router-runtime/resolves';
 import type { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 import { viewsPlugin } from 'ui-router-runtime/views';
 
+import { withDeclaredFields } from './declared-fields.ts';
 import { assertHeadlessOptions } from './headless-options.ts';
 import type { HeadlessRouterOptions } from './headless-options.ts';
 import { readyHeadlessRouter } from './headless-router.ts';
@@ -59,7 +60,7 @@ export type HeadlessRouter = RouterWith<
  * The arguments are those of {@link headless!createHeadlessRouter | core's `createHeadlessRouter`}.
  * What differs on this router:
  * - a function param default, or a `replace` param config, throws as its state registers
- * - the state a hook criterion gets has `data`, but not the declaration's other fields, such as `redirectTo` or your own: read those from `state.self`, as works on core too
+ * - a state has its declaration's fields, your own included, as they were when it registered, and no `lazyLoad`: `state.self` has later edits and `lazyLoad`
  * - a state whose url can't be built leaves the url as it was, where core writes `''`
  * - `Transition` and `StateObject` lack some of core's methods, such as `entering()` and `parameters()`: calling one in a guard throws, which rejects the transition; the {@link https://lit-ui-router.dev/packages/ui-router-runtime#what-replaces-each-core-member | runtime's table} has each replacement
  * - there is no `router.urlRouter`, and no `router.trace` until `tracePlugin` is installed
@@ -96,14 +97,16 @@ export function createHeadlessRouter(
 ): HeadlessRouter {
   assertHeadlessOptions(options);
 
-  const router = installServerLocation(
-    withPlugins(
-      new UIRouter(),
-      viewsPlugin,
-      customUrlMatchersPlugin,
-      resolvesPlugin,
-      lazyLoadPlugin,
-      onInvalidPlugin,
+  const router = withDeclaredFields(
+    installServerLocation(
+      withPlugins(
+        new UIRouter(),
+        viewsPlugin,
+        customUrlMatchersPlugin,
+        resolvesPlugin,
+        lazyLoadPlugin,
+        onInvalidPlugin,
+      ),
     ),
   );
 

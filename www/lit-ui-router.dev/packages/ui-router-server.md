@@ -1586,9 +1586,11 @@ The same states and urls give the same result as on core, except:
   `fqn()`, `root()`, `parameter()` or `parameters()`. Calling one throws a `TypeError`: a guard that
   does rejects its transition, so no state is entered, and in `onSuccess` the transition still
   succeeds. `ui-router-runtime/compat` adds them back. [What replaces each one](/packages/ui-router-runtime#what-replaces-each-core-member).
-- **Hook criteria:** the state passed to a criterion function has its `data`; the declaration's other
-  fields are `undefined` on it. Read those from `state.self`, as in
-  `{ to: (state) => state.self.requiresAuth }`, which works on both routers.
+- **A state's own fields:** a guard can read them off the state, as in
+  `{ to: (state) => state.requiresAuth }`, except `lazyLoad`, which is `undefined` there. A field
+  changed after its state registered keeps the value it registered with. `state.self` has `lazyLoad`
+  and the new value. A client router in the browser may need more: see
+  [On ui-router-runtime](#on-ui-router-runtime).
 - **Urls that can't be built:** entering a state whose url can't be formatted leaves the url as it
   was. Core writes an empty one.
 - **`urlPattern()` params:** a `bool` path param works, where core's `href()` is `null` and its url

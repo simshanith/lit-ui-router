@@ -376,7 +376,7 @@ describe('where createHeadlessRouter on ui-router-runtime differs from core', ()
     }
   });
 
-  it("gives a criterion's state its data, and the declaration's other fields on self", async () => {
+  it("gives a criterion's state its data and the declaration's other fields, as core does", async () => {
     const guarded = (
       create: Create,
       criterion: (state: {
@@ -411,11 +411,11 @@ describe('where createHeadlessRouter on ui-router-runtime differs from core', ()
         await guarded(create, ({ self }) => 'needsAuth' in self),
         'login',
       );
+      assert.equal(
+        await guarded(create, ({ needsAuth }) => Boolean(needsAuth)),
+        'login',
+      );
     }
-
-    const own = (state: { needsAuth?: boolean }) => Boolean(state.needsAuth);
-    assert.equal(await guarded(createOnCore, own), 'login');
-    assert.equal(await guarded(createOnRuntime, own), 'a');
   });
 
   it('lacks core methods such as entering(): a guard that calls one enters nothing, and onSuccess still succeeds', async () => {
