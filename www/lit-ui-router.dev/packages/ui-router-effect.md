@@ -127,9 +127,24 @@ the same refs.
   throws, sets it; superseded, redirected, aborted and ignored transitions
   leave it `undefined`. The next transition clears it as it starts, so a retry
   clears the error as it begins, and a superseded transition that fails late
-  never sets it. A transition that fails before it starts is not seen: an error
-  thrown from an `onBefore` hook, or an invalid parameter value, neither sets
-  the ref nor clears an earlier error.
+  never sets it. A failure that settled before the first use is read from the
+  router, so an app may read the ref after the router has started. A transition
+  that fails before it starts is not seen: an error thrown from an `onBefore`
+  hook, or an invalid parameter value, neither sets the ref nor clears an
+  earlier error.
+
+Going to the state already open starts no transition, so an earlier error
+stays in `errorRef`.
+[`clearError(router)`](/reference/ui-router-effect/functions/clearError) is an
+`Effect` that clears it, for a link to the open state or a dismiss button:
+
+```ts
+import { Effect } from 'effect';
+import { clearError, go } from 'ui-router-effect';
+
+const openFolder = (folder: string) =>
+  clearError(router).pipe(Effect.andThen(go(router, 'inbox', { folder })));
+```
 
 Both refs are typed by the router you pass: on a `@uirouter/core` router,
 `pendingRef` holds core's `Transition` and `errorRef` core's `Rejection`. A
@@ -739,15 +754,23 @@ is the scoped registration that runs them: while its `Scope` is open, every
 declared Effect resolve on an entering state runs on the caller's runtime,
 with the same dependencies, policies, cancellation and failures as `resolve`.
 A declared resolve reached with no registration open fails the transition with
-an `Error` naming `declaredResolves`. `R` is the caller's to state:
-`declaredResolves<Messages>(router)` asks the surrounding runtime for the
-services the declarations use, and nothing checks it against them.
+an `Error` naming `declaredResolves`.
+
+Read the services the declarations need from the states, with
+[`ResolveRequirementsOf`](/reference/ui-router-effect/type-aliases/ResolveRequirementsOf),
+and a service that nothing provides is a type error at `ManagedRuntime.make`.
+A bare `declaredResolves(router)`, or an `R` written by hand, is not checked
+against the declarations: a missing service fails the navigation instead.
 
 ```ts
 import { Effect, Layer, ManagedRuntime } from 'effect';
-import { declaredResolves, effectResolve } from 'ui-router-effect';
+import {
+  declaredResolves,
+  effectResolve,
+  type ResolveRequirementsOf,
+} from 'ui-router-effect';
 
-router.stateRegistry.register({
+const inbox = {
   name: 'inbox',
   url: '/inbox/:folder',
   resolve: [
@@ -755,12 +778,157 @@ router.stateRegistry.register({
       loadMessages(String(transition.params().folder)),
     ),
   ],
-});
+};
+
+const states = [inbox] as const;
+
+states.forEach((state) => router.stateRegistry.register(state));
 
 const runtime = ManagedRuntime.make(
-  Layer.effectDiscard(declaredResolves(router)).pipe(Layer.provide(appLayer)),
+  Layer.effectDiscard(
+    declaredResolves<ResolveRequirementsOf<typeof states>>(router),
+  ).pipe(Layer.provide(appLayer)),
 );
 await runtime.runPromise(Effect.void);
+```
+
+Write the argument even where no state needs a service yet, so that one added
+later is checked. [Why write it this way](#why-write-it-this-way) has the
+reasons, and how to annotate the `Layer`.
+
+Declare each state on its own, as above: with the states
+written inline in the `as const` list, their `resolve` arrays are readonly,
+which `stateRegistry.register` rejects. A service a parent's resolve supplies is
+provided inside the child's function, with `Effect.provideService`; left out, it
+is required of the runtime too.
+
+#### What the check sees
+
+Keep each state's own type. Check a state with `satisfies StateDeclaration` and
+the list with `as const`. These forget what is needed, and the requirement
+becomes `unknown`, which no runtime provides, so the program fails to compile:
+
+- a state annotated `StateDeclaration`
+- a literal annotated `ResolveLiteral`
+- a list that is not a tuple
+
+These pass unseen, and a missing service fails the navigation:
+
+- a state whose type has no `resolve`, such as one that went through an
+  interface or a helper typed without it
+- `flag ? a : b` on two variables when one's type is a supertype of the
+  other's: only the supertype is left, so a state with no `resolve` hides the
+  other's
+- a literal cast to a type with another function type, or widened to `{ token }`
+- a state whose `resolve` is typed `unknown`
+- a state that is not in the list, lazy-loaded ones included
+
+The check covers which services are provided, not every value. `injector.get()`
+is untyped, so a parent's value of the wrong type reaches
+`Effect.provideService` unseen. `injector.get<T>()` has the compiler compare
+`T` with the service's type, but `T` itself is your word.
+
+#### Why write it this way
+
+`declaredResolves<ResolveRequirementsOf<typeof states>>(router)` is the
+recommended form. It follows the states, so a service added to one is checked
+with no edit here, and it can stay as written whatever the states need.
+
+A linter could otherwise ask you to drop the argument. `ResolveRequirementsOf`
+always includes `Scope`, which `declaredResolves` needs itself and
+`Layer.effectDiscard` provides, while the default of `declaredResolves`'s type
+parameter is `never`. So the argument is never empty and never equals the
+default, and typescript-eslint's `no-unnecessary-type-arguments` and
+`no-redundant-type-constituents` leave it alone:
+
+```ts check
+import type { UIRouter } from '@uirouter/core';
+import { Effect, Layer } from 'effect';
+import {
+  declaredResolves,
+  effectResolve,
+  type ResolveRequirementsOf,
+} from 'ui-router-effect';
+
+declare const router: UIRouter;
+
+const home = { name: 'home', url: '/' };
+
+const about = {
+  name: 'about',
+  url: '/about',
+  resolve: [effectResolve('version', () => Effect.succeed('1.0'))],
+};
+
+const states = [home, about] as const;
+
+// No state needs a service yet, and the argument is still not the default.
+export const resolvesLayer = Layer.effectDiscard(
+  declaredResolves<ResolveRequirementsOf<typeof states>>(router),
+);
+```
+
+A helper that left `Scope` out would trip one of these rules for some states:
+
+- With `never` as the default, states that need nothing make the argument equal
+  it: `no-unnecessary-type-arguments`.
+- With `Scope.Scope` as the default, states that need only `Scope` do the same.
+- With `Scope.Scope | …` written by hand around the helper, states that need
+  nothing add `never` to the union: `no-redundant-type-constituents`.
+
+To annotate the `Layer`, exclude the `Scope` that `Layer.effectDiscard`
+provides:
+
+```ts check
+import type { UIRouter } from '@uirouter/core';
+import { type Effect, Layer, type Scope } from 'effect';
+import {
+  declaredResolves,
+  effectResolve,
+  type ResolveRequirementsOf,
+} from 'ui-router-effect';
+
+interface Messages {
+  readonly folder: string;
+}
+
+declare const router: UIRouter;
+
+declare const loadMessages: Effect.Effect<readonly string[], Error, Messages>;
+
+const inbox = {
+  name: 'inbox',
+  url: '/inbox',
+  resolve: [effectResolve('messages', () => loadMessages)],
+};
+
+const states = [inbox] as const;
+
+export const resolvesLayer: Layer.Layer<
+  never,
+  never,
+  Exclude<ResolveRequirementsOf<typeof states>, Scope.Scope>
+> = Layer.effectDiscard(
+  declaredResolves<ResolveRequirementsOf<typeof states>>(router),
+);
+```
+
+Where the states need only `Scope`, or nothing, that `Exclude` is `never`, the
+default of `Layer`'s own parameter, so `no-unnecessary-type-arguments` does
+report the annotation. Let the type infer there.
+
+#### Collecting literals
+
+An array or a `Map` inferred from `effectResolve` literals rejects one that needs
+a service they do not already cover, through `push`, `concat` or `set`.
+Annotate the collection with every service it may need, or with
+`ResolveLiteral` if you don't read its requirements:
+
+```ts
+import type { EffectResolveLiteral, ResolveLiteral } from 'ui-router-effect';
+
+const checked: EffectResolveLiteral<Messages | Session>[] = [];
+const unchecked: ResolveLiteral[] = [];
 ```
 
 ### Tracing with `Effect.withSpan`

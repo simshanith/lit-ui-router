@@ -63,14 +63,23 @@ const importIn = (app: string, entries: string[], condition?: string) => {
 
 const { entries } = readPackageProbe(packageDir);
 
-const RUNTIME_ENTRY = 'ui-router-server/location/runtime';
+// The entries that import ui-router-runtime.
+const RUNTIME_LABELS = [
+  'headless/runtime',
+  'location/runtime',
+  'strategies/simulate-runtime',
+];
 
 // vite's own import needs vite installed.
 const otherEntries = entries
-  .filter(({ label }) => label !== 'vite' && label !== 'location/runtime')
+  .filter(({ label }) => label !== 'vite' && !RUNTIME_LABELS.includes(label))
   .map(({ label }) =>
     label === 'index' ? 'ui-router-server' : `ui-router-server/${label}`,
   );
+
+const runtimeEntries = RUNTIME_LABELS.map(
+  (label) => `ui-router-server/${label}`,
+);
 
 describe('an install with one router', () => {
   for (const condition of ['development', 'production']) {
@@ -81,10 +90,10 @@ describe('an install with one router', () => {
       assert.equal(importIn(app, otherEntries, condition), '');
     });
 
-    it(`loads location/runtime without @uirouter/core (${condition})`, () => {
-      const app = install('ui-router-runtime');
+    it(`loads the runtime entries without @uirouter/core (${condition})`, () => {
+      const app = install('ui-router-runtime', 'escape-html');
 
-      assert.equal(importIn(app, [RUNTIME_ENTRY], condition), '');
+      assert.equal(importIn(app, runtimeEntries, condition), '');
       assert.match(
         importIn(app, ['ui-router-server/location'], condition),
         /ERR_MODULE_NOT_FOUND .*'@uirouter\/core'/,
@@ -92,10 +101,19 @@ describe('an install with one router', () => {
     });
   }
 
-  it("fails to load location/runtime without ui-router-runtime, with Node's own error", () => {
-    assert.match(
-      importIn(install(), [RUNTIME_ENTRY]),
-      /^ui-router-server\/location\/runtime ERR_MODULE_NOT_FOUND Cannot find package 'ui-router-runtime'/,
+  it("fails to load a runtime entry without ui-router-runtime, with Node's own error", () => {
+    const failures = importIn(install('escape-html'), runtimeEntries).split(
+      '\n',
     );
+
+    assert.equal(failures.length, runtimeEntries.length);
+
+    for (const [index, failure] of failures.entries())
+      assert.ok(
+        failure.startsWith(
+          `${runtimeEntries[index]} ERR_MODULE_NOT_FOUND Cannot find package 'ui-router-runtime'`,
+        ),
+        failure,
+      );
   });
 });

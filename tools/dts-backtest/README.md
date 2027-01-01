@@ -61,16 +61,15 @@ consumers](./coreless) load `ui-router-devtools`, `ui-router-effect`,
 `@uirouter/core` peer is optional, on a `ui-router-runtime` router, with core
 unresolvable for every file in the program. `server` loads every
 `ui-router-server` entry but `headless` and `location`, whose declarations name
-core, the same way, with hono and vite installed. It must report exactly the
-errors `PENDING_ERRORS` in `run.ts` lists, one line each, those of the
-declarations that still import core: a new one fails the run, and so does a
-listed one that is gone, until its line is deleted. `ssr` loads
+core, the same way, with hono and vite installed. `ssr` loads
 `lit-ui-router-ssr/register` and `lit-ui-router-ssr/testing`, which check clean.
 `ssr-pending` loads that package's root, `client` and `vite` entries beside the
-runtime's tag map, and every error it lists is in `lit-ui-router` or
-`ui-router-server`. The [runtimeless
-consumer](./runtimeless) is its reverse: every entry but `location/runtime`, on
-core, with `ui-router-runtime` unresolvable. `registry-registered` and
+runtime's tag map. It must report exactly the errors `PENDING_ERRORS` in
+`run.ts` lists, one line each, all in `lit-ui-router` declarations that still
+import core: a new one fails the run, and so does a listed one that is gone,
+until its line is deleted. The [runtimeless
+consumer](./runtimeless) is its reverse: every entry but `headless/runtime`,
+`location/runtime` and `strategies/simulate-runtime`, on core, with `ui-router-runtime` unresolvable. `registry-registered` and
 `registry-unregistered` do the same for `ui-router-registry/runtime`, with
 `skipLibCheck` on because the registry's root, which the entry loads, imports
 core. A core type there would read as `any`, so they compare each type by
@@ -108,6 +107,10 @@ registered and without. `registered-spread` copies `includes` out of a registere
 snapshot, whose inferred type is too long to serialize: it must fail with TS7056,
 and `MIN_VERSION` skips it on the classic legs, which run out of memory or time on
 it.
+
+The [effect-emit consumer](./effect-emit) sets `declaration` too. It exports
+literals spread from `ui-router-effect`'s `effectResolve`, a state that holds
+one, and a function that returns one.
 
 The [registry-data consumers](./registry-data) each declare the global
 `UIRouterAppTypes` in their own way, or not at all, and check what the registry's

@@ -116,6 +116,9 @@ const workspaces = {
     entry: [
       'src/specs/vite-build/main.ts',
       'src/specs/vite-build/prerender*.ts',
+      // node children run these by path, in runs-without-core.spec.ts
+      'src/specs/runs-without-core/block-core.ts',
+      'src/specs/runs-without-core/render.ts',
     ],
   },
   'packages/ui-router-registry': {
@@ -148,6 +151,7 @@ const workspaces = {
       'registered/*.ts',
       'registry-data/**/*.ts',
       'registry-emit/**/*.ts',
+      'effect-emit/*.ts',
       'registry-runtime/*.ts',
       'compat/*.ts',
       'runtime-root/*.ts',

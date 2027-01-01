@@ -25,6 +25,7 @@ import { subpathIn } from './site-paths.ts';
 import { onOrigin, registerMountPolicies, respell } from './trailing-slash.ts';
 import { splitUrl } from '@repo/router-url/url-parts';
 
+// Deprecated without a `@deprecated` tag, which would also flag the fields on `StateDeclaration & ServerStateFields`.
 declare module '@uirouter/core' {
   interface StateDeclaration {
     /** The host handler key a server adapter answers this state's url with (see {@link RouteDeclaration.delegate}). */
@@ -162,11 +163,19 @@ export interface MountConfig<
   /**
    * Registers hooks on each headless router a 'simulate' mount builds, after
    * its states and rules: the routing that data can't express, such as an
-   * auth guard or a function-form `redirectTo` (an `onStart` hook). It runs
-   * once per pooled router, prewarm included, so it must be synchronous, do
-   * no I/O, and capture nothing per request: hooks read the request through
+   * auth guard or a function-form `redirectTo` (an `onStart` hook). A
+   * simulate mount builds a router for every request and never reuses it, and
+   * `setup` runs in each build, prewarm included, so it must be synchronous,
+   * do no I/O, and capture nothing per request: hooks read the request through
    * {@link index!locals | locals}. On a 'matcher' mount it throws at
    * construction.
+   *
+   * Let nothing outside the router hold it: a subscription or an interval
+   * that `setup` starts keeps one more router in memory for every request.
+   * Nothing tells `setup` that a request is over, and a hook that releases one
+   * doesn't run for a url that starts no transition. Every router is built
+   * from the same {@link MountConfig.routes | routes}, so a hook treats a
+   * state's `data` and `params` as read-only.
    *
    * A hook that redirects answers as a redirect to the state it lands on,
    * even with `{ location: false }`, which on the client keeps the url: a
@@ -236,12 +245,12 @@ export interface MountConfig<
     status?: 403 | 404;
   };
   /**
-   * Idle headless routers a 'simulate' mount builds once @uirouter/core
-   * loads, so its first requests skip the cold build. Default 0: the pool
-   * builds on demand. An integer from 0 to 16 (the pool's idle cap); any
-   * other value, or a positive count on a 'matcher' mount, throws at
-   * construction. A failed prewarm build is dropped silently and requests
-   * build on demand.
+   * Headless routers a 'simulate' mount builds ahead once its strategy
+   * loads. Each serves one request, so this many requests skip the build and
+   * later ones build their own; it is not refilled. Default 0: every request
+   * builds its router. An integer from 0 to 16; any other value, or a
+   * positive count on a 'matcher' mount, throws at construction. A failed
+   * prewarm build is dropped silently and requests build on demand.
    *
    * The builds chain onto the import that construction starts, ahead of
    * every request on the mount, so the first request never races them and
@@ -642,11 +651,11 @@ export type DelegateVerdict = Extract<Verdict, { kind: 'delegate' }>;
 export type ResponseVerdict = Extract<Verdict, { kind: 'response' }>;
 
 /**
- * Idle routers kept per simulate mount; a burst past it builds extras and drops them.
+ * The most routers a simulate mount builds ahead.
  *
  * @internal
  */
-export const POOL_MAX_IDLE = 16;
+export const PREWARM_MAX = 16;
 
 /** One compiled mount. */
 export interface Mount {
@@ -928,9 +937,9 @@ const validateTypes = (base: string, config: MountConfig): void => {
 const validatePrewarm = (base: string, config: MountConfig): number => {
   const prewarm = config.prewarm ?? 0;
 
-  if (!Number.isInteger(prewarm) || prewarm < 0 || prewarm > POOL_MAX_IDLE)
+  if (!Number.isInteger(prewarm) || prewarm < 0 || prewarm > PREWARM_MAX)
     throw new Error(
-      `Mount '${base}': prewarm must be an integer from 0 to ${POOL_MAX_IDLE}`,
+      `Mount '${base}': prewarm must be an integer from 0 to ${PREWARM_MAX}`,
     );
 
   if (prewarm > 0 && config.strategy !== 'simulate')
@@ -1154,7 +1163,8 @@ export const simulateStrategyBrand: unique symbol = Symbol.for(
 
 /**
  * The 'simulate' strategy: `ui-router-server/strategies/simulate` exports one
- * on `@uirouter/core`, and `createSimulateStrategy` from
+ * on `@uirouter/core`, `ui-router-server/strategies/simulate-runtime` one on
+ * `ui-router-runtime`, and `createSimulateStrategy` from
  * `ui-router-server/strategies/simulate-router` makes one on routers you
  * build. Opaque: resolve `createServerRouter`'s `simulate` loader to it.
  */
@@ -1170,8 +1180,10 @@ export interface SimulateStrategy {
  * `() => import('ui-router-server/strategies/simulate')`. `createServerRouter`
  * calls it once, at construction, when a mount is 'simulate'. The import is
  * yours, so a config without one never bundles `@uirouter/core`. To leave
- * core out of a 'simulate' mount too, resolve it to a `simulateStrategy` from
- * `ui-router-server/strategies/simulate-router`'s `createSimulateStrategy`.
+ * core out of a 'simulate' mount too, import
+ * `ui-router-server/strategies/simulate-runtime`, or resolve it to a
+ * `simulateStrategy` from `ui-router-server/strategies/simulate-router`'s
+ * `createSimulateStrategy`.
  */
 export type SimulateLoader = () => Promise<{
   /** The strategy, under the name `ui-router-server/strategies/simulate` exports it. */
@@ -1217,7 +1229,7 @@ const lazySimulateTier = (load: SimulateLoader): SimulateTier => {
     (tier ??= load().then((module) => branded(module).createSimulateTier()));
 
   return {
-    // Prewarm chains first, so it fills the pools before any request's
+    // Prewarm chains first, so its routers are ready before any request's
     // check-out. The stray rejection is silenced here; a request awaits the
     // same cached promise and rethrows.
     start(mounts) {

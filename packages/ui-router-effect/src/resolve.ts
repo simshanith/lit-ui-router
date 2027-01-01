@@ -4,10 +4,10 @@ import type { Scope } from 'effect';
 import type { RouterTransition } from '@repo/router-types';
 
 import type {
+  EffectResolveLiteral,
   EffectResolvePolicy,
   InjectorOf,
   ResolveInjector,
-  ResolveLiteral,
   ResolveResolvable,
   ResolveRouter,
   ResolveTransition,
@@ -325,6 +325,10 @@ const declaredResolveFns = new WeakMap<object, DeclaredResolve>();
  * transition rejects with `RejectType.ERROR`, its `detail` an `Error` naming
  * `declaredResolves`.
  *
+ * The literal's type records the services `resolveFn`'s Effect needs, for
+ * {@link ResolveRequirementsOf} to read. Check the state with `satisfies
+ * StateDeclaration`: an annotation forgets them.
+ *
  * `options.deps` and `options.policy` are the literal's `deps` and `policy`,
  * so the state table and `router.stateRegistry` show the resolve as they show
  * any other. Annotate the `transition` parameter to work with the router's
@@ -335,12 +339,16 @@ const declaredResolveFns = new WeakMap<object, DeclaredResolve>();
  * ```ts
  * import { Effect, Layer } from 'effect';
  * import type { StateDeclaration, UIRouter } from '@uirouter/core';
- * import { declaredResolves, effectResolve } from 'ui-router-effect';
+ * import {
+ *   declaredResolves,
+ *   effectResolve,
+ *   type ResolveRequirementsOf,
+ * } from 'ui-router-effect';
  *
  * declare const router: UIRouter;
  * declare const loadMessages: (folder: string) => Effect.Effect<readonly string[]>;
  *
- * const inbox: StateDeclaration = {
+ * const inbox = {
  *   name: 'inbox',
  *   url: '/inbox/:folder',
  *   resolve: [
@@ -348,11 +356,13 @@ const declaredResolveFns = new WeakMap<object, DeclaredResolve>();
  *       loadMessages(String(transition.params().folder)),
  *     ),
  *   ],
- * };
+ * } satisfies StateDeclaration;
  *
  * router.stateRegistry.register(inbox);
  *
- * export const resolvesLayer = Layer.effectDiscard(declaredResolves(router));
+ * export const resolvesLayer = Layer.effectDiscard(
+ *   declaredResolves<ResolveRequirementsOf<[typeof inbox]>>(router),
+ * );
  * ```
  */
 export function effectResolve<
@@ -364,7 +374,7 @@ export function effectResolve<
   token: string,
   resolveFn: EffectResolveFn<A, E, R, TTransition, InjectorOf<TTransition>>,
   options?: ResolveOptions,
-): ResolveLiteral {
+): EffectResolveLiteral<R> {
   const placeholder = (): never => {
     throw new Error(
       `ui-router-effect's \`effectResolve('${token}')\` ran with no \`declaredResolves(router)\` registration open on its router.`,
@@ -397,10 +407,16 @@ export function effectResolve<
  * is not bound. When more than one registration is open, the one registered
  * last binds, as with {@link resolve}.
  *
- * The services the declared Effects need are not inferred from the state
- * table. Name them as `R` (`declaredResolves<Api | Session>(router)`) so the
- * registration requires them; a service left out fails the resolve that asks
- * for it, as a defect.
+ * `R` is the services the declared Effects need. Read it from the states, and
+ * the registration requires every one of them:
+ * `declaredResolves<ResolveRequirementsOf<typeof states>>(router)`. A service
+ * that nothing provides is then a type error where the Effect runs. One that
+ * a parent state's resolve supplies is provided inside the child's
+ * `resolveFn`, with `Effect.provideService`; left out, it is required here
+ * too. Keep the argument where no state needs a service yet, so that a later
+ * one is checked. Left off or written by hand, `R` is not checked against the
+ * declarations, and a missing service fails the resolve that asks for it, as
+ * a defect. Lazy-loaded states the type does not list are bound all the same.
  *
  * Requires the same router as {@link resolve}: on `ui-router-runtime`,
  * install `resolvesPlugin` first.
@@ -408,12 +424,30 @@ export function effectResolve<
  * @example
  * ```ts
  * import { Effect, Layer, ManagedRuntime } from 'effect';
- * import { declaredResolves, type ResolveRouter } from 'ui-router-effect';
+ * import {
+ *   declaredResolves,
+ *   effectResolve,
+ *   type ResolveRequirementsOf,
+ * } from 'ui-router-effect';
+ * import type { UIRouter } from '@uirouter/core';
  *
- * declare const router: ResolveRouter;
+ * declare const router: UIRouter;
+ * declare const loadMessages: Effect.Effect<readonly string[]>;
+ *
+ * const home = { name: 'home', url: '/' };
+ * const inbox = {
+ *   name: 'inbox',
+ *   url: '/inbox',
+ *   resolve: [effectResolve('messages', () => loadMessages)],
+ * };
+ * const states = [home, inbox] as const;
+ *
+ * states.forEach((state) => router.stateRegistry.register(state));
  *
  * const runtime = ManagedRuntime.make(
- *   Layer.effectDiscard(declaredResolves(router)),
+ *   Layer.effectDiscard(
+ *     declaredResolves<ResolveRequirementsOf<typeof states>>(router),
+ *   ),
  * );
  *
  * // ManagedRuntime builds layers lazily; run once to bind the declarations.

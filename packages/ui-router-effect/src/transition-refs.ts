@@ -17,6 +17,27 @@ interface TransitionRefs {
 
 const transitionRefs = new WeakMap<TransitionStatusRouter, TransitionRefs>();
 
+// `RejectType.ERROR`, the same number on both cores.
+const ERROR = 6;
+
+/** How the newest transition failed before the refs attached: both cores record the last one to start. */
+function lastFailure(
+  router: TransitionStatusRouter,
+): RouterRejection | undefined {
+  // SAFETY: core marks `globals.transitionHistory` `@internal`; the type test and late-error-ref.spec.ts pin it on both cores.
+  const { transitionHistory } =
+    router.globals as TransitionStatusRouter['globals'] & {
+      readonly transitionHistory?: {
+        peekTail?(): RouterTransition | undefined;
+      };
+    };
+
+  const error = transitionHistory?.peekTail?.()?.error();
+  const type: number | undefined = error?.type;
+
+  return type === ERROR ? error : undefined;
+}
+
 /** Both refs for a router, fed by one `onStart` hook registered on first use. */
 function refsFor(router: TransitionStatusRouter): TransitionRefs {
   const existing = transitionRefs.get(router);
@@ -28,15 +49,13 @@ function refsFor(router: TransitionStatusRouter): TransitionRefs {
       SubscriptionRef.make<RouterTransition | undefined>(undefined),
     ),
     error: Effect.runSync(
-      SubscriptionRef.make<RouterRejection | undefined>(undefined),
+      SubscriptionRef.make<RouterRejection | undefined>(lastFailure(router)),
     ),
   };
 
-  let error: RouterRejection | undefined;
-
   const setError = (next: RouterRejection | undefined): void => {
-    if (next === error) return;
-    error = next;
+    // Read from the ref, which `clearError` also writes.
+    if (next === Effect.runSync(SubscriptionRef.get(refs.error))) return;
     Effect.runSync(SubscriptionRef.set(refs.error, next));
   };
 
@@ -87,9 +106,11 @@ export function pendingRef<R extends TransitionStatusRouter>(
  * resolve that throws, sets it; superseded, redirected, aborted and ignored
  * transitions leave it `undefined`, as does a success. The next transition
  * clears it as it starts, and a superseded transition that fails late never
- * sets it. A transition that fails before it starts, as when an `onBefore`
- * hook throws or a parameter value is invalid, neither sets nor clears it. Kept out of `RouteSnapshot`. Typed by the router, like
- * {@link pendingRef}: core's `Rejection` for a core router.
+ * sets it. One that failed before the first use is read from the router. A
+ * transition that fails before it starts, as when an `onBefore` hook throws or
+ * a parameter value is invalid, neither sets nor clears it. Kept out of `RouteSnapshot`. Typed by the router, like
+ * {@link pendingRef}: core's `Rejection` for a core router. {@link clearError}
+ * clears it without a transition.
  */
 export function errorRef<R extends TransitionStatusRouter>(
   router: R,
@@ -98,4 +119,42 @@ export function errorRef<R extends TransitionStatusRouter>(
   return refsFor(router).error as SubscriptionRef.SubscriptionRef<
     RejectionOf<TransitionOf<R>> | undefined
   >;
+}
+
+/**
+ * Clear {@link errorRef} without a navigation, to dismiss an error the user
+ * has seen.
+ *
+ * Going to the state already open starts no transition, so it leaves an
+ * earlier error in the ref. Run this beside such a navigation, or from a
+ * dismiss button. It changes the ref alone: nothing in the router, and not
+ * the error of a transition that fails later. With no error to clear, it does
+ * nothing.
+ *
+ * @example
+ * ```ts
+ * import { Effect } from 'effect';
+ * import type { UIRouter } from '@uirouter/core';
+ * import { clearError, go } from 'ui-router-effect';
+ *
+ * declare const router: UIRouter;
+ *
+ * // A click on the open star's link starts no transition, and still clears the error.
+ * export const openStar = (starId: string) =>
+ *   clearError(router).pipe(
+ *     Effect.andThen(go(router, 'stars.star', { starId })),
+ *   );
+ * ```
+ */
+export function clearError(
+  router: TransitionStatusRouter,
+): Effect.Effect<void> {
+  return Effect.suspend(() => {
+    const { error } = refsFor(router);
+
+    // A `SubscriptionRef` publishes every set, so an empty one is left alone.
+    return Effect.flatMap(SubscriptionRef.get(error), (current) =>
+      current ? SubscriptionRef.set(error, undefined) : Effect.void,
+    );
+  });
 }

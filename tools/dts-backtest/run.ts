@@ -356,6 +356,9 @@ const REGISTRY_EMIT_PROGRAMS = [
   `registry-emit/${dir}/tsconfig.fixture.nodenext.json`,
 ]);
 
+// A spread of an `effectResolve` literal has to be nameable too, the key that carries its services included.
+const EFFECT_EMIT_DIRS = ['ui-router-effect'].map(distDir);
+
 // `UIRouterAppTypes` is global, so each way an app declares it, or doesn't, is a program of its own.
 const REGISTRY_DATA_DIRS = ['ui-router-registry', 'ui-router-signals'].map(
   distDir,
@@ -456,6 +459,8 @@ const CONFIGS = new Map([
     config,
     REGISTRY_EMIT_DIRS,
   ]),
+  ['effect-emit/tsconfig.fixture.json', EFFECT_EMIT_DIRS],
+  ['effect-emit/tsconfig.fixture.nodenext.json', EFFECT_EMIT_DIRS],
   ...REGISTRY_DATA_PROGRAMS.map((config): [string, string[]] => [
     config,
     REGISTRY_DATA_DIRS,
@@ -494,28 +499,18 @@ const EXPECTED_CODES = new Map<string, { codes: number[]; in?: string }>([
   ],
 ]);
 
-// One line per error, repeats included: SeedOptions' default imports core's Transition.
-const CORELESS_SERVER_PENDING = [
-  { file: `${distDir('ui-router-server')}ssr-client.d.ts`, code: 2306 },
-];
-
-// No lit-ui-router-ssr file is here: lit-ui-router/context and lit-ui-router/view load the core router's declarations.
+// One line per error, repeats included. No lit-ui-router-ssr file is here: lit-ui-router/context and lit-ui-router/view load the core router's declarations.
 const CORELESS_SSR_PENDING = [
-  ...[
-    'context.d.ts',
-    'core.d.ts',
-    'events.d.ts',
-    'interface.d.ts',
-    'lit-view-config.d.ts',
-    'ui-view.d.ts',
-    'view-builder.d.ts',
-  ].map((file) => ({ file: `${distDir('lit-ui-router')}${file}`, code: 2306 })),
-  ...CORELESS_SERVER_PENDING,
-];
+  'context.d.ts',
+  'core.d.ts',
+  'events.d.ts',
+  'interface.d.ts',
+  'lit-view-config.d.ts',
+  'ui-view.d.ts',
+  'view-builder.d.ts',
+].map((file) => ({ file: `${distDir('lit-ui-router')}${file}`, code: 2306 }));
 
 const PENDING_ERRORS = new Map<string, { file: string; code: number }[]>([
-  ['coreless/server/tsconfig.fixture.json', CORELESS_SERVER_PENDING],
-  ['coreless/server/tsconfig.fixture.nodenext.json', CORELESS_SERVER_PENDING],
   ['coreless/ssr-pending/tsconfig.fixture.json', CORELESS_SSR_PENDING],
   ['coreless/ssr-pending/tsconfig.fixture.nodenext.json', CORELESS_SSR_PENDING],
 ]);

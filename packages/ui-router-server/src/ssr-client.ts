@@ -9,8 +9,15 @@
  * @module ssr/client
  */
 
-import type { Transition } from '@uirouter/core';
+export type {
+  JsonValue,
+  ResolvePayload,
+  Transporter,
+} from './resolve-payload.ts';
 
+export type { SsrRouter, SsrTransition, TransitionOf } from './ssr-router.ts';
+
+// The re-exports stay above the imports: declaration emit drops the module comment with an import of values.
 import { warnUntransported } from './dev-warn.ts';
 import { drawnFor, isNowait, isString, urlParams } from './resolve-payload.ts';
 import type {
@@ -25,20 +32,12 @@ import type {
   TransitionOf,
 } from './ssr-router.ts';
 
-export type {
-  JsonValue,
-  ResolvePayload,
-  Transporter,
-} from './resolve-payload.ts';
-
-export type { SsrRouter, SsrTransition, TransitionOf } from './ssr-router.ts';
-
 /**
  * Options for {@link seed | `seed`}.
  *
- * @typeParam T - the router's transition type: core's unless named, `Transition` from `ui-router-runtime` on that router. Experimental: it may change
+ * @typeParam T - the transition `onSeed` is handed: unless named, {@link SsrTransition}, which types either router's loosely; `SeedOptions<Transition>` names `@uirouter/core`'s or `ui-router-runtime`'s own. Experimental: it may change
  */
-export interface SeedOptions<T = Transition> {
+export interface SeedOptions<T = SsrTransition> {
   /**
    * Rebuilds the values transporters carried, keyed by the names `dehydrate`
    * was given them under. A resolve whose value needs a transporter it lacks,

@@ -1147,7 +1147,6 @@ export interface BootstrapResult {
  * transition's seed, and the `transport` and `onSeed` handed to `seed` with it.
  */
 export interface BootstrapOptions
-  // oxlint-disable-next-line typescript/no-unnecessary-type-arguments -- the default is core's transition, and this one is the runtime's under its tag map
   extends HydrateRootOptions, SeedOptions<TransitionOf<ContextRouter>> {
   /**
    * Resolved values the document was drawn with, handed to `seed` from

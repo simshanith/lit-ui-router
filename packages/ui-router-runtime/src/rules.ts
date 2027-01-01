@@ -14,7 +14,7 @@ import type { UIRouter, UIRouterPlugin } from './router.ts';
 import { StateObject } from './state-tree.ts';
 import type { StateDeclaration } from './state-tree.ts';
 import { isTargetStateDef, TargetState } from './target-state.ts';
-import type { RawParams } from './target-state.ts';
+import type { RawParams, TargetStateDef } from './target-state.ts';
 import type { Transition } from './transition.ts';
 import {
   compileStateUrl,
@@ -82,7 +82,7 @@ export type UrlRuleHandler = string | UrlMatcher | UrlRuleHandlerFn;
 export type UrlRuleFallback =
   | string
   | TargetState
-  | { state: string; params?: RawParams }
+  | TargetStateDef
   | UrlRuleHandlerFn;
 
 // Core's BaseUrlRule: a RAW rule; an earlier rule weighs more.
@@ -158,12 +158,11 @@ export class UrlRuleFactory {
     const matchPriority = (params: unknown) => {
       const optional = matcher.parameters().filter((param) => param.isOptional);
 
-      if (optional.length === 0) return 0.000001;
-
-      // SAFETY: a URLMATCHER rule's match is the params exec returned.
-      const values = params as RawParams;
-
-      return optional.filter(({ id }) => values[id]).length / optional.length;
+      return optional.length
+        ? // SAFETY: a URLMATCHER rule's match is the params exec returned.
+          optional.filter(({ id }) => (params as RawParams)[id]).length /
+            optional.length
+        : 0.000001;
     };
 
     return Object.assign(baseRule(match, handlerFn), {
@@ -181,10 +180,8 @@ export class UrlRuleFactory {
         ? stateOrDeclaration
         : stateOrDeclaration.$$state!();
 
-    const router = this.#router;
-
     const handler = (match: unknown) => {
-      const { stateService, globals } = router;
+      const { stateService, globals } = this.#router;
       // SAFETY: a state rule's match is the params its url matcher returned.
       const params = match as RawParams;
 
@@ -336,9 +333,7 @@ export class UrlRules {
   rules(): UrlRule[] {
     if (!this.#sorted) this.sort();
 
-    return this.#otherwise
-      ? [...this.#rules, this.#otherwise]
-      : [...this.#rules];
+    return this.#rules.concat(this.#otherwise ?? []);
   }
 
   /** Sorts the rules, with the given order from now on; a stable sort. */
@@ -503,7 +498,7 @@ const installUrlCompilation = (router: UIRouter): void => {
   );
 
   try {
-    for (const state of states) compile(state);
+    states.forEach(compile);
   } catch (error) {
     for (const [state, params, urlPattern, url, navigable] of prior) {
       state.params = params;
@@ -648,7 +643,7 @@ export function urlRulesPlugin(router: UIRouter): UrlRulesPlugin {
     rules.rule(rule);
   };
 
-  for (const state of router.stateRegistry._states()) registered(state);
+  router.stateRegistry._states().forEach(registered);
 
   // Per state, inline, as core attaches and removes them: a throw later in the batch can't skip one.
   const unsubscribe = router.stateRegistry._onState({

@@ -274,10 +274,10 @@ export type MatchingNodes<N extends HookNode = HookNode> = {
   [K in keyof PathTypes]: readonly N[] | null;
 };
 
-/** Core's `matchState`: whether a state meets one criterion. */
+/** Core's `matchState`: whether a state meets one criterion. A missing one, which core throws for, matches nothing. */
 export const matchState = <T>(
   state: StateObject,
-  criterion: HookMatchCriterion<T> | undefined,
+  criterion: HookMatchCriterion<T> = false,
   transition?: T,
 ): boolean => {
   // oxlint-disable-next-line anti-slop/no-runtime-typeof -- core's union: a function, globs or a boolean
@@ -286,15 +286,17 @@ export const matchState = <T>(
     // oxlint-disable-next-line typescript/no-unnecessary-type-conversion -- core coerces a criterion's truthy result
     return Boolean(criterion(state, transition as T));
 
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- as above
-  if (typeof criterion === 'string')
-    return new Glob(criterion).matches(state.name);
+  // SAFETY: as core, any other value is read by its live `length`; one without a length, such as a boolean, lists no globs.
+  const globs = (
+    // oxlint-disable-next-line anti-slop/no-runtime-typeof -- as above
+    typeof criterion === 'string' ? [criterion] : criterion
+  ) as readonly string[];
 
-  // Core reads a boolean's (or a missing criterion's) globs as none.
-  // oxlint-disable-next-line anti-slop/no-runtime-typeof -- as above
-  if (criterion === undefined || typeof criterion === 'boolean') return false;
+  // Not `some`, which an array-like lacks and which skips the holes core throws for.
+  for (let index = 0; index < globs.length; index++)
+    if (new Glob(globs[index]).matches(state.name)) return true;
 
-  return criterion.some((glob) => new Glob(glob).matches(state.name));
+  return false;
 };
 
 export type HookFn<T = unknown> =
@@ -324,7 +326,8 @@ export class RegisteredHook<T = unknown> {
     this.#registry = registry;
     this.eventType = eventType;
     this.callback = callback;
-    this.matchCriteria = matchCriteria;
+    // Nullish criteria, which the type rules out, match everything, as core's.
+    this.matchCriteria = matchCriteria ?? {};
     this.priority = options.priority || 0;
     this.bind = options.bind || null;
     this.invokeLimit = options.invokeLimit;

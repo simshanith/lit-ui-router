@@ -1,9 +1,8 @@
+import type { UIRouter } from 'ui-router-runtime';
 import {
   BrowserLocationConfig,
-  HashLocationService,
   type LocationPlugin,
-  type UIRouter,
-} from '@uirouter/core';
+} from 'ui-router-runtime/location/hash';
 
 import { replaceFragment, stateUrlOf } from './state-links.ts';
 
@@ -25,16 +24,19 @@ export interface ReplaceAwareHashLocationOptions {
   replace?: 'replaceState' | 'location.replace';
 }
 
+type LocationServices = LocationPlugin['service'];
+
 /**
- * A hash location that honours `{ location: 'replace' }`, which core's pushes,
- * and that can share the fragment with the page around it: it owns the
- * fragments that start with its prefix, any other fragment is the page's own
- * anchor, and the router keeps the state it is in.
+ * A hash location that can share the fragment with the page around it: it owns
+ * the fragments that start with its prefix, any other fragment is the page's
+ * own anchor, and the router keeps the state it is in.
  */
-export class ReplaceAwareHashLocationService extends HashLocationService {
+export class ReplaceAwareHashLocationService implements LocationServices {
   private readonly prefix: string;
 
   private readonly replace: 'replaceState' | 'location.replace';
+
+  private readonly disposed = new AbortController();
 
   // The last state URL the fragment carried: what the router reads while the fragment is the page's.
   private stateUrl = '';
@@ -42,20 +44,57 @@ export class ReplaceAwareHashLocationService extends HashLocationService {
   // The URL of the state the router is in.
   private entered = '';
 
-  constructor(
-    router: UIRouter,
-    { prefix = '', replace = 'replaceState' }: ReplaceAwareHashLocationOptions,
-  ) {
-    super(router);
+  constructor({
+    prefix = '',
+    replace = 'replaceState',
+  }: ReplaceAwareHashLocationOptions = {}) {
     this.prefix = prefix;
     this.replace = replace;
   }
 
-  _get(): string {
-    this.stateUrl =
-      stateUrlOf(this._location.hash, this.prefix) ?? this.stateUrl;
+  url(written?: string, replace = true): string {
+    if (written !== undefined && written !== this.read())
+      this.write(written, replace);
 
-    return this.stateUrl;
+    return this.read();
+  }
+
+  path(): string {
+    return this.read().replace(/[?#].*$/s, '');
+  }
+
+  /** The query parameters, left encoded for the URL matcher; a repeated one is an array. */
+  search(): ReturnType<LocationServices['search']> {
+    const query = /^[^?#]*\?([^#]*)/.exec(this.read())?.[1] ?? '';
+    const values: Record<string, string | string[]> = {};
+
+    for (const pair of query.split('&').filter(Boolean)) {
+      const [key] = pair.split('=', 1);
+      const value = pair.slice(key.length + 1);
+
+      values[key] = Object.hasOwn(values, key)
+        ? [values[key], value].flat()
+        : value;
+    }
+
+    return values;
+  }
+
+  hash(): string {
+    return /#(.*)$/s.exec(this.read())?.[1] ?? '';
+  }
+
+  // The router syncs only on a fragment of its own; the page's anchors pass it by.
+  onChange(callback: Parameters<LocationServices['onChange']>[0]): () => void {
+    const listener = (event: HashChangeEvent) => {
+      if (stateUrlOf(location.hash, this.prefix) !== undefined) callback(event);
+    };
+
+    window.addEventListener('hashchange', listener, {
+      signal: this.disposed.signal,
+    });
+
+    return () => window.removeEventListener('hashchange', listener);
   }
 
   /** Records the URL of the state the router has entered, whether or not it was written to the fragment. */
@@ -64,8 +103,18 @@ export class ReplaceAwareHashLocationService extends HashLocationService {
     this.stateUrl = this.entered;
   }
 
-  _set(_state: null, _title: string, written: string, replace: boolean): void {
-    // Core rolls a refused transition back to the URL it last read, which is '' until a state URL has been in the fragment. That means the state the router is in, never the bare prefix, which is a page anchor.
+  dispose(): void {
+    this.disposed.abort();
+  }
+
+  private read(): string {
+    this.stateUrl = stateUrlOf(location.hash, this.prefix) ?? this.stateUrl;
+
+    return this.stateUrl;
+  }
+
+  private write(written: string, replace: boolean): void {
+    // The router rolls a refused transition back to the URL it last read, which is '' until a state URL has been in the fragment. That means the state the router is in, never the bare prefix, which is a page anchor.
     const url = written.startsWith('/') ? written : this.entered;
 
     if (!url) return;
@@ -73,15 +122,12 @@ export class ReplaceAwareHashLocationService extends HashLocationService {
     const hash = `#${this.prefix}${url}`;
 
     if (!replace) {
-      this._location.hash = hash;
+      location.hash = hash;
 
       return;
     }
 
     if (this.replace === 'location.replace') {
-      // SAFETY: core types it as the few members it reads; it is the window's own location.
-      const location = this._location as Location;
-
       // The path and query are spelled out: a bare `#…` resolves against a <base href>, not the page's URL.
       location.replace(`${location.pathname}${location.search}${hash}`);
 
@@ -90,14 +136,6 @@ export class ReplaceAwareHashLocationService extends HashLocationService {
 
     replaceFragment(hash);
   }
-
-  // The router syncs only on a fragment of its own; the page's anchors pass it by.
-  onChange(callback: EventListener) {
-    return super.onChange((event) => {
-      if (stateUrlOf(this._location.hash, this.prefix) !== undefined)
-        callback(event);
-    });
-  }
 }
 
 /** The plugin, with its concrete service. */
@@ -105,21 +143,24 @@ export interface ReplaceAwareHashLocationPlugin extends LocationPlugin {
   service: ReplaceAwareHashLocationService;
 }
 
-/** `router.plugin(replaceAwareHashLocationPlugin, { prefix: 'tour' })` */
+/**
+ * `router.plugin(replaceAwareHashLocationPlugin, { prefix: 'tour' })`, with
+ * `urlRulesPlugin`, which installs the router's url service.
+ */
 export function replaceAwareHashLocationPlugin(
   router: UIRouter,
   options: ReplaceAwareHashLocationOptions = {},
 ): ReplaceAwareHashLocationPlugin {
-  const service = new ReplaceAwareHashLocationService(router, options);
-  const configuration = new BrowserLocationConfig(router, false);
+  const service = new ReplaceAwareHashLocationService(options);
+  const configuration = new BrowserLocationConfig();
   const prefix = options.prefix ?? '';
 
   router.locationService = service;
   router.locationConfig = configuration;
   // href() builds `#<hashPrefix><url>`, so uiSref links and hand-written anchors agree.
-  router.urlService.config.hashPrefix(prefix);
+  configuration.hashPrefix(prefix);
 
-  // After core's own URL hook has written the fragment, or not: { location: false } writes none.
+  // After the router's own URL hook has written the fragment, or not: { location: false } writes none.
   router.transitionService.onSuccess({}, (transition) => {
     const href = router.stateService.href(transition.to(), transition.params());
 

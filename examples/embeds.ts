@@ -65,11 +65,27 @@ export const EXAMPLES = {
     height: '190px',
     file: 'public/main.js',
   },
+  'helloworld-buildless-runtime': {
+    title: 'Hello World (No Build, Runtime)',
+    summary:
+      "Experimental: the no-build starter on the modular [`ui-router-runtime`]. An [import map] points at the packages' published files on [jsDelivr], which the CDN neither rewrites nor bundles: unlike core's, the runtime's files import each other with file extensions, so a browser loads them as they are",
+    links: [
+      { label: '`ui-router-runtime`', package: 'ui-router-runtime' },
+      IMPORT_MAP,
+      { label: 'jsDelivr', href: 'https://www.jsdelivr.com' },
+    ],
+    height: '190px',
+    file: 'public/main.js',
+  },
   'helloworld-nudeps': {
     title: 'Hello World (nudeps)',
     summary:
-      'The same starter with [`nudeps`]: npm packages self-hosted through a generated [import map], no CDN and no build step',
-    links: [{ label: '`nudeps`', href: 'https://nudeps.dev' }, IMPORT_MAP],
+      'The same starter with [`nudeps`]: npm packages self-hosted through a generated [import map], no CDN and no build step, on the experimental [`ui-router-runtime`]',
+    links: [
+      { label: '`nudeps`', href: 'https://nudeps.dev' },
+      IMPORT_MAP,
+      { label: '`ui-router-runtime`', package: 'ui-router-runtime' },
+    ],
     height: '190px',
     file: 'public/main.js',
   },
@@ -84,8 +100,11 @@ export const EXAMPLES = {
   'features-tour': {
     title: 'Features Tour',
     summary:
-      "The tour in the home page's [See it run] section: one state with a `cardId` param, re-entered as its pager steps through the feature cards. Runs on its own, or inside a host page on a fragment shared with the page's anchors",
-    links: [{ label: 'See it run', href: '/#see-it-run' }],
+      "The tour in the home page's [See it run] section, on the experimental [`ui-router-runtime`]: one state with a `cardId` param, re-entered as its pager steps through the feature cards. Runs on its own, or inside a host page on a fragment shared with the page's anchors",
+    links: [
+      { label: 'See it run', href: '/#see-it-run' },
+      { label: '`ui-router-runtime`', package: 'ui-router-runtime' },
+    ],
     // Reserves the tallest card at a phone's column (546px at 320-375), so the live page never scrolls inside; wider columns get slack below.
     height: '560px',
     file: 'src/tour.ts',
@@ -164,6 +183,21 @@ export const EXAMPLES = {
     height: '1120px',
     file: 'src/main.ts',
     devtools: true,
+  },
+  'hellogalaxy-effect-ui': {
+    title: 'Hello Galaxy (Effect UI)',
+    summary:
+      "Experimental: the same explorer drawn by [Effect UI], the `effect/ui` modules, in place of Lit, over the modular [`ui-router-runtime`]'s states and urls through [`ui-router-effect`]",
+    links: [
+      {
+        label: 'Effect UI',
+        href: 'https://github.com/Effect-TS/effect/tree/main/ai-docs/src/90_ui',
+      },
+      { label: '`ui-router-runtime`', package: 'ui-router-runtime' },
+      { label: '`ui-router-effect`', package: 'ui-router-effect' },
+    ],
+    height: '980px',
+    file: 'src/app.ts',
   },
   'hellogalaxy-signals': {
     title: 'Hello Galaxy (Signals)',

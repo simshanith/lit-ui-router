@@ -25,6 +25,71 @@ describe("differential: a matcher as a state's url", () => {
       });
 });
 
+describe('differential: a chain of urls with empty ones in it', () => {
+  for (const engine of [coreOracle, compatRuntime])
+    it(`matches, formats and lists every url's params on ${engine.name}`, () => {
+      const { stateRegistry, stateService, urlService } = engine.create(true);
+
+      stateRegistry.register({ name: 'home', url: '' });
+      stateRegistry.register({ name: 'home.a', url: '/a/:id?q' });
+      stateRegistry.register({ name: 'home.a.b', url: '' });
+      stateRegistry.register({ name: 'home.a.b.c', url: '/c/:id2?r' });
+
+      const params = { id: '1', q: '2', id2: '3', r: '4' };
+      const { url } = stateRegistry.get('home.a.b.c')!.$$state!();
+
+      assert.equal(stateService.href('home.a.b.c', params), '/a/1/c/3?q=2&r=4');
+      assert.deepEqual(
+        { ...url!.exec('/a/1/c/3', { q: '2', r: '4' }) },
+        params,
+      );
+      assert.equal(url!.exec('/c/3'), null);
+      assert.deepEqual(
+        url!.parameters().map(({ id }) => id),
+        ['id', 'q', 'id2', 'r'],
+      );
+      assert.equal(stateService.href('home'), '');
+      assert.deepEqual(
+        urlService.rules.rules().map((rule) => String(rule.urlMatcher)),
+        ['', '/a/:id?q', '', '/c/:id2?r'],
+      );
+    });
+});
+
+describe('runtime (./compat): a state that reads its declaration', () => {
+  it('joins its path as one item, whatever the declaration holds', () => {
+    const { stateRegistry } = compatRuntime.create(true);
+
+    const state = stateRegistry.register(
+      Object.assign(
+        { name: 'sp', url: '/sp' },
+        { [Symbol.isConcatSpreadable]: true, length: 0 },
+      ),
+    );
+
+    assert.deepEqual(
+      state.path.map(({ name }) => name),
+      ['', 'sp'],
+    );
+  });
+});
+
+describe('runtime: UrlRules.rules()', () => {
+  it('gives a list of its own, with and without an otherwise rule', () => {
+    const router = new RuntimeRouter();
+    router.plugin(memoryLocationPlugin);
+    const { rules } = router.plugin(urlRulesPlugin);
+    rules.when('/a', '/b');
+
+    rules.rules().pop();
+    assert.equal(rules.rules().length, 1);
+
+    rules.otherwise('/a');
+    rules.rules().length = 0;
+    assert.equal(rules.rules().length, 2);
+  });
+});
+
 describe('runtime (./compat): a matcher with only the functions the runtime calls', () => {
   it('takes one declared as the url, with no weights to sort by', () => {
     const { stateRegistry, stateService, urlService } =

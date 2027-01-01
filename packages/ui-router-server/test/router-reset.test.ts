@@ -7,6 +7,7 @@ import {
   type UIRouter,
   type ViewConfig,
 } from '@uirouter/core';
+import { UIRouter as RuntimeRouter } from 'ui-router-runtime';
 
 import { resetRouter } from '../src/ssr.ts';
 import { createRouter } from './router-kind.ts';
@@ -78,6 +79,22 @@ describe('resetRouter', () => {
     resetRouter(router);
 
     assert.deepEqual(viewService._pluginapi._activeViewConfigs(), []);
+  });
+
+  it('resets a ui-router-runtime router without viewsPlugin', async () => {
+    const router = new RuntimeRouter();
+    router.stateRegistry.register({ name: 'page', params: { n: '1' } });
+    await router.stateService.go('page');
+    assert.equal(router.viewService, undefined);
+    assert.equal(router.globals.current.name, 'page');
+
+    resetRouter(router);
+
+    const { globals, stateRegistry } = router;
+    assert.equal(globals.successfulTransitions.peekTail(), undefined);
+    assert.equal(globals.$current, stateRegistry.root());
+    assert.equal(globals.current, stateRegistry.root().self);
+    assert.deepEqual(Object.keys(globals.params), []);
   });
 
   it('runs the resolves of a state a dynamic param change would retain', async () => {

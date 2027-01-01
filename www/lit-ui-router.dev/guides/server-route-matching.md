@@ -212,15 +212,16 @@ path.
 The package prices its capabilities as separate entry points, measured
 min+gzip by its bundle probe under esbuild and rolldown:
 
-| import                                 | needs `@uirouter/core` at runtime?    | cost                                   | what it answers                                                                        |
-| -------------------------------------- | ------------------------------------- | -------------------------------------- | -------------------------------------------------------------------------------------- |
-| `ui-router-server/url-matcher`         | no                                    | ~7.2 KiB min / ~3.1 KiB gzip           | does this pathname match this pattern, with which params — and the inverse, `format()` |
-| `ui-router-server/redirects`           | no                                    | ~12.0 KiB min / ~4.8 KiB gzip          | given routes and a redirect table, where does this pathname go                         |
-| `ui-router-server` (root)              | no; a `simulate` mount loads it       | ~22.6 KiB min / ~8.5 KiB gzip          | mounts in, verdict out, in one file with no `@uirouter/core`                           |
-| `ui-router-server/strategies/simulate` | yes (optional peer)                   | +~93 KiB min / ~27.8 KiB gzip, lazy    | what would the real router do, for a `simulate` mount                                  |
-| `ui-router-server/headless`            | yes (optional peer)                   | ~93 KiB min / ~27.8 KiB gzip with core | a headless `@uirouter/core` router to drive yourself                                   |
-| `ui-router-server/location`            | yes (optional peer)                   | ~2.1 KiB min / ~1.0 KiB gzip           | a path-shaped in-memory location for a server-side router                              |
-| `ui-router-server/url-config`          | no; it configures the router you pass | ~1.5 KiB min / ~0.8 KiB gzip           | one url config for the client router, the mounts, and a server render                  |
+| import                                 | needs `@uirouter/core` at runtime?    | cost                                            | what it answers                                                                        |
+| -------------------------------------- | ------------------------------------- | ----------------------------------------------- | -------------------------------------------------------------------------------------- |
+| `ui-router-server/url-matcher`         | no                                    | ~7.2 KiB min / ~3.1 KiB gzip                    | does this pathname match this pattern, with which params — and the inverse, `format()` |
+| `ui-router-server/redirects`           | no                                    | ~12.0 KiB min / ~4.8 KiB gzip                   | given routes and a redirect table, where does this pathname go                         |
+| `ui-router-server` (root)              | no; a `simulate` mount loads it       | ~22.6 KiB min / ~8.5 KiB gzip                   | mounts in, verdict out, in one file with no `@uirouter/core`                           |
+| `ui-router-server/strategies/simulate` | yes (optional peer)                   | +~93 KiB min / ~27.8 KiB gzip, lazy             | what would the real router do, for a `simulate` mount                                  |
+| `ui-router-server/headless`            | yes (optional peer)                   | ~93 KiB min / ~27.8 KiB gzip with core          | a headless `@uirouter/core` router to drive yourself                                   |
+| `ui-router-server/headless/runtime`    | no; `ui-router-runtime` instead       | ~60.4 KiB min / ~21.9 KiB gzip with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
+| `ui-router-server/location`            | yes (optional peer)                   | ~2.1 KiB min / ~1.0 KiB gzip                    | a path-shaped in-memory location for a server-side router                              |
+| `ui-router-server/url-config`          | no; it configures the router you pass | ~1.5 KiB min / ~0.8 KiB gzip                    | one url config for the client router, the mounts, and a server render                  |
 
 <DiagramEmbed src="/diagrams/server-route-matching-package-tiers.svg">
 
@@ -265,8 +266,8 @@ Picking a tier:
   page rendered on the server reaches them after `settle`, as
   [which decides when](/packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when)
   covers.
-  A simulate mount's `prewarm` count builds idle routers once core loads, so
-  its first requests skip the cold build.
+  A simulate mount's `prewarm` count builds that many routers ahead once core
+  loads, and as many requests skip the build.
 - **`/headless`** — the building block the simulate strategy runs on:
   `createHeadlessRouter(states, config)` builds core's headless router, and
   `onceSettled(router)` waits for its transition, for a server that drives one
@@ -663,14 +664,11 @@ entry; it is the absence of routing config, served worker-side.
 
 On a simulate mount nothing is approximated: the redirect table registers as
 real `when()` rules, `otherwise` as a real `otherwise()` rule, and a
-transition runs against a pooled in-memory router that one request holds at a
-time and that is reset before reuse. `/simulated-routing/` 302s because that
-transition redirected, and the 404 is a transition that settled on the
-`notFound` state. The cost is the full core chunk plus building and resetting
-pooled routers, and it is small: measured
-under `wrangler dev` (workerd), the first simulate request took 12.4 ms
-total, warm ones ~5–6 ms, against ~3 ms for matcher verdicts. The level earns
-its keep when a verdict must run transition hooks registered in `setup`, such
+transition runs against an in-memory router built for that request.
+`/simulated-routing/` 302s because that transition redirected, and the 404 is a
+transition that settled on the `notFound` state. The cost is the full core chunk
+plus one router build per request: 1.9 ms for a mount of 102 states on Node,
+growing with the routes. The level earns its keep when a verdict must run transition hooks registered in `setup`, such
 as an auth guard or a function-form `redirectTo` written as an `onStart` hook,
 or apply `denied`. Resolves do not run at verdict time; a page rendered on the
 server reaches resolves and `redirectTo` functions after `settle`, as covered
@@ -680,6 +678,11 @@ The flagships need no server hooks, so they stay on the matcher tier. The
 switch is the mount's
 `strategy` plus the `simulate` loader on `createServerRouter`, which the docs
 worker already passes for its simulate mounts.
+
+The router is never reused, so a navigation a hook leaves running reaches no
+other request. Don't pool routers yourself either:
+[one router per request](/packages/ui-router-server#one-router-per-request) says
+why, and what to look for.
 
 ## Auth at the edge
 

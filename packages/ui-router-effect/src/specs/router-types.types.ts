@@ -24,6 +24,7 @@ import type { UIInjector as RuntimeUIInjector } from 'ui-router-runtime/resolves
 import {
   abort,
   causeOf,
+  clearError,
   declaredResolves,
   effectResolve,
   errorRef,
@@ -72,6 +73,25 @@ export const floorStatusAssignable: Assignable<
 > = true;
 
 export const runtimeRouteAssignable: Assignable<RuntimeRouter, RouteRefRouter> =
+  true;
+
+/** What `errorRef` reads for a failure from before its first use. */
+interface RecordsStarted {
+  readonly globals: {
+    readonly transitionHistory: {
+      peekTail(): CoreTransition | RuntimeTransition | undefined;
+    };
+  };
+}
+
+export const coreRecordsStarted: Assignable<CoreRouter, RecordsStarted> = true;
+
+export const floorRecordsStarted: Assignable<
+  FloorRouter['globals']['transitionHistory'],
+  { peekTail(): FloorTransition | undefined }
+> = true;
+
+export const runtimeRecordsStarted: Assignable<RuntimeRouter, RecordsStarted> =
   true;
 
 export const coreStatusAssignable: Assignable<
@@ -545,3 +565,12 @@ export const runtimeDeclared: Effect.Effect<
   never,
   Scope.Scope | { readonly service: string }
 > = declaredResolves<{ readonly service: string }>(runtimeRouter);
+
+export const cleared: readonly Effect.Effect<void>[] = [
+  clearError(coreRouter),
+  clearError(floorRouter),
+  clearError(runtimeRouter),
+];
+
+// @ts-expect-error -- it takes the router, not its ref
+clearError(errorRef(coreRouter));

@@ -1,5 +1,7 @@
 import { html, nothing, render } from 'lit';
-import { UIRouterLit } from 'lit-ui-router';
+import { UIRouterLit } from 'lit-ui-router/runtime';
+import { resolvesPlugin } from 'ui-router-runtime/resolves';
+import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 
 import {
   replaceAwareHashLocationPlugin,
@@ -35,6 +37,12 @@ export function mountTour(
     prefix,
   } satisfies ReplaceAwareHashLocationOptions);
 
+  // Compiles state urls and syncs them with the location.
+  const { urlService } = router.plugin(urlRulesPlugin);
+
+  // Runs each state's resolves and gives a transition its injector().
+  router.plugin(resolvesPlugin);
+
   router.stateRegistry.register({
     ...cardState,
     // One more input for the routed card: its heading's level in this page.
@@ -51,10 +59,10 @@ export function mountTour(
   });
 
   // location: false leaves the page's URL as it was opened; the first move writes the fragment.
-  router.urlService.rules.initial({
+  urlService.rules.initial(() => ({
     ...INITIAL_CARD,
     options: { location: false },
-  });
+  }));
 
   router.start();
 

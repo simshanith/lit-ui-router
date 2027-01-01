@@ -24,6 +24,6 @@ export const assertUncompiled = (
 
   if (compiled)
     throw new Error(
-      `${where}: ${compiled} is already registered, and core compiled its url under the previous config. Apply the url config before registering states or url rules.`,
+      `${where}: ${compiled} is already registered, and the router compiled its url under the previous config. Apply the url config before registering states or url rules.`,
     );
 };

@@ -275,6 +275,21 @@ A cast is the short form. It compiles, but nothing checks the value at run time:
 const { title } = (transition.to().data ?? {}) as { title?: string };
 ```
 
+## Hook criteria and core
+
+Pass a string, a glob, an array of them, a function or `true` as a hook's criterion, and it matches as on core. A value of another type is read as on core too: by its `length`, as a list of globs, so one without a `length`, such as `{ to: 0 }`, matches nothing. Leave a key out instead of setting it to `undefined`. These differ:
+
+| Criteria                                                                          | Core                                                                              | Runtime                                          |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------ |
+| A key set to `undefined`, such as `{ to: undefined }` or `{ exiting: undefined }` | throws a `TypeError` when a transition with a state on that path reaches the hook | doesn't throw, and the hook doesn't run          |
+| A non-enumerable `to` of the criteria object's own                                | ignores it, so the hook runs for every target                                     | reads it, so the hook runs only where it matches |
+
+Core also reads a matching hook's criteria twice per event, where the runtime reads them once, so a criterion that changes between reads can throw or stop matching on core where the hook runs here.
+
+The first row matters most on a server. With an `onBefore` or `onStart` guard registered for `{ to: undefined }`, `settle(router, url)` from `ui-router-server/ssr` rejects on core and lands on the page on the runtime; the guard runs on neither.
+
+`null` or `undefined` in place of the whole criteria object matches every transition, as on core. The registered hook's `matchCriteria`, which `transitionService.getHooks()` returns, then reads `{}`, where core keeps the `null` or `undefined`.
+
 ## Unknown targets
 
 A target that names no registered state rejects INVALID straight away. Core first runs the `stateService.onInvalid()` callbacks, which may redirect it; install `onInvalidPlugin` to get them:

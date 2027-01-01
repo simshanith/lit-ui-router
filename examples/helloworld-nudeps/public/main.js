@@ -1,6 +1,8 @@
 import { html, LitElement, css, render } from 'lit';
-import { hashLocationPlugin } from '@uirouter/core';
-import { UIRouterLit, uiSref, uiSrefActive } from 'lit-ui-router';
+import { hashLocationPlugin } from 'ui-router-runtime/location/hash';
+import { tracePlugin } from 'ui-router-runtime/trace';
+import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+import { UIRouterLit, uiSref, uiSrefActive } from 'lit-ui-router/runtime';
 
 class AppRoot extends LitElement {
   static styles = css`
@@ -58,14 +60,17 @@ const router = new UIRouterLit();
 
 router.plugin(hashLocationPlugin);
 
+// Compiles state urls and syncs them with the location.
+router.plugin(urlRulesPlugin);
+
 // Logs each transition to the console.
-router.trace.enable('TRANSITION');
+router.plugin(tracePlugin).trace.enable('TRANSITION');
 
 router.stateRegistry.register(helloState);
 
 router.stateRegistry.register(aboutState);
 
-router.urlService.rules.initial({ state: 'hello' });
+router.urlService?.rules?.initial({ state: 'hello' });
 
 router.start();
 

@@ -71,7 +71,10 @@ const combined = (file: string, stem: string): string => {
 };
 
 // The router and the strategy together, in KiB; most of the bytes are ui-router-runtime's, so its growth needs room here.
-const SIMULATE_ROUTER_CEILING = { min: 63.5, gzip: 23.25 };
+const SIMULATE_ROUTER_CEILING = { min: 65, gzip: 24 };
+
+// The same, in KiB, for the entry that builds the router itself: it installs seven plugins.
+const SIMULATE_RUNTIME_CEILING = { min: 66, gzip: 24.5 };
 
 const gzipBytes = (code: string): number => gzipSync(code).byteLength;
 
@@ -165,12 +168,14 @@ for (const bundler of bundlers) {
         'index',
         'redirects',
         'headless',
+        'headless/runtime',
         'fetch',
         'connect',
         'hono',
         'url-matcher',
         'strategies/simulate',
         'strategies/simulate-router',
+        'strategies/simulate-runtime',
         'location',
         'location/runtime',
       ]) {
@@ -354,6 +359,48 @@ for (const bundler of bundlers) {
       assert.ok(gzip <= SIMULATE_ROUTER_CEILING.gzip, `${gzip} KiB gzip`);
     });
 
+    for (const build of ['production', 'development']) {
+      it(`bundles strategies/simulate-runtime (${build}) without @uirouter/core`, async (t) => {
+        const entry = entries.find(
+          (candidate) => candidate.label === 'strategies/simulate-runtime',
+        );
+
+        assert.ok(entry, 'expected a strategies/simulate-runtime export');
+
+        const file =
+          build === 'production'
+            ? entry.file
+            : path.join(
+                path.dirname(entry.file),
+                'development',
+                basename(entry.file),
+              );
+
+        const { entry: chunk, inputs } = await bundleEntry(file, bundler, {
+          annotations: false,
+          define: DEVELOPMENT_DEFINE,
+          minify: true,
+        });
+
+        assert.ok(inputs.some((input) => input.endsWith('memory-location.js')));
+        assert.deepEqual(
+          inputs.filter((input) => /@uirouter[/\\]core/.test(input)),
+          [],
+        );
+
+        const min = chunk.bytes / 1024;
+        const gzip = gzipBytes(chunk.code) / 1024;
+        t.diagnostic(
+          `strategies/simulate-runtime with the runtime (${build}): ${min.toFixed(2)} KiB minified, ${gzip.toFixed(2)} KiB gzip`,
+        );
+
+        if (build === 'production') {
+          assert.ok(min <= SIMULATE_RUNTIME_CEILING.min, `${min} KiB minified`);
+          assert.ok(gzip <= SIMULATE_RUNTIME_CEILING.gzip, `${gzip} KiB gzip`);
+        }
+      });
+    }
+
     // customUrlMatchersPlugin and viewsPlugin come with the options that need them, so the entry may not import either.
     for (const build of ['production', 'development']) {
       it(`bundles location/runtime (${build}) with the url rules and memory location alone`, async (t) => {
@@ -390,6 +437,46 @@ for (const bundler of bundlers) {
 
         t.diagnostic(
           `location/runtime with the runtime (${build}): ${chunk.bytes} B minified, ${gzipBytes(chunk.code)} B gzip`,
+        );
+      });
+    }
+
+    // Batteries included: every plugin a state can need, and still no core.
+    for (const build of ['production', 'development']) {
+      it(`bundles headless/runtime (${build}) with its plugins and without @uirouter/core`, async (t) => {
+        const entry = entries.find(
+          (candidate) => candidate.label === 'headless/runtime',
+        );
+
+        assert.ok(entry, 'expected a headless/runtime export');
+
+        const file =
+          build === 'production'
+            ? entry.file
+            : path.join(
+                path.dirname(entry.file),
+                'development',
+                basename(entry.file),
+              );
+
+        const { entry: chunk, inputs } = await bundleEntry(file, bundler, {
+          annotations: false,
+          define: DEVELOPMENT_DEFINE,
+          minify: true,
+        });
+
+        assert.ok(inputs.some((input) => input.endsWith('resolve-context.js')));
+        assert.deepEqual(
+          inputs.filter((input) =>
+            /@uirouter[/\\]core|[/\\](url-pattern|trace|compat|go-after-abort)[^/\\]*\.js$/.test(
+              input,
+            ),
+          ),
+          [],
+        );
+
+        t.diagnostic(
+          `headless/runtime with the runtime (${build}): ${chunk.bytes} B minified, ${gzipBytes(chunk.code)} B gzip`,
         );
       });
     }

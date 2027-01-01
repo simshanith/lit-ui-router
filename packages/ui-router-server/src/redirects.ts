@@ -139,10 +139,11 @@ export interface RouteDeclaration {
 }
 
 /**
- * The state fields this package adds, for a router whose `StateDeclaration`
- * lacks them. Intersect it with `ui-router-runtime`'s to type a table, or a
- * declaration read back off the router. `@uirouter/core`'s `StateDeclaration`
- * has them once `ui-router-server` is imported.
+ * The state fields this package adds. Intersect it with the
+ * `StateDeclaration` of `@uirouter/core` or `ui-router-runtime` to type a
+ * table, or a declaration read back off the router. Importing
+ * `ui-router-server` also adds the fields to core's `StateDeclaration`; that
+ * augmentation is deprecated, and a later breaking release removes it.
  *
  * @example
  * ```ts

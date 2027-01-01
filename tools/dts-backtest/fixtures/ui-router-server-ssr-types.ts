@@ -28,6 +28,8 @@ import {
   type TransitionOf as SeedTransitionOf,
 } from 'ui-router-server/ssr/client';
 
+import type { Same } from '../coreless/same.js';
+
 export async function drawEither<R extends SsrRouter & ResettableRouter>(
   router: R,
   path: string,
@@ -56,7 +58,7 @@ export function seedEither<R extends SeedRouter>(
   return seed(router, payload, options);
 }
 
-export const seededEither: SeedOptions<SeedTransition> = {
+export const seededEither: SeedOptions = {
   onSeed: (transition: SeedTransition): void => void transition.$to(),
 };
 
@@ -73,7 +75,7 @@ export async function drawOnCore(
   const either: SsrTransition = landed;
   const eitherRouter: SsrRouter & ResettableRouter = router;
 
-  const options: SeedOptions = {
+  const options: SeedOptions<CoreTransition> = {
     onSeed: (seeded: CoreTransition, report: SeedReport): void =>
       void [seeded.injector(), report],
   };
@@ -178,7 +180,7 @@ takesRouter(seeded[0]);
 
 seeded[2]?.onSeed?.(coreTransition, { matched: true, adopted: [], rerun: [] });
 
-declare const coreOptions: SeedOptions;
+declare const coreOptions: SeedOptions<CoreTransition>;
 
 // @ts-expect-error -- its onSeed is handed an SsrTransition
 export const seedOptions: Parameters<typeof seed>[2] = coreOptions;
@@ -189,6 +191,92 @@ takesRouter(seededOnCore[0]);
 
 export const seedOptionsOnCore: Parameters<typeof seed<UIRouter>>[2] =
   coreOptions;
+
+// A bare SeedOptions reads what both routers' transitions share, and goes to seed on either router.
+declare const runtime: RuntimeRouter;
+
+declare const bareOptions: SeedOptions;
+
+export const defaultOnSeed: Same<
+  NonNullable<SeedOptions['onSeed']>,
+  (transition: SeedTransition, report: SeedReport) => void
+> = true;
+
+export const bareSeedOptions: Parameters<typeof seed>[2] = bareOptions;
+
+const transportOnly: SeedOptions = { transport: {} };
+
+export const seededBare: (() => void)[] = [
+  seed(core, undefined, bareOptions),
+  seed(runtime, undefined, bareOptions),
+  seed(core, undefined, transportOnly),
+  seed(runtime, undefined, transportOnly),
+];
+
+// seed hands onSeed the router's own transition.
+export const seededTransitions: [
+  Same<Parameters<typeof seed<UIRouter>>[2], typeof coreOptions | undefined>,
+  Same<
+    Parameters<typeof seed<RuntimeRouter>>[2],
+    SeedOptions<RuntimeTransition> | undefined
+  >,
+] = [true, true];
+
+declare const holds: (same: true) => void;
+
+seed(core, undefined, {
+  onSeed: (transition) => {
+    const own: Same<typeof transition, CoreTransition> = true;
+    holds(own);
+  },
+});
+
+seed(runtime, undefined, {
+  onSeed: (transition) => {
+    const own: Same<typeof transition, RuntimeTransition> = true;
+    holds(own);
+  },
+});
+
+// Each use of core's own Transition that a bare SeedOptions refuses, then the spelling that takes it.
+declare const coreCallback: (transition: CoreTransition) => void;
+
+export const coreMember: SeedOptions = {
+  // @ts-expect-error -- an SsrTransition has no injector
+  onSeed: (transition) => void transition.injector,
+};
+
+export const coreMemberOnCore: SeedOptions<CoreTransition> = {
+  onSeed: (transition) => void transition.injector(),
+};
+
+export const coreParameter: SeedOptions = {
+  // @ts-expect-error -- is handed an SsrTransition
+  onSeed: (transition: CoreTransition) => void transition.$to(),
+};
+
+export const coreParameterOnCore: SeedOptions<CoreTransition> = {
+  onSeed: (transition: CoreTransition) => void transition.$to(),
+};
+
+// @ts-expect-error -- its onSeed is handed an SsrTransition
+export const coreAssigned: SeedOptions = coreOptions;
+
+export const coreAssignedOnCore: SeedOptions<CoreTransition> = coreOptions;
+
+// @ts-expect-error -- is handed an SsrTransition
+export const coreOnSeed: SeedOptions['onSeed'] = coreCallback;
+
+export const coreOnSeedOnCore: SeedOptions<CoreTransition>['onSeed'] =
+  coreCallback;
+
+declare function boot(options: SeedOptions): void;
+declare function bootOnCore(options: SeedOptions<CoreTransition>): void;
+
+// @ts-expect-error -- is handed an SsrTransition
+boot({ onSeed: coreCallback });
+
+bootOnCore({ onSeed: coreCallback });
 
 // Mocks and wrappers typed as the function.
 // @ts-expect-error -- must resolve with any router's own transition
