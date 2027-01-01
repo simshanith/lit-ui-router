@@ -23,7 +23,7 @@ let gone = false;
 let unmount: (() => void) | undefined;
 
 // The tour and its router are one lazy chunk; nothing of them is in the prerendered page.
-async function mount() {
+async function mount(page: string) {
   nearby?.disconnect();
 
   const { mountTour } = await import('examples/features-tour/embed');
@@ -33,22 +33,26 @@ async function mount() {
 
   unmount = mountTour(host.value, {
     prefix,
+    page,
     headingLevel,
     onCard: (card) => emit('card', card),
   });
 }
 
 onMounted(() => {
+  // Read now: by the time the chunk has loaded, the host router may have moved the URL on to the next page.
+  const page = location.pathname;
+
   // A page opened on one of the tour's states wants it now; any other waits until the section is two screens away.
   if (stateUrlOf(location.hash, prefix) !== undefined) {
-    void mount();
+    void mount(page);
 
     return;
   }
 
   nearby = new IntersectionObserver(
     (entries) => {
-      if (entries.some((entry) => entry.isIntersecting)) void mount();
+      if (entries.some((entry) => entry.isIntersecting)) void mount(page);
     },
     { rootMargin: '200%' },
   );
