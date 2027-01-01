@@ -6,24 +6,21 @@ set -euo pipefail
 
 cd "${MISE_CONFIG_ROOT}/examples"
 
-scripts=()
-stamps=()
+names=()
+installs=()
 for lock in */package-lock.json; do
   example="${lock%/*}"
-  # npm writes its hidden lockfile last, so an aborted install has none.
+  # An install killed before npm finishes has no stamp; one killed during `prepare` does, and is missed.
   stamp="$example/node_modules/.package-lock.json"
   if [ "$lock" -nt "$stamp" ] || [ "$example/package.json" -nt "$stamp" ]; then
-    scripts+=("npm:example:install:$example")
-    stamps+=("$stamp")
+    names+=("$example")
+    # npm stamps before `prepare`, so a failure drops its own stamp for the next setup to retry.
+    installs+=("npm run example:install:$example || { rm -f $stamp; exit 1; }")
   fi
 done
 
-[ "${#scripts[@]}" -gt 0 ] || exit 0
+[ "${#names[@]}" -gt 0 ] || exit 0
 
-echo "setup_examples: installing ${scripts[*]#npm:example:install:}" >&2
-pnpm exec concurrently --restart-tries 1 "${scripts[@]}" || {
-  status=$?
-  # A failed `prepare` runs after npm's stamp; drop it so the next setup retries.
-  rm -f "${stamps[@]}"
-  exit "$status"
-}
+echo "setup_examples: installing ${names[*]}" >&2
+names_csv="$(IFS=,; echo "${names[*]}")"
+exec pnpm exec concurrently --restart-tries 1 --names "$names_csv" "${installs[@]}"

@@ -3,7 +3,6 @@
 import assert from 'node:assert/strict';
 import { spawnSync } from 'node:child_process';
 import {
-  existsSync,
   mkdirSync,
   mkdtempSync,
   readFileSync,
@@ -27,7 +26,25 @@ const INSTALLED_AT = 2000;
 
 const CHANGED_AT = 3000;
 
-/** The task's exit status and the examples it asked `pnpm` to install. */
+// Stands in for concurrently: runs each install command, and fails if any does.
+const PNPM = `#!/bin/sh
+status=0
+for arg in "$@"; do
+  case "$arg" in "npm run "*) sh -c "$arg" || status=1 ;; esac
+done
+exit $status
+`;
+
+// Records the example and stamps it like npm, which fails a `prepare` only afterwards.
+const NPM = `#!/bin/sh
+example="\${2#example:install:}"
+echo "$example" >> "$CALLS"
+mkdir -p "$example/node_modules"
+touch "$example/node_modules/.package-lock.json"
+[ "$example" != "$FAILING" ]
+`;
+
+/** The task's exit status and the examples it installed. */
 type TaskRun = { status: number | null; names: string[] };
 
 describe('setup_examples', () => {
@@ -40,31 +57,34 @@ describe('setup_examples', () => {
     utimesSync(path, at, at);
   };
 
-  /** Runs the task with a `pnpm` that records its arguments and exits with `pnpmStatus`. */
-  const run = (pnpmStatus = 0): TaskRun => {
+  /** Runs the task against the stand-ins; the `failing` example's install fails. */
+  const run = (failing = ''): TaskRun => {
     const calls = join(root, 'calls');
-    writeFileSync(
-      join(root, 'bin/pnpm'),
-      `#!/bin/sh\nprintf '%s\\n' "$@" > '${calls}'\nexit ${pnpmStatus}\n`,
-      { mode: 0o755 },
-    );
+    writeFileSync(calls, '');
 
     const { status } = spawnSync(
       'sh',
       ['-c', 'PATH="$1:$PATH" exec "$2"', 'sh', join(root, 'bin'), TASK],
-      { env: { ...process.env, MISE_CONFIG_ROOT: root } },
+      {
+        env: {
+          ...process.env,
+          MISE_CONFIG_ROOT: root,
+          CALLS: calls,
+          FAILING: failing,
+        },
+      },
     );
 
-    const args = existsSync(calls) ? readFileSync(calls, 'utf8') : '';
+    const names = readFileSync(calls, 'utf8').split('\n').filter(Boolean);
 
-    const names = [...args.matchAll(/^npm:example:install:(.+)$/gmu)];
-
-    return { status, names: names.map(([, name]) => name ?? '') };
+    return { status, names };
   };
 
   beforeEach(() => {
     root = mkdtempSync(join(tmpdir(), 'setup-examples-'));
     mkdirSync(join(root, 'bin'));
+    writeFileSync(join(root, 'bin/pnpm'), PNPM, { mode: 0o755 });
+    writeFileSync(join(root, 'bin/npm'), NPM, { mode: 0o755 });
 
     for (const example of ['one', 'two']) {
       write(`${example}/package.json`, SOURCES_AT);
@@ -88,15 +108,15 @@ describe('setup_examples', () => {
     });
   }
 
-  it('installs an example whose npm install is missing or was aborted', () => {
+  it('installs an example whose npm install is missing', () => {
     rmSync(join(root, 'examples/one', STAMP));
     assert.deepEqual(run(), { status: 0, names: ['one'] });
   });
 
-  it('fails with the install and retries it on the next run', () => {
+  it('fails with an install and retries only that example on the next run', () => {
+    write('one/package.json', CHANGED_AT);
     write('two/package.json', CHANGED_AT);
-    assert.deepEqual(run(3), { status: 3, names: ['two'] });
-    write('two/package.json', SOURCES_AT);
+    assert.deepEqual(run('two'), { status: 1, names: ['one', 'two'] });
     assert.deepEqual(run(), { status: 0, names: ['two'] });
   });
 
@@ -108,6 +128,14 @@ describe('setup_examples', () => {
 
     const setup = /^\[tasks\.setup\]\n.*?^\[/msu.exec(config)?.[0];
 
-    assert.match(setup ?? '', /\|\| mise run setup_examples'/u);
+    // The whole line, so a disabled or reworded guard fails too.
+    assert.ok(
+      setup
+        ?.split('\n')
+        .includes(
+          `  '[ -n "\${usage_release:-}\${usage_filter:-}" ] || mise run setup_examples',`,
+        ),
+      'setup.run lacks the setup_examples step',
+    );
   });
 });
