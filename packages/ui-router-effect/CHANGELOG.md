@@ -2,6 +2,26 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-effect/).
 
+## 0.8.0 (2027-01-01)
+
+<!-- notes-through: cbf594c17d18c986520338acf31ac558f895c17f -->
+
+### Features
+
+* **ui-router-effect:** add clearError to dismiss errorRef's error without a navigation ([#3336](https://github.com/simshanith/lit-ui-router/issues/3336)) ([575a026](https://github.com/simshanith/lit-ui-router/commit/575a0261ce401ab4f99f7851110abcc34905c91f))
+* **ui-router-effect:** add experimental provideResolve and readResolve ([#3340](https://github.com/simshanith/lit-ui-router/issues/3340)) ([cbf594c](https://github.com/simshanith/lit-ui-router/commit/cbf594c17d18c986520338acf31ac558f895c17f))
+* **ui-router-effect:** read the services declared resolves need from the states ([#3334](https://github.com/simshanith/lit-ui-router/issues/3334)) ([4eb8fd7](https://github.com/simshanith/lit-ui-router/commit/4eb8fd75960c6d071673deb8b213f789317ee9fc))
+
+### Bug Fixes
+
+* **ui-router-effect:** report an error that settled before errorRef was first used ([#3337](https://github.com/simshanith/lit-ui-router/issues/3337)) ([239a789](https://github.com/simshanith/lit-ui-router/commit/239a789cfa47b648b40d3fd0b5caaff55ceca804))
+
+### Documentation
+
+* **ui-router-effect:** explain the recommended form of declaredResolves ([#3345](https://github.com/simshanith/lit-ui-router/issues/3345)) ([298b7d0](https://github.com/simshanith/lit-ui-router/commit/298b7d0144e16629b2349dc6db717d08370d3ed9))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-effect/0.8.0/) · [Diff from 0.7.1](https://lit-ui-router.dev/releases/ui-router-effect/diff/0.7.1...0.8.0/)
+
 ## 0.7.1 (2026-12-31)
 
 <!-- notes-through: a8a1775f6a2838b933775138f450998d066e168b -->

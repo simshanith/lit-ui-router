@@ -1,5 +1,4 @@
 {
-  // skipLibCheck: the registry's param types fail their own check under this option.
   "extends": "./tsconfig.fixture.json",
-  "compilerOptions": { "strictNullChecks": false, "skipLibCheck": true }
+  "compilerOptions": { "strictNullChecks": false }
 }

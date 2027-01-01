@@ -14,6 +14,12 @@ export interface ReplaceAwareHashLocationOptions {
    */
   prefix?: string;
   /**
+   * The path of the page the fragment belongs to; the location writes to no
+   * other. The default is the path as the router is made. A host that may by
+   * then have moved the URL on to its next page passes the path it mounted on.
+   */
+  page?: string;
+  /**
    * How a `{ location: 'replace' }` transition takes over the history entry.
    * `replaceState`, the default, keeps the entry's `history.state`, which a
    * host page's own router may use, and dispatches the `hashchange` the
@@ -34,6 +40,9 @@ type LocationServices = LocationPlugin['service'];
 export class ReplaceAwareHashLocationService implements LocationServices {
   private readonly prefix: string;
 
+  // A host's router changes the URL before it takes this page down.
+  private readonly page: string;
+
   private readonly replace: 'replaceState' | 'location.replace';
 
   private readonly disposed = new AbortController();
@@ -46,9 +55,11 @@ export class ReplaceAwareHashLocationService implements LocationServices {
 
   constructor({
     prefix = '',
+    page = location.pathname,
     replace = 'replaceState',
   }: ReplaceAwareHashLocationOptions = {}) {
     this.prefix = prefix;
+    this.page = page;
     this.replace = replace;
   }
 
@@ -117,7 +128,7 @@ export class ReplaceAwareHashLocationService implements LocationServices {
     // The router rolls a refused transition back to the URL it last read, which is '' until a state URL has been in the fragment. That means the state the router is in, never the bare prefix, which is a page anchor.
     const url = written.startsWith('/') ? written : this.entered;
 
-    if (!url) return;
+    if (!url || location.pathname !== this.page) return;
 
     const hash = `#${this.prefix}${url}`;
 

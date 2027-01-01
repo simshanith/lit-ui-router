@@ -540,9 +540,6 @@ and leaves every other variable on the trigger untouched.
   `cloudflare-build.ts`, per [Build & Deploy Commands](#build--deploy-commands). Without it, Cloudflare
   runs its own corepack-provisioned `pnpm install` first and the build fails there;
   deleting it in the dashboard breaks every deploy.
-- `CYPRESS_INSTALL_BINARY=0` — skips the Cypress binary download during the install. No
-  workspace package depends on Cypress now that the e2e suite runs on Playwright, so the
-  variable has no effect on a current checkout.
 - `HUSKY=0` — the root `prepare` script installs git hooks, which mean nothing in a build
   container. Matches the `env: HUSKY: 0` every CI workflow sets.
 

@@ -1,0 +1,5 @@
+{
+  // For lint/IDE tooling only, whose type-aware rules need `strict`; run.ts drives the tsconfig.fixture*.json matrix.
+  "extends": "./tsconfig.fixture.json",
+  "compilerOptions": { "strict": true }
+}

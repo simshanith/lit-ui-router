@@ -1,4 +1,4 @@
-import { Effect, Scope, SubscriptionRef } from 'effect';
+import { Context, Effect, Scope, SubscriptionRef } from 'effect';
 import { UIRouter } from '@uirouter/core';
 import { UIRouter as RuntimeRouter } from 'ui-router-runtime';
 import { resolvesPlugin } from 'ui-router-runtime/resolves';
@@ -19,6 +19,8 @@ import {
   onStart,
   onSuccess,
   pendingRef,
+  provideResolve,
+  readResolve,
   redirect,
   resolve,
   routeRef,
@@ -41,6 +43,7 @@ import {
   type RouteSnapshot,
   type StateScopeRouter,
   type HookOutcome,
+  type ResolveInjector,
   type ResolveLiteral,
   type ResolveRequirementsOf,
   type TransitionAbort,
@@ -237,5 +240,37 @@ export const required: Effect.Effect<void, never, Scope.Scope | Api> =
 // @ts-expect-error -- nothing provides Api
 export const unprovided: Effect.Effect<void, never, Scope.Scope> =
   declaredResolves<ResolveRequirementsOf<[typeof needing]>>(router);
+
+class Catalog extends Context.Service<Catalog, readonly string[]>()(
+  'dts/Catalog',
+) {}
+
+class Title extends Context.Service<Title, string>()('dts/Title') {}
+
+const keyed = {
+  name: 'keyed',
+  resolve: [provideResolve(Catalog, () => Effect.map(needsApi, (id) => [id]))],
+};
+
+const keyedChild = {
+  name: 'keyed.child',
+  resolve: [
+    provideResolve(Title, () => Effect.map(Catalog, ([first]) => first ?? ''), {
+      parent: Catalog,
+    }),
+  ],
+};
+
+export const keyedRequired: Effect.Effect<void, never, Scope.Scope | Api> =
+  declaredResolves<ResolveRequirementsOf<[typeof keyed, typeof keyedChild]>>(
+    router,
+  );
+
+declare const injector: ResolveInjector;
+
+export const keyedRead: readonly string[] = readResolve(injector, Catalog);
+
+// @ts-expect-error -- Catalog holds strings
+export const keyedWrong: readonly number[] = readResolve(injector, Catalog);
 
 export const failureCause = causeOf(sampleRejection.detail);

@@ -86,6 +86,9 @@ export function revealOnStateLinks(
   prefix = '',
   { followed = false }: RevealOptions = {},
 ): () => void {
+  // The page the landmark is on. A host's router changes the URL before it takes this page down.
+  const page = location.pathname;
+
   // The stylesheet decides the rest: scroll-margin-top for a fixed header, scroll-behavior for motion.
   const reveal = () => landmark.scrollIntoView();
 
@@ -122,7 +125,8 @@ export function revealOnStateLinks(
 
     event.preventDefault();
 
-    if (url.hash !== location.hash) replaceFragment(url.hash);
+    if (url.hash !== location.hash && location.pathname === page)
+      replaceFragment(url.hash);
   };
 
   if (stateUrlOf(location.hash, prefix) !== undefined) {

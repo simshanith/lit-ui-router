@@ -6,6 +6,7 @@
 import { execFileSync } from 'node:child_process';
 import {
   copyFileSync,
+  existsSync,
   mkdirSync,
   mkdtempSync,
   rmSync,
@@ -27,6 +28,9 @@ const SIZES = (process.env.SIZES ?? '50,200,500,1000').split(',').map(Number);
 const BRANCHING = 4;
 
 const REGISTRY = join(here, process.env.REGISTRY ?? '../src/registry.ts');
+
+// The registry's one sibling import; a copy from before it has none.
+const FALLBACKS = join(dirname(REGISTRY), 'core-fallbacks.ts');
 
 const TAG = basename(REGISTRY, '.ts');
 
@@ -102,6 +106,10 @@ function writeFixture(dir: string, size: number, variant: Variant) {
   // Fixtures live outside the repo; this link resolves `@uirouter/core`.
   symlinkSync(join(here, '../node_modules'), join(dir, 'node_modules'));
   copyFileSync(REGISTRY, join(dir, 'registry.ts'));
+
+  if (existsSync(FALLBACKS)) {
+    copyFileSync(FALLBACKS, join(dir, 'core-fallbacks.ts'));
+  }
 
   const states = generate(size);
 
