@@ -1121,10 +1121,13 @@ declare module 'ui-router-effect' {
 
 Annotate a ref you store as `SubscriptionRef.SubscriptionRef<TypedRouteSnapshot>`: once `transition` is declared, `routeRef(router)` no longer assigns to `SubscriptionRef.SubscriptionRef<RouteSnapshot>`. `snapshotRoute` still returns a `RouteSnapshot`, so a helper that takes its result takes `RouteSnapshot`, not `TypedRouteSnapshot`.
 
-`ui-router-registry/effect` fills in `snapshot`. With `@uirouter/core` installed, that snapshot's `transition` is core's class, so on a core router there is nothing to add. On `ui-router-runtime`, declare `transition` beside it:
+`ui-router-registry/effect` fills in `snapshot`, whose `transition` takes the type you declare. On a core router there is nothing to add: undeclared, it is core's class. On `ui-router-runtime`, declare `transition` beside it:
 
-- Once `includes(name)` narrows the snapshot, the type has core's members as well as the declared ones, and the runtime lacks some of them, such as `entering()`.
-- The snapshot no longer fits a helper that takes `ui-router-registry`'s own `TypedRouteSnapshot`, such as one shared with `ui-router-signals` code. Declaring core's `Transition` keeps it fitting, and keeps the members the runtime lacks.
+- With `@uirouter/core` installed too, the undeclared type is still core's, with members the runtime lacks unless the app imports `ui-router-runtime/compat`, such as `entering()`. Once you declare the runtime's, reading one is an error, before and after `includes(name)` narrows the snapshot.
+- Without core, the undeclared type has only what the two routers share, so no `injector()`. The declared one has it.
+- Either way, the snapshot fits a helper that takes `ui-router-registry`'s own `TypedRouteSnapshot`, such as one shared with `ui-router-signals` code.
+
+That takes `ui-router-registry` 0.14. With 0.13, a narrowed snapshot has core's members as well as the declared ones, and a snapshot with the runtime's type declared doesn't fit that helper.
 
 ## Releases
 
