@@ -211,7 +211,7 @@ describe('a guard on a router with a ui-router-runtime/compat location', () => {
           routes: [{ name: 'login', url: '/login' }],
           strategy: 'simulate',
           setup(router) {
-            // SAFETY: setup gets the whole pooled router.
+            // SAFETY: setup gets the mount's whole router.
             const pooled = router as UIRouter;
             install(pooled);
             // SAFETY: a marked class stands for its instance, past the types.
@@ -274,7 +274,7 @@ describe('a guard on a router with a ui-router-runtime/compat location', () => {
           ],
           strategy: 'simulate',
           setup(router) {
-            // SAFETY: setup gets the whole pooled router.
+            // SAFETY: setup gets the mount's whole router.
             edit(router as UIRouter);
             router.transitionService.onBefore(
               { to: (state?: CoreState) => Boolean(state?.requiresAuth) },

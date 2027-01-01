@@ -71,7 +71,7 @@ describe('createSimulateStrategy', () => {
     });
   });
 
-  it('serves a mount with a location and url rules alone, from pooled routers', async () => {
+  it('serves a mount with a location and url rules alone, from a router per request', async () => {
     let builds = 0;
 
     const router = served(
@@ -107,8 +107,8 @@ describe('createSimulateStrategy', () => {
       mount: '/app',
       status: 404,
     });
-    // One to check the factory as the strategy loads, one pooled.
-    assert.equal(builds, 2);
+    // One to check the factory as the strategy loads, then one per request.
+    assert.equal(builds, 5);
   });
 
   it('rejects a router without url rules, or without a location, naming the plugin', async () => {

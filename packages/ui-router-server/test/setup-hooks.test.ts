@@ -284,7 +284,7 @@ describe('setup hooks, redirect mode (the default)', () => {
   it('serves the shell when a setup url rule lands on a url-less state', async () => {
     const { router: legacy } = build({
       setup(built) {
-        // SAFETY: setup gets the pooled core router; SimulateRouter leaves out urlService.
+        // SAFETY: setup gets the mount's core router; SimulateRouter leaves out urlService.
         const core = built as UIRouter;
 
         core.urlService.rules.when('/legacy', () =>
@@ -643,13 +643,13 @@ describe('guard answers and the trailing-slash 308', () => {
 });
 
 describe('locals', () => {
-  it('reuses a pooled router after a guarded request', async () => {
+  it('builds a router for each request', async () => {
     const { router, builds } = build({ denied: { state: 'login' } });
 
-    for (const options of [signedOut, signedIn, signedOut, signedIn])
+    for (const options of [signedOut, signedIn, undefined])
       await router.resolve('/app/contacts', options);
 
-    assert.equal(builds(), 1);
+    assert.equal(builds(), 3);
   });
 
   it("keeps concurrent requests' locals apart", async () => {
@@ -660,7 +660,8 @@ describe('locals', () => {
     const gate = new Promise<void>((resolve) => (open = resolve));
 
     const { router } = build({
-      prewarm: count,
+      // One more, as the request that waits for the builds takes the first.
+      prewarm: count + 1,
       setup(built) {
         built.transitionService.onBefore(
           requiresAuth.criteria,
@@ -679,7 +680,7 @@ describe('locals', () => {
       },
     });
 
-    // Fills the pool before any timer starts, so no build delays a held transition.
+    // Waits for the prewarmed routers before any timer starts, so no build delays a held transition.
     await router.resolve('/app/welcome');
     holding = true;
 
@@ -716,7 +717,7 @@ describe('locals', () => {
     );
     holding = false;
 
-    // Each router now idles in the pool; a reused router reads only the new request's locals.
+    // A later request reads only its own locals.
     for (const { authenticated } of requests)
       assert.deepEqual(
         await router.resolve('/app/contacts', {
@@ -761,7 +762,7 @@ describe('locals', () => {
 
     const { router } = build({
       setup(built) {
-        // SAFETY: setup gets the pooled core router, whose hook options take bind.
+        // SAFETY: setup gets the mount's core router, whose hook options take bind.
         (built as UIRouter).transitionService.onBefore(
           requiresAuth.criteria,
           function (this: typeof guard, transition) {

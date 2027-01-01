@@ -265,8 +265,8 @@ Picking a tier:
   page rendered on the server reaches them after `settle`, as
   [which decides when](/packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when)
   covers.
-  A simulate mount's `prewarm` count builds idle routers once core loads, so
-  its first requests skip the cold build.
+  A simulate mount's `prewarm` count builds that many routers ahead once core
+  loads, and as many requests skip the build.
 - **`/headless`** — the building block the simulate strategy runs on:
   `createHeadlessRouter(states, config)` builds core's headless router, and
   `onceSettled(router)` waits for its transition, for a server that drives one
@@ -663,14 +663,11 @@ entry; it is the absence of routing config, served worker-side.
 
 On a simulate mount nothing is approximated: the redirect table registers as
 real `when()` rules, `otherwise` as a real `otherwise()` rule, and a
-transition runs against a pooled in-memory router that one request holds at a
-time and that is reset before reuse. `/simulated-routing/` 302s because that
-transition redirected, and the 404 is a transition that settled on the
-`notFound` state. The cost is the full core chunk plus building and resetting
-pooled routers, and it is small: measured
-under `wrangler dev` (workerd), the first simulate request took 12.4 ms
-total, warm ones ~5–6 ms, against ~3 ms for matcher verdicts. The level earns
-its keep when a verdict must run transition hooks registered in `setup`, such
+transition runs against an in-memory router built for that request.
+`/simulated-routing/` 302s because that transition redirected, and the 404 is a
+transition that settled on the `notFound` state. The cost is the full core chunk
+plus one router build per request: 1.9 ms for a mount of 102 states on Node,
+growing with the routes. The level earns its keep when a verdict must run transition hooks registered in `setup`, such
 as an auth guard or a function-form `redirectTo` written as an `onStart` hook,
 or apply `denied`. Resolves do not run at verdict time; a page rendered on the
 server reaches resolves and `redirectTo` functions after `settle`, as covered
@@ -680,6 +677,11 @@ The flagships need no server hooks, so they stay on the matcher tier. The
 switch is the mount's
 `strategy` plus the `simulate` loader on `createServerRouter`, which the docs
 worker already passes for its simulate mounts.
+
+The router is never reused, so a navigation a hook leaves running reaches no
+other request. Don't pool routers yourself either:
+[one router per request](/packages/ui-router-server#one-router-per-request) says
+why, and what to look for.
 
 ## Auth at the edge
 

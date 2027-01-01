@@ -1,6 +1,6 @@
 /**
  * The 'simulate' strategy on a router you build: each 'simulate' mount
- * replays a path through pooled routers from your factory, such as
+ * replays each path through a new router from your factory, such as
  * `ui-router-runtime` ones, so the strategy brings no `@uirouter/core`.
  * `ui-router-server/strategies/simulate` is the same strategy on core.
  *
@@ -93,14 +93,27 @@ const withCriteria = <R extends HeadlessRouter>(router: R): R => {
   return router;
 };
 
+// Every router a factory has returned, the one the load checks included, to any strategy from this loaded copy of the package.
+const returned = new WeakSet<HeadlessRouter>();
+
+const unused = (router: HeadlessRouter): HeadlessRouter => {
+  if (returned.has(router))
+    throw new TypeError(
+      'createSimulateStrategy: the factory returned a router that was returned before; return a new router from every call',
+    );
+  returned.add(router);
+
+  return router;
+};
+
 /**
  * The strategy `createServerRouter`'s `simulate` loader resolves to, on
  * routers `createRouter` builds. Experimental: names and shape may change.
  *
- * The factory returns a new router with a memory location and url rules; the
- * strategy applies the mount's `config`, `urlPattern` plugin, routes,
- * redirects and `setup` to it. On a `ui-router-runtime` router,
- * install `memoryLocationPlugin` and `urlRulesPlugin`, and what the mounts use:
+ * Every call returns a new router, never one it returned before, with a
+ * memory location and url rules; the strategy applies the mount's `config`,
+ * `urlPattern` plugin, routes, redirects and `setup` to it.
+ * On a `ui-router-runtime` router, install `memoryLocationPlugin` and `urlRulesPlugin`, and what the mounts use:
  *
  * - `viewsPlugin` for a `trailingSlash` policy or `urlPattern`;
  * - `customUrlMatchersPlugin` for `urlPattern`;
@@ -118,15 +131,22 @@ const withCriteria = <R extends HeadlessRouter>(router: R): R => {
  * answers the shell.
  *
  * The first call checks the factory as the strategy loads. If it throws, or
- * its router lacks a location or url rules, every 'simulate' mount rejects
- * with that error until you build a new server router.
+ * its router lacks a location or url rules or was returned before, for example
+ * to another server router, every 'simulate' mount rejects with that error
+ * until you build a new server router.
+ *
+ * The strategy refuses a router that a factory has returned before, the one
+ * from that first call included. A request whose build is refused rejects. A
+ * refused `prewarm` build is dropped silently, and requests build their own. A
+ * factory that always returns the same router is refused from the first
+ * request.
  *
  * A guard may read any field a route declares off the state, such as
  * `state.requiresAuth` or `transition.$to().requiresAuth`, as on core. One that
  * uses a member only core has, such as `state.root()`, doesn't redirect on a
  * `ui-router-runtime` router without a `ui-router-runtime/compat` location.
  *
- * @param createRouter - builds one router; called once as the strategy loads to check it, then once per pooled router
+ * @param createRouter - builds one router; called once as the strategy loads to check it, then once for each router a mount builds
  * @returns the strategy, to resolve as the loader's `simulateStrategy`
  */
 export const createSimulateStrategy = (
@@ -134,7 +154,7 @@ export const createSimulateStrategy = (
 ): SimulateStrategy => ({
   [simulateStrategyBrand]: true,
   createSimulateTier: () => {
-    const create = () => withCriteria(checked(createRouter()));
+    const create = () => withCriteria(unused(checked(createRouter())));
     create();
 
     return createSimulateTier(

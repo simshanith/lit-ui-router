@@ -156,9 +156,8 @@ Picking one:
   consume the same declaration data and produce identical verdicts (the
   package tests assert parity), so `strategy` is a cost knob; a simulate
   mount also runs `setup`'s hooks and the `denied` projection. A simulate
-  mount's `prewarm` count builds idle routers
-  once core loads, so its first requests skip the cold build. The routers
-  `simulate` builds register copies of the mount's declarations, so inside a
+  mount's `prewarm` count builds that many routers ahead once core loads, and
+  as many requests skip the build. The routers `simulate` builds register copies of the mount's declarations, so inside a
   declaration's own functions (`redirectTo`, resolves, hooks)
   `transition.to()` and `state.self` are the copy, not the app's object;
   compare states by `name`, as UI-Router code does.
@@ -219,7 +218,7 @@ every module they import.
 
 ### Simulate mounts
 
-A mount with `strategy: 'simulate'` replays each path through pooled
+A mount with `strategy: 'simulate'` replays each path through
 headless `@uirouter/core` routers. `createServerRouter` takes the strategy
 through its `simulate` option, an async loader of
 `ui-router-server/strategies/simulate`. The `import()` is in your code, so
@@ -246,6 +245,9 @@ const router = createServerRouter({
 The loader runs once, when the router is built, so a mount's `prewarm`
 routers are ready before its first request. `prerender({ mounts })` takes the
 same `simulate` option for a table it compiles.
+
+A simulate mount builds a router for every request and never reuses one. See
+[one router per request](#one-router-per-request) for why, and for what it costs.
 
 #### On ui-router-runtime
 
@@ -287,9 +289,10 @@ a `url` in the mount's `routes` or `setup` instead: on either router, every requ
 mount rejects if the factory registered it, unless it still waits for its parent.
 
 The strategy also calls your factory once as it loads, to check it. If that
-call throws, or its router lacks one of the two required plugins, every
-`simulate` mount rejects with that error, and the factory isn't called again
-until you build a new server router.
+call throws, or its router lacks one of the two required plugins or was returned
+before, for example to another server router, every `simulate` mount rejects with
+that error, and the factory isn't called again until you build a new server
+router.
 
 A guard can read any field a route declares off the state, as on
 `/strategies/simulate`: `{ to: (state) => state.requiresAuth }` and
@@ -370,6 +373,75 @@ core redirects to the mount's base (#3009 too).
 This is tested against the `ui-router-runtime` in the same repository and the
 lowest version the peer range admits, from npm.
 The entry type-checks without `@uirouter/core` installed.
+
+#### One router per request
+
+A hook holds the whole router, and so does any function a route or plugin
+runs with it. A navigation that a hook, a `resolve`, an `onEnter` or a
+`lazyLoad` leaves running on a router that a later request then uses can answer
+that request with another request's redirect, or with the shell. So every
+request on a simulate mount gets its own router, with or without `setup`.
+
+**Don't pool routers in the factory** you pass to `createSimulateStrategy`.
+Return a new router from every call. The strategy refuses a router the factory
+has returned before: a request whose build is refused rejects with an error that
+says so. A refused `prewarm` build is dropped silently, and requests build their
+own. Reuse wouldn't be faster, because each request registers the mount's routes
+again. If part of your router is slow to build, build that part once and install
+it on each new router. In a test, keep a reference to the router your factory
+last built.
+
+A router belongs to its request once the factory returns it. Changing it after
+that, such as by removing its states, can change that request's answer.
+
+If you drive routers of your own outside a simulate mount, such as in a prerender
+page loop, and reuse them, `resetRouter` can't stop a navigation that is still
+running. Look for:
+
+- **A `go()` in a hook.** Return the target state instead. On a
+  shared router a `go()` can reach the next navigation, even one the hook returns
+  or awaits.
+- **Work that touches the router after its hook has returned**, such as a promise
+  nobody waits for.
+- **Plugins and wrappers that add hooks or state decorators.** They hold the
+  router just as your own hooks do.
+- **Request or page data kept on the router.** The next navigation reads it.
+
+Two more things to check on a simulate mount:
+
+- **Nothing outside the router may hold it.** A subscription or an interval that
+  `setup`, the factory or a plugin starts, with a closure over the router, keeps
+  one more router in memory for every request. Nothing tells `setup` that a
+  request is over, and a hook that releases the subscription doesn't run for a
+  url that starts no transition. Subscribe once, outside `setup`, without the
+  router.
+- **Route declarations are read-only in hooks.** Every router is built from the
+  same `routes`, so a hook that changes a state's `data`, an entry of its `params`
+  or a param's default object changes later requests. Per-request data goes in
+  [`locals`](#guards-on-simulate-mounts).
+
+The cost is one router build per request, which grows with the mount's routes.
+For a mount of 102 states, on Node 24:
+
+| Router              | Time per request | Memory allocated per request |
+| ------------------- | ---------------- | ---------------------------- |
+| `@uirouter/core`    | 1.9 ms           | 4.1 MiB                      |
+| `ui-router-runtime` | 1.0 ms           | 1.6 MiB                      |
+
+The time is the median of three runs. The memory is the growth of the heap over
+40 requests, with no garbage collection in between, divided by 40. It is garbage
+once the request answers.
+
+With the fetch and Hono adapters, a request that isn't a navigation pays for a
+build too, on a mount with a `delegate` or `response` state: its url is matched on
+a new router to see whether such a state answers it. On the mount above, an image request took 1.7 ms
+on `@uirouter/core` and 0.9 ms on `ui-router-runtime`. On a mount without such
+states it builds nothing.
+
+`prewarm` moves the first builds ahead of the traffic: `prewarm: 2` builds two
+routers once the strategy loads, and each serves one of the first two requests.
+It is not refilled, so later requests build their own. The `matcher` strategy
+builds no router at all; prefer it for a mount that needs no hooks.
 
 ### Guards on simulate mounts
 
@@ -458,14 +530,16 @@ error. Upgrade `ui-router-server`, `ui-router-runtime` and its companion package
 declares a type needs releases of each that read it. Nothing checks the mount's own `routes` against the
 type: a row whose `data` doesn't match it still compiles.
 
-`setup` runs once per pooled router, prewarm included, so it registers hooks
-and does no I/O. The `locals` option on the fetch, Hono, and Connect adapters
-runs only for a mount with `setup`, and only for a navigation that needs a
-transition: a delegate or response url answers without calling it. No router
-is checked out while it runs. It may be async, so a session lookup belongs
-there rather than in a hook: a hook that waits on I/O risks the tier's settle
-timeout, which degrades the request to the shell. `router.resolve(url, { locals })` takes the
-same thunk.
+`setup` runs in each router build, which is
+[once per request](#one-router-per-request), so it registers hooks and does no
+I/O.
+
+The `locals` option on the fetch, Hono, and Connect adapters runs only for a
+mount with `setup`, and only for a navigation that needs a transition: a
+delegate or response url answers without calling it. It may be async, so a
+session lookup belongs there rather than in a hook: a hook that waits on I/O
+risks the tier's settle timeout, which degrades the request to the shell.
+`router.resolve(url, { locals })` takes the same thunk.
 
 A guard that redirects answers in one of two ways:
 
@@ -507,7 +581,8 @@ their handlers. A hook should redirect rather than return `false`, since an
 aborted transition degrades to the plain shell. A hook may be `async` and
 return its target state directly. Only a target a hook returns is tracked as a
 guard's answer; a hook that calls `urlService.url()` or `stateService.go()`
-itself isn't, so return the target. On a mount with `setup`, a row's own
+itself isn't, so return the target, or await the navigation: one left running
+can still change its own request's answer. On a mount with `setup`, a row's own
 `onEnter`, `onExit`, or `onRetain` throws at construction: register state hooks
 in `setup` instead.
 

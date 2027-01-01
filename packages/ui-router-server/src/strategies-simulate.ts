@@ -1,8 +1,9 @@
 /**
  * The 'simulate' strategy: each 'simulate' mount replays a path through
- * pooled headless `@uirouter/core` routers. `createServerRouter` loads it
- * through its `simulate` option, at construction when a mount is 'simulate',
- * so only a config that passes the loader bundles `@uirouter/core`.
+ * headless `@uirouter/core` routers, one for each request.
+ * `createServerRouter` loads it through its `simulate` option, at construction
+ * when a mount is 'simulate', so only a config that passes the loader bundles
+ * `@uirouter/core`.
  *
  * @example
  * ```ts
