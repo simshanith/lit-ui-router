@@ -2,6 +2,16 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-runtime/).
 
+## 0.10.2 (2027-01-01)
+
+<!-- notes-through: e861d89ec6d8c4cc66fe608de149195688530abe -->
+
+### Performance Improvements
+
+* **ui-router-runtime:** hold less memory per router ([#3327](https://github.com/simshanith/lit-ui-router/issues/3327)) ([8dd5b06](https://github.com/simshanith/lit-ui-router/commit/8dd5b06be5a632cbd9ddb460085df28121fc3ab7))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-runtime/0.10.2/) · [Diff from 0.10.1](https://lit-ui-router.dev/releases/ui-router-runtime/diff/0.10.1...0.10.2/)
+
 ## 0.10.1 (2027-01-01)
 
 <!-- notes-through: 64a3b7cb9a1f6c137a2f36d51c3542eb8f3f5528 -->
