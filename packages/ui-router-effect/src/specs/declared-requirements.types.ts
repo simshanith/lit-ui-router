@@ -36,6 +36,10 @@ declare const runtimeRouter: RuntimeRouter;
 
 declare const needsApi: Effect.Effect<string, Error, Api>;
 
+declare const needsScope: Effect.Effect<string, never, Scope.Scope>;
+
+declare const needsScopeAndApi: Effect.Effect<string, never, Scope.Scope | Api>;
+
 declare const needsSession: Effect.Effect<number, never, Session>;
 
 declare const needsCatalog: Effect.Effect<string, never, Catalog | Api>;
@@ -54,6 +58,16 @@ const objectForm = { name: 'object', resolve: { x: () => 1 } };
 const pure = {
   name: 'pure',
   resolve: [effectResolve('data', () => Effect.succeed(1))],
+};
+
+const scoped = {
+  name: 'scoped',
+  resolve: [effectResolve('scoped', () => needsScope)],
+};
+
+const scopedApi = {
+  name: 'scopedApi',
+  resolve: [effectResolve('scopedApi', () => needsScopeAndApi)],
 };
 
 const stars = {
@@ -93,21 +107,31 @@ const childWith = {
 /** What a runtime that provides `R`, and a scope, can run. */
 type Runs<R> = Effect.Effect<void, never, Scope.Scope | R>;
 
-type NeedsNothing<R> = [R] extends [never] ? true : false;
+type ScopeAlone<R> = [R, Scope.Scope] extends [Scope.Scope, R] ? true : false;
 
-export const noStates: NeedsNothing<ResolveRequirementsOf<[]>> = true;
+export const noStates: ScopeAlone<ResolveRequirementsOf<[]>> = true;
 
-export const nothingNeeded: NeedsNothing<
+export const nothingNeeded: ScopeAlone<
   ResolveRequirementsOf<
     [typeof home, typeof plain, typeof objectForm, typeof pure]
   >
 > = true;
 
-// `no-unnecessary-type-arguments` must not ask to drop the argument here: later services go unchecked without it.
+// `no-unnecessary-type-arguments` must not ask to drop the argument in these two: later services go unchecked without it.
 export const nothingYet: Runs<never> =
   declaredResolves<ResolveRequirementsOf<[typeof home, typeof pure]>>(
     coreRouter,
   );
+
+export const scopeOnly: Runs<never> =
+  declaredResolves<ResolveRequirementsOf<[typeof scoped]>>(coreRouter);
+
+export const scopeAndApi: Runs<Api> =
+  declaredResolves<ResolveRequirementsOf<[typeof scopedApi]>>(coreRouter);
+
+// @ts-expect-error -- a scope does not provide Api
+export const scopeAndApiMissing: Runs<never> =
+  declaredResolves<ResolveRequirementsOf<[typeof scopedApi]>>(coreRouter);
 
 export const provided: Runs<Api> =
   declaredResolves<ResolveRequirementsOf<[typeof home, typeof stars]>>(
@@ -197,6 +221,20 @@ export const fromSpread: Runs<Api> =
 export const spreadMissing: Runs<never> =
   declaredResolves<ResolveRequirementsOf<[typeof spread]>>(coreRouter);
 
+const widened = {
+  name: 'widened',
+  resolve: [
+    { ...effectResolve('data', () => needsApi), policy: { when: 'EAGER' } },
+  ],
+};
+
+export const fromWidened: Runs<Api> =
+  declaredResolves<ResolveRequirementsOf<[typeof widened]>>(coreRouter);
+
+// @ts-expect-error -- a widened policy does not hide the services
+export const widenedMissing: Runs<never> =
+  declaredResolves<ResolveRequirementsOf<[typeof widened]>>(coreRouter);
+
 const inferred = [effectResolve('data', () => needsApi)];
 
 // @ts-expect-error -- the array is inferred from a literal that needs Api alone
@@ -210,7 +248,10 @@ const tracked: EffectResolveLiteral<Api | Session>[] = [
   effectResolve('data', () => needsApi),
 ];
 
-tracked.push(effectResolve('session', () => needsSession));
+tracked.push(
+  effectResolve('api', () => needsApi),
+  effectResolve('session', () => needsSession),
+);
 
 const collected = { name: 'collected', resolve: tracked };
 

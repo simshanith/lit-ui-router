@@ -454,8 +454,7 @@ export function effectResolve<
  * void runtime.runPromise(Effect.void);
  * ```
  */
-// Defaults to what the result needs anyway: with `never`, lint would ask to drop a `ResolveRequirementsOf` that is `never` so far.
-export function declaredResolves<R = Scope.Scope>(
+export function declaredResolves<R = never>(
   router: ResolveRouter,
 ): Effect.Effect<void, never, Scope.Scope | R> {
   return Effect.suspend(() => {

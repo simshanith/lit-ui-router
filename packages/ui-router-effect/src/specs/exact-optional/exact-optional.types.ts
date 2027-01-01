@@ -1,6 +1,6 @@
 import type { UIRouter as CoreRouter } from '@uirouter/core';
 import type { UIRouter as FloorRouter } from '@uirouter/core-floor';
-import { Effect } from 'effect';
+import { Effect, type Scope } from 'effect';
 import type { UIRouter as RuntimeRouter } from 'ui-router-runtime';
 
 import type { StateDeclaration as CoreStateDeclaration } from '@uirouter/core';
@@ -22,6 +22,7 @@ import {
   resolve,
   routeRef,
   stateScope,
+  type ResolveRequirementsOf,
 } from '../../index.js';
 
 declare const coreRouter: CoreRouter;
@@ -98,3 +99,25 @@ export const runtimeDeclared: RuntimeStateDeclaration = {
   name: 'a',
   resolve: [effectResolve('data', () => Effect.succeed(1), { deps: ['x'] })],
 };
+
+interface Api {
+  readonly api: string;
+}
+
+// As a library's emitted `.d.ts` spells a spread literal: the optional key gains `undefined`.
+declare const emitted: {
+  name: string;
+  resolve: {
+    token: string;
+    resolveFn: () => void;
+    policy: { when: 'EAGER' };
+    '~ui-router-effect/requirements'?: (() => Api) | undefined;
+  }[];
+};
+
+export const fromEmitted: Effect.Effect<void, never, Scope.Scope | Api> =
+  declaredResolves<ResolveRequirementsOf<[typeof emitted]>>(coreRouter);
+
+// @ts-expect-error -- nothing provides Api
+export const emittedMissing: Effect.Effect<void, never, Scope.Scope> =
+  declaredResolves<ResolveRequirementsOf<[typeof emitted]>>(coreRouter);
