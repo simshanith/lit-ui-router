@@ -295,8 +295,8 @@ where the two routers format a url differently
   `'bad'` for `:id(\d+)`, answers the shell; on core it redirects to the
   mount's base.
 
-This is tested against the `ui-router-runtime` in the same repository, not a
-published version. The entry type-checks without `@uirouter/core` installed.
+This is tested against the `ui-router-runtime` in the same repository and the
+lowest version the peer range admits, from npm. The entry type-checks without `@uirouter/core` installed.
 
 ### Guards on simulate mounts
 

@@ -137,6 +137,8 @@ That host-dependence is also why the task is uncached: the Chromium build and th
 
 `test:peer-floor` (eslint-plugin-lit-ui-router only) runs the rule suite with every `eslint` import resolved to the `eslint-floor` alias. That floor is a published eslint, never a workspace peer, so the lane gates PRs as a leaf of that package's `test` umbrella. It is a test rather than a typecheck because eslint 9.0.0 ships no types.
 
+`test:published-runtime` (ui-router-server only) runs the specs that build a `ui-router-runtime` router with every `ui-router-runtime` import resolved to the `ui-router-runtime-floor` alias, the published floor of the package's runtime peer; `floor-guard` runs first and holds the two together. It gates PRs as a leaf of that package's `test:ci` umbrella. The alias always comes from npm, so a bump of the workspace runtime doesn't change what the lane runs. A server spec that needs an unreleased runtime change waits for that release and the narrowed peer.
+
 ### Umbrella and Leaf Tasks
 
 `test:ci`, `lint`, `typecheck`, `format` and `format:check` are umbrellas: no package
@@ -160,7 +162,8 @@ Packages add their own leaves by overriding the umbrella: every package with a
 of plain `test` (enforced by `check:graph-edges`), and eslint-plugin-lit-ui-router
 (`lint:docs`, `lint:rules`; its `test` umbrella over `test:unit`, `test:oxlint`,
 `test:peer-floor`), `examples` (`lint:examples`), `ui-router-server`
-(`typecheck:tests`, `typecheck:runtime-globals`), `ui-router-runtime`
+(`typecheck:tests`, `typecheck:runtime-globals`; `test:published-runtime` under
+`test:ci`), `ui-router-runtime`
 (`typecheck:tests`) and `@www/lit-ui-router.dev`
 (`typecheck:vue`, `typecheck:worker`, `typecheck:worker:tests`). A package
 override **replaces** the root's `dependsOn`, so each one restates the root
@@ -326,6 +329,7 @@ TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }
 | `bench`                                              | Neither ci graph — the advisory `acceptance (bench)` job (Acceptance workflow): `mise run bench_pulse`, uncached; its job summary is the ui-router-server bench pulse                                         |
 | `@www/release-diffs.lit-ui-router.dev#test:npm-diff` | Neither ci graph — the advisory `acceptance (npm-diff)` job: `mise run npm_diff_parity`, uncached; reads the npm registry                                                                                     |
 | `test:peer-floor`                                    | `ci:pull_request` — eslint-plugin-lit-ui-router's rule suite on the eslint-floor alias, a leaf of that package's `test` umbrella                                                                              |
+| `test:published-runtime`                             | `ci:pull_request` — ui-router-server's runtime specs on the ui-router-runtime-floor alias, a leaf of that package's `test:ci` umbrella                                                                        |
 
 ## Remote Caching
 

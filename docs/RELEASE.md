@@ -220,7 +220,10 @@ effect, `publishedPeerSignals` and `peerFloorSignals` for signals, and
 `ui-router-runtime` peer through the same `publishedPeer` and `peerFloor`
 entries, so raising them changes all three packages: each `ui-router-runtime`
 minor needs a minor of each in the same round, and the `ui-router-server` minor
-needs a `lit-ui-router-ssr` one behind it.
+needs a `lit-ui-router-ssr` one behind it. `ui-router-server`'s
+`test:published-runtime` runs its runtime specs on that `peerFloor` pin: it stays
+on the old minor while the runtime's own bump is in flight, and moves to the new
+one in the PR that narrows the peer, once that minor is on npm.
 
 These run in the `release signals (npm)` job. A separate `release signals (cloudflare)`
 job posts the `workers-builds (triggers)` and `worker-deploy (altitude-atlas)` check runs

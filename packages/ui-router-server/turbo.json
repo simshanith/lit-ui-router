@@ -50,7 +50,18 @@
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json"]
     },
     "test:ci": {
-      "dependsOn": ["test:coverage"]
+      "dependsOn": ["test:coverage", "test:published-runtime"]
+    },
+    // the runtime specs on the ui-router-runtime-floor alias. Gated: the alias
+    // comes from npm, so a workspace runtime bump never changes what it runs
+    "test:published-runtime": {
+      "dependsOn": ["^build"],
+      "inputs": [
+        "$TURBO_DEFAULT$",
+        "$TURBO_ROOT$/pnpm-workspace.yaml",
+        "$TURBO_ROOT$/pnpm-lock.yaml"
+      ],
+      "passThroughEnv": ["CI", "GITHUB_ACTIONS"]
     }
   }
 }
