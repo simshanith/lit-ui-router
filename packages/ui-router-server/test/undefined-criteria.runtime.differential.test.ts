@@ -5,9 +5,13 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import type { HookMatchCriteria, UIRouter } from '@uirouter/core';
+import { UIRouter as FloorRouter } from 'ui-router-runtime-floor';
+import { memoryLocationPlugin as floorLocation } from 'ui-router-runtime-floor/location/memory';
+import { urlRulesPlugin as floorUrlRules } from 'ui-router-runtime-floor/url-rules';
 
 import { createHeadlessRouter as createOnCore } from '../src/headless.ts';
 import { createHeadlessRouter } from '../src/headless-runtime.ts';
+import { withRefusedCriteria } from '../src/undefined-criteria.ts';
 import type { Case, Outcome } from './fixtures/undefined-criteria.ts';
 
 const ERROR = "Cannot read properties of undefined (reading 'length')";
@@ -335,4 +339,44 @@ describe('the criteria a hook is matched by', () => {
         );
     });
   }
+});
+
+// The workspace runtime turns null criteria into {} itself, so this names 0.10.0 in every lane.
+describe('withRefusedCriteria on ui-router-runtime 0.10.0', () => {
+  for (const criteria of [null, undefined])
+    it(`runs a hook registered with ${String(criteria)} for every transition, as core does`, () => {
+      const router = withRefusedCriteria(new FloorRouter());
+      router.plugin(floorUrlRules);
+      router.plugin(floorLocation);
+      router.stateRegistry.register({ name: 'home', url: '/home' });
+      router.stateRegistry.register({ name: 'b', url: '/b' });
+
+      const onCore = createOnCore([
+        { name: 'home', url: '/home' },
+        { name: 'b', url: '/b' },
+      ]);
+
+      const ran: string[] = [];
+      const coreRan: string[] = [];
+
+      // SAFETY: what a JS caller can write.
+      router.transitionService.onBefore(criteria as never, (transition) => {
+        ran.push(transition.to().name ?? '');
+      });
+
+      // SAFETY: as above.
+      onCore.transitionService.onBefore(criteria as never, (transition) => {
+        coreRan.push(transition.to().name ?? '');
+      });
+
+      for (const { urlService } of [router, onCore])
+        for (const url of ['/b', '/home']) {
+          assert.ok(urlService);
+          urlService.url(url);
+          urlService.sync();
+        }
+
+      assert.deepEqual(ran, ['b', 'home']);
+      assert.deepEqual(coreRan, ran);
+    });
 });
