@@ -1,0 +1,6 @@
+{
+  // The runtime consumer, with @uirouter/core unresolvable.
+  "extends": "../../coreless/tsconfig.fixture.json",
+  "compilerOptions": { "declaration": true },
+  "include": ["*.ts", "../runtime/runtime.ts"]
+}
