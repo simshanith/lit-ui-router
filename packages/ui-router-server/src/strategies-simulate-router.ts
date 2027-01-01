@@ -92,6 +92,11 @@ const checked = (router: SimulateRouter): HeadlessRouter => {
  * its router lacks a location or url rules, every 'simulate' mount rejects
  * with that error until you build a new server router.
  *
+ * On a `ui-router-runtime` router, a guard that reads a custom field off the
+ * state, such as `state.requiresAuth` or `transition.$to().requiresAuth`,
+ * silently never applies, where it does on core. Read `state.data`,
+ * `state.self.<field>` or `transition.to().<field>` instead.
+ *
  * @param createRouter - builds one router; called once as the strategy loads to check it, then once per pooled router
  * @returns the strategy, to resolve as the loader's `simulateStrategy`
  */

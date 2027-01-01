@@ -252,7 +252,7 @@ same `simulate` option for a table it compiles.
 `ui-router-server/strategies/simulate-router` is the same strategy on routers
 you build, such as
 [`ui-router-runtime`](/packages/ui-router-runtime) ones, and imports no
-`@uirouter/core`. It is experimental, and two of its verdicts differ, as
+`@uirouter/core`. It is experimental, and some of its verdicts differ, as
 listed below.
 
 ```ts check
@@ -285,8 +285,34 @@ call throws, or its router lacks one of the two required plugins, every
 `simulate` mount rejects with that error, and the factory isn't called again
 until you build a new server router.
 
-Verdicts match `/strategies/simulate`'s except in two `urlPattern()` cases,
-where the two routers format a url differently
+Verdicts match `/strategies/simulate`'s except in two `urlPattern()` cases and for
+a guard that reads a custom field off the state.
+
+::: warning
+
+**A guard that reads a custom field off the state silently never applies.**
+A state on a `ui-router-runtime` router built as above
+[doesn't read through to its declaration](/packages/ui-router-runtime#what-compat-changes),
+so `{ to: (state) => state.requiresAuth }` never matches and
+`transition.$to().requiresAuth` is always `undefined`. Nothing errors: a
+signed-out request for the guarded url gets the plain shell. Read
+`state.data`, `state.self.<field>` or `transition.to().<field>` instead, which
+work on both routers.
+
+:::
+
+For a guard on a route that declares `requiresAuth: true`, both as its own
+field and in its `data`:
+
+| The guard reads                                      | `/strategies/simulate` | `/strategies/simulate-router` |
+| ---------------------------------------------------- | ---------------------- | ----------------------------- |
+| `state.requiresAuth`, as a criterion                 | `302` to login         | plain shell                   |
+| `transition.$to().requiresAuth`                      | `302` to login         | plain shell                   |
+| `state.root`, a method only on core's states         | `302` to login         | plain shell                   |
+| `state.data.requiresAuth`, `state.self.requiresAuth` | `302` to login         | `302` to login                |
+| `transition.to().requiresAuth`                       | `302` to login         | `302` to login                |
+
+The two `urlPattern()` cases are where the two routers format a url differently
 ([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)):
 
 - a `redirectTo` with a `bool` path param redirects to the url, such as
@@ -357,6 +383,17 @@ export const handle = createFetchHandler(router, {
   vary: ['Cookie'],
 });
 ```
+
+::: warning
+
+On [`/strategies/simulate-router`](#on-ui-router-runtime), a guard that reads a
+custom field off the state, as `{ to: (state) => state.requiresAuth }` or
+`transition.$to().requiresAuth`, silently never applies: the field is
+`undefined`, nothing errors, and the guarded url answers the plain shell. Read
+`state.data`, as above, `state.self.<field>` or `transition.to().<field>`
+instead.
+
+:::
 
 An app can declare its state data's type once, in a file its `tsconfig.json` includes:
 
