@@ -236,7 +236,7 @@ The `Layer` annotation excludes the `Scope` that `Layer.effectDiscard` (`Layer.s
 
 **Experimental:** a minor release can change `provideResolve`, `readResolve` and their types, and its release note names them.
 
-`provideResolve(key, load, options?)` declares a resolve with an Effect service key in place of a token string, and `readResolve(injector, key)` reads it back with the type the key has. `declaredResolves` runs it and `ResolveRequirementsOf` reads what it needs, as with `effectResolve`. With `{ parent: key }`, `load` can ask for a service that an ancestor state resolves.
+`provideResolve(key, load, options?)` declares a resolve with an Effect service key in place of a token string, and `readResolve(injector, key)` reads it back with the type the key has. `declaredResolves` runs it and `ResolveRequirementsOf` reads what it needs, as with `effectResolve`. With `{ parent: key }`, `load` can ask for a service that the same state or an ancestor resolves.
 
 ```ts check
 import { Context, Effect, Layer } from 'effect';
@@ -307,9 +307,10 @@ export const openStar = (injector: ResolveInjector) =>
 The key is Effect 4's `Context.Key` or Effect 3's `Context.Tag`: on Effect 3, declare it as `class Catalog extends Context.Tag('app/Catalog')<Catalog, readonly Star[]>() {}`.
 
 - `load` must return the key's service; a wider value is a type error.
-- Nothing checks that an ancestor declares the `parent`. When none does, the navigation fails with a `TransitionError` naming the key. `readResolve` of a key that no active state declares returns what the router returns for an unknown token, usually `undefined`.
-- `parent` is one key, other than the key being declared. Read a second resolve from `load`'s `injector` argument, and list its `key` in `deps`.
+- Nothing checks that the state or an ancestor declares the `parent`. When none does, the navigation fails with a `TransitionError` naming the key. `readResolve` of a key that no active state declares returns what the router returns for an unknown token, usually `undefined`.
+- `parent` is one key, other than the key being declared. Pass it unconditionally: with a union of keys, `load` still requires both services, and the types do not see that it may be `undefined`. Read a second resolve from `load`'s `injector` argument, and list its `key` in `deps`.
 - For a `NOWAIT` resolve, the router's injector returns a promise, which `readResolve`'s type does not show. Read one with `injector.getAsync(key.key)`.
+- A route snapshot's `transition` has no `injector()` in its type. Cast it to your router's `Transition` to read from one: `readResolve((snapshot.transition as Transition).injector(), OpenStar)`.
 - `ResolveRequirementsOf` cannot see into a lazy-loaded state. The resolve still runs, but a service it needs that nothing provides fails the navigation instead of the build. Name the lazy module's states beside the rest to have them checked; the type import loads nothing:
 
   ```ts

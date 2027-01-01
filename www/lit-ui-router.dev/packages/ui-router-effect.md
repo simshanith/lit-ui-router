@@ -941,8 +941,8 @@ declares a resolve with an Effect service key in place of a token string, and
 [`readResolve(injector, key)`](/reference/ui-router-effect/functions/readResolve)
 reads it back with the type the key has. `declaredResolves` runs it and
 `ResolveRequirementsOf` reads what it needs, as with `effectResolve`. With
-`{ parent: key }`, `load` can ask for a service that an ancestor state
-resolves, and the runtime is not asked to provide it.
+`{ parent: key }`, `load` can ask for a service that the same state or an
+ancestor resolves, and the runtime is not asked to provide it.
 
 ```ts check
 import { Context, Effect, Layer } from 'effect';
@@ -1016,16 +1016,21 @@ declare it as
 
 - **Value**: `load` must return the key's service; a wider value is a type
   error.
-- **Undeclared keys**: nothing checks that an ancestor declares the `parent`.
-  When none does, the navigation fails with a `TransitionError` naming the
-  key. `readResolve` of a key that no active state declares returns what the
+- **Undeclared keys**: nothing checks that the state or an ancestor declares the
+  `parent`. When none does, the navigation fails with a `TransitionError`
+  naming the key. `readResolve` of a key that no active state declares returns what the
   router returns for an unknown token, usually `undefined`.
 - **More than one dependency**: `parent` is one key, other than the key being
-  declared. Read a second resolve from `load`'s `injector` argument, and list
+  declared. Pass it unconditionally: with a union of keys, `load` still
+  requires both services, and the types do not see that it may be
+  `undefined`. Read a second resolve from `load`'s `injector` argument, and list
   its `key` in `deps`.
 - **`NOWAIT`**: the router's injector returns a promise for a `NOWAIT`
   resolve, which `readResolve`'s type does not show. Read one with
   `injector.getAsync(key.key)`.
+- **Route snapshots**: a snapshot's `transition` has no `injector()` in its
+  type. Cast it to your router's `Transition` to read from one:
+  `readResolve((snapshot.transition as Transition).injector(), OpenStar)`.
 - **Lazy-loaded states**: `ResolveRequirementsOf`
   [cannot see into them](#what-the-check-sees). The resolve still runs, but a
   service it needs that nothing provides fails the navigation instead of the

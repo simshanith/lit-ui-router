@@ -165,7 +165,36 @@ describe.each(resolveRouters)('provideResolve (%s)', (_name, makeRouter) => {
     await reg.close();
   });
 
-  it('fails the navigation with an error naming the key when no ancestor declares the parent', async () => {
+  it('waits for an async resolve in deps beside a parent on the same state', async () => {
+    const router = makeRouter();
+    const reg = withApi(router);
+    await reg.ready;
+    routeRef(router);
+    register(router, {
+      name: 'p',
+      resolve: [
+        provideResolve(catalogKey, () => Effect.succeed(['sol'])),
+        effectResolve('slow', () => Effect.as(Effect.sleep('5 millis'), '!')),
+        provideResolve(
+          openKey,
+          (_transition, injector) =>
+            Effect.map(
+              catalogKey,
+              ([first]) => `${first}${injector.get<string>('slow')}`,
+            ),
+          { parent: catalogKey, deps: ['slow'] },
+        ),
+      ],
+    });
+
+    await visit(router, 'p');
+
+    expect(readResolve(settled(router), openKey)).toBe('sol!');
+
+    await reg.close();
+  });
+
+  it('fails the navigation with an error naming the key when no state declares the parent', async () => {
     const router = makeRouter();
     const reg = withApi(router);
     await reg.ready;

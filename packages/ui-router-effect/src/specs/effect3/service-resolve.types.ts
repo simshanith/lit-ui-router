@@ -16,9 +16,12 @@ import {
   declaredResolves,
   effectResolve,
   provideResolve,
+  type ProvideResolveOptions,
   readResolve,
   type ResolveInjector,
   type ResolveRequirementsOf,
+  type RouteSnapshot,
+  type ServiceKey,
 } from '../../index.js';
 
 interface Star {
@@ -135,6 +138,56 @@ export const wrongParent: Runs<StarsApi> =
 export const optionsOnly: Runs<StarsApi> =
   declaredResolves<ResolveRequirementsOf<[typeof starWithPolicy]>>(coreRouter);
 
+declare const flag: boolean;
+
+declare const someKey: ServiceKey;
+
+const annotatedOptions: ProvideResolveOptions = { policy: { async: 'NOWAIT' } };
+
+const conditionalOptions: ProvideResolveOptions<typeof Catalog> = {};
+
+/** Options whose type names no one parent: each load still needs Catalog. */
+const unnamedParents = {
+  annotated: provideResolve(OpenStar, () => firstStar, annotatedOptions),
+  undefined: provideResolve(OpenStar, () => firstStar, { parent: undefined }),
+  plain: provideResolve(OpenStar, () => firstStar, { parent: someKey }),
+  union: provideResolve(OpenStar, () => firstStar, {
+    parent: flag ? Catalog : Session,
+  }),
+};
+
+type Requires<L> = ResolveRequirementsOf<[{ resolve: L[] }]>;
+
+type Same<A, B> = [A] extends [B] ? ([B] extends [A] ? true : false) : false;
+
+type UnnamedParentsRequire = {
+  readonly [K in keyof typeof unnamedParents]: Same<
+    Requires<(typeof unnamedParents)[K]>,
+    Scope.Scope | Catalog
+  >;
+};
+
+export const unnamedParentsRequire = {
+  annotated: true,
+  undefined: true,
+  plain: true,
+  union: true,
+} satisfies UnnamedParentsRequire;
+
+// @ts-expect-error -- annotated options name no parent
+export const annotatedMissing: Runs<never> =
+  declaredResolves<Requires<typeof unnamedParents.annotated>>(coreRouter);
+
+const conditionalParent = provideResolve(
+  OpenStar,
+  () => firstStar,
+  conditionalOptions,
+);
+
+// Unseen: options annotated with a parent's key exclude it, set or not.
+export const conditionalUnseen: Runs<never> =
+  declaredResolves<Requires<typeof conditionalParent>>(coreRouter);
+
 export const wrongValues = [
   // @ts-expect-error -- Catalog holds stars
   provideResolve(Catalog, () => Effect.succeed('stars')),
@@ -186,6 +239,21 @@ export const fromRuntime: Star = readResolve(
   runtimeTransition.injector(),
   OpenStar,
 );
+
+declare const snapshot: RouteSnapshot;
+
+export const fromSnapshot: Star = readResolve(
+  // SAFETY: a core router's snapshot holds its own transition.
+  (snapshot.transition as CoreTransition).injector(),
+  OpenStar,
+);
+
+/** Why the docs tell a reader to cast. */
+export const snapshotLacksInjector: 'injector' extends keyof NonNullable<
+  RouteSnapshot['transition']
+>
+  ? false
+  : true = true;
 
 export const title: string = readResolve(injector, Title);
 

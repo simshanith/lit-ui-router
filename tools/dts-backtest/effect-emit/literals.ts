@@ -4,7 +4,10 @@ import {
   declaredResolves,
   effectResolve,
   provideResolve,
+  type EffectResolveLiteral,
+  type ProvideResolveOptions,
   type ResolveRequirementsOf,
+  type ServiceKey,
 } from 'ui-router-effect';
 
 export interface Api {
@@ -57,6 +60,36 @@ export const keyedSpread = { ...provideResolve(Catalog, () => needsApi) };
 
 export function keyedReturned() {
   return { ...provideResolve(Title, () => Catalog, { parent: Catalog }) };
+}
+
+declare const someKey: ServiceKey;
+
+declare const annotatedOptions: ProvideResolveOptions;
+
+declare const eitherKey: typeof Catalog | typeof Title;
+
+/** Options that name no one parent: each load still needs Catalog. */
+export const keyedUnnamed = {
+  annotated: provideResolve(Title, () => Catalog, annotatedOptions),
+  undefined: provideResolve(Title, () => Catalog, { parent: undefined }),
+  plain: provideResolve(Title, () => Catalog, { parent: someKey }),
+  union: provideResolve(Title, () => Catalog, { parent: eitherKey }),
+};
+
+export const keyedUnnamedMissing: EffectResolveLiteral<never>[] = [
+  // @ts-expect-error -- still needs Catalog
+  keyedUnnamed.annotated,
+  // @ts-expect-error -- still needs Catalog
+  keyedUnnamed.undefined,
+  // @ts-expect-error -- still needs Catalog
+  keyedUnnamed.plain,
+  // @ts-expect-error -- still needs Catalog
+  keyedUnnamed.union,
+];
+
+/** A wrapper's declaration prints the parent's exclusion unresolved. */
+export function keyedGeneric<P extends ServiceKey>(parent: P) {
+  return provideResolve(Title, () => Catalog, { parent });
 }
 
 export const keyedWhole = provideResolve(Catalog, () => needsApi);

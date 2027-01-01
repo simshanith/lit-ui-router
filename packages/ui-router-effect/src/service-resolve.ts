@@ -28,6 +28,17 @@ export interface ServiceKey<Identifier = unknown, Service = unknown> {
   readonly Identifier: Identifier;
 }
 
+/** The identifier of the one service `P` names, or `never` when its type is a union of keys or does not say which. */
+type ProvidedBy<P extends ServiceKey> = unknown extends P['Identifier']
+  ? never
+  : (P extends unknown ? (key: P) => void : never) extends (
+        key: infer One,
+      ) => void
+    ? [P] extends [One]
+      ? P['Identifier']
+      : never
+    : never;
+
 /**
  * Options for {@link provideResolve}.
  *
@@ -37,11 +48,14 @@ export interface ProvideResolveOptions<
   P extends ServiceKey = ServiceKey,
 > extends ResolveOptions {
   /**
-   * A service that an ancestor state provides with {@link provideResolve}. The
-   * router resolves it first, and `load` can then ask for it as a service.
-   * It is a key other than the one being declared. Nothing checks that an
-   * ancestor declares it: when none does, the navigation fails with an error
-   * that names the key.
+   * A service that the same state or an ancestor provides with
+   * {@link provideResolve}. The router resolves it first, and `load` can then
+   * ask for it as a service. It is one key, other than the one being declared;
+   * `load` still requires the service when the type is a union of keys or a
+   * plain {@link ServiceKey}. Nothing checks that one of those states declares
+   * it: when none does, the navigation fails with an error that names the key.
+   * Nor do the types see that a `parent` may be `undefined`, so pass it
+   * unconditionally.
    */
   readonly parent?: P;
 }
@@ -54,8 +68,9 @@ export interface ProvideResolveOptions<
  * It is a literal for a state declaration's `resolve` array, which
  * {@link declaredResolves} runs, and {@link ResolveRequirementsOf} reads the
  * services `load` needs from it. With `options.parent`, `load` may ask for a
- * service that an ancestor state provides; the literal then no longer requires
- * that service.
+ * service that the same state or an ancestor provides; the literal then no
+ * longer requires that service. Read a second resolve from `load`'s
+ * `injector` argument, and list its `key` in `options.deps`.
  *
  * It does not provide the service to the app's runtime: only a `load` that
  * names the key as its `parent` can ask for it. Two keys with the same id are
@@ -132,7 +147,7 @@ export function provideResolve<
     InjectorOf<TTransition>
   >,
   options?: ProvideResolveOptions<P>,
-): EffectResolveLiteral<Exclude<R, P['Identifier']>> {
+): EffectResolveLiteral<Exclude<R, ProvidedBy<P>>> {
   const parent = options?.parent;
 
   return effectResolve(
@@ -140,7 +155,7 @@ export function provideResolve<
     (transition: TTransition, injector) => {
       const loading = load(transition, injector);
 
-      // SAFETY: a ServiceKey is an Effect key of the installed major; without a parent, `P` is `never` and excludes nothing.
+      // SAFETY: a ServiceKey is an Effect key of the installed major; without one known parent, `ProvidedBy` is `never` and excludes nothing.
       return (
         parent
           ? Effect.flatMap(
@@ -152,7 +167,7 @@ export function provideResolve<
                 Effect.provideService(loading, parent as never, value as never),
             )
           : loading
-      ) as Effect.Effect<K['Service'], E, Exclude<R, P['Identifier']>>;
+      ) as Effect.Effect<K['Service'], E, Exclude<R, ProvidedBy<P>>>;
     },
     parent
       ? { ...options, deps: [parent.key, ...(options.deps ?? [])] }
@@ -167,7 +182,9 @@ export function provideResolve<
  * The key gives the type and nothing checks the rest: where no state on the
  * injector's path declares the key, it returns what the router returns for an
  * unknown token, which is usually `undefined`. For a `NOWAIT` resolve the
- * router returns a promise; read one with `injector.getAsync(key.key)`.
+ * router returns a promise; read one with `injector.getAsync(key.key)`. A
+ * route snapshot's `transition` has no `injector()` in its type: cast it to
+ * your router's `Transition` to read from one.
  *
  * @experimental
  *
