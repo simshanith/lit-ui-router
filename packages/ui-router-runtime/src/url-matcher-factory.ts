@@ -318,7 +318,7 @@ export class UrlMatcherFactory {
 
     const level = freeze({
       ...compiled,
-      segments: [...compiled.segments],
+      segments: freeze([...compiled.segments]),
       pathParams: exactParams(compiled.pathParams),
       searchParams: exactParams(compiled.searchParams),
     });

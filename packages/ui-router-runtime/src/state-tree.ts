@@ -443,7 +443,7 @@ export class StateRegistry {
   #build(state: StateObject, parent: StateObject | null) {
     const { self } = state;
     state.parent = parent;
-    state.path = parent ? parent.path.concat(state) : [state];
+    state.path = parent ? parent.path.concat([state]) : [state];
     state.includes = { ...parent?.includes, [state.name]: true };
 
     // Url compilation sets it again from the url it builds.

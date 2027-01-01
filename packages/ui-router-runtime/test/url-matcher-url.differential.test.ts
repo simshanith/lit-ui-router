@@ -56,6 +56,40 @@ describe('differential: a chain of urls with empty ones in it', () => {
     });
 });
 
+describe('runtime (./compat): a state that reads its declaration', () => {
+  it('joins its path as one item, whatever the declaration holds', () => {
+    const { stateRegistry } = compatRuntime.create(true);
+
+    const state = stateRegistry.register(
+      Object.assign(
+        { name: 'sp', url: '/sp' },
+        { [Symbol.isConcatSpreadable]: true, length: 0 },
+      ),
+    );
+
+    assert.deepEqual(
+      state.path.map(({ name }) => name),
+      ['', 'sp'],
+    );
+  });
+});
+
+describe('runtime: UrlRules.rules()', () => {
+  it('gives a list of its own, with and without an otherwise rule', () => {
+    const router = new RuntimeRouter();
+    router.plugin(memoryLocationPlugin);
+    const { rules } = router.plugin(urlRulesPlugin);
+    rules.when('/a', '/b');
+
+    rules.rules().pop();
+    assert.equal(rules.rules().length, 1);
+
+    rules.otherwise('/a');
+    rules.rules().length = 0;
+    assert.equal(rules.rules().length, 2);
+  });
+});
+
 describe('runtime (./compat): a matcher with only the functions the runtime calls', () => {
   it('takes one declared as the url, with no weights to sort by', () => {
     const { stateRegistry, stateService, urlService } =
