@@ -873,9 +873,10 @@ await bootstrap(router, root, page(router));
   applies to the whole program, so a core router does not type-check beside it. `responder` and
   `settle` take either router in any program.
 - **`urlRulesPlugin` and a location are required** wherever a url picks the state: `settle()`,
-  `prerender()` and `bootstrap()`. On the server, take `memoryLocationPlugin` from
-  `ui-router-runtime/location/memory`; `installServerLocation()` from `ui-router-server/location`
-  loads core.
+  `prerender()` and `bootstrap()`. On the server, `installServerLocation()` from
+  `ui-router-server/location/runtime`, which `ui-router-server` exports from 0.18, installs both;
+  the one from `ui-router-server/location` loads core. With an older `ui-router-server`, install
+  `urlRulesPlugin` and `memoryLocationPlugin` from `ui-router-runtime/location/memory` yourself.
 - **`resolvesPlugin` supplies resolves.** Without it, a state that declares `resolve` throws when it
   registers, a view's `resolves` holds only `$transition$`, and a response handler's `resolves` is
   empty.
