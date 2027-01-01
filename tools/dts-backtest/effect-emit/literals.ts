@@ -76,7 +76,7 @@ export const keyedUnnamed = {
   union: provideResolve(Title, () => Catalog, { parent: eitherKey }),
 };
 
-export const keyedUnnamedMissing: EffectResolveLiteral<never>[] = [
+export const keyedUnnamedMissing: EffectResolveLiteral[] = [
   // @ts-expect-error -- still needs Catalog
   keyedUnnamed.annotated,
   // @ts-expect-error -- still needs Catalog
