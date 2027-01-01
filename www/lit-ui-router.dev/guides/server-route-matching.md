@@ -663,14 +663,11 @@ entry; it is the absence of routing config, served worker-side.
 
 On a simulate mount nothing is approximated: the redirect table registers as
 real `when()` rules, `otherwise` as a real `otherwise()` rule, and a
-transition runs against a pooled in-memory router that one request holds at a
-time and that is reset before reuse. `/simulated-routing/` 302s because that
-transition redirected, and the 404 is a transition that settled on the
-`notFound` state. The cost is the full core chunk plus building and resetting
-pooled routers, and it is small: measured
-under `wrangler dev` (workerd), the first simulate request took 12.4 ms
-total, warm ones ~5–6 ms, against ~3 ms for matcher verdicts. The level earns
-its keep when a verdict must run transition hooks registered in `setup`, such
+transition runs against an in-memory router built for that request.
+`/simulated-routing/` 302s because that transition redirected, and the 404 is a
+transition that settled on the `notFound` state. The cost is the full core chunk
+plus one router build per request: 1.8 ms for a mount of 102 states on Node,
+growing with the routes. The level earns its keep when a verdict must run transition hooks registered in `setup`, such
 as an auth guard or a function-form `redirectTo` written as an `onStart` hook,
 or apply `denied`. Resolves do not run at verdict time; a page rendered on the
 server reaches resolves and `redirectTo` functions after `settle`, as covered
@@ -681,9 +678,10 @@ switch is the mount's
 `strategy` plus the `simulate` loader on `createServerRouter`, which the docs
 worker already passes for its simulate mounts.
 
-A mount with `setup` pools no routers: it builds one for each request and never
-reuses it, so nothing a hook leaves running reaches another request. Its cost is
-one router build per request, which grows with the mount's routes.
+The router is never reused, so a navigation a hook leaves running reaches no
+other request. Don't pool routers yourself either:
+[one router per request](/packages/ui-router-server#one-router-per-request) says
+why, and what to look for.
 
 ## Auth at the edge
 

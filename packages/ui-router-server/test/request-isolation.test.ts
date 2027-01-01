@@ -1,10 +1,15 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
-import type { Transition, UIRouter } from '@uirouter/core';
+import type { StateDeclaration, Transition, UIRouter } from '@uirouter/core';
 
 import type { RouteDeclaration, ServerRouter, Verdict } from '../src/index.ts';
-import { createServerRouter } from './server-router.ts';
+import type { UrlPatternCompiler } from '../src/redirects.ts';
+import { createSimulateStrategy } from '../src/strategies-simulate-router.ts';
+import type { UrlPatternRouter } from '../src/url-pattern-client.ts';
+import { urlPatternCompiler } from '../src/url-pattern-server.ts';
+import { createRuntimeServerRouter, routerKind } from './router-kind.ts';
+import { createServerRouter, simulate } from './server-router.ts';
 
 const routes: RouteDeclaration[] = [
   { name: 'page', url: '/page' },
@@ -39,6 +44,17 @@ const gate = (): Gate => {
 const settled = async (): Promise<void> => {
   for (let turn = 0; turn < 200; turn++) await Promise.resolve();
 };
+
+// SAFETY: these specs call only members both routers have.
+const asCore = (router: UrlPatternRouter): UIRouter => router as UIRouter;
+
+// A plugin that only runs `install`; a declaration, as `plugin()` calls it with `new`.
+const pluginOf = (install: (router: UIRouter) => void) =>
+  function plugin(router: UrlPatternRouter) {
+    install(asCore(router));
+
+    return { name: 'installed', dispose: () => {} };
+  };
 
 const ignored = (navigation: Promise<unknown>): void => {
   navigation.catch(() => {});
@@ -238,4 +254,259 @@ describe('a navigation a hook leaves running', () => {
     assert.deepEqual(await served.router.resolve('/app/page'), SHELL);
     assert.deepEqual(await during(served, '/app/login'), SHELL);
   });
+});
+
+describe('a navigation left running on a mount without setup', () => {
+  type Leave = (router: UIRouter) => void;
+
+  // A route with the members an app's own state adds.
+  type Row = RouteDeclaration &
+    Pick<
+      StateDeclaration,
+      | 'resolve'
+      | 'resolvePolicy'
+      | 'lazyLoad'
+      | 'onEnter'
+      | 'onExit'
+      | 'onRetain'
+    >;
+
+  interface Source {
+    /** The page's own members. */
+    readonly page?: Partial<Row>;
+    /** Runs on each router, through the mount's urlPattern option. */
+    readonly plugin?: Leave;
+    /** Runs on each router as the factory builds it. */
+    readonly factory?: Leave;
+  }
+
+  // A mount whose `slow` page holds its request; `later` runs on a router once `late` opens.
+  const serveRoutes = (
+    source: (later: Leave) => Source,
+    later: Leave,
+    rows: Row[] = [],
+  ): Served => {
+    const steps = { late: gate(), held: gate(), entered: gate() };
+
+    const { page, plugin, factory } = source((router) => {
+      void steps.late.opened.then(() => later(router));
+    });
+
+    const urlPattern: UrlPatternCompiler | undefined = plugin && {
+      ...urlPatternCompiler,
+      plugin: pluginOf(plugin),
+    };
+
+    const slow: Row = {
+      name: 'slow',
+      url: '/slow',
+      resolve: [
+        {
+          token: 'held',
+          resolveFn: () => {
+            steps.entered.open();
+
+            return steps.held.opened;
+          },
+        },
+      ],
+    };
+
+    const mounted: Row[] = routes.map((route) =>
+      route.name === 'page' ? { ...route, ...page } : route,
+    );
+
+    const router = createServerRouter({
+      mounts: {
+        '/app': {
+          routes: [...mounted, slow, ...rows],
+          strategy: 'simulate',
+          urlPattern,
+        },
+      },
+      simulate: factory
+        ? () =>
+            Promise.resolve({
+              simulateStrategy: createSimulateStrategy(() => {
+                const built = createRuntimeServerRouter();
+                factory(asCore(built));
+
+                return built;
+              }),
+            })
+        : simulate,
+    });
+
+    return { ...steps, router };
+  };
+
+  const toUser: Leave = ({ stateService }) =>
+    ignored(stateService.go('user', { id: '42' }));
+
+  const fromPage =
+    (later: Leave) =>
+    (transition: Transition): void =>
+      later(transition.router);
+
+  const resolving = (later: Leave, when: 'EAGER' | 'LAZY'): Partial<Row> => ({
+    resolvePolicy: { when },
+    resolve: [
+      {
+        token: 'left',
+        deps: ['$transition$'],
+        resolveFn: fromPage(later),
+      },
+    ],
+  });
+
+  const ownMembers: [string, (later: Leave) => Partial<Row>][] = [
+    ['an eager resolve', (later) => resolving(later, 'EAGER')],
+    ['a lazy resolve', (later) => resolving(later, 'LAZY')],
+    ['onEnter', (later) => ({ onEnter: fromPage(later) })],
+    [
+      'lazyLoad',
+      (later) => ({
+        lazyLoad: (transition) => {
+          later(transition.router);
+
+          return Promise.resolve({});
+        },
+      }),
+    ],
+  ];
+
+  // What a plugin or a factory can put on a router, each acting once.
+  const additions: [string, (later: Leave) => Leave][] = [
+    [
+      'a hook',
+      (later) => (router) => {
+        router.transitionService.onSuccess({ to: 'page' }, () => later(router));
+      },
+    ],
+    [
+      'a wrapped create()',
+      (later) => (router) => {
+        const { transitionService } = router;
+        const create = transitionService.create.bind(transitionService);
+
+        transitionService.create = (...args) => {
+          later(router);
+
+          return create(...args);
+        };
+      },
+    ],
+    [
+      'a hook a wrapped create() adds',
+      (later) => (router) => {
+        const { transitionService } = router;
+        const create = transitionService.create.bind(transitionService);
+
+        transitionService.create = (...args) => {
+          transitionService.onSuccess({ to: 'page' }, () => later(router));
+
+          return create(...args);
+        };
+      },
+    ],
+    [
+      'a state decorator',
+      (later) => (router) => {
+        router.stateRegistry.decorator('data', (state, parent) => {
+          if (state.name === 'page') later(router);
+
+          // oxlint-disable-next-line typescript/no-unsafe-return -- a state's data is core's `any`
+          return parent?.(state);
+        });
+      },
+    ],
+  ];
+
+  const onFirst = (add: Leave): Leave => {
+    let first = true;
+
+    return (router) => {
+      if (first) add(router);
+      first = false;
+    };
+  };
+
+  const sources: [string, (later: Leave) => Source][] = [
+    ...ownMembers.map(([name, page]): (typeof sources)[number] => [
+      `the route's ${name}`,
+      (later) => ({ page: page(later) }),
+    ]),
+    ...additions.flatMap(([name, add]): typeof sources => [
+      [
+        `${name} from the mount's plugin`,
+        (later) => ({ plugin: add(onFirst(later)) }),
+      ],
+      ...(routerKind() === 'ui-router-runtime'
+        ? ([
+            [
+              `${name} from the factory`,
+              (later) => ({ factory: add(onFirst(later)) }),
+            ],
+            [
+              `${name} from a plugin the factory installs`,
+              (later) => {
+                const plugin = pluginOf(add(onFirst(later)));
+
+                return {
+                  factory: (router) => {
+                    router.plugin(plugin);
+                  },
+                };
+              },
+            ],
+          ] satisfies typeof sources)
+        : []),
+    ]),
+  ];
+
+  for (const [name, source] of sources)
+    it(`leaves the next request its page (${name})`, async () => {
+      let left = 0;
+
+      const served = serveRoutes(source, (router) => {
+        left += 1;
+        toUser(router);
+      });
+
+      assert.deepEqual(await served.router.resolve('/app/page'), SHELL);
+      assert.deepEqual(await during(served, '/app/slow'), SHELL);
+      assert.equal(left, 1);
+    });
+
+  for (const [hook, second] of [
+    ['onExit', '/app/open'],
+    ['onRetain', '/app/area/two'],
+  ] as const)
+    it(`runs no ${hook} for a request after it`, async () => {
+      let ran = 0;
+
+      const served = serveRoutes(
+        (later) => ({ page: { onEnter: fromPage(later) } }),
+        ({ stateService }) => ignored(stateService.go('area.one')),
+        [
+          {
+            name: 'area',
+            url: '/area',
+            [hook]: (transition: Transition) => {
+              ran += 1;
+              toUser(transition.router);
+            },
+          },
+          { name: 'area.one', url: '/one' },
+          { name: 'area.two', url: '/two' },
+        ],
+      );
+
+      assert.deepEqual(await served.router.resolve('/app/page'), SHELL);
+      served.late.open();
+      await settled();
+      assert.deepEqual(await served.router.resolve(second), SHELL);
+      assert.deepEqual(await during(served, '/app/slow'), SHELL);
+      assert.equal(ran, 0);
+    });
 });

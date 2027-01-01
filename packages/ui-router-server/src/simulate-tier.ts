@@ -228,7 +228,7 @@ const buildHeadlessRouter = (
       trackHooks(transition, isTarget);
     };
 
-    // Once per build, as the pool's own hooks; a redirect reads its original's binding.
+    // Once per build; a redirect reads its original's binding.
     router.transitionService.onCreate({}, prepare, {
       priority: Number.MAX_SAFE_INTEGER,
     });
@@ -243,7 +243,7 @@ const buildHeadlessRouter = (
 /** What a request rejects with when its mount's router fails to build. */
 type BuildFailure = (mount: Mount, error: unknown) => Error;
 
-/** One mount's pool, building its routers. */
+/** One mount's routers, one per request. */
 interface MountPool {
   /** Null when the router fails to build on a strategy that degrades that to the shell. */
   checkOut(): PooledRouter | null;
@@ -255,9 +255,7 @@ const createMountPool = (
   mount: Mount,
   buildFailure: BuildFailure | undefined,
 ): MountPool => {
-  // setup's hooks hold the router, so a navigation one leaves running would reach the router's next request.
-  const pool: RouterPool = createRouterPool(mount.config.setup !== undefined);
-
+  const pool: RouterPool = createRouterPool();
   const build = () => buildHeadlessRouter(createRouter, mount);
 
   return {
@@ -282,7 +280,7 @@ const prewarmPools = (
     try {
       poolOf(mount).warm(mount.prewarm);
     } catch {
-      // That mount's requests build on demand, as an unwarmed pool's do.
+      // That mount's requests build on demand, as they do without prewarm.
     }
   }
 };
@@ -459,7 +457,6 @@ const untransitionedVerdict = (
   mount: Mount,
   subpath: string,
 ): Verdict | null => {
-  // Url matching never moves the router, so a url it cannot decode leaves it fit to pool.
   const matched = decodeUrl(() => matchedVerdict(router, mount, subpath));
 
   if ('malformed' in matched) return malformedUrlVerdict(mount);
@@ -504,11 +501,7 @@ const replayedVerdict = async (
 
     // Failed and timed-out transitions degrade to the shell — the client
     // router re-runs them with its full configuration; never a wrong redirect.
-    // Their router is dropped, never pooled.
-    if (verdict === null) return shellVerdict(mount);
-    pooled.release();
-
-    return verdict;
+    return verdict ?? shellVerdict(mount);
   } catch {
     // Matching and sync can throw synchronously; degrade to the shell —
     // the client router re-runs the url with its full configuration —
@@ -552,7 +545,7 @@ const simulateVerdict = async (
   return replayedVerdict(pooled, mount, subpath, { locals: await locals() });
 };
 
-// Url matching only: the router is checked out, matched against and released without a transition.
+// Url matching only: no transition runs on the router.
 const simulateMarked = (
   pool: MountPool,
   mount: Mount,
@@ -565,7 +558,6 @@ const simulateMarked = (
 
   try {
     const verdict = matchedVerdict(pooled.router, mount, subpath);
-    pooled.release();
 
     return verdict?.kind === 'delegate' || verdict?.kind === 'response'
       ? verdict
@@ -577,7 +569,7 @@ const simulateMarked = (
 };
 
 /**
- * The simulate tier for one router, with one pool per mount, made on its first use.
+ * The simulate tier for one router: each mount builds a router for every request.
  *
  * @param createRouter - builds the bare router each mount's states register on
  * @param buildFailure - what requests to a mount whose router fails to build reject with; without it they answer the shell

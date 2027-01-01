@@ -163,13 +163,12 @@ export interface MountConfig<
   /**
    * Registers hooks on each headless router a 'simulate' mount builds, after
    * its states and rules: the routing that data can't express, such as an
-   * auth guard or a function-form `redirectTo` (an `onStart` hook). Such a
-   * mount builds a router for each request and never reuses it, so what a hook
-   * leaves running reaches no other request, at the cost of one router build
-   * per request. `setup` runs in each build, prewarm included, so it must be
-   * synchronous, do no I/O, and capture nothing per request: hooks read the
-   * request through {@link index!locals | locals}. On a 'matcher' mount it
-   * throws at construction.
+   * auth guard or a function-form `redirectTo` (an `onStart` hook). A
+   * simulate mount builds a router for every request and never reuses it, and
+   * `setup` runs in each build, prewarm included, so it must be synchronous,
+   * do no I/O, and capture nothing per request: hooks read the request through
+   * {@link index!locals | locals}. On a 'matcher' mount it throws at
+   * construction.
    *
    * A hook that redirects answers as a redirect to the state it lands on,
    * even with `{ location: false }`, which on the client keeps the url: a
@@ -239,13 +238,12 @@ export interface MountConfig<
     status?: 403 | 404;
   };
   /**
-   * Idle headless routers a 'simulate' mount builds once @uirouter/core
-   * loads, so its first requests skip the cold build. Default 0: the pool
-   * builds on demand. An integer from 0 to 16 (the pool's idle cap); any
-   * other value, or a positive count on a 'matcher' mount, throws at
-   * construction. A failed prewarm build is dropped silently and requests
-   * build on demand. On a mount with {@link MountConfig.setup | setup} each
-   * prewarmed router serves one request, and later requests build their own.
+   * Headless routers a 'simulate' mount builds ahead once its strategy
+   * loads. Each serves one request, so this many requests skip the build and
+   * later ones build their own; it is not refilled. Default 0: every request
+   * builds its router. An integer from 0 to 16; any other value, or a
+   * positive count on a 'matcher' mount, throws at construction. A failed
+   * prewarm build is dropped silently and requests build on demand.
    *
    * The builds chain onto the import that construction starts, ahead of
    * every request on the mount, so the first request never races them and
@@ -646,7 +644,7 @@ export type DelegateVerdict = Extract<Verdict, { kind: 'delegate' }>;
 export type ResponseVerdict = Extract<Verdict, { kind: 'response' }>;
 
 /**
- * Idle routers kept per simulate mount; a burst past it builds extras and drops them.
+ * The most routers a simulate mount builds ahead.
  *
  * @internal
  */
@@ -1221,7 +1219,7 @@ const lazySimulateTier = (load: SimulateLoader): SimulateTier => {
     (tier ??= load().then((module) => branded(module).createSimulateTier()));
 
   return {
-    // Prewarm chains first, so it fills the pools before any request's
+    // Prewarm chains first, so its routers are ready before any request's
     // check-out. The stray rejection is silenced here; a request awaits the
     // same cached promise and rethrows.
     start(mounts) {

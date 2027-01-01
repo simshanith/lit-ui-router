@@ -156,10 +156,8 @@ Picking one:
   consume the same declaration data and produce identical verdicts (the
   package tests assert parity), so `strategy` is a cost knob; a simulate
   mount also runs `setup`'s hooks and the `denied` projection. A simulate
-  mount's `prewarm` count builds idle routers
-  once core loads, so its first requests skip the cold build; on a mount with
-  `setup`, each serves one request. The routers
-  `simulate` builds register copies of the mount's declarations, so inside a
+  mount's `prewarm` count builds that many routers ahead once core loads, and
+  as many requests skip the build. The routers `simulate` builds register copies of the mount's declarations, so inside a
   declaration's own functions (`redirectTo`, resolves, hooks)
   `transition.to()` and `state.self` are the copy, not the app's object;
   compare states by `name`, as UI-Router code does.
@@ -248,11 +246,8 @@ The loader runs once, when the router is built, so a mount's `prewarm`
 routers are ready before its first request. `prerender({ mounts })` takes the
 same `simulate` option for a table it compiles.
 
-A mount without `setup` keeps its routers in a pool: one request holds a router
-at a time, and it is reset before the next. A mount with
-[`setup`](#guards-on-simulate-mounts) builds a router for each request and never
-reuses it, since its hooks can hold the router past the request. That costs one
-router build per request, which grows with the mount's routes.
+A simulate mount builds a router for every request and never reuses one. See
+[one router per request](#one-router-per-request) for why, and for what it costs.
 
 #### On ui-router-runtime
 
@@ -378,6 +373,47 @@ This is tested against the `ui-router-runtime` in the same repository and the
 lowest version the peer range admits, from npm.
 The entry type-checks without `@uirouter/core` installed.
 
+#### One router per request
+
+A hook holds the whole router, and so does any function a route or plugin
+runs with it. A navigation that a hook, a `resolve`, an `onEnter` or a
+`lazyLoad` leaves running on a router that a later request then uses can answer
+that request with another request's redirect, or with the shell. So every
+request on a simulate mount gets its own router, with or without `setup`.
+
+**Don't pool routers yourself.** The factory you pass to
+`createSimulateStrategy` returns a new router from every call: never cache,
+memoise or reuse one across requests. A memoised factory answers one request,
+and every later one rejects with an error that a state is already registered.
+Don't work around that error by removing the states first: requests then share a
+router, and can get each other's answers. `resetRouter` doesn't make a router safe to
+share either, since it can't stop a navigation that is still running.
+
+If you drive routers of your own and reuse them anyway, look for:
+
+- **A `go()` in a hook.** Return the target state instead. On a
+  shared router a `go()` can reach the next request, even one the hook returns or
+  awaits.
+- **Work that touches the router after its hook has returned**, such as a promise
+  nobody waits for.
+- **Plugins and wrappers that add hooks or state decorators.** They hold the
+  router just as `setup`'s hooks do, on a mount that has no `setup`.
+- **Request data kept on the router.** The next request reads it. Pass it as
+  [`locals`](#guards-on-simulate-mounts), which belong to one request.
+
+The cost is one router build per request, which grows with the mount's routes.
+For a mount of 102 states, on Node 24:
+
+| Router              | Time per request | Memory allocated per request |
+| ------------------- | ---------------- | ---------------------------- |
+| `@uirouter/core`    | 1.8 ms           | 1.8 MiB                      |
+| `ui-router-runtime` | 0.4 ms           | 1.1 MiB                      |
+
+`prewarm` moves the first builds ahead of the traffic: `prewarm: 2` builds two
+routers once the strategy loads, and each serves one of the first two requests.
+It is not refilled, so later requests build their own. The `matcher` strategy
+builds no router at all; prefer it for a mount that needs no hooks.
+
 ### Guards on simulate mounts
 
 A simulate mount can run the client's own transition hooks. `setup(router)`
@@ -465,11 +501,9 @@ error. Upgrade `ui-router-server`, `ui-router-runtime` and its companion package
 declares a type needs releases of each that read it. Nothing checks the mount's own `routes` against the
 type: a row whose `data` doesn't match it still compiles.
 
-A mount with `setup` builds a router for every request and drops it once the
-request answers, so nothing a hook leaves running reaches another request. The
-cost is one router build per request. `setup` runs in each build, so it
-registers hooks and does no I/O. `prewarm: 2` builds two routers ahead, and
-each serves one of the first two requests; later requests build their own.
+`setup` runs in each router build, which is
+[once per request](#one-router-per-request), so it registers hooks and does no
+I/O.
 
 The `locals` option on the fetch, Hono, and Connect adapters runs only for a
 mount with `setup`, and only for a navigation that needs a transition: a

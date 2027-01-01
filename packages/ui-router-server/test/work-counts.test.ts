@@ -161,68 +161,7 @@ const buildsDuring = async <T>(work: () => Promise<T>) => {
   }
 };
 
-const resolveEach = async (router: ServerRouter, paths: string[]) => {
-  for (const path of paths) await router.resolve(path);
-};
-
 describe('simulate strategy router builds', () => {
-  for (const size of SIZES) {
-    it(`builds no router for sequential requests on a warm pool (n=${size})`, async () => {
-      const router = createServerRouter(config(size, 'simulate'));
-      const paths = [...hitPaths(size), MISS, ...REDIRECTS];
-      await router.resolve(MISS);
-
-      const { builds } = await buildsDuring(() =>
-        resolveEach(router, [...paths, ...paths]),
-      );
-
-      assert.equal(builds, 0);
-    });
-  }
-
-  it('builds one router per request on a mount with setup', async () => {
-    const mount = mountConfig(10, 'simulate');
-
-    const router = createServerRouter({
-      mounts: {
-        [MOUNT]: {
-          ...mount,
-          routes: [
-            ...mount.routes,
-            { name: 'claims', url: '/claims', delegate: 'ledger' },
-          ],
-          setup: () => {},
-        },
-      },
-    });
-
-    const paths = [...hitPaths(10), MISS, ...REDIRECTS, `${MOUNT}/claims`];
-
-    for (const options of [undefined, { locals: () => ({}) }]) {
-      const { builds } = await buildsDuring(async () => {
-        for (const path of paths) await router.resolve(path, options);
-      });
-
-      assert.equal(builds, paths.length);
-    }
-  });
-
-  it('builds at most one router per concurrent request on a cold mount', async () => {
-    const router = createServerRouter(config(10, 'simulate'));
-    const paths = [...hitPaths(10), MISS, ...REDIRECTS, ...hitPaths(10)];
-
-    const burst = () => Promise.all(paths.map((path) => router.resolve(path)));
-
-    const cold = await buildsDuring(burst);
-    assert.ok(
-      cold.builds >= 1 && cold.builds <= paths.length,
-      `${cold.builds}`,
-    );
-
-    const warm = await buildsDuring(burst);
-    assert.equal(warm.builds, 0);
-  });
-
   // Data-only declarations can't fail or hang a transition; a core resolve can.
   const failing = {
     name: 'boom',
@@ -238,28 +177,60 @@ describe('simulate strategy router builds', () => {
     resolve: [{ token: 'never', resolveFn: () => new Promise(() => {}) }],
   };
 
-  const withRoutes = (mount: MountConfig): MountConfig => ({
-    ...mount,
-    routes: [...mount.routes, failing, hanging],
-  });
+  const claims = { name: 'claims', url: '/claims', delegate: 'ledger' };
 
-  for (const path of [`${MOUNT}/boom`, `${MOUNT}/hang`]) {
-    it(`builds exactly one replacement after ${path}`, async () => {
-      const router = createServerRouter({
-        mounts: { [MOUNT]: withRoutes(mountConfig(10, 'simulate')) },
+  for (const [name, setup] of [
+    ['without setup', undefined],
+    ['with setup', () => {}],
+  ] as const) {
+    const serving = (size: number): ServerRouter => {
+      const mount: MountConfig = mountConfig(size, 'simulate');
+
+      return createServerRouter({
+        mounts: {
+          [MOUNT]: {
+            ...mount,
+            routes: [...mount.routes, failing, hanging, claims],
+            setup,
+          },
+        },
       });
+    };
 
-      const [hit] = hitPaths(10);
-      await router.resolve(hit);
+    for (const size of SIZES) {
+      it(`builds one router per request, one after another (${name}, n=${size})`, async () => {
+        const router = serving(size);
 
-      const dropped = await buildsDuring(() => router.resolve(path));
-      assert.deepEqual(dropped, {
-        result: { kind: 'shell', mount: MOUNT },
-        builds: 0,
+        const paths = [
+          ...hitPaths(size),
+          MISS,
+          ...REDIRECTS,
+          `${MOUNT}/claims`,
+          `${MOUNT}/boom`,
+          `${MOUNT}/hang`,
+        ];
+
+        for (const options of [undefined, { locals: () => ({}) }]) {
+          const { builds } = await buildsDuring(async () => {
+            for (const path of paths) await router.resolve(path, options);
+          });
+
+          assert.equal(builds, paths.length);
+        }
       });
+    }
 
-      assert.equal((await buildsDuring(() => router.resolve(hit))).builds, 1);
-      assert.equal((await buildsDuring(() => router.resolve(hit))).builds, 0);
+    it(`builds one router per concurrent request (${name})`, async () => {
+      const router = serving(10);
+      const paths = [...hitPaths(10), MISS, ...REDIRECTS, ...hitPaths(10)];
+
+      for (let burst = 0; burst < 2; burst++) {
+        const { builds } = await buildsDuring(() =>
+          Promise.all(paths.map((path) => router.resolve(path))),
+        );
+
+        assert.equal(builds, paths.length);
+      }
     });
   }
 });

@@ -544,7 +544,6 @@ for (const strategy of TIERS) {
     });
 
     it('matches routes and redirects with a trailing slash under strict: false', async () => {
-      // The second pass runs on pooled routers: reset() leaves url config alone.
       for (let pass = 0; pass < 2; pass++) {
         assert.deepEqual(
           await router.resolve('/loose/welcome'),
@@ -1508,8 +1507,8 @@ describe('simulate strategy isolation', () => {
     assert.equal(pendingTimers(), before);
   });
 
-  // Shell, redirect and 404 verdicts, plus the param-carrying states a reused
-  // router could leak into the next request through inherited params.
+  // Shell, redirect and 404 verdicts, plus the param-carrying states a shared
+  // router would leak into the next request through inherited params.
   const probes = [
     '/app',
     '/app/welcome',
@@ -1535,9 +1534,7 @@ describe('simulate strategy isolation', () => {
 
     const expected = await Promise.all(probes.map(freshVerdict));
 
-    // Warm the pool, then interleave three rounds in a rotated order.
-    await Promise.all(probes.map((path) => router.resolve(path)));
-
+    // Three rounds interleaved, in a rotated order.
     const rounds = [0, 1, 2].map((round) => [
       ...probes.slice(round * 4),
       ...probes.slice(0, round * 4),
@@ -1560,7 +1557,7 @@ describe('simulate strategy isolation', () => {
 
     const expected = await Promise.all(probes.map(freshVerdict));
 
-    // Sequential pairs run on the same pooled router, each after every other.
+    // Sequential pairs, each path after every other.
     for (const before of probes) {
       for (const [index, path] of probes.entries()) {
         await router.resolve(before);
@@ -1573,7 +1570,7 @@ describe('simulate strategy isolation', () => {
     }
   });
 
-  it('reuses a router after a redirect, an otherwise 404 and a timeout', async () => {
+  it('answers alike after a redirect, an otherwise 404 and a timeout', async () => {
     let release = (): void => {};
 
     // Data-only declarations can't hang a transition; a core resolve can.
@@ -1627,7 +1624,6 @@ describe('simulate strategy isolation', () => {
 
     const timers = pendingTimers();
 
-    // The timed-out router is still mid-transition; it must never serve again.
     assert.deepEqual(await router.resolve('/app/hang'), {
       kind: 'shell',
       mount: '/app',
@@ -1680,20 +1676,24 @@ describe('simulate prewarm', () => {
     await Promise.all(paths.map((path) => router.resolve(path)));
     assert.equal(builds(), 3);
 
-    await Promise.all([...paths, '/app'].map((path) => router.resolve(path)));
-    assert.equal(builds(), 4);
+    await Promise.all(paths.map((path) => router.resolve(path)));
+    assert.equal(builds(), 6);
   });
 
-  it('spends each prewarmed router on one request on a mount with setup', async (t) => {
-    const { register, builds } = countBuilds();
-    t.after(() => register.mock.restore());
-    const router = prewarmed(2, () => {});
+  for (const [name, setup] of [
+    ['without setup', undefined],
+    ['with setup', () => {}],
+  ] as const)
+    it(`spends each prewarmed router on one request on a mount ${name}`, async (t) => {
+      const { register, builds } = countBuilds();
+      t.after(() => register.mock.restore());
+      const router = prewarmed(2, setup);
 
-    for (const built of [2, 2, 3, 4]) {
-      await router.resolve('/app/welcome');
-      assert.equal(builds(), built);
-    }
-  });
+      for (const built of [2, 2, 3, 4]) {
+        await router.resolve('/app/welcome');
+        assert.equal(builds(), built);
+      }
+    });
 
   it('builds nothing at construction by default', async (t) => {
     const { register, builds } = countBuilds();

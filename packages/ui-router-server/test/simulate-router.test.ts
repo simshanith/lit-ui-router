@@ -71,7 +71,7 @@ describe('createSimulateStrategy', () => {
     });
   });
 
-  it('serves a mount with a location and url rules alone, from a router per request with setup', async () => {
+  it('serves a mount with a location and url rules alone, from a router per request', async () => {
     let builds = 0;
 
     const router = served(

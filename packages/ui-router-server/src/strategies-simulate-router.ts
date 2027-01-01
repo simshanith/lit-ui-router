@@ -1,6 +1,6 @@
 /**
  * The 'simulate' strategy on a router you build: each 'simulate' mount
- * replays a path through routers from your factory, such as
+ * replays each path through a new router from your factory, such as
  * `ui-router-runtime` ones, so the strategy brings no `@uirouter/core`.
  * `ui-router-server/strategies/simulate` is the same strategy on core.
  *
@@ -97,10 +97,10 @@ const withCriteria = <R extends HeadlessRouter>(router: R): R => {
  * The strategy `createServerRouter`'s `simulate` loader resolves to, on
  * routers `createRouter` builds. Experimental: names and shape may change.
  *
- * The factory returns a new router with a memory location and url rules; the
- * strategy applies the mount's `config`, `urlPattern` plugin, routes,
- * redirects and `setup` to it. On a `ui-router-runtime` router,
- * install `memoryLocationPlugin` and `urlRulesPlugin`, and what the mounts use:
+ * Every call returns a new router, never one it returned before, with a
+ * memory location and url rules; the strategy applies the mount's `config`,
+ * `urlPattern` plugin, routes, redirects and `setup` to it.
+ * On a `ui-router-runtime` router, install `memoryLocationPlugin` and `urlRulesPlugin`, and what the mounts use:
  *
  * - `viewsPlugin` for a `trailingSlash` policy or `urlPattern`;
  * - `customUrlMatchersPlugin` for `urlPattern`;
@@ -126,7 +126,7 @@ const withCriteria = <R extends HeadlessRouter>(router: R): R => {
  * uses a member only core has, such as `state.root()`, doesn't redirect on a
  * `ui-router-runtime` router without a `ui-router-runtime/compat` location.
  *
- * @param createRouter - builds one router; called once as the strategy loads to check it, then once per pooled router, or per request on a mount with `setup`
+ * @param createRouter - builds one router; called once as the strategy loads to check it, then once for each router a mount builds
  * @returns the strategy, to resolve as the loader's `simulateStrategy`
  */
 export const createSimulateStrategy = (
