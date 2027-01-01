@@ -1,15 +1,12 @@
 import type {
+  FallbackStateDeclaration,
+  FallbackTransition,
   ParamsOf,
   RegisteredRouteTypes,
+  RouterParams,
   TypedRouteSnapshot,
   TypedStateService,
 } from 'ui-router-registry';
-import type {
-  RouterParams,
-  RouterStateDeclaration,
-  RouterStateObject,
-  RouterTransition,
-} from 'ui-router-signals';
 
 import type { Same } from '../same.js';
 
@@ -21,23 +18,27 @@ interface ItemParams {
 
 type Item = RegisteredRouteTypes['snapshots']['item'];
 
-// The structural types stand in for core's: one that read as `any` is identical to none of these.
+// The structural types stand in for core's. `Same` rejects `any`, but not an unresolved type: that takes the
+// `@ts-expect-error` lines below, which go unused, and fail, where a type is either.
 export const registered: [
   Same<ParamsOf<'item'>, ItemParams>,
-  Same<TypedStateService['current'], RouterStateDeclaration>,
+  Same<TypedStateService['current'], FallbackStateDeclaration>,
   Same<TypedStateService['params'], RouterParams>,
   Same<ReturnType<TypedStateService['href']>, string>,
-  Same<Awaited<ReturnType<TypedStateService['reload']>>, RouterStateObject>,
-  Same<Awaited<ReturnType<TypedStateService['go']>>, RouterStateDeclaration>,
+  Same<
+    Awaited<ReturnType<TypedStateService['reload']>>,
+    FallbackStateDeclaration
+  >,
+  Same<Awaited<ReturnType<TypedStateService['go']>>, FallbackStateDeclaration>,
   Same<ReturnType<TypedStateService['target']>['name'], () => string>,
-  Same<TypedRouteSnapshot['transition'], RouterTransition | undefined>,
+  Same<TypedRouteSnapshot['transition'], FallbackTransition | undefined>,
   Same<TypedRouteSnapshot['params'], Readonly<Record<never, never>>>,
   Same<
     NonNullable<TypedRouteSnapshot['current']>['name'],
     'home' | 'item' | 'item.edit'
   >,
   Same<NonNullable<TypedRouteSnapshot['current']>['data'], unknown>,
-  Same<Item['transition'], RouterTransition | undefined>,
+  Same<Item['transition'], FallbackTransition | undefined>,
   Same<Item['current']['name'], 'item' | 'item.edit'>,
   Same<Item['params']['id'], number>,
 ] = [
@@ -61,7 +62,7 @@ declare const service: TypedStateService;
 
 declare const snapshot: TypedRouteSnapshot;
 
-declare const declaration: RouterStateDeclaration;
+declare const declaration: FallbackStateDeclaration;
 
 void service.go('item', { id: 1 }, { location: 'replace' });
 

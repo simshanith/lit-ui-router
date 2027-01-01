@@ -43,26 +43,73 @@ export const cores: [
   Same<TypedStateService['lazyLoad'], Core.StateService['lazyLoad']>,
 ] = [true, true, true, true, true, true, true, true, true];
 
-// Both routers' types fit the stand-ins this package declares; @repo/router-types checks its own.
-export const coreFits: [
-  Assignable<Core.HrefOptions, Fallbacks.FallbackHrefOptions>,
-  Assignable<Core.StateService, Fallbacks.FallbackStateService>,
-  Assignable<Core.TargetState, Fallbacks.FallbackTargetState>,
-  Assignable<Core.TransitionOptions, Fallbacks.FallbackTransitionOptions>,
-  Assignable<Core.TransitionPromise, Fallbacks.FallbackTransitionPromise>,
-] = [true, true, true, true, true];
+type Fits<Router extends Record<keyof Stands, unknown>> = {
+  [K in keyof Stands]: Assignable<Router[K], Stands[K]>;
+};
 
-export const runtimeFits: [
-  Assignable<Runtime.HrefOptions, Fallbacks.FallbackHrefOptions>,
-  Assignable<Runtime.StateService, Fallbacks.FallbackStateService>,
-  Assignable<Runtime.TargetState, Fallbacks.FallbackTargetState>,
-  Assignable<Runtime.TransitionPromise, Fallbacks.FallbackTransitionPromise>,
-] = [true, true, true, true];
+interface Stands {
+  declaration: Fallbacks.FallbackStateDeclaration;
+  href: Fallbacks.FallbackHrefOptions;
+  object: Fallbacks.FallbackStateObject;
+  options: Fallbacks.FallbackTransitionOptions;
+  promise: Fallbacks.FallbackTransitionPromise;
+  service: Fallbacks.FallbackStateService;
+  stateOrName: Fallbacks.FallbackStateOrName;
+  target: Fallbacks.FallbackTargetState;
+  transition: Fallbacks.FallbackTransition;
+}
 
-// A caller's options stand where either router takes them.
-export const optionsFit: [
-  Assignable<Fallbacks.FallbackHrefOptions, Core.HrefOptions>,
-  Assignable<Fallbacks.FallbackHrefOptions, Runtime.HrefOptions>,
-  Assignable<Fallbacks.FallbackTransitionOptions, Core.TransitionOptions>,
-  Assignable<Fallbacks.FallbackTransitionOptions, Runtime.TransitionOptions>,
-] = [true, true, true, true];
+// Both routers' types fit the stand-ins. Core declares that a navigation resolves to a `StateObject`, and the
+// runtime to a `StateDeclaration`; an app without core has the runtime's.
+export const coreFits: Fits<{
+  declaration: Core.StateDeclaration;
+  href: Core.HrefOptions;
+  object: Core.StateObject;
+  options: Core.TransitionOptions;
+  promise: Promise<Core.StateDeclaration> & { transition: Core.Transition };
+  service: Core.StateService;
+  stateOrName: Core.StateOrName;
+  target: Core.TargetState;
+  transition: Core.Transition;
+}> = {
+  declaration: true,
+  href: true,
+  object: true,
+  options: true,
+  promise: true,
+  service: true,
+  stateOrName: true,
+  target: true,
+  transition: true,
+};
+
+export const runtimeFits: Fits<{
+  declaration: Runtime.StateDeclaration;
+  href: Runtime.HrefOptions;
+  object: Runtime.StateObject;
+  options: Runtime.TransitionOptions;
+  promise: Runtime.TransitionPromise;
+  service: Runtime.StateService;
+  stateOrName: Runtime.StateOrName;
+  target: Runtime.TargetState;
+  transition: Runtime.Transition;
+}> = {
+  declaration: true,
+  href: true,
+  object: true,
+  options: true,
+  promise: true,
+  service: true,
+  stateOrName: true,
+  target: true,
+  transition: true,
+};
+
+// A caller's options and declarations stand where the runtime takes them.
+export const runtimeTakes: [
+  Assignable<Fallbacks.FallbackStateDeclaration, Runtime.StateDeclaration>,
+  Assignable<
+    Omit<Fallbacks.FallbackTransitionOptions, 'relative' | 'reload'>,
+    Runtime.TransitionOptions
+  >,
+] = [true, true];

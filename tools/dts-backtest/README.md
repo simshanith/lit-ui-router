@@ -73,7 +73,7 @@ consumer](./runtimeless) is its reverse: every entry but `headless/runtime` and
 `registry-registered` and `registry-unregistered` load every
 `ui-router-registry` entry without core, each also with `skipLibCheck` on, where
 a core type with no stand-in would read as `any` and report nothing. So they
-compare types by identity. The [routed consumers](./routed), whose
+compare types by identity, and read each one wrong under `@ts-expect-error`. The [routed consumers](./routed), whose
 `lit-ui-router` components read the registry they're registered in, are three
 more, one per table:
 
@@ -126,7 +126,8 @@ the types it infers from our packages can be named.
 [`emit-text.ts`](./emit-text.ts) covers what no diagnostic reports. It emits the
 [spread consumers](./emit-text) with each version's `tsc` and reads the text: with
 nothing declared, a state's `data` must print as `unknown`, not as an import of a
-package's `dist/shared` file.
+package's `dist/shared` file. It emits the coreless registry consumers too, whose
+text must name no file in a package's `dist`.
 
 The fixture compiles with `skipLibCheck: false`, so the packages' built
 `dist/*.d.ts` are themselves fully parsed **and** typechecked under each

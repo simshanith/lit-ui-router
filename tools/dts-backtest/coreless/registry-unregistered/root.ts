@@ -1,30 +1,31 @@
 import type {
+  FallbackStateDeclaration,
+  FallbackTransition,
   ParamsOf,
   ResolvedParamsOf,
+  RouterParams,
   TargetArgs,
   TypedRouteSnapshot,
   TypedStateService,
 } from 'ui-router-registry';
-import type {
-  RouterParams,
-  RouterStateDeclaration,
-  RouterStateObject,
-  RouterTransition,
-} from 'ui-router-signals';
 
 import type { Same } from '../same.js';
 
-// The structural types stand in for core's: one that read as `any` is identical to none of these.
+// The structural types stand in for core's. `Same` rejects `any`, but not an unresolved type: that takes the
+// `@ts-expect-error` lines below, which go unused, and fail, where a type is either.
 export const fallbacks: [
   Same<ParamsOf<'home'>, RouterParams>,
   Same<ResolvedParamsOf<'home'>, RouterParams>,
   Same<TargetArgs<'home', never>, [params?: RouterParams, options?: never]>,
-  Same<TypedRouteSnapshot['current'], RouterStateDeclaration | undefined>,
+  Same<TypedRouteSnapshot['current'], FallbackStateDeclaration | undefined>,
   Same<TypedRouteSnapshot['params'], RouterParams>,
-  Same<TypedRouteSnapshot['transition'], RouterTransition | undefined>,
-  Same<TypedStateService['current'], RouterStateDeclaration>,
-  Same<Awaited<ReturnType<TypedStateService['reload']>>, RouterStateObject>,
-  Same<Awaited<ReturnType<TypedStateService['go']>>, RouterStateDeclaration>,
+  Same<TypedRouteSnapshot['transition'], FallbackTransition | undefined>,
+  Same<TypedStateService['current'], FallbackStateDeclaration>,
+  Same<
+    Awaited<ReturnType<TypedStateService['reload']>>,
+    FallbackStateDeclaration
+  >,
+  Same<Awaited<ReturnType<TypedStateService['go']>>, FallbackStateDeclaration>,
 ] = [true, true, true, true, true, true, true, true, true];
 
 declare const service: TypedStateService;

@@ -1,7 +1,7 @@
 {
   "name": "ui-router-registry",
   "version": "0.13.0",
-  "description": "Typed state names and params for UI-Router: a types-only registry for @uirouter/core",
+  "description": "Typed state names and params for UI-Router: a types-only registry for @uirouter/core and ui-router-runtime",
   "homepage": "https://lit-ui-router.dev/packages/ui-router-registry",
   "bugs": {
     "url": "https://github.com/simshanith/lit-ui-router/issues"

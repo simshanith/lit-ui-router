@@ -29,7 +29,7 @@ interface ItemParams {
 
 type ItemArgs = [params: ItemParams, options?: TransitionOptions];
 
-// An unresolved core type reads as `any`, which is identical to none of these.
+// `Same` rejects `any`, but not an unresolved type: that takes the `@ts-expect-error` lines below.
 export const registered: [
   Same<StateName, 'home' | 'item' | 'item.edit'>,
   Same<LineageOf<'item.edit'>, 'item' | 'item.edit'>,

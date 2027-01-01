@@ -1,5 +1,6 @@
 /**
- * A typed state registry for `@uirouter/core`.
+ * A typed state registry for a UI-Router router: `@uirouter/core`'s, or
+ * `ui-router-runtime`'s without core.
  *
  * An app fills in {@link RegisteredStates} by module augmentation, one module
  * at a time, with its `as const` state declarations; every type here derives
@@ -7,17 +8,15 @@
  * instead. Until an app registers, each type falls back to core's loose
  * `string` and `RawParams`. Nothing here emits JavaScript.
  */
-import type {
-  RouterParams,
-  RouterStateDeclaration,
-  RouterStateObject,
-  RouterTransition,
-} from '@repo/router-types';
+import type { RouterParams } from '@repo/router-types';
 
 import type {
   FallbackHrefOptions,
+  FallbackStateDeclaration,
+  FallbackStateObject,
   FallbackStateService,
   FallbackTargetState,
+  FallbackTransition,
   FallbackTransitionOptions,
   FallbackTransitionPromise,
 } from './core-fallbacks.js';
@@ -38,16 +37,19 @@ type RawParams = Installed<Core.RawParams, RouterParams>;
 
 type StateDeclaration = Installed<
   Core.StateDeclaration,
-  RouterStateDeclaration
+  FallbackStateDeclaration
 >;
 
-type StateObject = Installed<Core.StateObject, RouterStateObject>;
+type StateObject = Installed<Core.StateObject, FallbackStateObject>;
+
+// What a reload resolves to: the runtime's is the declaration, not the registered state.
+type Reloaded = Installed<Core.StateObject, FallbackStateDeclaration>;
 
 type StateService = Installed<Core.StateService, FallbackStateService>;
 
 type TargetState = Installed<Core.TargetState, FallbackTargetState>;
 
-type Transition = Installed<Core.Transition, RouterTransition>;
+type Transition = Installed<Core.Transition, FallbackTransition>;
 
 type TransitionOptions = Installed<
   Core.TransitionOptions,
@@ -1068,7 +1070,7 @@ export interface TypedStateService extends StateService {
   /** `StateService.reload`: a registered name, or an object target or {@link UncheckedRef}. */
   reload(
     reloadState?: StateName | UncheckedRef | StateDeclaration | StateObject,
-  ): Promise<StateObject>;
+  ): Promise<Reloaded>;
 
   /** `StateService.is`, over registered names and their params. */
   is<N extends StateName>(

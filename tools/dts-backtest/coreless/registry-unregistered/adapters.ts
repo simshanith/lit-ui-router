@@ -1,11 +1,11 @@
 import type { TypedRouteSnapshot as EffectSnapshot } from 'ui-router-effect';
-import {
-  RouterStore,
-  type RouterParams,
-  type RouterStateDeclaration,
-  type RouterTransition,
-} from 'ui-router-mobx';
-import type { TypedRouteSnapshot } from 'ui-router-registry';
+import { RouterStore } from 'ui-router-mobx';
+import type {
+  FallbackStateDeclaration,
+  FallbackTransition,
+  RouterParams,
+  TypedRouteSnapshot,
+} from 'ui-router-registry';
 import type {} from 'ui-router-registry/effect';
 import type {} from 'ui-router-registry/mobx';
 import type {} from 'ui-router-registry/signals';
@@ -19,9 +19,9 @@ const store = RouterStore.for(new UIRouter());
 export const filled: [
   Same<SignalsSnapshot, TypedRouteSnapshot>,
   Same<EffectSnapshot, TypedRouteSnapshot>,
-  Same<SignalsSnapshot['transition'], RouterTransition | undefined>,
-  Same<EffectSnapshot['current'], RouterStateDeclaration | undefined>,
-  Same<typeof store.current, RouterStateDeclaration | undefined>,
+  Same<SignalsSnapshot['transition'], FallbackTransition | undefined>,
+  Same<EffectSnapshot['current'], FallbackStateDeclaration | undefined>,
+  Same<typeof store.current, FallbackStateDeclaration | undefined>,
   Same<typeof store.params, RouterParams>,
 ] = [true, true, true, true, true, true];
 

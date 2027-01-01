@@ -23,7 +23,7 @@ export type Core = import('@uirouter/core').UIRouter;
 
 type LooseArgs = [params?: RawParams, options?: TransitionOptions];
 
-// An unresolved core type reads as `any`, which is identical to none of these.
+// `Same` rejects `any`, but not an unresolved type: that takes the `@ts-expect-error` lines below.
 export const fallbacks: [
   Same<StateName, string>,
   Same<StateGlob, string>,
