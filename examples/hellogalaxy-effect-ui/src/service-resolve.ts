@@ -37,5 +37,5 @@ export const readResolve = <I, S>(
 export const settledInjector = (
   transition: RouterTransition,
 ): ResolveInjector =>
-  // SAFETY: a route snapshot types its transition as RouterTransition, which has no injector; core's Transition has one.
+  // SAFETY: a route snapshot types its transition as RouterTransition, which has no injector; resolvesPlugin gives every transition one.
   (transition as ResolveTransition).injector();

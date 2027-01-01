@@ -2,11 +2,11 @@ import assert from 'node:assert/strict';
 import { it } from 'node:test';
 import { setImmediate } from 'node:timers/promises';
 
-import { memoryLocationPlugin } from '@uirouter/core';
 import { Effect, Layer } from 'effect';
 import { TestClock } from 'effect/testing';
 import { HtmlLocator, HtmlPlay } from 'effect/ui/html/testing';
 import { Locator, TestHost } from 'effect/ui/testing';
+import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
 
 import { App, appProps } from '../src/app.ts';
 import { ModelViewerLibrary } from '../src/model-viewer.ts';

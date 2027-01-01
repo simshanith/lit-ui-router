@@ -168,12 +168,13 @@ export const EXAMPLES = {
   'hellogalaxy-effect-ui': {
     title: 'Hello Galaxy (Effect UI)',
     summary:
-      "Experimental: the same explorer drawn by [Effect UI], the `effect/ui` modules, in place of Lit, over UI-Router's states and urls through [`ui-router-effect`]",
+      "Experimental: the same explorer drawn by [Effect UI], the `effect/ui` modules, in place of Lit, over the modular [`ui-router-runtime`]'s states and urls through [`ui-router-effect`]",
     links: [
       {
         label: 'Effect UI',
         href: 'https://github.com/Effect-TS/effect/tree/main/ai-docs/src/90_ui',
       },
+      { label: '`ui-router-runtime`', package: 'ui-router-runtime' },
       { label: '`ui-router-effect`', package: 'ui-router-effect' },
     ],
     height: '980px',

@@ -1,11 +1,16 @@
-import type { UIRouter } from '@uirouter/core';
 import { Effect, Schema, Stream, SubscriptionRef } from 'effect';
 import { Command, Component, Mount, Subscription, UiSchema } from 'effect/ui';
 import { Html } from 'effect/ui/html';
 import { errorRef, go, pendingRef, routeRef } from 'ui-router-effect';
 
 import { ModelViewer } from './model-viewer.ts';
-import { isStarNotFound, Observed, Router } from './router.ts';
+import {
+  type AppRouter,
+  hrefTo,
+  isStarNotFound,
+  Observed,
+  Router,
+} from './router.ts';
 import { SettledPage, settledPage } from './settled-page.ts';
 import { spectralColor, type Star } from './stars.ts';
 
@@ -241,9 +246,9 @@ const AppProps = Schema.Struct({
 });
 
 /** The section links' hrefs: the view is pure, so it takes them from the router as props. */
-export const appProps = (router: UIRouter): typeof AppProps.Type => ({
-  starsHref: router.stateService.href('galaxy.stars'),
-  astronautHref: router.stateService.href('galaxy.astronaut'),
+export const appProps = (router: AppRouter): typeof AppProps.Type => ({
+  starsHref: hrefTo(router, 'galaxy.stars'),
+  astronautHref: hrefTo(router, 'galaxy.astronaut'),
 });
 
 const whereabouts = (pending: string | null, onStars: boolean) => {

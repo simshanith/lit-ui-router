@@ -1,6 +1,7 @@
-import { hashLocationPlugin } from '@uirouter/core';
 import { Effect, Layer } from 'effect';
 import { BrowserHost } from 'effect/ui/html';
+import { hashLocationPlugin } from 'ui-router-runtime/location/hash';
+import { tracePlugin } from 'ui-router-runtime/trace';
 
 import { App, appProps } from './app.ts';
 import { ModelViewerLibrary } from './model-viewer.ts';
@@ -12,7 +13,7 @@ const hashRouter = () => {
 
   router.plugin(hashLocationPlugin);
   // Logs each transition to the console.
-  router.trace.enable('TRANSITION');
+  router.plugin(tracePlugin).trace.enable('TRANSITION');
 
   return router;
 };
