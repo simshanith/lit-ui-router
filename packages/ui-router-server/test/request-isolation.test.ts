@@ -8,7 +8,7 @@ import type { UrlPatternCompiler } from '../src/redirects.ts';
 import { createSimulateStrategy } from '../src/strategies-simulate-router.ts';
 import type { UrlPatternRouter } from '../src/url-pattern-client.ts';
 import { urlPatternCompiler } from '../src/url-pattern-server.ts';
-import { createRuntimeServerRouter, routerKind } from './router-kind.ts';
+import { createRuntimeServerRouter, simulateEntry } from './router-kind.ts';
 import { createServerRouter, simulate } from './server-router.ts';
 
 const routes: RouteDeclaration[] = [
@@ -442,7 +442,7 @@ describe('a navigation left running on a mount without setup', () => {
         `${name} from the mount's plugin`,
         (later) => ({ plugin: add(onFirst(later)) }),
       ],
-      ...(routerKind() === 'ui-router-runtime'
+      ...(simulateEntry() === 'simulate-router'
         ? ([
             [
               `${name} from the factory`,

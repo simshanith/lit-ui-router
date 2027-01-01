@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it, mock } from 'node:test';
 
 import { createCoreRouter } from '../src/core-router.ts';
 import { createServerRouter } from '../src/index.ts';
@@ -25,9 +25,10 @@ const on =
 
 const RUNTIME_ENTRIES = {
   'simulate-router': on(createRuntimeServerRouter),
+  'simulate-runtime': () => import('../src/strategies-simulate-runtime.ts'),
 } satisfies Record<string, SimulateLoader>;
 
-// Every url, then every url again: the second answers come from routers the first ones used.
+// Every url, then every url again: a mount's later answers match its first.
 const answers = async (
   mount: Partial<MountConfig>,
   urls: readonly string[],
@@ -89,7 +90,10 @@ type AnyHook = (typeof HOOKS)[number] | 'onCreate';
 // What an untyped setup registers: core takes nullish criteria as every transition.
 type Register = Record<
   AnyHook,
-  (criteria: null | undefined, callback: Hook) => void
+  (
+    criteria: Record<string, undefined> | null | undefined,
+    callback: Hook,
+  ) => void
 >;
 
 describe('a hook registered without criteria', () => {
@@ -244,6 +248,115 @@ describe('a hook the factory registered without criteria', () => {
           .some(({ matchCriteria }) => matchCriteria === criteria),
       );
   });
+});
+
+const KEYS = ['to', 'from', 'entering', 'exiting', 'retained'] as const;
+
+describe('a hook registered with a criterion set to undefined', () => {
+  const routed: Partial<MountConfig> = {
+    routes: SMALL,
+    otherwise: { state: 'notFound' },
+  };
+
+  const SHELLS = [...SMALL_URLS, ...SMALL_URLS].map(
+    (url) => `${url}: {"kind":"shell","mount":"/app"}`,
+  );
+
+  // Core throws as it matches the hook, so each request gets the shell, except for an onError hook; a runtime router never matches it. None runs the hook.
+  for (const second of [false, true])
+    for (const [hook, onTransition] of [
+      ['onCreate', false],
+      ...HOOKS.flatMap((name) => [
+        [name, false] as const,
+        [name, true] as const,
+      ]),
+    ] as const)
+      for (const key of KEYS)
+        it(`${hook}({ ${key}: undefined }) on the ${onTransition ? 'transition' : 'service'}${second ? ', beside a guard' : ''}`, async () => {
+          const guard = ({
+            transitionService,
+            stateService,
+          }: SimulateRouter) => {
+            if (second)
+              transitionService.onBefore({ to: 'p.k' }, () =>
+                stateService.target('login'),
+              );
+          };
+
+          // A first transition exits nothing, so core never reads that one.
+          const unread = key === 'exiting';
+
+          const ran = mock.fn();
+          const unhandled = mock.fn();
+
+          const mount: Partial<MountConfig> = {
+            ...routed,
+            setup(router) {
+              const register = (
+                registry: SimulateTransition | SimulateTransitionService,
+              ) => {
+                // SAFETY: a transition service and a transition both register these.
+                // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the public surface leaves a transition's own hooks out
+                (registry as unknown as Register)[hook](
+                  { [key]: undefined },
+                  ran,
+                );
+              };
+
+              const { transitionService } = router;
+
+              if (onTransition) transitionService.onCreate({}, register);
+              else register(transitionService);
+
+              guard(router);
+            },
+          };
+
+          // Core's onSuccess and onError leave the throw unhandled, which fails a test that the runner hears it in.
+          const runners = process.listeners('unhandledRejection');
+          process.removeAllListeners('unhandledRejection');
+          process.on('unhandledRejection', unhandled);
+
+          try {
+            const unregistered = await answers(
+              { ...routed, setup: guard },
+              SMALL_URLS,
+              core,
+            );
+
+            // An onError hook is matched once the answer is settled.
+            assert.deepEqual(
+              await answers(mount, SMALL_URLS, core),
+              unread || hook === 'onError' ? unregistered : SHELLS,
+            );
+
+            await new Promise((resolve) => {
+              setImmediate(resolve);
+            });
+            assert.equal(
+              unhandled.mock.callCount() > 0,
+              !unread && ['onSuccess', 'onError'].includes(hook),
+            );
+            unhandled.mock.resetCalls();
+
+            for (const simulate of Object.values(RUNTIME_ENTRIES))
+              assert.deepEqual(
+                await answers(mount, SMALL_URLS, simulate),
+                unregistered,
+              );
+
+            await new Promise((resolve) => {
+              setImmediate(resolve);
+            });
+            assert.equal(unhandled.mock.callCount(), 0);
+            assert.equal(ran.mock.callCount(), 0);
+          } finally {
+            process.off('unhandledRejection', unhandled);
+
+            for (const runner of runners)
+              process.on('unhandledRejection', runner);
+          }
+        });
 });
 
 describe('a target an onError hook returns', () => {

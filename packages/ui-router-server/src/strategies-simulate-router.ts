@@ -40,6 +40,7 @@
 
 import { withDeclaredFields } from './declared-fields.ts';
 import type { HeadlessRouter } from './headless-router.ts';
+import { mountFailure } from './mount-failure.ts';
 import type { SimulateRouter } from './mount-hooks.ts';
 import { simulateStrategyBrand } from './server-router.ts';
 import type { SimulateStrategy } from './server-router.ts';
@@ -151,7 +152,8 @@ const unused = (router: HeadlessRouter): HeadlessRouter => {
  * - `viewsPlugin` for a `trailingSlash` policy or `urlPattern`;
  * - `customUrlMatchersPlugin` for `urlPattern`;
  * - `resolvesPlugin` and `lazyLoadPlugin` for routes that declare `resolve`
- *   or `lazyLoad`.
+ *   or `lazyLoad`;
+ * - `onInvalidPlugin` for a `setup` that calls `stateService.onInvalid()`.
  *
  * A state the factory registers itself, or queues for its parent, is guarded as
  * on core, except in the cases the package README lists. One with a `url` goes
@@ -197,20 +199,7 @@ export const createSimulateStrategy = (
 
     return createSimulateTier(
       () => withDeclaredFields(create()),
-      ({ base }, error, what) => {
-        let thrown = 'an object';
-
-        try {
-          thrown = String(error);
-        } catch {
-          // One with no string form, such as Object.create(null).
-        }
-
-        return new Error(
-          `createSimulateStrategy: mount '${base}' ${what}: ${thrown}`,
-          error === undefined ? undefined : { cause: error },
-        );
-      },
+      mountFailure('createSimulateStrategy'),
       asGlobs,
     );
   },

@@ -28,7 +28,7 @@ import type {
 import { createSimulateStrategy } from '../src/strategies-simulate-router.ts';
 import { urlPatternCompiler } from '../src/url-pattern-server.ts';
 
-// A guard that reads a route's own fields runs on a runtime router as on core, with and without viewsPlugin, on the workspace runtime and on the published floor of the peer range.
+// A guard that reads a route's own fields runs on a runtime router as on core, with and without viewsPlugin, on the workspace runtime, on the entry that builds its router itself, and on the published floor of the peer range.
 
 interface Guarded {
   readonly requiresAuth?: boolean;
@@ -172,6 +172,16 @@ const runtimes = [
   simulate: on(createRouter),
   label: `${name}, ${views ? 'with' : 'without'} viewsPlugin`,
 }));
+
+// What takes a mount alone; the entry that builds its router takes no factory.
+const entries = [
+  ...runtimes,
+  {
+    views: true,
+    simulate: () => import('../src/strategies-simulate-runtime.ts'),
+    label: 'strategies/simulate-runtime',
+  },
+];
 
 const page = {
   name: 'page',
@@ -351,7 +361,7 @@ describe('a guard on a simulate mount, by what it reads', () => {
       assert.deepEqual(await verdict(core, setup), LOGIN);
     });
 
-  for (const { label, simulate } of runtimes) {
+  for (const { label, simulate } of entries) {
     for (const { reads, setup } of everywhere)
       it(`${reads}: redirects on ${label}`, async () => {
         assert.deepEqual(await verdict(simulate, setup), LOGIN);
@@ -550,7 +560,7 @@ const scenarios: {
 describe("a state's own field, read on a mount's router", () => {
   for (const { label, simulate } of [
     { label: '@uirouter/core', simulate: core },
-    ...runtimes,
+    ...entries,
   ])
     for (const { when, name = 'page', prepare, carries = true } of scenarios)
       it(`${carries ? 'shows' : 'is absent'} on a state ${when} (${label})`, async () => {
@@ -565,7 +575,7 @@ describe("a state's own field, read on a mount's router", () => {
 
   for (const { label, simulate } of [
     { label: '@uirouter/core', simulate: core },
-    ...runtimes.filter(({ views }) => views),
+    ...entries.filter(({ views }) => views),
   ])
     it(`shows in a builder (${label})`, async () => {
       for (const declare of [
