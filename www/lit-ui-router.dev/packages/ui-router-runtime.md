@@ -313,6 +313,7 @@ The runtime makes some of its built-in objects once, and every router in the pro
 - **The hook event types and tree-change paths,** which `transitionService._pluginapi` returns and a registered hook's `eventType` holds. Core makes its own for each router. To change what a transition does, register a hook with `transitionService.onBefore()` or another of the hook methods.
 - **The built-in param types `any`, `json` and `hash`,** which `urlService.config.type(name)` and `urlMatcherFactory.type(name)` return and a param's `type` holds. Core makes these for each router too. For other behaviour, register a type under a name of your own with `urlService.config.type(name, definition)`, which adds it to that router alone.
 - **The default `custom` object,** which a transition's `options()` holds when the navigation passed none. Core shares its default the same way. Pass an object of your own instead, as in `go('home', {}, { custom: { source: 'menu' } })`.
+- **The default injector, `services.$injector`,** which resolves fall back to for a token no state provides, and which `transition.injector()` holds as `native`. Core shares its default the same way. To provide a value, declare it in a state's `resolve`. Its `strictDi` setting is the exception: you can [set it](#resolves), and it applies to every router.
 
 ## Unknown targets
 
