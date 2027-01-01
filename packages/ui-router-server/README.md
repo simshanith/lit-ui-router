@@ -418,6 +418,15 @@ rows is skipped, so a state core stops is entered. The last two stop more than c
 A criterion set to `undefined`, such as `{ to: undefined }`, throws there as on core, so a
 guard whose `to` is missing by mistake enters nothing. Leave the key out to match every state.
 
+The `matchCriteria` of a hook that `getHooks()` returns is a read-only view there. Reading a key that
+was set works, but listing keys, `in`, spreading, cloning, `JSON.stringify` and comparing it with your
+object don't work as on core. A write or delete through it changes nothing, and writing a key that
+was set throws in strict mode. Change the object you registered instead: it is read live.
+
+A criteria getter whose value depends on how often it is read can give another result there, such as
+entering a state core stops: core reads the criteria of a hook that matches twice per event, the
+runtime once. A getter on a key the router doesn't know is never read there; core reads every key.
+
 A route field named `is`, `fqn`, `root`, `parameter` or `parameters` is the route's own value there,
 read off the state, where core's is its method. `state.self` has the route's value on both.
 

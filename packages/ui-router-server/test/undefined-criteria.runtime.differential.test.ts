@@ -286,8 +286,8 @@ describe('the criteria a hook is matched by', () => {
         assert.deepEqual(await endsOf(create, setup), ends);
       });
 
-    // Core reads the criteria of a hook that matches twice, so which read fails differs.
-    it(`a getter that returns undefined every other time never lets b in (${name})`, async () => {
+    // Core reads a matching hook's criteria twice per event and the runtime once, so a getter that counts its reads can differ; this one keeps b out on both.
+    it(`a getter that returns undefined every other time keeps b out (${name})`, async () => {
       for (const first of [0, 1]) {
         let reads = first;
 
