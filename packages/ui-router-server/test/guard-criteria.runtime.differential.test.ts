@@ -815,6 +815,42 @@ describe('a guard whatever the router and the route hold', () => {
     assert.equal(auth(registryOf(bare).matcher.find('page')), false);
   });
 
+  it("puts the state class's members and its own unset ones between a state and its declaration", () => {
+    for (const { createRouter } of runtimes) {
+      const router = createRouter();
+      const registry = registryOf(router);
+
+      const members = [
+        ...Reflect.ownKeys(
+          // SAFETY: a state is an instance of a class.
+          Object.getPrototypeOf(router.stateRegistry.root()) as object,
+        ),
+        'views',
+        'resolvables',
+        '_initNode',
+      ];
+
+      const queued = { name: 'area.page', requiresAuth: true };
+      const later = { name: 'page', requiresAuth: true };
+
+      registry.register(queued);
+      withDeclaredFields(router);
+      registry.register({ name: 'area' });
+      registry.register(later);
+
+      for (const declaration of [queued, later]) {
+        // SAFETY: a linked state's prototype is an object.
+        const middle = Object.getPrototypeOf(
+          registry.matcher.find(declaration.name),
+        ) as object;
+
+        assert.equal(Object.getPrototypeOf(middle), declaration);
+        assert.deepEqual(Reflect.ownKeys(middle), members);
+        assert.deepEqual(Object.keys(middle), []);
+      }
+    }
+  });
+
   it('links a state once, before its builders run', () => {
     for (const createRouter of [runtimeRouter(true), floorRouter(true)]) {
       const registry = registryOf(withDeclaredFields(createRouter()));

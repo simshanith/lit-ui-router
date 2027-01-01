@@ -10,6 +10,8 @@ interface Created {
   readonly self: Declaration;
 }
 
+const { setPrototypeOf } = Object;
+
 const UNSET = { writable: true };
 
 // The runtime reads these off the state, where only its plugins set them: it would call a declared _initNode.
@@ -81,10 +83,15 @@ export const withDeclaredFields = <
     if (!inherits(state) || !(state instanceof Object)) {
       // The state's own copy, made as it was created.
       Reflect.deleteProperty(state, 'abstract');
-      // SAFETY: Object.create gives an object.
-      Object.setPrototypeOf(
+
+      setPrototypeOf(
         state,
-        Object.create(chainOf(state.self), members) as object,
+        // SAFETY: setPrototypeOf returns the object it is given.
+        setPrototypeOf(
+          // For memory only, and no test covers it: once a prototype, V8 stores the state compactly, where the delete left it a hash table.
+          setPrototypeOf(Object.create(null, members), state),
+          chainOf(state.self),
+        ) as object,
       );
     }
 
