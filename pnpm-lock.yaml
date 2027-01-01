@@ -492,8 +492,8 @@ catalogs:
       specifier: npm:lit-ui-router@1.16.0
       version: 1.16.0
     ui-router-effect-floor:
-      specifier: npm:ui-router-effect@0.7.0
-      version: 0.7.0
+      specifier: npm:ui-router-effect@0.8.0
+      version: 0.8.0
   peerFloorEslintPlugin:
     eslint-floor:
       specifier: npm:eslint@9.0.0
@@ -1626,7 +1626,7 @@ importers:
         version: link:../ui-router-effect
       ui-router-effect-floor:
         specifier: catalog:peerFloorEffect
-        version: ui-router-effect@0.7.0(@uirouter/core@6.1.2)(effect@4.2.2)
+        version: ui-router-effect@0.8.0(@uirouter/core@6.1.2)(effect@4.2.2)
       ui-router-runtime:
         specifier: catalog:workspace
         version: link:../ui-router-runtime
@@ -10740,8 +10740,8 @@ packages:
   uc.micro@2.1.0:
     resolution: {integrity: sha512-ARDJmphmdvUk6Glw7y9DQ2bFkKBHwQHLi2lsaH6PPmz/Ka9sFOBsBluozhDltWmnv9u/cF6Rt87znRTPV+yp/A==}
 
-  ui-router-effect@0.7.0:
-    resolution: {integrity: sha512-v4eOeHZsdqvDsUT6IChyADdlFfqva4V63oiXXrjBflXOEHLE49mMub9c7gpZkJdsyCvPkPsbK54tfp6Iw0/7dg==}
+  ui-router-effect@0.8.0:
+    resolution: {integrity: sha512-9gO5q4rDoAuoAx1NdOVzDBBhqKjUSfjNkCjjfDgMPVPqZSxqetkNhGxVsh1tgFWdjnp5pT9tvss3Tzz//B9iqg==}
     peerDependencies:
       '@uirouter/core': ^6.0.8
       effect: ^3.22.0 || ^4.0.2
@@ -17669,7 +17669,7 @@ snapshots:
 
   uc.micro@2.1.0: {}
 
-  ui-router-effect@0.7.0(@uirouter/core@6.1.2)(effect@4.2.2):
+  ui-router-effect@0.8.0(@uirouter/core@6.1.2)(effect@4.2.2):
     dependencies:
       effect: 4.2.2
     optionalDependencies:

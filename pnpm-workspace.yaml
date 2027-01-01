@@ -181,7 +181,7 @@ catalogs:
     ui-router-runtime-floor: npm:ui-router-runtime@0.10.0
   peerFloorEffect:
     lit-ui-router-floor: npm:lit-ui-router@1.16.0
-    ui-router-effect-floor: npm:ui-router-effect@0.7.0
+    ui-router-effect-floor: npm:ui-router-effect@0.8.0
   peerFloorEslintPlugin:
     eslint-floor: npm:eslint@9.0.0
   peerFloorMobx:
@@ -215,10 +215,12 @@ catalogs:
     vite: '^7.0.0 || ^8.0.0'
   publishedPeerEffect:
     lit-ui-router: ^1.16.0
-    ui-router-effect: ^0.7.0
+    ui-router-effect: ^0.8.0
   publishedPeerMobx:
     lit-ui-router: ^1.16.0
     ui-router-mobx: ^0.5.0
+  publishedPeerRegistry:
+    ui-router-effect: ^0.7.0
   publishedPeerSignals:
     lit-ui-router: ^1.16.0
     ui-router-signals: ^0.5.0
