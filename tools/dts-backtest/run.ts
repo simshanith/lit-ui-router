@@ -222,14 +222,21 @@ const CORELESS_SSR_PENDING_DIRS = [
 // The other way round: a core app without the optional ui-router-runtime peer.
 const RUNTIMELESS_DIRS = ['ui-router-server'].map(distDir);
 
-// ui-router-registry/runtime names no core type either, though the root it loads does. Its types
-// differ once an app registers states, so each case is a program of its own.
+// Every ui-router-registry entry, whose core types have structural stand-ins. They differ once an app registers
+// states, so each case is a program of its own, and with skipLibCheck on one left unresolved would read as `any`.
+const CORELESS_REGISTRY_DIRS = [
+  ...REGISTERED_DIRS,
+  distDir('ui-router-runtime'),
+];
+
 const CORELESS_REGISTRY_PROGRAMS = [
   'registry-registered',
   'registry-unregistered',
 ].flatMap((dir) => [
   `coreless/${dir}/tsconfig.fixture.json`,
   `coreless/${dir}/tsconfig.fixture.nodenext.json`,
+  `coreless/${dir}/tsconfig.fixture.skiplib.json`,
+  `coreless/${dir}/tsconfig.fixture.skiplib.nodenext.json`,
 ]);
 
 // lit-ui-router/runtime/types (or runtime/tag-map) redeclares the root entry's tags, so its consumer gets its
@@ -359,6 +366,24 @@ const REGISTRY_EMIT_PROGRAMS = [
 // A spread of an `effectResolve` literal has to be nameable too, the key that carries its services included.
 const EFFECT_EMIT_DIRS = ['ui-router-effect'].map(distDir);
 
+// RouteTypes' `transition` is program-wide too: alone, beside the registry's snapshot, and beside an app's own.
+const ROUTE_TRANSITION_PROGRAMS = Object.entries({
+  runtime: ['ui-router-effect', 'ui-router-runtime'],
+  registry: ['ui-router-effect', 'ui-router-registry', 'ui-router-runtime'],
+  snapshot: ['ui-router-effect'],
+  undeclared: ['ui-router-effect'],
+}).flatMap(([dir, packages]): [string, string[]][] => [
+  [`route-transition/${dir}/tsconfig.fixture.json`, packages.map(distDir)],
+  [
+    `route-transition/${dir}/tsconfig.fixture.nodenext.json`,
+    packages.map(distDir),
+  ],
+]);
+
+// The same consumer on the effect 3 alias, the older major in the peer range.
+const ROUTE_TRANSITION_EFFECT3 =
+  'route-transition/runtime/tsconfig.fixture.effect3.json';
+
 // `UIRouterAppTypes` is global, so each way an app declares it, or doesn't, is a program of its own.
 const REGISTRY_DATA_DIRS = ['ui-router-registry', 'ui-router-signals'].map(
   distDir,
@@ -411,6 +436,8 @@ const CONFIGS = new Map([
   [TO_RUNTIME_PROGRAM, TO_RUNTIME_DIRS],
   ['registered/tsconfig.fixture.json', REGISTERED_DIRS],
   ['registered/tsconfig.fixture.nodenext.json', REGISTERED_DIRS],
+  ['barrels/tsconfig.fixture.json', CORELESS_REGISTRY_DIRS],
+  ['barrels/tsconfig.fixture.nodenext.json', CORELESS_REGISTRY_DIRS],
   ['registry-runtime/tsconfig.fixture.json', REGISTRY_RUNTIME_DIRS],
   ['registry-runtime/tsconfig.fixture.nodenext.json', REGISTRY_RUNTIME_DIRS],
   ['compat/tsconfig.fixture.json', COMPAT_DIRS],
@@ -432,7 +459,7 @@ const CONFIGS = new Map([
   ['runtimeless/tsconfig.fixture.nodenext.json', RUNTIMELESS_DIRS],
   ...CORELESS_REGISTRY_PROGRAMS.map((config): [string, string[]] => [
     config,
-    REGISTRY_RUNTIME_DIRS,
+    CORELESS_REGISTRY_DIRS,
   ]),
   ...ROUTED_PROGRAMS.map((config): [string, string[]] => [config, ROUTED_DIRS]),
   ...TAG_MAP_PROGRAMS.map((config): [string, string[]] => [
@@ -464,6 +491,11 @@ const CONFIGS = new Map([
   ]),
   ['effect-emit/tsconfig.fixture.json', EFFECT_EMIT_DIRS],
   ['effect-emit/tsconfig.fixture.nodenext.json', EFFECT_EMIT_DIRS],
+  ...ROUTE_TRANSITION_PROGRAMS,
+  [
+    ROUTE_TRANSITION_EFFECT3,
+    ['ui-router-effect', 'ui-router-runtime'].map(distDir),
+  ],
   ...REGISTRY_DATA_PROGRAMS.map((config): [string, string[]] => [
     config,
     REGISTRY_DATA_DIRS,
@@ -515,9 +547,17 @@ const CORELESS_SSR_PENDING = [
   'view-builder.d.ts',
 ].map((file) => ({ file: `${distDir('lit-ui-router')}${file}`, code: 2306 }));
 
+// The names the registry's root shares with a sibling: `TypedRouteSnapshot` alone, one TS2308 in each barrel.
+const SHARED_EXPORTS = ['effect.ts', 'signals.ts'].map((file) => ({
+  file: join(here, 'barrels', file),
+  code: 2308,
+}));
+
 const PENDING_ERRORS = new Map<string, { file: string; code: number }[]>([
   ['coreless/ssr-pending/tsconfig.fixture.json', CORELESS_SSR_PENDING],
   ['coreless/ssr-pending/tsconfig.fixture.nodenext.json', CORELESS_SSR_PENDING],
+  ['barrels/tsconfig.fixture.json', SHARED_EXPORTS],
+  ['barrels/tsconfig.fixture.nodenext.json', SHARED_EXPORTS],
 ]);
 
 type Reported = { code: number; fileName: string | undefined };

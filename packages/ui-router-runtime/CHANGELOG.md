@@ -2,6 +2,22 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-runtime/).
 
+## 0.10.3 (2027-01-01)
+
+<!-- notes-through: bf868288c78d029dc6717796ec1eff50fc8c0881 -->
+
+### Bug Fixes
+
+* **ui-router-runtime:** accept options in the target objects url rules take ([#3348](https://github.com/simshanith/lit-ui-router/issues/3348)) ([bf1c745](https://github.com/simshanith/lit-ui-router/commit/bf1c74526ec9cadefb6a5f8cfdb256d37744a79a))
+* **ui-router-runtime:** log an aborted transition's end in the trace plugin ([#3350](https://github.com/simshanith/lit-ui-router/issues/3350)) ([bf86828](https://github.com/simshanith/lit-ui-router/commit/bf868288c78d029dc6717796ec1eff50fc8c0881))
+* **ui-router-runtime:** match core for hook criteria of other types ([#3338](https://github.com/simshanith/lit-ui-router/issues/3338)) ([236fd90](https://github.com/simshanith/lit-ui-router/commit/236fd9076fcffd162dc54caeb6683cc5b2623fe1))
+
+### Documentation
+
+* **ui-router-runtime:** list the built-in objects every router shares ([#3353](https://github.com/simshanith/lit-ui-router/issues/3353)) ([2ec66ec](https://github.com/simshanith/lit-ui-router/commit/2ec66ec959798ff3d7391b0bef72b2bbbdfef166))
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-runtime/0.10.3/) · [Diff from 0.10.2](https://lit-ui-router.dev/releases/ui-router-runtime/diff/0.10.2...0.10.3/)
+
 ## 0.10.2 (2027-01-01)
 
 <!-- notes-through: e861d89ec6d8c4cc66fe608de149195688530abe -->
