@@ -126,6 +126,64 @@ export interface ResolveLiteral {
   deps?: any[];
 }
 
+declare const requirements: unique symbol;
+
+/**
+ * The literal `effectResolve` builds: a {@link ResolveLiteral} that records, for
+ * the compiler alone, the services `R` its Effect needs. A literal annotated
+ * `ResolveLiteral`, or a state annotated `StateDeclaration`, forgets them.
+ */
+export interface EffectResolveLiteral<R = never> extends ResolveLiteral {
+  /** Never set: carries `R` from `effectResolve` to {@link ResolveRequirementsOf}. */
+  readonly [requirements]?: () => R;
+}
+
+// A plain literal needs no service; one whose `resolveFn` is the bare `Function` may be a widened `effectResolve`.
+type LiteralRequirements<L> = unknown extends L
+  ? unknown
+  : L extends unknown
+    ? typeof requirements extends keyof L
+      ? L extends EffectResolveLiteral<infer R>
+        ? R
+        : unknown
+      : L extends {
+            /** The literal's function. */
+            readonly resolveFn: infer F;
+          }
+        ? // oxlint-disable-next-line typescript/no-unsafe-function-type -- core types ResolvableLiteral.resolveFn as Function
+          Function extends F
+          ? unknown
+          : never
+        : never
+    : never;
+
+type StateRequirements<S> = unknown extends S
+  ? unknown
+  : S extends {
+        /** The state's resolves. */
+        readonly resolve?: infer T;
+      }
+    ? 'resolve' extends keyof S
+      ? T extends readonly (infer L)[]
+        ? LiteralRequirements<L>
+        : never
+      : never
+    : never;
+
+/**
+ * The services that the `effectResolve` declarations in a tuple of states
+ * need, for `declaredResolves`:
+ * `declaredResolves<ResolveRequirementsOf<typeof states>>(router)`.
+ *
+ * It is `unknown`, which no runtime provides, when a type no longer says what
+ * is needed: a state annotated `StateDeclaration`, or an array of states that
+ * is not a tuple. Declare the list `as const`, or write `[typeof inbox]`.
+ */
+export type ResolveRequirementsOf<TStates extends readonly unknown[]> =
+  number extends TStates['length']
+    ? unknown
+    : StateRequirements<TStates[number]>;
+
 /** Structural shape of a resolve injector: core's `UIInjector`. */
 export interface ResolveInjector {
   /** Synchronously gets a resolved value by token. */

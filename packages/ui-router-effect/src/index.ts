@@ -18,6 +18,7 @@ export {
 } from './hooks.js';
 
 export type {
+  EffectResolveLiteral,
   EffectResolvePolicy,
   HookCriteria,
   HookCriterion,
@@ -32,6 +33,7 @@ export type {
   InjectorOf,
   ResolveInjector,
   ResolveLiteral,
+  ResolveRequirementsOf,
   ResolveResolvable,
   ResolveRouter,
   ResolveTransition,

@@ -1,0 +1,187 @@
+import type {
+  StateDeclaration as CoreStateDeclaration,
+  UIRouter as CoreRouter,
+} from '@uirouter/core';
+import { type Context, Effect, type Scope } from 'effect';
+import type {
+  StateDeclaration as RuntimeStateDeclaration,
+  UIRouter as RuntimeRouter,
+} from 'ui-router-runtime';
+// The runtime's `Transition` gains `injector` and `addResolvable` from this entry.
+import type {} from 'ui-router-runtime/resolves';
+
+import {
+  declaredResolves,
+  effectResolve,
+  type ResolveLiteral,
+  type ResolveRequirementsOf,
+} from '../index.js';
+
+interface Api {
+  readonly api: string;
+}
+
+interface Session {
+  readonly session: string;
+}
+
+interface Catalog {
+  readonly catalog: string;
+}
+
+declare const coreRouter: CoreRouter;
+
+declare const runtimeRouter: RuntimeRouter;
+
+declare const needsApi: Effect.Effect<string, Error, Api>;
+
+declare const needsSession: Effect.Effect<number, never, Session>;
+
+declare const needsCatalog: Effect.Effect<string, never, Catalog | Api>;
+
+declare const catalogKey: Context.Key<Catalog, string>;
+
+const home = { name: 'home', url: '/home' };
+
+const plain = {
+  name: 'plain',
+  resolve: [{ token: 'x', deps: [], resolveFn: () => 1 }],
+};
+
+const objectForm = { name: 'object', resolve: { x: () => 1 } };
+
+const pure = {
+  name: 'pure',
+  resolve: [effectResolve('data', () => Effect.succeed(1))],
+};
+
+const stars = {
+  name: 'stars',
+  resolve: [effectResolve('catalog', () => needsApi)],
+} satisfies CoreStateDeclaration;
+
+const mixed = {
+  name: 'mixed',
+  resolve: [
+    { token: 'x', resolveFn: () => 1 },
+    effectResolve('pure', () => Effect.succeed(1)),
+    effectResolve('session', () => needsSession),
+    effectResolve('api', () => needsApi),
+  ],
+} satisfies RuntimeStateDeclaration;
+
+const childWithout = {
+  name: 'stars.star',
+  resolve: [effectResolve('star', () => needsCatalog, { deps: ['catalog'] })],
+};
+
+const childWith = {
+  name: 'stars.star',
+  resolve: [
+    effectResolve(
+      'star',
+      (_transition, injector) =>
+        needsCatalog.pipe(
+          Effect.provideService(catalogKey, injector.get<string>('catalog')),
+        ),
+      { deps: ['catalog'] },
+    ),
+  ],
+};
+
+/** What a runtime that provides `R`, and a scope, can run. */
+type Runs<R> = Effect.Effect<void, never, Scope.Scope | R>;
+
+type NeedsNothing<R> = [R] extends [never] ? true : false;
+
+export const noStates: NeedsNothing<ResolveRequirementsOf<[]>> = true;
+
+export const nothingNeeded: NeedsNothing<
+  ResolveRequirementsOf<
+    [typeof home, typeof plain, typeof objectForm, typeof pure]
+  >
+> = true;
+
+export const provided: Runs<Api> =
+  declaredResolves<ResolveRequirementsOf<[typeof home, typeof stars]>>(
+    coreRouter,
+  );
+
+export const everyState: Runs<Api | Session> =
+  declaredResolves<ResolveRequirementsOf<[typeof mixed, typeof pure]>>(
+    runtimeRouter,
+  );
+
+export const parentProvides: Runs<Api> =
+  declaredResolves<ResolveRequirementsOf<[typeof stars, typeof childWith]>>(
+    coreRouter,
+  );
+
+// @ts-expect-error -- nothing provides Api
+export const missing: Runs<never> =
+  declaredResolves<ResolveRequirementsOf<[typeof home, typeof stars]>>(
+    coreRouter,
+  );
+
+// @ts-expect-error -- Session is provided, Api is not
+export const oneMissing: Runs<Session> =
+  declaredResolves<ResolveRequirementsOf<[typeof mixed]>>(runtimeRouter);
+
+// @ts-expect-error -- the child leaves out the Catalog its parent resolves
+export const parentLeftOut: Runs<Api> =
+  declaredResolves<ResolveRequirementsOf<[typeof stars, typeof childWithout]>>(
+    coreRouter,
+  );
+
+const table = [
+  home,
+  { name: 'inline', resolve: [effectResolve('data', () => needsApi)] },
+] as const;
+
+export const fromTable: Runs<Api> =
+  declaredResolves<ResolveRequirementsOf<typeof table>>(coreRouter);
+
+// @ts-expect-error -- `home` beside it does not hide what the table needs
+export const tableMissing: Runs<never> =
+  declaredResolves<ResolveRequirementsOf<typeof table>>(coreRouter);
+
+const list = [home, stars];
+
+// @ts-expect-error -- a plain array can drop a member's type, so it needs `unknown`
+export const fromList: Runs<Api> =
+  declaredResolves<ResolveRequirementsOf<typeof list>>(coreRouter);
+
+const annotated: CoreStateDeclaration = stars;
+
+// @ts-expect-error -- an annotated state forgets its services
+export const fromAnnotated: Runs<Api> =
+  declaredResolves<ResolveRequirementsOf<[typeof annotated]>>(coreRouter);
+
+const annotatedRuntime: RuntimeStateDeclaration = stars;
+
+// @ts-expect-error -- an annotated state forgets its services
+export const fromAnnotatedRuntime: Runs<Api> =
+  declaredResolves<ResolveRequirementsOf<[typeof annotatedRuntime]>>(
+    runtimeRouter,
+  );
+
+const literal: ResolveLiteral = effectResolve('data', () => needsApi);
+
+const withLiteral = { name: 'literal', resolve: [literal] };
+
+// @ts-expect-error -- an annotated literal forgets its services
+export const fromLiteral: Runs<Api> =
+  declaredResolves<ResolveRequirementsOf<[typeof withLiteral]>>(coreRouter);
+
+// Uses of `declaredResolves` itself that a second parameter or an overload would break.
+export const byReference: Runs<never> = Effect.flatMap(
+  Effect.succeed(coreRouter),
+  declaredResolves,
+);
+
+export const perRouter = Effect.forEach([coreRouter], declaredResolves);
+
+// Unchecked: `R` is the caller's word when it is not read from the states.
+export const leftOff: Runs<never> = declaredResolves(coreRouter);
+
+export const byHand: Runs<Api> = declaredResolves<Api>(coreRouter);

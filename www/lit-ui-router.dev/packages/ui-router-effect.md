@@ -739,15 +739,23 @@ is the scoped registration that runs them: while its `Scope` is open, every
 declared Effect resolve on an entering state runs on the caller's runtime,
 with the same dependencies, policies, cancellation and failures as `resolve`.
 A declared resolve reached with no registration open fails the transition with
-an `Error` naming `declaredResolves`. `R` is the caller's to state:
-`declaredResolves<Messages>(router)` asks the surrounding runtime for the
-services the declarations use, and nothing checks it against them.
+an `Error` naming `declaredResolves`.
+
+Read the services the declarations need from the states, with
+[`ResolveRequirementsOf`](/reference/ui-router-effect/type-aliases/ResolveRequirementsOf),
+and a service that nothing provides is a type error at `ManagedRuntime.make`.
+A bare `declaredResolves(router)`, or an `R` written by hand, is not checked
+against the declarations: a missing service fails the navigation instead.
 
 ```ts
 import { Effect, Layer, ManagedRuntime } from 'effect';
-import { declaredResolves, effectResolve } from 'ui-router-effect';
+import {
+  declaredResolves,
+  effectResolve,
+  type ResolveRequirementsOf,
+} from 'ui-router-effect';
 
-router.stateRegistry.register({
+const inbox = {
   name: 'inbox',
   url: '/inbox/:folder',
   resolve: [
@@ -755,13 +763,27 @@ router.stateRegistry.register({
       loadMessages(String(transition.params().folder)),
     ),
   ],
-});
+};
+
+const states = [inbox] as const;
+
+states.forEach((state) => router.stateRegistry.register(state));
 
 const runtime = ManagedRuntime.make(
-  Layer.effectDiscard(declaredResolves(router)).pipe(Layer.provide(appLayer)),
+  Layer.effectDiscard(
+    declaredResolves<ResolveRequirementsOf<typeof states>>(router),
+  ).pipe(Layer.provide(appLayer)),
 );
 await runtime.runPromise(Effect.void);
 ```
+
+Keep each state's own type: a state annotated `StateDeclaration` forgets what
+its resolves need, and so does a list that is not a tuple. Check a state with
+`satisfies StateDeclaration` and the list with `as const`. A forgotten
+requirement is `unknown`, which no runtime provides, so it fails to compile
+rather than passing unseen. A service a parent's resolve supplies is provided
+inside the child's function, with `Effect.provideService`; left out, it is
+required of the runtime too.
 
 ### Tracing with `Effect.withSpan`
 
