@@ -458,8 +458,8 @@ For a mount of 102 states, on Node 24:
 
 | Router              | Time per request | Memory allocated per request |
 | ------------------- | ---------------- | ---------------------------- |
-| `@uirouter/core`    | 1.8 ms           | 4.1 MiB                      |
-| `ui-router-runtime` | 0.4 ms           | 1.2 MiB                      |
+| `@uirouter/core`    | 1.9 ms           | 4.1 MiB                      |
+| `ui-router-runtime` | 1.0 ms           | 1.6 MiB                      |
 
 The time is the median of three runs. The memory is the growth of the heap over
 40 requests, with no garbage collection in between, divided by 40. It is garbage
@@ -468,7 +468,7 @@ once the request answers.
 With the fetch and Hono adapters, a request that isn't a navigation pays for a
 build too, on a mount with a `delegate` or `response` state: its url is matched on
 a new router to see whether such a state answers it. On the mount above, an image request took 1.7 ms
-on `@uirouter/core` and 0.4 ms on `ui-router-runtime`. On a mount without such
+on `@uirouter/core` and 0.9 ms on `ui-router-runtime`. On a mount without such
 states it builds nothing.
 
 `prewarm` moves the first builds ahead of the traffic: `prewarm: 2` builds two

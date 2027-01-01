@@ -82,7 +82,7 @@ interface CoreTransition extends SimulateTransition {
   readonly originalTransition?: () => CoreTransition;
 }
 
-// The pooled router behind setup's narrow type.
+// The mount's router behind setup's narrow type.
 interface DrivenRouter extends SimulateRouter {
   readonly globals: {
     readonly current: Declared;
@@ -231,7 +231,7 @@ const byTransition =
 const auth = (state?: Guarded | null) => Boolean(state?.requiresAuth);
 
 const registryOf = (router: SimulateRouter) =>
-  // SAFETY: setup gets the whole pooled router.
+  // SAFETY: setup gets the mount's whole router.
   (router as DrivenRouter).stateRegistry;
 
 const everywhere: { reads: string; setup: Setup }[] = [
@@ -356,7 +356,7 @@ describe('a guard on a simulate mount, by what it reads', () => {
   });
 });
 
-// A mount's pooled router, with home and login registered.
+// A mount's router, with home and login registered.
 const routerOn = async (simulate: SimulateLoader): Promise<DrivenRouter> => {
   let pooled: SimulateRouter | undefined;
 
@@ -374,7 +374,7 @@ const routerOn = async (simulate: SimulateLoader): Promise<DrivenRouter> => {
   }).resolve('/app/login');
   assert.ok(pooled);
 
-  // SAFETY: setup gets the whole pooled router.
+  // SAFETY: setup gets the mount's whole router.
   return pooled as DrivenRouter;
 };
 
@@ -527,7 +527,7 @@ const scenarios: {
   },
 ];
 
-describe("a state's own field, read on a pooled router", () => {
+describe("a state's own field, read on a mount's router", () => {
   for (const { label, simulate } of [
     { label: '@uirouter/core', simulate: core },
     ...runtimes,
@@ -1038,15 +1038,6 @@ describe('a guard whatever the router and the route hold', () => {
         rows: [page],
       },
       {
-        when: 'queues a state and returns the same router each time',
-        factory: (createRouter) => {
-          const router = registering(createRouter, () => ({ ...waiting }))();
-
-          return () => router;
-        },
-        rows: [area],
-      },
-      {
         when: 'registers a url-less state, which a hook targets',
         factory: (createRouter) =>
           registering(createRouter, () => ({
@@ -1137,6 +1128,27 @@ describe('a guard whatever the router and the route hold', () => {
             Array.from({ length: requests }, () => LOGIN),
           );
         });
+
+    for (const { label, createRouter } of routers)
+      it(`refuses one that queues a state and returns the same router each time (${label})`, async () => {
+        const queued = registering(createRouter, () => ({ ...waiting }))();
+
+        const router = createServerRouter({
+          mounts: {
+            '/app': {
+              routes: [...routes.slice(0, 2), area],
+              strategy: 'simulate',
+              setup: guard,
+            },
+          },
+          simulate: on(() => queued),
+        });
+
+        await assert.rejects(
+          router.resolve('/app/page'),
+          /the factory returned a router that was returned before/,
+        );
+      });
 
     // A state builder copies a state's fields onto it, here before the entry sees the state.
     const probe = ({ stateRegistry }: DrivenRouter) => {
@@ -1801,7 +1813,7 @@ describe('a guard whatever the router and the route hold', () => {
                 routes: routes.slice(0, 2),
                 strategy: 'simulate',
                 setup(router) {
-                  // SAFETY: setup gets the whole pooled router.
+                  // SAFETY: setup gets the mount's whole router.
                   register(router as DrivenRouter);
                   router.transitionService.onBefore(
                     {
@@ -1908,7 +1920,7 @@ describe('a guard whatever the router and the route hold', () => {
               routes: routes.slice(0, 2),
               strategy: 'simulate',
               setup(router) {
-                // SAFETY: setup gets the whole pooled router.
+                // SAFETY: setup gets the mount's whole router.
                 load(router as DrivenRouter, queued);
                 toLogin(auth)(router);
               },
@@ -2005,7 +2017,7 @@ describe('a guard whatever the router and the route hold', () => {
           }),
           [],
           (router) => {
-            // SAFETY: setup gets the whole pooled router.
+            // SAFETY: setup gets the mount's whole router.
             setup(router as DrivenRouter, declaration);
           },
         );
@@ -2036,7 +2048,7 @@ describe('a guard whatever the router and the route hold', () => {
         }),
         [],
         (router) => {
-          // SAFETY: setup gets the whole pooled router.
+          // SAFETY: setup gets the mount's whole router.
           const driven = router as DrivenRouter;
           install(driven);
           driven.stateRegistry.decorator!('probe', () => undefined);

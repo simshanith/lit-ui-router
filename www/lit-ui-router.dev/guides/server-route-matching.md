@@ -666,7 +666,7 @@ real `when()` rules, `otherwise` as a real `otherwise()` rule, and a
 transition runs against an in-memory router built for that request.
 `/simulated-routing/` 302s because that transition redirected, and the 404 is a
 transition that settled on the `notFound` state. The cost is the full core chunk
-plus one router build per request: 1.8 ms for a mount of 102 states on Node,
+plus one router build per request: 1.9 ms for a mount of 102 states on Node,
 growing with the routes. The level earns its keep when a verdict must run transition hooks registered in `setup`, such
 as an auth guard or a function-form `redirectTo` written as an `onStart` hook,
 or apply `denied`. Resolves do not run at verdict time; a page rendered on the
