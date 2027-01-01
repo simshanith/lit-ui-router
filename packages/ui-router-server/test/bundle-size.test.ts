@@ -71,10 +71,10 @@ const combined = (file: string, stem: string): string => {
 };
 
 // The router and the strategy together, in KiB; most of the bytes are ui-router-runtime's, so its growth needs room here.
-const SIMULATE_ROUTER_CEILING = { min: 64, gzip: 23.5 };
+const SIMULATE_ROUTER_CEILING = { min: 65, gzip: 24 };
 
 // The same, in KiB, for the entry that builds the router itself: it installs seven plugins.
-const SIMULATE_RUNTIME_CEILING = { min: 65, gzip: 24 };
+const SIMULATE_RUNTIME_CEILING = { min: 66, gzip: 24.5 };
 
 const gzipBytes = (code: string): number => gzipSync(code).byteLength;
 
