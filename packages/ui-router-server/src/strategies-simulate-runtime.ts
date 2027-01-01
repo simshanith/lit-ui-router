@@ -38,6 +38,7 @@ import { resolvesPlugin } from 'ui-router-runtime/resolves';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 import { viewsPlugin } from 'ui-router-runtime/views';
 
+import { asGlobs } from './criterion-globs.ts';
 import { withDeclaredFields } from './declared-fields.ts';
 import type { HeadlessRouter } from './headless-router.ts';
 import { mountFailure } from './mount-failure.ts';
@@ -85,5 +86,6 @@ export const simulateStrategy: SimulateStrategy = {
     createSimulateTier(
       createRuntimeRouter,
       mountFailure('ui-router-server/strategies/simulate-runtime'),
+      asGlobs,
     ),
 };
