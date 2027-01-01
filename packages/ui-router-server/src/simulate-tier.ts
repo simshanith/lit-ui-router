@@ -174,32 +174,15 @@ const isPredicate = (
 ): criterion is SimulateHookSignatures['match'] =>
   typeof criterion === 'function';
 
-// Core reads any other criterion as globs, by its live `length`, holes included and a Set's or a number's as none; the runtime calls its `some`.
-const asGlobs = (criterion: readonly string[]): readonly string[] =>
-  new Proxy<readonly string[]>([], {
-    get: (_, key) =>
-      key === 'some'
-        ? (matches: (glob: string | undefined) => boolean) => {
-            for (let index = 0; index < criterion.length; index++)
-              if (matches(criterion[index])) return true;
-
-            return false;
-          }
-        : // SAFETY: a router reads the length and entries of any value but undefined.
-          criterion[key as never],
-  });
-
-// The runtime reads these as core does, but for `undefined`, which matches nothing there and throws on core.
-const isPlain = (
-  criterion: Criterion,
-): criterion is string | boolean | undefined =>
-  typeof criterion === 'string' ||
-  typeof criterion === 'boolean' ||
-  criterion === undefined;
+/** What a router that reads a criterion otherwise than core is given for it; undefined where it reads that one as core does. */
+export type CriterionView = (
+  criterion: Exclude<Criterion, SimulateHookSignatures['match']>,
+) => Criterion;
 
 // A criterion runs as its hooks are matched, outside the router's handling of a hook's throw.
 const trackedCriteria = (
   criteria: AnyCriteria,
+  view: CriterionView | undefined,
   prepare?: (transition: SimulateTransition) => void,
 ): SimulateHookCriteria =>
   Object.fromEntries(
@@ -212,9 +195,7 @@ const trackedCriteria = (
 
             return noting(transition!, () => criterion(state, transition));
           }
-        : isPlain(criterion)
-          ? criterion
-          : asGlobs(criterion),
+        : (view?.(criterion) ?? criterion),
     ]),
   );
 
@@ -222,6 +203,7 @@ const trackedCriteria = (
 const trackHooks = (
   registry: SimulateTransition | SimulateTransitionService,
   isTarget: IsTarget,
+  view: CriterionView | undefined,
 ): void => {
   // SAFETY: both routers' transition service and transition carry every tracked hook's registration method.
   // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the public surface leaves a transition's own hooks out
@@ -232,7 +214,7 @@ const trackHooks = (
 
     hooks[name] = (criteria, callback, options) =>
       register(
-        trackedCriteria(criteria),
+        trackedCriteria(criteria, view),
         redirects(name) ? tracked(callback, options, isTarget) : callback,
         options,
       );
@@ -243,13 +225,14 @@ const trackHooks = (
 const prepareFirst = (
   service: SimulateTransitionService,
   prepare: (transition: SimulateTransition) => void,
+  view: CriterionView | undefined,
 ): void => {
   const onCreate = service.onCreate.bind(service);
 
   service.onCreate = (criteria, callback, options?: HookOptions) =>
     onCreate(
       // Its criteria run before any onCreate hook, the one that prepares included.
-      trackedCriteria(criteria, prepare),
+      trackedCriteria(criteria, view, prepare),
       (transition) => {
         prepare(transition);
 
@@ -268,6 +251,7 @@ type CreateRouter = () => HeadlessRouter;
 const buildHeadlessRouter = (
   createRouter: CreateRouter,
   mount: Mount,
+  view: CriterionView | undefined,
 ): HeadlessRouter => {
   const router = createRouter();
   readyHeadlessRouter(router, {
@@ -318,15 +302,15 @@ const buildHeadlessRouter = (
       replayOf.set(transition, replay);
 
       if (pendingLocals) bindLocals(transition, pendingLocals.locals);
-      trackHooks(transition, isTarget);
+      trackHooks(transition, isTarget, view);
     };
 
     // Once per build; a redirect reads its original's binding.
     router.transitionService.onCreate({}, prepare, {
       priority: Number.MAX_SAFE_INTEGER,
     });
-    trackHooks(router.transitionService, isTarget);
-    prepareFirst(router.transitionService, prepare);
+    trackHooks(router.transitionService, isTarget, view);
+    prepareFirst(router.transitionService, prepare, view);
     mount.config.setup(router);
   }
 
@@ -349,9 +333,10 @@ const createMountPool = (
   createRouter: CreateRouter,
   mount: Mount,
   failure: MountFailure | undefined,
+  view: CriterionView | undefined,
 ): MountPool => {
   const pool: RouterPool = createRouterPool();
-  const build = () => buildHeadlessRouter(createRouter, mount);
+  const build = () => buildHeadlessRouter(createRouter, mount, view);
 
   return {
     checkOut() {
@@ -663,10 +648,12 @@ const simulateMarked = (
  *
  * @param createRouter - builds the bare router each mount's states register on
  * @param failure - given, a request rejects when its mount's router fails to build, and with what a `setup` hook or criterion throws; it makes the error for the first, and for a thrown value that is no Error. Without it both answer the shell
+ * @param view - given, what each criterion of a `setup` hook is registered as; without it, as written
  */
 export const createSimulateTier = (
   createRouter: CreateRouter,
   failure?: MountFailure,
+  view?: CriterionView,
 ): SimulateTier => {
   const pools = new WeakMap<Mount, MountPool>();
 
@@ -674,7 +661,10 @@ export const createSimulateTier = (
     let pool = pools.get(mount);
 
     if (!pool)
-      pools.set(mount, (pool = createMountPool(createRouter, mount, failure)));
+      pools.set(
+        mount,
+        (pool = createMountPool(createRouter, mount, failure, view)),
+      );
 
     return pool;
   };

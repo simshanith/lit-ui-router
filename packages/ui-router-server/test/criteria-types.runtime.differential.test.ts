@@ -3,6 +3,7 @@ import { spawnSync } from 'node:child_process';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { createCoreRouter } from '../src/core-router.ts';
 import { createServerRouter } from '../src/index.ts';
 import type {
   SimulateLoader,
@@ -99,7 +100,8 @@ const WHEN = ['in setup', 'inside a hook', 'on a transition'] as const;
 interface AnyCriteria {
   readonly [key: string]:
     | (typeof VALUES)[keyof typeof VALUES][0]
-    | ArrayLike<string>;
+    | ArrayLike<string>
+    | undefined;
 }
 
 type AnyHook = (typeof HOOKS)[number];
@@ -232,11 +234,17 @@ const request = async (
   return { answer, ran };
 };
 
+const STRATEGIES = [
+  ['core', core],
+  ['the runtime', runtime],
+] as const;
+
 const SHELL = '{"kind":"shell","mount":"/app"}';
 
 const LOGIN =
   '{"kind":"redirect","mount":"/app","location":"/app/login","status":302}';
 
+// The core side is strategies/simulate, which registers each criterion as written: no view is between it and core.
 describe('a hook criterion of another type', () => {
   for (const [name, [value, reading]] of Object.entries(VALUES)) {
     for (const hook of HOOKS)
@@ -305,10 +313,7 @@ describe('a list a hook was registered with', () => {
   };
 
   for (const [name, create] of Object.entries(lists))
-    for (const [router, simulate] of [
-      ['core', core],
-      ['the runtime', runtime],
-    ] as const)
+    for (const [router, simulate] of STRATEGIES)
       it(`is read live: ${name} filled after the hook registered (${router})`, async () => {
         const { resolve } = createServerRouter({
           mounts: {
@@ -330,6 +335,226 @@ describe('a list a hook was registered with', () => {
 
         assert.equal(JSON.stringify(await resolve('/app/x')), LOGIN);
       });
+});
+
+/** A mount's router, as both strategies hand it to setup, with the registered hooks a plugin can read. */
+type WithHooks = SimulateRouter & {
+  readonly transitionService: {
+    getHooks(name: AnyHook): readonly { matchCriteria: AnyCriteria }[];
+  };
+};
+
+// What GET /app/x answers beside a guard of this criterion, once setup has done something with the one its hook holds.
+const answerAfter = async (
+  simulate: SimulateLoader,
+  criterion: AnyCriteria[string],
+  use: (held: AnyCriteria[string]) => void,
+): Promise<string> => {
+  const { resolve } = createServerRouter({
+    mounts: {
+      '/app': {
+        routes,
+        strategy: 'simulate',
+        setup(router) {
+          registerOf(router.transitionService).onBefore({ to: criterion }, () =>
+            router.stateService.target('login'),
+          );
+
+          // SAFETY: both routers' transition service has getHooks().
+          const { transitionService } = router as WithHooks;
+          use(transitionService.getHooks('onBefore').at(-1)?.matchCriteria.to);
+        },
+      },
+    },
+    simulate,
+  });
+
+  return JSON.stringify(await resolve('/app/x'));
+};
+
+describe('the criterion getHooks() gives for a hook of setup', () => {
+  // SAFETY: each case below registers an array of names.
+  const names = (held: AnyCriteria[string]) => held as string[];
+
+  const writes = {
+    push: (held) => held.push('x'),
+    'an index write': (held) => {
+      held[0] = 'x';
+    },
+    unshift: (held) => held.unshift('x'),
+    splice: (held) => held.splice(0, 2, 'x'),
+  } satisfies Record<string, (held: string[]) => number | string[] | void>;
+
+  for (const [router, simulate] of STRATEGIES) {
+    for (const [name, write] of Object.entries(writes))
+      it(`takes a write: ${name} (${router})`, async () => {
+        const list = ['a', 'b'];
+
+        assert.equal(
+          await answerAfter(simulate, list, (held) => {
+            write(names(held));
+          }),
+          LOGIN,
+        );
+        assert.ok(list.includes('x'));
+      });
+
+    it(`takes a name away (${router})`, async () => {
+      assert.equal(
+        await answerAfter(simulate, ['a', 'x'], (held) => {
+          names(held).length = 1;
+        }),
+        SHELL,
+      );
+    });
+
+    it(`reads as the array it was registered as (${router})`, async () => {
+      let reads = 0;
+
+      await answerAfter(simulate, ['a', 'b'], (given) => {
+        const held = names(given);
+        const seen: string[] = [];
+        held.forEach((name) => seen.push(name));
+        reads++;
+
+        assert.deepEqual(
+          [
+            seen,
+            [...held],
+            held.length,
+            held.indexOf('b'),
+            held.includes('a'),
+            held.map((name) => `${name}!`),
+            held.filter((name) => name === 'b'),
+            held.every((name) => name === 'a'),
+            held.some((name, index, all) => all[index] === name && index === 1),
+            Object.keys(held),
+            1 in held,
+            Array.isArray(held),
+            JSON.stringify(held),
+          ],
+          [
+            ['a', 'b'],
+            ['a', 'b'],
+            2,
+            1,
+            true,
+            ['a!', 'b!'],
+            ['b'],
+            false,
+            true,
+            ['0', '1'],
+            true,
+            true,
+            '["a","b"]',
+          ],
+        );
+      });
+      assert.ok(reads > 0);
+    });
+  }
+
+  it('is the very value registered, of every type, on core', async () => {
+    const values = [
+      ...Object.values(VALUES).map(([value]) => value),
+      undefined,
+      'x',
+    ];
+
+    let same = 0;
+
+    for (const value of values)
+      await answerAfter(core, value, (held) => {
+        assert.ok(Object.is(held, value));
+        same++;
+      });
+
+    assert.equal(same, values.length);
+  });
+
+  // Known: the runtime's strategy hands its router a view, which structuredClone refuses, and a Set's own methods too.
+  it('is a view of it on the runtime', async () => {
+    const list = ['x'];
+    const set = new Set(['x']);
+    let views = 0;
+
+    await answerAfter(runtime, list, (held) => {
+      assert.notEqual(held, list);
+      assert.throws(() => structuredClone(held), { name: 'DataCloneError' });
+      views++;
+    });
+    await answerAfter(runtime, set, (held) => {
+      // SAFETY: a view of the Set above.
+      assert.throws(() => (held as Set<string>).has('x'), TypeError);
+      views++;
+    });
+    assert.ok(views >= 2);
+  });
+});
+
+describe('a list that grows while it is matched', () => {
+  // Reading its first entry adds the second.
+  const growing = (): string[] => {
+    const list: string[] = [];
+
+    return Object.defineProperty(list, 0, {
+      configurable: true,
+      enumerable: true,
+      get: () => {
+        if (list.length === 1) list.push('x');
+
+        return 'none';
+      },
+    });
+  };
+
+  for (const [router, simulate] of STRATEGIES)
+    it(`is matched to its new end (${router})`, async () => {
+      assert.equal(
+        await answerAfter(simulate, growing(), () => undefined),
+        LOGIN,
+      );
+    });
+});
+
+// Known: core reads a matching hook's criteria twice per event, the runtime once.
+describe('a list whose length changes between reads', () => {
+  for (const [router, simulate, answer] of [
+    ['core throws, and answers the shell', core, SHELL],
+    ['the runtime runs the guard', runtime, LOGIN],
+  ] as const)
+    it(router, async () => {
+      let reads = 0;
+
+      const list = {
+        0: 'x',
+        get length() {
+          return reads++ % 2 ? 0 : 1;
+        },
+      };
+
+      assert.equal(await answerAfter(simulate, list, () => undefined), answer);
+    });
+});
+
+describe('a criterion set to undefined beside another guard', () => {
+  // Known: core throws for it; the runtime reads it as one that matches nothing.
+  for (const [router, simulate, answer] of [
+    ['answers the shell on core', core, SHELL],
+    ["runs the other guard on the runtime's strategy", runtime, LOGIN],
+  ] as const)
+    it(router, async () => {
+      const { answer: given } = await request(
+        simulate,
+        '/x',
+        'onBefore',
+        { to: undefined },
+        'in setup',
+        true,
+      );
+
+      assert.equal(given, answer);
+    });
 });
 
 // Without a listener an unhandled rejection ends the process, so each runs in one of its own.
@@ -363,14 +588,44 @@ describe('a process that serves hooks with criteria of other types', () => {
     });
 });
 
-// Known: the strategy wraps the hooks that setup registers, not the factory's.
+// Whether this runtime's own matcher throws for a criterion of another type, as up to 0.10.2, or reads it as core does.
+const matcherThrows = (): boolean => {
+  const { transitionService } = createRuntimeServerRouter();
+  // SAFETY: what a JS caller can write.
+  transitionService.onBefore({ to: 0 } as never, () => undefined);
+
+  // SAFETY: a criterion reads only the name of the state on its path.
+  const path = [{ state: { name: 'x' } }] as never;
+
+  const treeChanges = {
+    to: path,
+    from: path,
+    entering: path,
+    exiting: path,
+    retained: path,
+  };
+
+  try {
+    transitionService.getHooks('onBefore').at(-1)?.matches(treeChanges);
+
+    return false;
+  } catch {
+    return true;
+  }
+};
+
+// Known: the strategy gives a view to the hooks that setup registers, not to the factory's, which get the runtime's own matcher.
 describe('a hook the factory registered with a criterion of another type', () => {
-  const serve = async (hook: 'onBefore' | 'onSuccess', setup?: () => void) => {
+  const serve = async (
+    createRouter: () => SimulateRouter,
+    hook: 'onBefore' | 'onSuccess',
+    setup?: () => void,
+  ) => {
     let answer = '';
 
     const unhandled = await unhandledDuring(async () => {
       const factory = () => {
-        const router = createRuntimeServerRouter();
+        const router = createRouter();
         const { stateService, transitionService } = router;
         // SAFETY: what a JS caller can write.
         transitionService[hook]({ to: 0 } as never, () => undefined);
@@ -392,14 +647,30 @@ describe('a hook the factory registered with a criterion of another type', () =>
     return { answer, unhandled };
   };
 
+  const AS_ON_CORE = { answer: LOGIN, unhandled: [] };
+
+  const throwing = matcherThrows();
+
   for (const setup of [undefined, () => undefined])
-    it(`answers the shell, or leaves an unhandled rejection, on a mount with${setup ? '' : 'out'} setup`, async () => {
-      assert.deepEqual(await serve('onBefore', setup), {
-        answer: SHELL,
-        unhandled: [],
-      });
-      assert.deepEqual((await serve('onSuccess', setup)).unhandled, [
-        'TypeError: criterion.some is not a function',
-      ]);
+    it(`${throwing ? "meets the runtime's own throw" : 'matches as on core'}, on a mount with${setup ? '' : 'out'} setup`, async () => {
+      for (const hook of ['onBefore', 'onSuccess'] as const)
+        assert.deepEqual(
+          await serve(createCoreRouter, hook, setup),
+          AS_ON_CORE,
+        );
+
+      assert.deepEqual(
+        await serve(createRuntimeServerRouter, 'onBefore', setup),
+        throwing ? { answer: SHELL, unhandled: [] } : AS_ON_CORE,
+      );
+      assert.deepEqual(
+        await serve(createRuntimeServerRouter, 'onSuccess', setup),
+        throwing
+          ? {
+              answer: SHELL,
+              unhandled: ['TypeError: criterion.some is not a function'],
+            }
+          : AS_ON_CORE,
+      );
     });
 });

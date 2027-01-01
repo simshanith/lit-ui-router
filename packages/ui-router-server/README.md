@@ -375,12 +375,12 @@ which answers the plain shell where core redirects:
   one that its own hooks register on a mount without `setup`, or one registered through a
   copy of a method such as `transitionService.onBefore` that the factory saved. It is
   skipped, and one on `onSuccess` also leaves an unhandled rejection. Pass `{}`.
-- **A hook your factory registers with a criterion of another type**, such as `{ to: 0 }`, a
-  `Set`, a `RegExp` or a boxed string. Core matches nothing for the first three, and reads a boxed
-  string as a list of its characters. The runtime throws: the request gets the shell, and a hook
-  on `onSuccess` or `onError` leaves an unhandled rejection, which ends a Node process by default.
-  Register the hook in `setup`, where such a criterion matches as on core, or pass a string, an
-  array of strings or a function.
+- **A hook your factory registers with a criterion of another type**, on `ui-router-runtime`
+  0.10.0 to 0.10.2: `{ to: 0 }`, a `Set`, a `RegExp` or a boxed string. Core matches nothing for the
+  first three, and reads a boxed string as a list of its characters. Those runtimes throw: the
+  request gets the shell, and a hook on `onSuccess` or `onError` leaves an unhandled rejection,
+  which ends a Node process by default. Register the hook in `setup`, where such a criterion
+  matches as on core, or pass a string, an array of strings or a function.
 - **A state without a `url` that your factory registered after it added a builder** with
   `stateRegistry.decorator()`. The builder can't read an inherited, non-enumerable or
   symbol-keyed field off it, and the state keeps the fields it had, whatever changes on its
@@ -403,6 +403,19 @@ a mount whose `setup` installs one over another location:
 - registering a class marked `__uiRouterState` throws, so the mount rejects its requests;
 - `for…in` over a state doesn't show `$$state`, so a guard that looks for it there
   answers the plain shell.
+
+`setup` hooks with a criterion that is a list, or of another type, match as on core. Where core
+throws on a list, at a hole, a number or a nested array it reaches before a match,
+`/strategies/simulate-router` answers the shell too. Three differences stop no guard that core runs:
+
+- **`{ to: undefined }` in `setup`.** Core throws and answers the shell. Here that hook matches
+  nothing, and the mount's other guards still run.
+- **A list whose `length` changes between reads.** Core reads the criteria of a hook that matches
+  twice per event and the runtime once, so a guard can run here where core throws and answers the
+  shell.
+- **A criterion read back through `transitionService.getHooks()`.** An array reads and writes as
+  the one you registered, but it is a view of it: not the same object, and `structuredClone`
+  throws for it. The methods of a `Set`, a `Map` or a `Date` throw when called on its view.
 
 A declaration with no prototype, from `Object.create(null)`, has to stay extensible until
 its state registers. If you seal one with a `url` before then, also while it is queued for
@@ -429,8 +442,8 @@ a guard in the first three rows is skipped there. The last two stop more than co
 A criterion set to `undefined`, such as `{ to: undefined }`, throws there as on core, so a
 guard whose `to` is missing by mistake enters nothing. Leave the key out to match every state.
 
-On an `onSuccess` or `onError` hook there, a criterion of another type is an unhandled rejection,
-which ends a Node process by default.
+With `ui-router-runtime` 0.10.0 to 0.10.2, a criterion of another type on an `onSuccess` or
+`onError` hook there is an unhandled rejection, which ends a Node process by default.
 
 The `matchCriteria` of a hook that `getHooks()` returns is a read-only view there. Reading a key that
 was set works, but listing keys, `in`, spreading, cloning, `JSON.stringify` and comparing it with your
