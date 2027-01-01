@@ -13,6 +13,7 @@ import type {} from 'ui-router-runtime/resolves';
 import {
   declaredResolves,
   effectResolve,
+  type EffectResolveLiteral,
   type ResolveLiteral,
   type ResolveRequirementsOf,
 } from '../index.js';
@@ -102,6 +103,12 @@ export const nothingNeeded: NeedsNothing<
   >
 > = true;
 
+// `no-unnecessary-type-arguments` must not ask to drop the argument here: later services go unchecked without it.
+export const nothingYet: Runs<never> =
+  declaredResolves<ResolveRequirementsOf<[typeof home, typeof pure]>>(
+    coreRouter,
+  );
+
 export const provided: Runs<Api> =
   declaredResolves<ResolveRequirementsOf<[typeof home, typeof stars]>>(
     coreRouter,
@@ -172,6 +179,47 @@ const withLiteral = { name: 'literal', resolve: [literal] };
 // @ts-expect-error -- an annotated literal forgets its services
 export const fromLiteral: Runs<Api> =
   declaredResolves<ResolveRequirementsOf<[typeof withLiteral]>>(coreRouter);
+
+const spread = {
+  name: 'spread',
+  resolve: [
+    {
+      ...effectResolve('data', () => needsApi),
+      policy: { when: 'EAGER' as const },
+    },
+  ],
+};
+
+export const fromSpread: Runs<Api> =
+  declaredResolves<ResolveRequirementsOf<[typeof spread]>>(coreRouter);
+
+// @ts-expect-error -- a spread literal keeps its services
+export const spreadMissing: Runs<never> =
+  declaredResolves<ResolveRequirementsOf<[typeof spread]>>(coreRouter);
+
+const inferred = [effectResolve('data', () => needsApi)];
+
+// @ts-expect-error -- the array is inferred from a literal that needs Api alone
+inferred.push(effectResolve('session', () => needsSession));
+
+const untracked: ResolveLiteral[] = [effectResolve('data', () => needsApi)];
+
+untracked.push(effectResolve('session', () => needsSession));
+
+const tracked: EffectResolveLiteral<Api | Session>[] = [
+  effectResolve('data', () => needsApi),
+];
+
+tracked.push(effectResolve('session', () => needsSession));
+
+const collected = { name: 'collected', resolve: tracked };
+
+export const fromCollected: Runs<Api | Session> =
+  declaredResolves<ResolveRequirementsOf<[typeof collected]>>(coreRouter);
+
+// @ts-expect-error -- the annotation names Session too
+export const collectedMissing: Runs<Api> =
+  declaredResolves<ResolveRequirementsOf<[typeof collected]>>(coreRouter);
 
 // Uses of `declaredResolves` itself that a second parameter or an overload would break.
 export const byReference: Runs<never> = Effect.flatMap(
