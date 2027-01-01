@@ -219,6 +219,7 @@ if (route.includes('contacts.contact')) {
 ```
 
 - **It covers the whole program.** `TypedRouteSnapshot` and the snapshot `ui-router-registry/signals` fills in have the declared type too, so declare one that fits every router in the app. `RouterStore`'s own `transition`, the one in flight, keeps its router's type. Only an app declares it, never a library.
+- **Write the member without `?`.** An optional one is ignored.
 - **Nothing checks it against the router.** A declaration that names `injector()` compiles without `resolvesPlugin` installed.
 - **It types `transition` alone.** With core installed, `current` is still core's `StateDeclaration`, and `includes` takes core's state objects, so passing it the runtime's `transition.to()` is an error. Pass the state's name.
 - **It is read through `/effect`.** An app that uses only `/signals` has no such declaration.

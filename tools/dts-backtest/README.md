@@ -127,7 +127,9 @@ The [registry-transition consumers](./registry-transition) each add a
 `ui-router-registry/effect`, and check that the registry's snapshots have it,
 narrowed or not. `runtime` declares the runtime's `Transition` with core
 installed, `coreless` is the same consumer without core, `core` declares core's,
-`structural` declares `ResolveTransition`, and `unregistered` registers no states. Each sets `declaration`.
+`structural` declares `ResolveTransition`, and `unregistered` registers no states. `effectless` declares
+nothing and has no `ui-router-effect`, and must read core's type. Each sets
+`declaration`.
 
 The [registry-loose consumer](./registry-loose) loads every `ui-router-registry`
 entry with `strict` off.

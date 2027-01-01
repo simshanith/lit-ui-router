@@ -389,12 +389,13 @@ const REGISTRY_DATA_PROGRAMS = [
 // Without `strict`, and with skipLibCheck off: every registry entry's declarations must check there too.
 const REGISTRY_LOOSE_DIRS = [...REGISTERED_DIRS, distDir('ui-router-runtime')];
 
-// RouteTypes' `transition` is program-wide too: the runtime's with core and without, core's, neither's, and no states.
+// RouteTypes' `transition` is program-wide too: the runtime's with core and without, core's, neither's, no ui-router-effect, and no states.
 const REGISTRY_TRANSITION_PROGRAMS = Object.entries({
   runtime: CORELESS_REGISTRY_DIRS,
   coreless: CORELESS_REGISTRY_DIRS,
   core: ['ui-router-effect', 'ui-router-registry'].map(distDir),
   structural: ['ui-router-effect', 'ui-router-registry'].map(distDir),
+  effectless: ['ui-router-registry', 'ui-router-signals'].map(distDir),
   unregistered: [
     'ui-router-effect',
     'ui-router-registry',
