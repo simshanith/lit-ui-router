@@ -161,8 +161,11 @@ export const EXAMPLES = {
   'hellogalaxy-effect': {
     title: 'Hello Galaxy (Effect)',
     summary:
-      'The same explorer rebuilt on [Effect]: resolves and hooks as Effects, state-scoped fibers, and interruptible loads',
-    links: [{ label: 'Effect', href: 'https://effect.website' }],
+      'The same explorer rebuilt on [Effect], over the modular [`ui-router-runtime`]: resolves and hooks as Effects, state-scoped fibers, and interruptible loads',
+    links: [
+      { label: 'Effect', href: 'https://effect.website' },
+      { label: '`ui-router-runtime`', package: 'ui-router-runtime' },
+    ],
     // Tallest at the astronaut route, whose <model-viewer> mounts a frame
     // later than hellogalaxy's — re-measure over several runs, not one.
     height: '1120px',
