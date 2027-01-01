@@ -124,6 +124,25 @@ describe('a factory that returns a router it returned before', () => {
       });
     }
 
+  it('is refused before the strategy changes it', async () => {
+    const only = build();
+    const router = serve(() => only);
+    await assert.rejects(router.resolve('/app/page'), REFUSED);
+
+    only.transitionService.onBefore({}, () => undefined);
+
+    // SAFETY: both routers keep a hook's criteria here, and read them as it runs.
+    const hook = only.transitionService.getHooks('onBefore').at(-1) as {
+      matchCriteria: object | null;
+    };
+
+    // As core and ui-router-runtime 0.10.0 leave a hook registered with null; later ones give it `{}`.
+    hook.matchCriteria = null;
+
+    await assert.rejects(router.resolve('/app/page'), REFUSED);
+    assert.equal(hook.matchCriteria, null);
+  });
+
   it('is refused on a second server router, as its factory is checked and as it serves', async () => {
     const built: UIRouter[] = [];
 
