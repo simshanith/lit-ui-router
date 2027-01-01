@@ -24,34 +24,48 @@ import {
   stateUrlOf,
 } from 'examples/features-tour/state-links';
 
-/** Counts the `type` listeners live on `target` from here on. happy-dom takes an aborted signal's listener off through removeEventListener, so those count too. */
+/**
+ * Counts the `type` listeners live on `target` from here on. One is its
+ * function and its capture flag: removing it with the other flag leaves it on.
+ * happy-dom takes an aborted signal's listener off through removeEventListener,
+ * so those count too.
+ */
 function countListeners(
   t: TestContext,
   target: Pick<Window, 'addEventListener' | 'removeEventListener'>,
   type: string,
 ): () => number {
-  const live = new Set<unknown>();
+  const live = { bubble: new Set<unknown>(), capture: new Set<unknown>() };
   const add = target.addEventListener.bind(target);
   const remove = target.removeEventListener.bind(target);
+
+  const phase = (options?: boolean | { capture?: boolean }) =>
+    options === true || (options && options.capture)
+      ? live.capture
+      : live.bubble;
 
   t.mock.method(
     target,
     'addEventListener',
     (...args: Parameters<typeof add>) => {
-      if (args[0] === type) live.add(args[1]);
+      if (args[0] === type) phase(args[2]).add(args[1]);
       add(...args);
     },
   );
   t.mock.method(
     target,
     'removeEventListener',
-    (...args: Parameters<typeof remove>) => {
-      if (args[0] === type) live.delete(args[1]);
-      remove(...args);
+    (
+      name: string,
+      listener: Parameters<typeof remove>[1],
+      options?: boolean | { capture?: boolean },
+    ) => {
+      if (name === type) phase(options).delete(listener);
+      remove(name, listener);
     },
   );
 
-  return () => live.size;
+  return () => live.bubble.size + live.capture.size;
 }
 
 describe('a fragment shared with the host page', () => {
@@ -75,6 +89,7 @@ describe('the replace-aware hash location', () => {
     router: UIRouter,
     options?: {
       prefix?: string;
+      page?: string;
       replace?: 'replaceState' | 'location.replace';
     },
   ) => LocationPlugin;
@@ -423,6 +438,46 @@ describe('the replace-aware hash location', () => {
     });
   }
 
+  it('still writes when only the query changes: it is the same page', async () => {
+    const router = start({ prefix: 'tour' });
+
+    await settled();
+    window.history.replaceState({ host: 1 }, '', '/page?theme=dark');
+    await router.stateService.go(
+      'card',
+      { cardId: 'views' },
+      { location: 'replace' },
+    );
+    assert.equal(
+      window.location.href,
+      'https://host.test/page?theme=dark#tour/views',
+    );
+    router.dispose();
+  });
+
+  it('writes on the page it is given, not the one the URL names as it starts', async () => {
+    window.history.replaceState({ host: 2 }, '', '/next');
+
+    const router = start({ prefix: 'tour', page: '/page' });
+
+    await settled();
+    await router.stateService.go(
+      'card',
+      { cardId: 'views' },
+      { location: 'replace' },
+    );
+    assert.equal(window.location.href, 'https://host.test/next');
+
+    window.history.replaceState({ host: 1 }, '', '/page');
+    await router.stateService.go(
+      'card',
+      { cardId: 'resolves' },
+      { location: 'replace' },
+    );
+    assert.equal(window.location.href, 'https://host.test/page#tour/resolves');
+    router.dispose();
+  });
+
   it("leaves the next page's URL alone when the host goes mid-transition", async () => {
     const router = start({ prefix: 'tour' });
 
@@ -579,6 +634,16 @@ describe('the replace-aware hash location', () => {
       assert.equal(click(link('#tour/views')), true);
       assert.equal(window.location.href, 'https://host.test/next');
       assert.deepEqual(heard, []);
+    });
+
+    it('still takes over the entry when only the query has changed: it is the same page', () => {
+      window.history.replaceState({ host: 1 }, '', '/page?theme=dark');
+
+      assert.equal(click(link('#tour/views')), true);
+      assert.equal(
+        window.location.href,
+        'https://host.test/page?theme=dark#tour/views',
+      );
     });
 
     it('takes its listener off the document when stopped', (t) => {
