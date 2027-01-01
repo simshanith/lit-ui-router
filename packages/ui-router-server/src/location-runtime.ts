@@ -30,6 +30,44 @@ export type {
 
 const where = 'installServerLocation';
 
+const isString = (value: unknown): value is string => typeof value === 'string';
+
+// An object may not convert to a string.
+// oxlint-disable-next-line anti-slop/no-unknown-parameters -- a JS caller can pass any value
+const shown = (value: unknown): string =>
+  Object(value) === value ? 'an object' : String(value);
+
+// What a JS caller can pass against the types.
+const assertValues = ({
+  url,
+  urlConfig,
+  urlPattern,
+}: ServerLocationOptions): void => {
+  const { defaultSquashPolicy: squash = false, trailingSlash = {} } =
+    urlConfig ?? {};
+
+  if (url && !isString(url))
+    throw new Error(
+      `${where}: url takes a string, such as pathname + search, not ${shown(url)}`,
+    );
+
+  if (squash !== true && squash !== false && !isString(squash))
+    throw new Error(
+      `${where}: defaultSquashPolicy takes a boolean or a string, not ${shown(squash)}`,
+    );
+
+  if (Object(trailingSlash) !== trailingSlash)
+    throw new Error(
+      `${where}: trailingSlash takes an object, such as { pages: 'always' }, not ${shown(trailingSlash)}`,
+    );
+
+  // urlPatternMatcherCompiler's type has no plugin.
+  if (urlPattern && !('plugin' in Object(urlPattern)))
+    throw new Error(
+      `${where}: urlPattern needs urlPatternCompiler; urlPatternMatcherCompiler carries no client plugin`,
+    );
+};
+
 // One error for every plugin the options need, so the fix takes one try.
 const assertPlugins = (
   router: UIRouter,
@@ -66,23 +104,10 @@ const assertPlugins = (
 const assertUrlConfig = (router: UIRouter, config: RouterUrlConfig): void => {
   assertUncompiled(where, router);
 
-  const {
-    defaultSquashPolicy: squash,
-    strict = router.urlMatcherFactory?.strictMode(),
-    trailingSlash,
-  } = config;
+  const { strict = router.urlMatcherFactory?.strictMode(), trailingSlash } =
+    config;
 
   assertRespellable(where, { strict, trailingSlash });
-
-  // String() and Boolean() return only a string or a boolean unchanged.
-  if (
-    squash !== undefined &&
-    squash !== Boolean(squash) &&
-    squash !== String(squash)
-  )
-    throw new Error(
-      `${where}: defaultSquashPolicy takes a boolean or a string, not ${String(squash)}`,
-    );
 };
 
 // Every check runs before the first install, so a throw leaves the router unchanged.
@@ -96,14 +121,9 @@ const assertInstallable = (
       `${where}: this is a @uirouter/core router; import installServerLocation from ui-router-server/location for it`,
     );
 
-  const { urlConfig, urlPattern } = options;
+  const { urlConfig } = options;
 
-  // A JS caller can hand over urlPatternMatcherCompiler, whose type has no plugin.
-  if (urlPattern && !('plugin' in urlPattern))
-    throw new Error(
-      `${where}: urlPattern needs urlPatternCompiler; urlPatternMatcherCompiler carries no client plugin`,
-    );
-
+  assertValues(options);
   assertPlugins(router, options);
 
   if (urlConfig) assertUrlConfig(router, urlConfig);
@@ -132,6 +152,7 @@ const assertInstallable = (
  * - if `urlConfig` is given and a state with a url, or a `when()` url rule, is already registered
  * - if `urlConfig` has a `trailingSlash` that respells a kind of state without `strict: false`, or an invalid `defaultSquashPolicy`
  * - if `urlPattern` carries no plugin, as {@link url-pattern/server!urlPatternMatcherCompiler | `urlPatternMatcherCompiler`} doesn't
+ * - if `url` isn't a string, as a `URL` isn't
  * - if `router` is a `@uirouter/core` router
  *
  * @example

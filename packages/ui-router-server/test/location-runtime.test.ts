@@ -278,6 +278,10 @@ describe('installServerLocation errors on ui-router-runtime', () => {
   // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- no number overlaps the type
   const badSquash = 5 as unknown as string;
 
+  // SAFETY: what a JS caller can pass, which the guards under test refuse.
+  // oxlint-disable-next-line anti-slop/no-unknown-parameters -- a JS caller can pass any value
+  const untyped = (options: unknown) => options as ServerLocationOptions;
+
   const cases: [
     name: string,
     create: () => UIRouter,
@@ -356,6 +360,41 @@ describe('installServerLocation errors on ui-router-runtime', () => {
       },
       'installServerLocation: defaultSquashPolicy takes a boolean or a string, not 5',
     ],
+    ...[bare, fullRouter].flatMap((create): (typeof cases)[number][] => [
+      [
+        `a url that is a URL on ${create.name}()`,
+        create,
+        untyped({
+          url: new URL('http://x.test/a'),
+          urlConfig: { strict: false },
+        }),
+        'installServerLocation: url takes a string, such as pathname + search, not an object',
+      ],
+      [
+        `a url that is a number on ${create.name}()`,
+        create,
+        untyped({ url: 5 }),
+        'installServerLocation: url takes a string, such as pathname + search, not 5',
+      ],
+      [
+        `a null trailingSlash on ${create.name}()`,
+        create,
+        untyped({ urlConfig: { strict: false, trailingSlash: null } }),
+        "installServerLocation: trailingSlash takes an object, such as { pages: 'always' }, not null",
+      ],
+      [
+        `a null-prototype defaultSquashPolicy on ${create.name}()`,
+        create,
+        untyped({ urlConfig: { defaultSquashPolicy: { __proto__: null } } }),
+        'installServerLocation: defaultSquashPolicy takes a boolean or a string, not an object',
+      ],
+      [
+        `a string urlPattern on ${create.name}()`,
+        create,
+        untyped({ urlPattern: 'x' }),
+        'installServerLocation: urlPattern needs urlPatternCompiler; urlPatternMatcherCompiler carries no client plugin',
+      ],
+    ]),
   ];
 
   for (const [name, create, options, message] of cases)
@@ -365,7 +404,7 @@ describe('installServerLocation errors on ui-router-runtime', () => {
       const plugins = router.getPlugin();
 
       assert.throws(
-        () => installServerLocation(router, { ...options, url: '/x' }),
+        () => installServerLocation(router, { url: '/x', ...options }),
         { message },
       );
       assert.deepEqual(router.getPlugin(), plugins);

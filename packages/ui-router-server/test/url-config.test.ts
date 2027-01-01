@@ -112,7 +112,7 @@ describe('applyUrlConfig', () => {
 
       assert.throws(() => applyUrlConfig(router, { strict: false }), {
         message:
-          "applyUrlConfig: state 'welcome' is already registered, and core compiled its url under the previous config. Apply the url config before registering states or url rules.",
+          "applyUrlConfig: state 'welcome' is already registered, and the router compiled its url under the previous config. Apply the url config before registering states or url rules.",
       });
       assert.equal(router.urlService.config.strictMode(), true);
     });

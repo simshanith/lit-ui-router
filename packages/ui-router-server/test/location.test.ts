@@ -195,7 +195,7 @@ describe('installServerLocation', () => {
           }),
         {
           message:
-            "applyUrlConfig: state 'sheet' is already registered, and core compiled its url under the previous config. Apply the url config before registering states or url rules.",
+            "applyUrlConfig: state 'sheet' is already registered, and the router compiled its url under the previous config. Apply the url config before registering states or url rules.",
         },
       );
       assert.equal(router.getPlugin('server.memoryLocation'), undefined);
