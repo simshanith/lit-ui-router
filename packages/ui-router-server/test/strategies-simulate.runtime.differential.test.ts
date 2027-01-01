@@ -1,6 +1,8 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { tracePlugin } from 'ui-router-runtime/trace';
+
 import { createServerRouter } from '../src/index.ts';
 import type {
   MountConfig,
@@ -8,6 +10,8 @@ import type {
   SimulateLoader,
   SimulateRouter,
   SimulateState,
+  SimulateTargetState,
+  SimulateTransition,
   Verdict,
 } from '../src/index.ts';
 import type { HeadlessRouter } from '../src/headless-router.ts';
@@ -462,6 +466,9 @@ describe('the location a setup hook reads', () => {
 
 // Core's router past a mount's types, as an untyped setup reaches it.
 interface CoreSetupRouter {
+  readonly stateRegistry: {
+    register(declaration: { readonly name: string }): object;
+  };
   readonly urlService: {
     compile(pattern: string): object;
     readonly rules: { when(from: string, to: string): () => void };
@@ -470,6 +477,7 @@ interface CoreSetupRouter {
     readonly _pluginapi: { _definePathType(name: string, scope: number): void };
   };
   readonly urlRouter: { when(from: string, to: string): object };
+  readonly trace: { enable(): void; disable(): void };
   plugin(plugin: () => { name: string }): void;
 }
 
@@ -566,6 +574,16 @@ const UNBUILDABLE = {
       }),
     },
     reason: /reading 'when'/,
+    shellOnCore: false,
+  },
+  'a setup that calls router.trace.enable()': {
+    mount: {
+      setup: guardedAnd(({ trace }) => {
+        trace.enable();
+        trace.disable();
+      }),
+    },
+    reason: /reading 'enable'/,
     shellOnCore: false,
   },
   'a throwing setup': {
@@ -744,6 +762,11 @@ describe('a mount whose router the runtime entries cannot build', () => {
   }
 });
 
+// What either router's transition has past a mount's types.
+type Targeting = SimulateTransition & {
+  targetState(): SimulateTargetState;
+};
+
 // Members core's transition has and a runtime one gets from ui-router-runtime/compat; a mount's types leave them out.
 interface CoreTransition {
   entering(): { readonly name?: string }[];
@@ -789,6 +812,15 @@ describe('a hook that calls a member only core has', () => {
         });
     });
 });
+
+// Names of a method core's state has, which a route may also declare as a field.
+const METHOD_NAMES = ['is', 'fqn', 'root', 'parameter', 'parameters'] as const;
+
+type MethodNamed = {
+  readonly [name in (typeof METHOD_NAMES)[number]]?: boolean | (() => void);
+};
+
+type NamedState = SimulateState & MethodNamed & { readonly self: MethodNamed };
 
 interface RuntimeState extends SimulateState {
   readonly is?: (name: string) => boolean;
@@ -846,6 +878,11 @@ const MISSED = {
   },
   "a param's config": {
     misses: ({ params }) => params.mark?.config !== undefined,
+    instead: ({ self }) => self.params?.mark !== undefined,
+  },
+  "a param's text": {
+    // oxlint-disable-next-line typescript/no-base-to-string -- core's param has a toString
+    misses: ({ params }) => String(params.mark).startsWith('{Param:mark '),
     instead: ({ self }) => self.params?.mark !== undefined,
   },
 } satisfies Record<
@@ -907,60 +944,207 @@ describe('a guard that matches on core alone', () => {
 
   const SHELL_ON_P = '/p: {"kind":"shell","mount":"/app"}';
 
-  it('answers the shell on the runtime entries: String(transition)', async () => {
-    const mount: Partial<MountConfig> = {
-      routes: SMALL,
-      setup({ transitionService, stateService }) {
-        transitionService.onBefore({}, (transition) =>
-          // oxlint-disable-next-line typescript/no-base-to-string -- core's transition has a toString
-          String(transition).includes("'p'")
-            ? stateService.target('login')
-            : undefined,
-        );
-      },
-    };
-
-    assert.deepEqual(await answers(mount, ['/p'], core), [
-      LOGIN_ON_P,
-      LOGIN_ON_P,
-    ]);
-
-    for (const simulate of Object.values(RUNTIME_ENTRIES))
-      assert.deepEqual(await answers(mount, ['/p'], simulate), [
-        SHELL_ON_P,
-        SHELL_ON_P,
-      ]);
-  });
-
-  // Core matches nothing with one; a runtime router throws as it matches, which no setup hook did, so the request gets the shell.
-  for (const [what, to] of Object.entries({
-    'a number': 0,
-    'a Set': new Set(['p']),
-    'a RegExp': /p/,
-    'an object': {},
-  }))
-    it(`answers the shell on the runtime entries, other guards' pages included: a criterion that is ${what}`, async () => {
-      const mount: Partial<MountConfig> = {
+  for (const [what, { text, instead }] of Object.entries({
+    'String(transition)': {
+      // oxlint-disable-next-line typescript/no-base-to-string -- core's transition has a toString
+      text: (transition) => String(transition).includes("-> 'p'"),
+      instead: (transition) => transition.to().name === 'p',
+    },
+    'String(transition.targetState())': {
+      // oxlint-disable-next-line typescript/no-base-to-string -- core's target has a toString
+      text: (transition) => String(transition.targetState()).includes("'p'"),
+      instead: (transition) => transition.targetState().name() === 'p',
+    },
+  } satisfies Record<
+    string,
+    Record<'text' | 'instead', (transition: Targeting) => boolean>
+  >))
+    it(`answers the shell on the runtime entries: ${what}`, async () => {
+      const guardOn = (
+        reads: (transition: Targeting) => boolean,
+      ): Partial<MountConfig> => ({
         routes: SMALL,
         setup({ transitionService, stateService }) {
-          // SAFETY: what an untyped setup registers.
-          transitionService.onBefore({ to: to as never }, () => false);
-
-          transitionService.onBefore({ to: 'p' }, () =>
-            stateService.target('login'),
+          transitionService.onBefore({}, (transition) =>
+            // SAFETY: either router's transition has targetState().
+            reads(transition as Targeting)
+              ? stateService.target('login')
+              : undefined,
           );
         },
-      };
+      });
 
-      assert.deepEqual(await answers(mount, ['/p'], core), [
+      assert.deepEqual(await answers(guardOn(text), ['/p'], core), [
         LOGIN_ON_P,
         LOGIN_ON_P,
       ]);
 
       for (const simulate of Object.values(RUNTIME_ENTRIES))
-        assert.deepEqual(await answers(mount, ['/p'], simulate), [
+        assert.deepEqual(await answers(guardOn(text), ['/p'], simulate), [
           SHELL_ON_P,
           SHELL_ON_P,
         ]);
+
+      assert.deepEqual(await agree(guardOn(instead), ['/p']), [
+        LOGIN_ON_P,
+        LOGIN_ON_P,
+      ]);
+    });
+
+  for (const name of METHOD_NAMES)
+    it(`reads a route field named ${name} as core's method on core alone`, async () => {
+      const guardOn = (
+        declared: boolean | undefined,
+        reads: (state: NamedState) => boolean,
+      ): Partial<MountConfig> => ({
+        routes: [
+          ...SMALL.filter((route) => route.name !== 'p'),
+          { name: 'p', url: '/p', [name]: declared },
+        ],
+        setup({ transitionService, stateService }) {
+          transitionService.onBefore(
+            {
+              to: (state) =>
+                // SAFETY: a state of either router has self, and the route's fields.
+                state?.name === 'p' && reads(state as NamedState),
+            },
+            () => stateService.target('login'),
+          );
+        },
+      });
+
+      const TWICE = {
+        login: [LOGIN_ON_P, LOGIN_ON_P],
+        shell: [SHELL_ON_P, SHELL_ON_P],
+      };
+
+      const cases: [
+        boolean | undefined,
+        (state: NamedState) => boolean,
+        'login' | 'shell',
+        'login' | 'shell',
+      ][] = [
+        [false, (state) => Boolean(state[name]), 'login', 'shell'],
+        [undefined, (state) => Boolean(state[name]), 'login', 'shell'],
+        [true, (state) => Boolean(state[name]), 'login', 'login'],
+        [false, (state) => state[name] === false, 'shell', 'login'],
+      ];
+
+      for (const [declared, reads, onCore, onRuntime] of cases) {
+        const mount = guardOn(declared, reads);
+        assert.deepEqual(await answers(mount, ['/p'], core), TWICE[onCore]);
+
+        for (const simulate of Object.values(RUNTIME_ENTRIES))
+          assert.deepEqual(
+            await answers(mount, ['/p'], simulate),
+            TWICE[onRuntime],
+          );
+      }
+
+      assert.deepEqual(
+        await agree(
+          guardOn(false, ({ self }) => self[name] === false),
+          ['/p'],
+        ),
+        TWICE.login,
+      );
+    });
+});
+
+describe('a criterion that matches only on its first call', () => {
+  // Known: core reads a matching hook's criteria twice per event, the runtime once.
+  for (const [entry, simulate, kind] of [
+    ['core throws, and answers the shell', core, 'shell'],
+    ...Object.entries(RUNTIME_ENTRIES).map(
+      ([name, loader]) =>
+        [`${name} runs the guard`, loader, 'redirect'] as const,
+    ),
+  ] as const)
+    it(entry, async () => {
+      const { resolve } = createServerRouter({
+        mounts: {
+          '/app': {
+            routes: SMALL,
+            strategy: 'simulate',
+            setup({ transitionService, stateService }) {
+              let calls = 0;
+
+              transitionService.onBefore(
+                { to: (state) => state?.name === 'p' && calls++ === 0 },
+                () => stateService.target('login'),
+              );
+            },
+          },
+        },
+        simulate,
+      });
+
+      assert.equal((await resolve('/app/p')).kind, kind);
+    });
+});
+
+describe('tracePlugin installed in setup', () => {
+  it('gives a runtime entry the router.trace that core has', async () => {
+    for (const simulate of Object.values(RUNTIME_ENTRIES)) {
+      const [answer] = await answers(
+        {
+          routes: SMALL,
+          setup: guardedAnd((router) => {
+            // SAFETY: a runtime entry's router takes the runtime's plugins.
+            router.plugin(tracePlugin as never);
+            router.trace.enable();
+            router.trace.disable();
+          }),
+        },
+        ['/p'],
+        simulate,
+      );
+
+      assert.match(answer, /"location":"\/app\/login"/);
+    }
+  });
+});
+
+describe('a declaration with no prototype, sealed before setup registers it', () => {
+  const sealed = (withState: boolean): Partial<MountConfig> => ({
+    routes: SMALL.filter(({ name }) => name === 'login'),
+    setup(router) {
+      // SAFETY: Object.create types what it makes as any.
+      const declaration = Object.assign(Object.create(null) as object, {
+        name: 'page',
+        url: '/page',
+        requiresAuth: true,
+        ...(withState && { $$state: undefined }),
+      });
+
+      Object.seal(declaration);
+      // SAFETY: setup gets the whole router.
+      // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- a mount's router type leaves the registry out
+      (router as unknown as CoreSetupRouter).stateRegistry.register(
+        declaration,
+      );
+      router.transitionService.onBefore(
+        {
+          to: (state) =>
+            // SAFETY: the route's own field.
+            (state as { requiresAuth?: boolean } | undefined)?.requiresAuth ===
+            true,
+        },
+        () => router.stateService.target('login'),
+      );
+    },
+  });
+
+  for (const withState of [true, false])
+    it(`rejects on the runtime entries; on core ${withState ? 'its guard runs, with' : 'the shell answers, without'} a $$state key`, async () => {
+      const [answer] = await answers(sealed(withState), ['/page'], core);
+
+      assert.match(answer, withState ? /"location":"\/app\/login"/ : /"shell"/);
+
+      for (const simulate of Object.values(RUNTIME_ENTRIES))
+        await assert.rejects(
+          answers(sealed(withState), ['/page'], simulate),
+          /couldn't build its router/,
+        );
     });
 });

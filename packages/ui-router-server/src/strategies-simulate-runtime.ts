@@ -1,10 +1,11 @@
 /**
  * The 'simulate' strategy on `ui-router-runtime`:
  * {@link strategies/simulate!simulateStrategy | `ui-router-server/strategies/simulate`}'s
- * `simulateStrategy`, on a new runtime router for each request with every plugin
- * a mount can use, and no `@uirouter/core` in the bundle. A mount's config is the same for
- * both; only the loader's `import()` names another entry. To choose the
- * plugins, or add your own, build the router yourself with
+ * `simulateStrategy`, on a new runtime router for each request, and no
+ * `@uirouter/core` in the bundle. It installs the plugins that a mount's config
+ * and routes need, and `onInvalidPlugin`. `setup` can add others, such as
+ * `tracePlugin`. A mount's config is the same for both; only the loader's
+ * `import()` names another entry. To choose the plugins, build the router yourself with
  * {@link strategies/simulate-router!createSimulateStrategy | `createSimulateStrategy`}.
  *
  * It imports `ui-router-runtime`, an optional peer: without it installed, the
@@ -48,7 +49,7 @@ import { createSimulateTier } from './simulate-tier.ts';
 
 export type { SimulateStrategy } from './server-router.ts';
 
-// What core's router has from construction and a mount or its setup can reach.
+// What a mount's config and routes need, and onInvalid(); core's router also has trace and urlRouter.
 const createRuntimeRouter = (): HeadlessRouter =>
   withDeclaredFields(
     withPlugins(

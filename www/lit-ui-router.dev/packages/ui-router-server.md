@@ -260,11 +260,11 @@ A simulate mount builds a router for every request and never reuses one. See
 Three entries carry the strategy. They take the same mount config, so a mount moves between them by
 its loader alone:
 
-| Entry                          | Router                                       | Use it when                                                    |
-| ------------------------------ | -------------------------------------------- | -------------------------------------------------------------- |
-| `/strategies/simulate`         | `@uirouter/core`                             | the client runs on core, or you have no reason to pick another |
-| `/strategies/simulate-runtime` | `ui-router-runtime`, with every plugin below | the client runs on `ui-router-runtime`                         |
-| `/strategies/simulate-router`  | the one your factory builds                  | you pick the plugins, or add your own                          |
+| Entry                          | Router                                      | Use it when                                                    |
+| ------------------------------ | ------------------------------------------- | -------------------------------------------------------------- |
+| `/strategies/simulate`         | `@uirouter/core`                            | the client runs on core, or you have no reason to pick another |
+| `/strategies/simulate-runtime` | `ui-router-runtime`, with the plugins below | the client runs on `ui-router-runtime`                         |
+| `/strategies/simulate-router`  | the one your factory builds                 | you pick the plugins, or add your own                          |
 
 The last two, the runtime strategies, import no `@uirouter/core` and are experimental. Some of their verdicts
 [differ from core's](#where-the-runtime-and-core-differ).
@@ -386,12 +386,16 @@ without either isn't for it:
   `'path'`. Read the route's own `state.self.params`.
 - **A guard that reads a route field named `constructor`, `urlPattern` or `_initNode` off
   the state**, where the runtime keeps a member of its own. Read it from `state.self`.
-- **A guard that matches on `String(transition)` or `transition.toString()`**, which is
-  `[object Object]`. Write `transition.to().name`.
-- **Every guard on a mount that has a hook with a criterion of another type**, such as
-  `{ to: 0 }`, a `Set` or a `RegExp`. Core matches nothing with it. The runtime throws as it
-  matches it, so a request that gets that far answers the plain shell, also where another
-  guard redirects. Write a string, an array of strings or a function.
+- **A guard that matches on the text of a transition, its target or a param**:
+  `String(transition)`, `String(transition.targetState())` or `String(state.params.id)`, or their
+  `toString()`. Each is `[object Object]`. Write `transition.to().name`,
+  `transition.targetState().name()` or the param's `id`. A state's own text is its name on both.
+- **A guard that tests a route field named `is`, `fqn`, `root`, `parameter` or `parameters`, read
+  off the state.** Core has its method there, whatever the route declares, so `state.root` is
+  truthy on core for a route with `root: false`, and for one without the field. Here it is the
+  route's own value, or `undefined`, so the guard doesn't match. The other way round,
+  a guard that compares it with the route's value matches here and not on core. Read
+  `state.self.root`, which is the route's value on both.
 - **A hook with `null` or `undefined` criteria registered after your factory returns**, on
   `ui-router-runtime` 0.10.0: one that your factory's `onStatesChanged` listener registers,
   one that its own hooks register on a mount without `setup`, or one registered through a
@@ -435,15 +439,13 @@ a mount whose `setup` installs one over another location:
   answers the plain shell.
 
 Otherwise, `setup` hooks with a criterion that is a list, or of another type, match as on core.
-Where core throws on a list, at a hole, a number or a nested array it reaches before a match,
-`/strategies/simulate-router` answers the shell too. Three more differences stop no guard that core
-runs:
+Where core throws on a list, at a hole, a number or a nested array it reaches before a match, both
+runtime strategies answer the shell too. Two more differences stop no
+guard that core runs:
 
-- **`{ to: undefined }` in `setup`.** Core throws and answers the shell. Here that hook matches
-  nothing, and the mount's other guards still run.
-- **A list whose `length` changes between reads.** Core reads the criteria of a hook that matches
-  twice per event and the runtime once, so a guard can run here where core throws and answers the
-  shell.
+- **A criterion that changes between reads**: a list whose `length` does, or a function that
+  matches only on its first call. Core reads the criteria of a hook that matches twice per event and
+  the runtime once, so a guard can run here where core throws and answers the shell.
 - **A criterion read back through `transitionService.getHooks()`.** An array reads and writes as
   the one you registered, but it is a view of it: not the same object, and `structuredClone`
   throws for it. Its `some` ignores a `thisArg` and visits holes. The methods of a `Set`, a `Map` or
@@ -452,7 +454,9 @@ runs:
 A declaration with no prototype, from `Object.create(null)`, has to stay extensible until
 its state registers. If you seal one with a `url` before then, also while it is queued for
 its parent, the mount rejects its requests, or answers the plain shell when the state or its
-parent is lazy loaded. Core runs the guard in both cases. A guard that calls
+parent is lazy loaded. Core runs the guard in both cases if the declaration had a `$$state` key when
+you sealed it, as one that was registered before does. Without the key core can't register it
+either, and answers the shell. A guard that calls
 `fqn()`, or `is()` with a name, on a state with such a declaration differs the other way: core
 throws and answers the shell, where a `ui-router-runtime/compat` router redirects.
 
@@ -481,9 +485,10 @@ More verdicts differ, and stop no guard. The first three are for `urlPattern()` 
   `/strategies/simulate`. In the url, `createServerRouter` throws for either one on
   every strategy.
 - **A `setup` that uses what only core's router has** rejects the mount's requests too:
-  installing `StickyStatesPlugin`, which a server router doesn't need, or reading
-  `router.urlRouter`, where `urlService` has the same rules. Leave the plugin to the
-  client.
+  installing `StickyStatesPlugin`, which a server router doesn't need, reading
+  `router.urlRouter`, where `urlService` has the same rules, or calling
+  `router.trace.enable()`. Leave `StickyStatesPlugin` to the client. For `router.trace`,
+  install `tracePlugin` from `ui-router-runtime/trace` first.
 - **A mount neither router builds** rejects too, where core hides the failure behind
   the shell:
   - a `setup` that throws: fix it;
@@ -649,7 +654,7 @@ The time is the median of three runs. The memory is the growth of the heap over
 once the request answers.
 
 The second row is a router with only the two required plugins. `/strategies/simulate-runtime`
-installs every plugin, which takes a little more: 1.2 ms and 1.7 MiB.
+installs the [five listed for a factory](#on-ui-router-runtime) too, which takes a little more: 1.2 ms and 1.7 MiB.
 
 With the fetch and Hono adapters, a request that isn't a navigation pays for a
 build too, on a mount with a `delegate` or `response` state: its url is matched on
