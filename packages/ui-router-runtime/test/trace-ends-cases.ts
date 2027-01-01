@@ -155,17 +155,38 @@ export const END_CASES: readonly EndCase[] = [
     hook: startsSlow(() => false),
     ends: [ABORTED],
   },
-  {
-    label: 'an onCreate hook that aborts',
-    hook(router) {
+  // One that runs before core's own onCreate hooks leaves core an unhandled rejection: trace.test.ts has it.
+  ...[0, -1].map((priority) => ({
+    label: `an onCreate hook that aborts, at priority ${priority}`,
+    hook(router: Router) {
       router.transitionService.onCreate(
         { to: 'slow' },
         (transition) => transition.abort(),
-        { priority: -1 },
+        { priority },
       );
     },
     ends: [ABORTED],
-  },
+  })),
+  ...(['onExit', 'onRetain'] as const).flatMap((event) =>
+    actEntries
+      // trace.differential.test.ts has a go to another state, whose lines interleave differently.
+      .filter(([by]) => by !== 'a go to another state')
+      .map(([by, act]) => ({
+        label: `${by}, ${event} hook pending`,
+        hook(router: Router, held: Promise<unknown>) {
+          router.transitionService[event](
+            event === 'onExit' ? { exiting: 'home' } : { retained: '' },
+            (transition) =>
+              // SAFETY: as above, the string is ignored.
+              (transition.to().name === 'slow'
+                ? held
+                : undefined) as Promise<undefined>,
+          );
+        },
+        act,
+        ends: [endOf(by)],
+      })),
+  ),
   {
     // After its last hook, an abort() no longer stops the transition, but its SUCCESS hooks are skipped.
     label: 'abort() between the last hook and the success',

@@ -491,7 +491,10 @@ export function tracePlugin(
     return undefined;
   };
 
-  const deregister = transitionService.onCreate({}, created);
+  // First too: an onCreate hook that aborts the transition keeps the later ones from running.
+  const deregister = transitionService.onCreate({}, created, {
+    priority: FIRST,
+  });
 
   const plugin: TracePlugin = {
     name: TRACE_PLUGIN,
