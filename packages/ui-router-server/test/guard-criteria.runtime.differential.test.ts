@@ -108,6 +108,22 @@ interface DrivenRouter extends SimulateRouter {
   };
 }
 
+// A router that takes its own state object, which each runtime version types as its own.
+interface StateTakingRouter<State> extends SimulateRouter {
+  readonly stateRegistry: {
+    register(state: Declared): void;
+    readonly matcher: { find(name: string): State | undefined };
+  };
+  readonly stateService: SimulateRouter['stateService'] & {
+    target(state: State): { name(): string | undefined };
+  };
+  readonly urlService?: {
+    readonly rules?: {
+      readonly urlRuleFactory: { create(what: State): { type: string } };
+    };
+  };
+}
+
 const runtimeRouter = (views: boolean) => (): UIRouter => {
   const router = new UIRouter();
   router.plugin(memoryLocationPlugin, { html5Mode: true });
@@ -836,16 +852,13 @@ describe('a guard whatever the router and the route hold', () => {
   });
 
   it('reads a state registered after setup installs viewsPlugin and a builder', () => {
-    const routers = [
-      [runtimeRouter(false), viewsPlugin],
-      [floorRouter(false), floorViews],
-    ] as const;
+    const workspace = withDeclaredFields(runtimeRouter(false)());
+    workspace.plugin(viewsPlugin);
 
-    for (const [createRouter, views] of routers) {
-      const router = withDeclaredFields(createRouter());
-      // SAFETY: each router gets its own version's plugin.
-      router.plugin(views);
+    const floor = withDeclaredFields(floorRouter(false)());
+    floor.plugin(floorViews);
 
+    for (const router of [workspace, floor]) {
       const registry = registryOf(router);
       registry.decorator!('probe', () => undefined);
       registry.register({ ...page, requiresAuth: false });
@@ -942,8 +955,7 @@ describe('a guard whatever the router and the route hold', () => {
   });
 
   it('takes the state itself as a target and as a url rule', () => {
-    for (const createRouter of [runtimeRouter(false), floorRouter(false)]) {
-      const router = withDeclaredFields(createRouter());
+    const takesState = <State>(router: StateTakingRouter<State>) => {
       router.stateRegistry.register(page);
 
       const state = router.stateRegistry.matcher.find('page')!;
@@ -952,7 +964,10 @@ describe('a guard whatever the router and the route hold', () => {
       assert.equal(auth(registryOf(router).matcher.find('page')), true);
       assert.equal(router.stateService.target(state).name(), 'page');
       assert.equal(urlRuleFactory.create(state).type, 'STATE');
-    }
+    };
+
+    takesState(withDeclaredFields(runtimeRouter(false)()));
+    takesState(withDeclaredFields(floorRouter(false)()));
   });
 
   describe('whose states the factory registered', () => {
