@@ -108,6 +108,21 @@ describe('setup_examples', () => {
     });
   }
 
+  // macOS's bash 3.2 compares whole seconds, so a tie can hide a later change.
+  for (const source of ['package.json', 'package-lock.json']) {
+    it(`installs an example whose ${source} is as old as its stamp, once`, () => {
+      write(`two/${source}`, INSTALLED_AT);
+      assert.deepEqual(run(), { status: 0, names: ['two'] });
+      assert.deepEqual(run(), { status: 0, names: [] });
+    });
+  }
+
+  it('installs nothing when the stamp is one second newer', () => {
+    write('two/package.json', INSTALLED_AT - 1);
+    write('two/package-lock.json', INSTALLED_AT - 1);
+    assert.deepEqual(run(), { status: 0, names: [] });
+  });
+
   it('installs an example whose npm install is missing', () => {
     rmSync(join(root, 'examples/one', STAMP));
     assert.deepEqual(run(), { status: 0, names: ['one'] });
