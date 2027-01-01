@@ -130,6 +130,11 @@ const unused = (router: HeadlessRouter): HeadlessRouter => {
  * mounts keep serving. On `ui-router-server/strategies/simulate` such a mount
  * answers the shell.
  *
+ * A request whose `setup` hook, or a function in its criteria, throws or
+ * rejects is rejected with that error, where `ui-router-server/strategies/simulate`
+ * answers the shell. A failed resolve, a hook that returns `false` and a hook
+ * that outlasts the settle timeout answer the shell on both.
+ *
  * The first call checks the factory as the strategy loads. If it throws, or
  * its router lacks a location or url rules or was returned before, for example
  * to another server router, every 'simulate' mount rejects with that error
@@ -143,7 +148,7 @@ const unused = (router: HeadlessRouter): HeadlessRouter => {
  *
  * A guard may read any field a route declares off the state, such as
  * `state.requiresAuth` or `transition.$to().requiresAuth`, as on core. One that
- * uses a member only core has, such as `state.root()`, doesn't redirect on a
+ * calls a member only core has, such as `state.root()`, throws on a
  * `ui-router-runtime` router without a `ui-router-runtime/compat` location.
  *
  * @param createRouter - builds one router; called once as the strategy loads to check it, then once for each router a mount builds
@@ -159,11 +164,20 @@ export const createSimulateStrategy = (
 
     return createSimulateTier(
       () => withDeclaredFields(create()),
-      ({ base }, error) =>
-        new Error(
-          `createSimulateStrategy: mount '${base}' couldn't build its router: ${String(error)}`,
-          { cause: error },
-        ),
+      ({ base }, error, what) => {
+        let thrown = 'an object';
+
+        try {
+          thrown = String(error);
+        } catch {
+          // One with no string form, such as Object.create(null).
+        }
+
+        return new Error(
+          `createSimulateStrategy: mount '${base}' ${what}: ${thrown}`,
+          error === undefined ? undefined : { cause: error },
+        );
+      },
     );
   },
 });

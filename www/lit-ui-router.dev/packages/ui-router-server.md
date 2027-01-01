@@ -120,7 +120,7 @@ package's own esbuild probe:
 | `ui-router-server/redirects`                  | no                                    | ~4.8 KiB gzip                             | given routes and a redirect table, where does this pathname go                         |
 | `ui-router-server` (root)                     | no; a `simulate` mount loads it       | ~8.5 KiB gzip                             | mounts in, verdicts out, in one file with no `@uirouter/core`                          |
 | `ui-router-server/strategies/simulate`        | yes (optional peer)                   | +~27.8 KiB, lazy                          | what would the real router do, for a `simulate` mount                                  |
-| `ui-router-server/strategies/simulate-router` | no; it drives the routers you build   | ~3.8 KiB gzip, ~23.1 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
+| `ui-router-server/strategies/simulate-router` | no; it drives the routers you build   | ~4.0 KiB gzip, ~23.4 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
 | `ui-router-server/headless`                   | yes (optional peer)                   | ~27.8 KiB gzip with core                  | a headless `@uirouter/core` router to drive yourself                                   |
 | `ui-router-server/headless/runtime`           | no; `ui-router-runtime` instead       | ~2.6 KiB gzip, ~21.9 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
 | `ui-router-server/location`                   | yes (optional peer)                   | ~1.0 KiB gzip                             | a path-shaped in-memory location for a server-side router                              |
@@ -314,16 +314,21 @@ Where a `ui-router-runtime` router and `@uirouter/core` would answer a request
 differently, a runtime server entry matches core or refuses with a clear error. It
 never serves a page that a guard on core would have stopped.
 
+A guard that `setup` registers and that calls a method only core has is refused
+that way: `state.root()`, `fqn()`, `is()` or `parameters()`, or
+`transition.entering()`, `exiting()`, `retained()`, `paramsChanged()` or
+`originalTransition()`. The call throws, and
+[a hook that throws](#a-setup-hook-that-throws) rejects the request. See
+[what replaces each core member](/packages/ui-router-runtime#what-replaces-each-core-member),
+or use a `ui-router-runtime/compat` location plugin, which adds them.
+
 `/strategies/simulate-router` falls short of that in these known cases, each of
 which answers the plain shell where core redirects:
 
-- **A guard that calls a method only core has**, such as `state.root()`, `fqn()`,
-  `is()` or `parameters()`, or `transition.entering()`, `exiting()`, `retained()`,
-  `paramsChanged()` or `originalTransition()`. The call throws, and a hook that
-  throws is swallowed. See
-  [what replaces each core member](/packages/ui-router-runtime#what-replaces-each-core-member),
-  or use a `ui-router-runtime/compat` location plugin, which adds them.
-- **A guard that tests for such a method first**, as `state.is?.('admin')` does.
+- **A guard your factory registers that calls such a method.** Only the hooks that
+  `setup` registers reject a request by throwing. Register it in `setup`.
+- **A guard that tests for such a method first**, as `state.is?.('admin')` or
+  `transition.entering?.()` does.
   Nothing throws: the method is `undefined`, so the guard doesn't match. Write
   `state.name === 'admin'`.
 - **A guard that reads data only core keeps**: `raw`, `array`, `replace` or `config`
@@ -400,6 +405,60 @@ read off the state, where core's is its method. `state.self` has the route's val
 
 A param's `array`, `raw`, `replace` and `config` are `undefined` there too, and its `location` is a
 name, such as `'path'`, where core's is a number. Read the route's own `state.self.params`.
+
+##### A setup hook that throws
+
+A hook that throws gives no answer about the request. On
+`/strategies/simulate-router` the request rejects with its error, where
+`/strategies/simulate` answers the plain shell at `200`:
+
+| What the hook does                                                      | `/strategies/simulate`                           | `/strategies/simulate-router`                                           |
+| ----------------------------------------------------------------------- | ------------------------------------------------ | ----------------------------------------------------------------------- |
+| throws an `Error`                                                       | the shell                                        | rejects with that error                                                 |
+| returns a promise that rejects with an `Error`                          | the shell                                        | rejects with that error                                                 |
+| throws or rejects with anything else, such as a bare `Promise.reject()` | the shell                                        | rejects with an error naming the mount, the value as its `cause` if any |
+| throws or rejects with the router's own abort, `Rejection.aborted()`    | the shell                                        | the shell                                                               |
+| returns `false`, or a promise of it                                     | the shell                                        | the shell                                                               |
+| returns a target, or a promise of one                                   | the guard's [answer](#guards-on-simulate-mounts) | the same                                                                |
+
+That covers every hook that can redirect, from `onBefore` to `onFinish`, an
+`onCreate` hook, and a function in any hook's criteria. What an `onSuccess` or
+`onError` hook throws is ignored on both, as is an async `onCreate` hook's
+rejection: nothing waits for them.
+
+The rejection reaches your host: the fetch handler's promise rejects, Hono calls
+`onError`, Connect calls `next(error)`, and `prerender` fails on that path. So a
+hook that throws to deny a visitor gives them your server's error page. Return a
+target instead.
+
+A failed resolve or `lazyLoad` still answers the shell on both, as does a throw
+from the `redirectTo` or `onEnter` of a state `setup` registers. A hook that
+awaits a failing resolve and lets it reject is a hook that throws. So is one that
+lets a failed navigation reject: of the router's own rejections only the abort is
+an answer, and any other arrives wrapped, as the `cause`.
+
+A hook can start a navigation of its own, with `stateService.go()`. The first of
+the request's transitions to settle then decides. If it succeeded, it answers the
+request, and a throw after that changes nothing. If it failed, the request
+rejects with the first error thrown on any of them, a superseded one included.
+When none has thrown yet, it waits for every other transition it created that
+hasn't settled, one that never ran included, up to the settle timeout of 100 ms.
+It gets the shell if none throws.
+
+Some throws reject only once those 100 ms are over: one in the criteria of an
+`onSuccess` or `onError` hook, and, on the target of a redirect, one in an
+`onCreate` hook or in the criteria of an `onCreate` or `onBefore` hook.
+
+Return the target rather than leave a `go()` running. Each request has
+[its own router](#one-router-per-request), so a navigation that a hook leaves
+running can't reach another request, but it can still change its own request's
+answer, or reject it.
+
+Four guards still fail without an error, and the request gets the shell: one that
+takes longer than the settle timeout, one that redirects to a state the mount
+doesn't have, guards that redirect to each other in a loop, and one that your
+factory registers, not `setup`, and that throws. The first three do so on
+`/strategies/simulate` too.
 
 This is tested against the `ui-router-runtime` in the same repository and the
 lowest version the peer range admits, from npm.
@@ -608,10 +667,11 @@ an unknown url. A signed-in request gets the `308` either way.
 
 A direct request for the login url is a page.
 Delegating and response states never reach a guard; they keep their auth in
-their handlers. A hook should redirect rather than return `false`, since an
-aborted transition degrades to the plain shell. A hook may be `async` and
-return its target state directly. Only a target a hook returns is tracked as a
-guard's answer; a hook that calls `urlService.url()` or `stateService.go()`
+their handlers. A hook should redirect rather than return `false` or throw, since
+an aborted or failed transition degrades to the plain shell; on
+[`/strategies/simulate-router`](#a-setup-hook-that-throws) a throw rejects the
+request. A hook may be `async` and return its target state directly. Only a
+target a hook returns is tracked as a guard's answer; a hook that calls `urlService.url()` or `stateService.go()`
 itself isn't, so return the target, or await the navigation: one left running
 can still change its own request's answer. On a mount with `setup`, a row's own
 `onEnter`, `onExit`, or `onRetain` throws at construction: register state hooks

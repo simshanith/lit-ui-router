@@ -296,14 +296,26 @@ const everywhere: { reads: string; setup: Setup }[] = [
 ];
 
 // The README's list of what stays on core: each redirects there.
-const coreOnly: { reads: string; setup: Setup }[] = [
-  { reads: 'state.root', setup: byState((state) => Boolean(state.root)) },
+const coreOnly: { reads: string; setup: Setup; absent?: true }[] = [
+  {
+    reads: 'state.root',
+    setup: byState((state) => Boolean(state.root)),
+    absent: true,
+  },
+  {
+    reads: 'transition.entering?.()',
+    setup: byTransition((transition) =>
+      Boolean(transition.entering?.().some(auth)),
+    ),
+    absent: true,
+  },
   { reads: 'state.root()', setup: byState((state) => Boolean(state.root!())) },
   { reads: 'state.fqn()', setup: byState((state) => state.fqn!() === 'page') },
   { reads: 'state.is()', setup: byState((state) => state.is!('page')) },
   {
     reads: 'state.is?.()',
     setup: byState((state) => state.is?.('page') ?? false),
+    absent: true,
   },
   {
     reads: 'state.parameters()',
@@ -345,10 +357,18 @@ describe('a guard on a simulate mount, by what it reads', () => {
         assert.deepEqual(await verdict(simulate, setup), LOGIN);
       });
 
-    for (const { reads, setup } of coreOnly)
-      it(`${reads}, which only core has: answers the shell on ${label}`, async () => {
-        assert.deepEqual(await verdict(simulate, setup), SHELL);
-      });
+    for (const { reads, setup, absent } of coreOnly)
+      if (absent)
+        it(`${reads}, which only core has and nothing calls: answers the shell on ${label}`, async () => {
+          assert.deepEqual(await verdict(simulate, setup), SHELL);
+        });
+      else
+        it(`${reads}, which only core has: rejects the request on ${label}`, async () => {
+          await assert.rejects(verdict(simulate, setup), {
+            name: 'TypeError',
+            message: /is not a function/,
+          });
+        });
   }
 
   it('runs on a core router the factory builds', async () => {
