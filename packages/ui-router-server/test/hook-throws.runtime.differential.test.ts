@@ -980,13 +980,22 @@ it('answers the shell when a hook that the factory registered throws', async () 
 });
 
 describe('requests to one mount at once', () => {
-  it('reject only where their own hook throws', async () => {
+  it('reject only where their own hook throws', async (t) => {
+    // The settle timeout is wall-clock; work between two requests may outlast it.
+    t.mock.timers.enable({ apis: ['setTimeout'] });
+    let hooked = 0;
+    let allHooked = gate();
+
     const router = serve(
       runtime,
       ({ transitionService }) =>
         transitionService.onStart({}, async (transition) => {
           const failure = locals(transition)?.failure;
-          await delay(5);
+          const delayed = delay(5);
+
+          if (++hooked % 4 === 0) allHooked.resolve();
+
+          await delayed;
 
           if (failure) throw failure;
         }),
@@ -997,16 +1006,26 @@ describe('requests to one mount at once', () => {
       router.resolve('/app/page', { locals: () => ({ failure }) });
 
     // Twice: on routers prewarm built, and on routers built for the request.
-    for (let round = 0; round < 2; round++)
-      assert.deepEqual(
-        await Promise.allSettled([ask(first), ask(), ask(second), ask()]),
-        [
-          { status: 'rejected', reason: first },
-          { status: 'fulfilled', value: SHELL },
-          { status: 'rejected', reason: second },
-          { status: 'fulfilled', value: SHELL },
-        ],
-      );
+    for (let round = 0; round < 2; round++) {
+      allHooked = gate();
+
+      const answers = Promise.allSettled([
+        ask(first),
+        ask(),
+        ask(second),
+        ask(),
+      ]);
+
+      await allHooked.promise;
+      t.mock.timers.tick(5);
+
+      assert.deepEqual(await answers, [
+        { status: 'rejected', reason: first },
+        { status: 'fulfilled', value: SHELL },
+        { status: 'rejected', reason: second },
+        { status: 'fulfilled', value: SHELL },
+      ]);
+    }
   });
 });
 

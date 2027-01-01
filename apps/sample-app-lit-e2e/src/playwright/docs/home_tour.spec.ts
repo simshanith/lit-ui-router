@@ -2,6 +2,13 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures.ts';
 
+declare global {
+  interface Window {
+    /** How many listeners are live on the window and document, for the test that counts them. */
+    tourListeners?: () => number;
+  }
+}
+
 // The home page runs the features tour inside the page, on a fragment it shares with the page's anchors:
 // `#see-it-run` is the section, `#see-it-run/views` the section showing a card.
 
@@ -374,5 +381,188 @@ test.describe('home page tour', () => {
     await expect(page).toHaveURL('/introduction');
     await page.goForward();
     await expectCard(page, 'Views', '/#see-it-run/views');
+  });
+
+  test("leaves the next page's URL alone when clicked while that page loads", async ({
+    page,
+  }) => {
+    // The host router pushes the URL, then waits for the page's chunk; held back, the tour is still on screen.
+    let release = () => {};
+
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    await page.route(/\/introduction\.md\.[^/]*\.js$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto('/#see-it-run/states');
+    await hydrated(page);
+    await expectCard(page, 'States', '/#see-it-run/states');
+
+    await section(page)
+      .getByRole('link', { name: 'Read the introduction' })
+      .click();
+    await expect(page).toHaveURL('/introduction');
+
+    const before = await entries(page);
+
+    // The card moving is the sign each click was handled; the URL is the claim.
+    await pager(page).getByRole('link', { name: 'Next card' }).click();
+    await expectCard(page, 'Views', '/introduction');
+    await chip(page, 'resolves').click();
+    await expectCard(page, 'Views', '/introduction');
+
+    release();
+    await expect(section(page)).toHaveCount(0);
+    await expect(page).toHaveURL('/introduction');
+    expect(await entries(page)).toBe(before);
+
+    await page.goBack();
+    await expectCard(page, 'States', '/#see-it-run/states');
+  });
+
+  test.describe('loaded after the visitor has followed a link away', () => {
+    /** Leaves the home page for the introduction with both their chunks held, then lets the tour's in. */
+    async function leaveBeforeTourLoads(page: Page) {
+      let releaseTour = () => {};
+
+      let releaseNext = () => {};
+
+      const tour = new Promise<void>((resolve) => {
+        releaseTour = resolve;
+      });
+
+      const next = new Promise<void>((resolve) => {
+        releaseNext = resolve;
+      });
+
+      let asked = 0;
+
+      await page.route(/\/embed\.[^/]*\.js$/, async (route) => {
+        asked += 1;
+        await tour;
+        await route.continue();
+      });
+      await page.route(/\/introduction\.md\.[^/]*\.js$/, async (route) => {
+        await next;
+        await route.continue();
+      });
+      await page.goto('/');
+      await hydrated(page);
+      await section(page).scrollIntoViewIfNeeded();
+      await expect.poll(() => asked).toBe(1);
+
+      await section(page)
+        .getByRole('link', { name: 'Read the introduction' })
+        .click();
+      await expect(page).toHaveURL('/introduction');
+
+      releaseTour();
+      await expectCard(page, 'States', '/introduction');
+
+      return releaseNext;
+    }
+
+    test("leaves the next page's URL alone", async ({ page }) => {
+      const releaseNext = await leaveBeforeTourLoads(page);
+
+      await pager(page).getByRole('link', { name: 'Next card' }).click();
+      await expectCard(page, 'Views', '/introduction');
+
+      releaseNext();
+      await expect(section(page)).toHaveCount(0);
+      await expect(page).toHaveURL('/introduction');
+    });
+
+    test('writes its own URL again after Back', async ({ page }) => {
+      const releaseNext = await leaveBeforeTourLoads(page);
+
+      await page.goBack();
+      await expect(page).toHaveURL('/');
+
+      await pager(page).getByRole('link', { name: 'Next card' }).click();
+      await expectCard(page, 'Views', '/#see-it-run/views');
+
+      // The page that was given up loads late and changes nothing.
+      releaseNext();
+      await pager(page).getByRole('link', { name: 'Next card' }).click();
+      await expectCard(page, 'Resolves', '/#see-it-run/resolves');
+    });
+  });
+
+  test('takes its listeners off the window and document with the page', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      // A listener is its function and its capture flag: removing it with the other flag leaves it on.
+      const live = {
+        bubble: new Set<unknown>(),
+        capture: new Set<unknown>(),
+      };
+
+      window.tourListeners = () => live.bubble.size + live.capture.size;
+
+      const counted = (target: EventTarget, type: string) =>
+        (target === window && type === 'hashchange') ||
+        (target === document && type === 'click');
+
+      const phase = (options?: boolean | EventListenerOptions) =>
+        options === true || (options && options.capture)
+          ? live.capture
+          : live.bubble;
+
+      const { addEventListener: add, removeEventListener: remove } =
+        EventTarget.prototype;
+
+      EventTarget.prototype.addEventListener = function (...args) {
+        const [type, listener, options] = args;
+
+        // A bare addEventListener() call has no receiver: it means the window.
+        if (counted(this ?? window, type)) {
+          const listeners = phase(options);
+
+          listeners.add(listener);
+
+          // SAFETY: the boolean form has no signal, so the read is undefined there.
+          const { signal } = (options ?? {}) as AddEventListenerOptions;
+
+          if (signal)
+            add.call(signal, 'abort', () => listeners.delete(listener));
+        }
+
+        add.apply(this ?? window, args);
+      };
+
+      EventTarget.prototype.removeEventListener = function (...args) {
+        const [type, listener, options] = args;
+
+        if (counted(this ?? window, type)) phase(options).delete(listener);
+        remove.apply(this ?? window, args);
+      };
+    });
+
+    const listeners = () => page.evaluate(() => window.tourListeners!());
+
+    await page.goto('/introduction');
+    await hydrated(page);
+
+    const before = await listeners();
+
+    await page
+      .getByRole('banner')
+      .getByRole('link', { name: 'Lit UI Router', exact: true })
+      .click();
+    await section(page).scrollIntoViewIfNeeded();
+    await expect(card(page)).toHaveText('States');
+    // The app's router and the section's own link listener.
+    expect(await listeners()).toBe(before + 2);
+
+    await section(page)
+      .getByRole('link', { name: 'Read the introduction' })
+      .click();
+    await expect(section(page)).toHaveCount(0);
+    expect(await listeners()).toBe(before);
   });
 });

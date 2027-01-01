@@ -392,6 +392,9 @@ const REGISTRY_DATA_PROGRAMS = [
   `registry-data/${dir}/tsconfig.fixture.loose.json`,
 ]);
 
+// Without `strict`, and with skipLibCheck off: every registry entry's declarations must check there too.
+const REGISTRY_LOOSE_DIRS = [...REGISTERED_DIRS, distDir('ui-router-runtime')];
+
 // The routed consumers register states whose components read the registry.
 const ROUTED_DIRS = ['lit-ui-router', 'ui-router-registry'].map(distDir);
 
@@ -479,6 +482,8 @@ const CONFIGS = new Map([
     config,
     REGISTRY_DATA_DIRS,
   ]),
+  ['registry-loose/tsconfig.fixture.json', REGISTRY_LOOSE_DIRS],
+  ['registry-loose/tsconfig.fixture.nodenext.json', REGISTRY_LOOSE_DIRS],
 ]);
 
 // Programs that must fail, by the codes they must report and where: the legacy

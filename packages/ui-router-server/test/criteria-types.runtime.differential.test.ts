@@ -3,6 +3,9 @@ import { spawnSync } from 'node:child_process';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import { UIRouter as RuntimeRouter } from 'ui-router-runtime';
+import { UIRouter as FloorRouter } from 'ui-router-runtime-floor';
+
 import { createCoreRouter } from '../src/core-router.ts';
 import { createServerRouter } from '../src/index.ts';
 import type {
@@ -612,31 +615,8 @@ describe('a process that serves hooks with criteria of other types', () => {
     });
 });
 
-// Whether this runtime's own matcher throws for a criterion of another type, as up to 0.10.2, or reads it as core does.
-const matcherThrows = (): boolean => {
-  const { transitionService } = createRuntimeServerRouter();
-  // SAFETY: what a JS caller can write.
-  transitionService.onBefore({ to: 0 } as never, () => undefined);
-
-  // SAFETY: a criterion reads only the name of the state on its path.
-  const path = [{ state: { name: 'x' } }] as never;
-
-  const treeChanges = {
-    to: path,
-    from: path,
-    entering: path,
-    exiting: path,
-    retained: path,
-  };
-
-  try {
-    transitionService.getHooks('onBefore').at(-1)?.matches(treeChanges);
-
-    return false;
-  } catch {
-    return true;
-  }
-};
+// test:published-runtime resolves the runtime to the 0.10.0 floor, whose own matcher throws for a criterion of another type; the workspace runtime reads it as core does.
+const throwing = Object.is(RuntimeRouter, FloorRouter);
 
 // Known: the strategy gives a view to the hooks that setup registers, not to the factory's, which get the runtime's own matcher.
 describe('a hook the factory registered with a criterion of another type', () => {
@@ -672,8 +652,6 @@ describe('a hook the factory registered with a criterion of another type', () =>
   };
 
   const AS_ON_CORE = { answer: LOGIN, unhandled: [] };
-
-  const throwing = matcherThrows();
 
   for (const setup of [undefined, () => undefined])
     it(`${throwing ? "meets the runtime's own throw" : 'matches as on core'}, on a mount with${setup ? '' : 'out'} setup`, async () => {
@@ -749,7 +727,6 @@ describe('a criterion with a locked some of its own', () => {
   } satisfies Record<string, AnyCriteria[string]>;
 
   const PROXY_ERROR = "TypeError: 'get' on proxy: property 'some'";
-  const throwing = matcherThrows();
 
   for (const [name, locked] of Object.entries(LOCKED))
     for (const [hook, entry, runtime] of SETTLING.flatMap((event) =>

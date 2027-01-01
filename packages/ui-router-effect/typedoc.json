@@ -17,6 +17,7 @@
   "validation": { "notDocumented": true },
   "intentionallyNotExported": [
     "DeclaredSnapshot",
+    "ProvidedBy",
     "StateRequirements",
     "WithTransition"
   ],

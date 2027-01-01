@@ -1,0 +1,9 @@
+{
+  // Declares keys with Effect 3's Context.Tag, which the catalog's effect 4 lacks.
+  "extends": "../../../tsconfig.effect3.json",
+  "compilerOptions": {
+    "isolatedDeclarations": false
+  },
+  "include": ["*.ts"],
+  "exclude": []
+}

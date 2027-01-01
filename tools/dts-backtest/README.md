@@ -109,8 +109,8 @@ and `MIN_VERSION` skips it on the classic legs, which run out of memory or time 
 it.
 
 The [effect-emit consumer](./effect-emit) sets `declaration` too. It exports
-literals spread from `ui-router-effect`'s `effectResolve`, a state that holds
-one, and a function that returns one.
+literals spread from `ui-router-effect`'s `effectResolve` and `provideResolve`,
+states that hold them, and functions that return them.
 
 The [route-transition consumers](./route-transition) each declare
 `ui-router-effect`'s `RouteTypes.transition`, and read `routeRef`'s snapshot with
@@ -122,6 +122,9 @@ The [registry-data consumers](./registry-data) each declare the global
 `UIRouterAppTypes` in their own way, or not at all, and check what the registry's
 route snapshot reads a state's `data` as. Each also runs with
 `exactOptionalPropertyTypes` on and with `strictNullChecks` off.
+
+The [registry-loose consumer](./registry-loose) loads every `ui-router-registry`
+entry with `strict` off.
 
 The [emit program](./emit) loads no package. It sets `declaration`, and it must
 fail with TS4023, an error only declaration emit reports. That proves every leg
