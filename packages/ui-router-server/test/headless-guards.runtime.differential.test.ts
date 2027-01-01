@@ -324,11 +324,6 @@ describe("a guard on createHeadlessRouter's router", () => {
   }
 });
 
-// ui-router-runtime 0.10.0, the peer floor, throws for a hook with no criteria.
-const takesNoCriteria = !import.meta
-  .resolve('ui-router-runtime')
-  .includes('ui-router-runtime@0.10.0');
-
 const refused = new Error('refused');
 
 const refuse = (): never => {
@@ -462,9 +457,7 @@ describe("a guard that throws on createHeadlessRouter's router", () => {
         );
       });
 
-    const runs = onCore || takesNoCriteria;
-
-    it(`a hook with no criteria: ${runs ? 'guards' : 'throws from sync()'} (${name})`, async () => {
+    it(`a hook with no criteria: guards (${name})`, async () => {
       for (const criteria of [undefined, null]) {
         const router = create([...open, page]);
         const { stateService, transitionService } = router;
@@ -476,17 +469,7 @@ describe("a guard that throws on createHeadlessRouter's router", () => {
             auth(transition.to()) ? stateService.target('login') : undefined,
         );
 
-        if (runs) {
-          assert.equal(await visit(router, '/page'), 'login');
-
-          continue;
-        }
-
-        router.urlService.url('/page');
-        assert.throws(() => {
-          router.urlService.sync();
-        }, TypeError);
-        assert.equal(router.globals.current.name, '');
+        assert.equal(await visit(router, '/page'), 'login');
       }
     });
   }
@@ -539,7 +522,7 @@ describe("a guard createHeadlessRouter's router skips on ui-router-runtime", () 
       );
     });
 
-    for (const field of ['urlPattern', '_initNode'] as const)
+    for (const field of ['constructor', 'urlPattern', '_initNode'] as const)
       it(`a field named ${field}: ${onCore ? 'guards' : 'never guards'}, and state.self guards (${name})`, async () => {
         const named = () => create([...open, { ...page, [field]: 'auth' }]);
 
@@ -559,6 +542,23 @@ describe("a guard createHeadlessRouter's router skips on ui-router-runtime", () 
             byState(({ self }) => reads(self)),
           ),
         );
+      });
+
+    for (const field of [
+      'is',
+      'fqn',
+      'root',
+      'parameter',
+      'parameters',
+    ] as const)
+      it(`a field named ${field}: reads ${onCore ? "core's method" : 'the declared value'} off the state, and the declared one off state.self (${name})`, () => {
+        const state = create([
+          { ...page, [field]: 'auth' },
+        ]).stateRegistry.matcher.find('page');
+
+        // SAFETY: includes compares it with the field's value, whatever its type.
+        assert.equal([state[field]].includes('auth' as never), !onCore);
+        assert.equal(new Map(Object.entries(state.self)).get(field), 'auth');
       });
   }
 });

@@ -1,8 +1,14 @@
-// A ui-router-runtime hook with a criterion set to undefined never runs, where core throws for it; imports no router.
+// Has ui-router-runtime read a hook's criteria as core does, which throws for one set to undefined; imports no router.
+
+type Criterion = string | readonly string[] | boolean | (() => boolean);
+
+interface Criteria {
+  readonly [path: string | symbol]: Criterion | undefined;
+}
 
 interface Hook {
   /** Nullish on ui-router-runtime 0.10.0, when registered so. */
-  matchCriteria: object | null | undefined;
+  matchCriteria: Criteria | null | undefined;
 }
 
 interface HookSource {
@@ -20,17 +26,39 @@ const refuse = (): never => {
   throw new TypeError("Cannot read properties of undefined (reading 'length')");
 };
 
-// Read as each event matches its hooks, so this sees one registered at any time, by any route.
+// What core reads of the criteria, at each match: the enumerable keys alone, a missing value as one that throws, and an array's holes as missing globs.
+const coreView = (criteria: Criteria): Criteria =>
+  // An empty target, so a frozen object's values can be replaced.
+  new Proxy(
+    {},
+    {
+      getOwnPropertyDescriptor: (_, key) =>
+        Object.prototype.propertyIsEnumerable.call(criteria, key)
+          ? { configurable: true, enumerable: true }
+          : undefined,
+      get: (_, key) => {
+        const criterion = criteria[key];
+
+        if (criterion === undefined) return refuse;
+
+        return Array.isArray(criterion) ? Array.from(criterion) : criterion;
+      },
+    },
+  );
+
+// Applied as each event reads its hooks, so this reaches one registered at any time, by any route.
 const refuseIn = (source: HookSource): void => {
   const getHooks = source.getHooks.bind(source);
+  const viewed = new WeakSet<Hook>();
 
   source.getHooks = (event) => {
     const hooks = getHooks(event);
 
     hooks?.forEach((hook) => {
-      for (const [path, criterion] of Object.entries(hook.matchCriteria ?? {}))
-        if (criterion === undefined)
-          hook.matchCriteria = { ...hook.matchCriteria, [path]: refuse };
+      if (viewed.has(hook)) return;
+
+      viewed.add(hook);
+      hook.matchCriteria = coreView(hook.matchCriteria ?? {});
     });
 
     return hooks;
@@ -38,9 +66,9 @@ const refuseIn = (source: HookSource): void => {
 };
 
 /**
- * Makes a hook with a criterion set to `undefined`, such as
- * `{ to: undefined }`, throw core's error when a transition reaches it, on the
- * router's transition service and on each of its transitions.
+ * Reads each hook's criteria as core does, on the router's transition service
+ * and on each of its transitions: one set to `undefined`, such as
+ * `{ to: undefined }`, throws core's error when a transition reaches it.
  *
  * @internal
  */

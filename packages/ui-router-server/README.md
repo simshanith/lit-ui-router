@@ -407,16 +407,19 @@ core redirects to the mount's base (#3009 too).
 On [`/headless/runtime`](#a-headless-router-on-ui-router-runtime), a guard in the first three
 rows is skipped, so a state core stops is entered. The last two stop more than core does:
 
-| A guard that                                                                     | Does this there                                                           | Write instead                                                                                           |
-| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| tests for a method only core has: `state.is?.('admin')`                          | never matches                                                             | `state.name === 'admin'`                                                                                |
-| compares a route field named `urlPattern` or `_initNode`, read off the state     | compares the runtime's own member                                         | `state.self.urlPattern`                                                                                 |
-| matches on `String(transition)` or `transition.toString()`                       | gets `[object Object]`                                                    | `transition.to().name`                                                                                  |
-| calls a method only core has: `transition.entering()`                            | [throws](#a-headless-router-on-ui-router-runtime), so no state is entered | [what replaces it](https://lit-ui-router.dev/packages/ui-router-runtime#what-replaces-each-core-member) |
-| is registered with `undefined` or `null` criteria, on `ui-router-runtime` 0.10.0 | throws, so no state is entered                                            | `{}`, which matches every transition                                                                    |
+| A guard that                                                                                | Does this there                                                           | Write instead                                                                                           |
+| ------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| tests for a method only core has: `state.is?.('admin')`                                     | never matches                                                             | `state.name === 'admin'`                                                                                |
+| compares a route field named `constructor`, `urlPattern` or `_initNode`, read off the state | compares the runtime's own member                                         | `state.self.urlPattern`                                                                                 |
+| matches on `String(transition)` or `transition.toString()`                                  | gets `[object Object]`                                                    | `transition.to().name`                                                                                  |
+| calls a method only core has: `transition.entering()`                                       | [throws](#a-headless-router-on-ui-router-runtime), so no state is entered | [what replaces it](https://lit-ui-router.dev/packages/ui-router-runtime#what-replaces-each-core-member) |
+| has a criterion of another type: `{ to: 0 }`, a `Set` or a `RegExp`                         | throws, so no state is entered, where core matches nothing                | a string, an array of strings or a function                                                             |
 
 A criterion set to `undefined`, such as `{ to: undefined }`, throws there as on core, so a
 guard whose `to` is missing by mistake enters nothing. Leave the key out to match every state.
+
+A route field named `is`, `fqn`, `root`, `parameter` or `parameters` is the route's own value there,
+read off the state, where core's is its method. `state.self` has the route's value on both.
 
 A param's `array`, `raw`, `replace` and `config` are `undefined` there too, and its `location` is a
 name, such as `'path'`, where core's is a number. Read the route's own `state.self.params`.
@@ -918,8 +921,9 @@ entered:
 - `onSuccess` is too late to guard. A hook that throws there leaves the state entered. A criterion
   that throws there is an unhandled rejection, which ends a Node process by default, and
   `onceSettled` never settles.
-- An `onError` criterion that throws is an unhandled rejection too. `onceSettled` rejects with the
-  error that failed the transition, where core's never settles.
+- An `onError` criterion that throws is an unhandled rejection too. If an error failed the
+  transition, such as one a hook threw, `onceSettled` rejects with it, where core's never settles. If
+  a hook aborted the transition, `onceSettled` never settles on either.
 
 Any other error thrown in these places does the same. Core differs in one: its `onceSettled` stays
 pending after a redirect or a lazy load too. A `redirectTo` that names no state also rejects here, and

@@ -4,6 +4,10 @@ import { spawnSync } from 'node:child_process';
 import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
+import type { HookMatchCriteria, UIRouter } from '@uirouter/core';
+
+import { createHeadlessRouter as createOnCore } from '../src/headless.ts';
+import { createHeadlessRouter } from '../src/headless-runtime.ts';
 import type { Case, Outcome } from './fixtures/undefined-criteria.ts';
 
 const ERROR = "Cannot read properties of undefined (reading 'length')";
@@ -89,4 +93,228 @@ describe('a hook with a criterion set to undefined', () => {
       });
     }
   });
+});
+
+// SAFETY: the specs read only members both routers have; the call itself is the same.
+// oxlint-disable-next-line anti-slop/no-chained-type-assertions -- core's router type and the runtime's share no declared type
+const createOnRuntime = createHeadlessRouter as unknown as typeof createOnCore;
+
+const deny = () => false;
+
+type Loose = Pick<HookMatchCriteria, 'to' | 'entering' | 'exiting'>;
+
+/** Registers on a router, and returns a change to make after the first visit. */
+type Setup = (router: UIRouter) => (() => void) | undefined;
+
+const LENGTH = `: ${ERROR}`;
+
+const SPLIT = ": Cannot read properties of undefined (reading 'split')";
+
+const registers =
+  // oxlint-disable-next-line anti-slop/no-unknown-returns -- what a JS caller can write
+  (criteria: () => unknown): Setup =>
+    ({ transitionService }) => {
+      // SAFETY: what a JS caller can write.
+      transitionService.onBefore(criteria() as never, deny);
+
+      return undefined;
+    };
+
+// Where /b, /home and /b again leave the router, and what each throws.
+const readings = {
+  'a key deleted later': {
+    setup: ({ transitionService }) => {
+      const criteria: Loose = { to: 'b', exiting: undefined };
+      transitionService.onBefore(criteria, deny);
+
+      return () => {
+        delete criteria.exiting;
+      };
+    },
+    ends: ['b', 'home', 'home'],
+  },
+  'a key given a value later': {
+    setup: ({ transitionService }) => {
+      const criteria: Loose = { to: undefined };
+      transitionService.onBefore(criteria, deny);
+
+      return () => {
+        criteria.to = 'home';
+      };
+    },
+    ends: [LENGTH, '', 'b'],
+  },
+  'a key unset later': {
+    setup: ({ transitionService }) => {
+      const criteria: Loose = { to: 'none' };
+      transitionService.onBefore(criteria, deny);
+
+      return () => {
+        criteria.to = undefined;
+      };
+    },
+    ends: ['b', `b${LENGTH}`, 'b'],
+  },
+  'a key its own criterion unsets': {
+    setup: ({ transitionService }) => {
+      const criteria: Loose = {
+        to: () => {
+          criteria.entering = undefined;
+
+          return true;
+        },
+        entering: 'b',
+      };
+
+      transitionService.onBefore(criteria, deny);
+
+      return undefined;
+    },
+    ends: [LENGTH, LENGTH, LENGTH],
+  },
+  "a key an earlier hook's criterion unsets": {
+    setup: ({ transitionService }) => {
+      const criteria: Loose = { to: 'b' };
+
+      transitionService.onBefore(
+        {
+          to: () => {
+            criteria.to = undefined;
+
+            return false;
+          },
+        },
+        deny,
+        { priority: 1 },
+      );
+
+      transitionService.onBefore(criteria, deny);
+
+      return undefined;
+    },
+    ends: [LENGTH, LENGTH, LENGTH],
+  },
+  'a getter that returns undefined': {
+    setup: registers(() => ({
+      get to() {
+        return undefined;
+      },
+    })),
+    ends: [LENGTH, LENGTH, LENGTH],
+  },
+  'a frozen object': {
+    setup: registers(() => Object.freeze({ to: undefined })),
+    ends: [LENGTH, LENGTH, LENGTH],
+  },
+  'a non-enumerable key set to undefined': {
+    setup: registers(() =>
+      Object.defineProperty({}, 'to', { value: undefined }),
+    ),
+    ends: ['', '', ''],
+  },
+  'a non-enumerable key that matches nothing': {
+    setup: registers(() => Object.defineProperty({}, 'to', { value: 'none' })),
+    ends: ['', '', ''],
+  },
+  'an array of one hole': {
+    setup: registers(() => ({ to: new Array(1) })),
+    ends: [SPLIT, SPLIT, SPLIT],
+  },
+  'an array with a hole first': {
+    // oxlint-disable-next-line no-sparse-arrays -- the case
+    setup: registers(() => ({ to: [, 'none'] })),
+    ends: [SPLIT, SPLIT, SPLIT],
+  },
+  'an array with a hole after the match': {
+    // oxlint-disable-next-line no-sparse-arrays -- the case
+    setup: registers(() => ({ to: ['b', ,] })),
+    ends: ['', SPLIT, ''],
+  },
+  'null criteria, then another hook registered and removed': {
+    setup: ({ transitionService }) => {
+      // SAFETY: what a JS caller can write.
+      transitionService.onBefore(null as never, () => undefined);
+
+      // SAFETY: registering returns the function that removes the hook.
+      const off = transitionService.onBefore({}, deny) as () => void;
+      off();
+
+      return undefined;
+    },
+    ends: ['b', 'home', 'b'],
+  },
+} satisfies Record<string, { setup: Setup; ends: string[] }>;
+
+const endsOf = async (create: typeof createOnCore, setup: Setup) => {
+  const router = create([
+    { name: 'home', url: '/home' },
+    { name: 'b', url: '/b' },
+  ]);
+
+  const { urlService, globals } = router;
+  let change = setup(router);
+  const ends: string[] = [];
+
+  for (const url of ['/b', '/home', '/b']) {
+    let thrown = '';
+
+    try {
+      urlService.url(url);
+      urlService.sync();
+    } catch (error) {
+      assert.ok(error instanceof TypeError);
+      thrown = `: ${error.message}`;
+    }
+
+    // A visit runs on promises alone.
+    await new Promise((resolve) => setImmediate(resolve));
+    ends.push(`${globals.current.name ?? ''}${thrown}`);
+    change?.();
+    change = undefined;
+  }
+
+  return ends;
+};
+
+describe('the criteria a hook is matched by', () => {
+  for (const [name, create] of [
+    ['@uirouter/core', createOnCore],
+    ['ui-router-runtime', createOnRuntime],
+  ] as const) {
+    for (const [criteria, { setup, ends }] of Object.entries(readings))
+      it(`${criteria} (${name})`, async () => {
+        assert.deepEqual(await endsOf(create, setup), ends);
+      });
+
+    // Core reads the criteria of a hook that matches twice, so which read fails differs.
+    it(`a getter that returns undefined every other time never lets b in (${name})`, async () => {
+      for (const first of [0, 1]) {
+        let reads = first;
+
+        const ends = await endsOf(
+          create,
+          registers(() => ({
+            get to() {
+              return reads++ % 2 ? undefined : 'b';
+            },
+          })),
+        );
+
+        assert.ok(ends.every((end) => !end.startsWith('b')));
+      }
+    });
+
+    it(`a criterion of another type: ${create === createOnCore ? 'matches nothing' : 'throws'} (${name})`, async () => {
+      for (const to of [0, {}, new Set(['b']), /b/])
+        assert.equal(
+          (
+            await endsOf(
+              create,
+              registers(() => ({ to })),
+            )
+          )[0]?.startsWith('b'),
+          create === createOnCore,
+        );
+    });
+  }
 });
