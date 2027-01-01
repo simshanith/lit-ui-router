@@ -24,6 +24,7 @@ import type { UIInjector as RuntimeUIInjector } from 'ui-router-runtime/resolves
 import {
   abort,
   causeOf,
+  clearError,
   declaredResolves,
   effectResolve,
   errorRef,
@@ -545,3 +546,12 @@ export const runtimeDeclared: Effect.Effect<
   never,
   Scope.Scope | { readonly service: string }
 > = declaredResolves<{ readonly service: string }>(runtimeRouter);
+
+export const cleared: readonly Effect.Effect<void>[] = [
+  clearError(coreRouter),
+  clearError(floorRouter),
+  clearError(runtimeRouter),
+];
+
+// @ts-expect-error -- it takes the router, not its ref
+clearError(errorRef(coreRouter));
