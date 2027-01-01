@@ -413,7 +413,8 @@ describe('what a request gets, by what a setup hook does', () => {
           await go(transition, 'nowhere');
         }),
       ).resolve('/app/page'),
-      /^Error: (?:createSimulateStrategy|ui-router-server\/strategies\/simulate-runtime): mount '\/app' has a hook that threw/,
+      ({ message }: Error) =>
+        message.startsWith(`${ENTRY}: mount '/app' has a hook that threw`),
     );
   });
 

@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { describe, it } from 'node:test';
+import { describe, it, mock } from 'node:test';
 
 import { tracePlugin } from 'ui-router-runtime/trace';
 
@@ -31,6 +31,12 @@ const RUNTIME_ENTRIES = {
       simulateStrategy: createSimulateStrategy(createRuntimeServerRouter),
     }),
 } satisfies Record<string, SimulateLoader>;
+
+// What each entry's own errors open with.
+const NAMED = {
+  'simulate-runtime': 'ui-router-server/strategies/simulate-runtime',
+  'simulate-router': 'createSimulateStrategy',
+} satisfies Record<keyof typeof RUNTIME_ENTRIES, string>;
 
 // Every url, then every url again.
 const answers = async (
@@ -481,6 +487,12 @@ interface CoreSetupRouter {
   plugin(plugin: () => { name: string }): void;
 }
 
+class Marked {
+  static readonly __uiRouterState = true;
+  readonly name = 'marked';
+  readonly url = '/marked';
+}
+
 const guardedAnd =
   (
     then: (router: CoreSetupRouter) => void,
@@ -586,6 +598,15 @@ const UNBUILDABLE = {
     reason: /reading 'enable'/,
     shellOnCore: false,
   },
+  'a setup that registers a class marked __uiRouterState': {
+    mount: {
+      setup: guardedAnd(({ stateRegistry }) => {
+        stateRegistry.register(Marked);
+      }),
+    },
+    reason: /marked __uiRouterState/,
+    shellOnCore: false,
+  },
   'a throwing setup': {
     mount: {
       setup() {
@@ -631,6 +652,27 @@ describe('onInvalid in setup', () => {
     ]);
   });
 
+  it('answers the shell on every entry when the callback throws', async () => {
+    const thrown = mock.fn(() => {
+      throw new Error('no target');
+    });
+
+    const [answer] = await agree(
+      {
+        routes: SMALL,
+        setup(router) {
+          toUnknown()(router);
+          router.stateService.onInvalid?.(thrown);
+        },
+      },
+      ['/ghost'],
+    );
+
+    assert.equal(answer, '/ghost: {"kind":"shell","mount":"/app"}');
+    // Both passes, on core and each runtime entry.
+    assert.equal(thrown.mock.callCount(), 6);
+  });
+
   it('leaves an unknown target to the shell without a callback', async () => {
     const [answer] = await agree({ routes: SMALL, setup: toUnknown() }, [
       '/ghost',
@@ -641,6 +683,21 @@ describe('onInvalid in setup', () => {
 });
 
 describe('a mount whose router the runtime entries cannot build', () => {
+  it('builds on every entry with an instance of a class marked __uiRouterState', async () => {
+    const answered = await agree(
+      {
+        routes: SMALL,
+        setup: guardedAnd(({ stateRegistry }) => {
+          stateRegistry.register(new Marked());
+        }),
+      },
+      ['/marked', '/p'],
+    );
+
+    assert.match(answered[0], /"kind":"shell"/);
+    assert.match(answered[1], /"location":"\/app\/login"/);
+  });
+
   it('throws on every entry for a function default or replace config in the url', () => {
     for (const at of [
       () => 'now',
@@ -741,9 +798,9 @@ describe('a mount whose router the runtime entries cannot build', () => {
       );
     });
 
-    for (const [entry, simulate] of Object.entries(RUNTIME_ENTRIES))
+    for (const entry of ['simulate-runtime', 'simulate-router'] as const)
       it(`rejects on ${entry} with ${label}, naming the mount and the cause`, async () => {
-        const router = build(simulate);
+        const router = build(RUNTIME_ENTRIES[entry]);
 
         for (const url of ['/app/p', '/app/old', '/app/nope'])
           await assert.rejects(router.resolve(url), (error: Error) => {
@@ -751,6 +808,7 @@ describe('a mount whose router the runtime entries cannot build', () => {
               error.message,
               /: mount '\/app' couldn't build its router: (?:Type)?Error: /,
             );
+            assert.ok(error.message.startsWith(`${NAMED[entry]}: `));
             assert.match(error.message, reason);
             assert.ok(error.cause instanceof Error);
 
@@ -822,6 +880,15 @@ type MethodNamed = {
 
 type NamedState = SimulateState & MethodNamed & { readonly self: MethodNamed };
 
+// A param's type: its name on both routers, and what core's has besides.
+interface ParamTypeMembers {
+  readonly name: string;
+  readonly inherit?: boolean;
+  readonly $asArray?: () => object;
+  equals?(a: string, b: string): boolean;
+  $normalize?(value: string): string;
+}
+
 interface RuntimeState extends SimulateState {
   readonly is?: (name: string) => boolean;
   readonly urlPattern?: string;
@@ -833,6 +900,7 @@ interface RuntimeState extends SimulateState {
       readonly array?: boolean;
       readonly replace?: readonly object[];
       readonly config?: object;
+      readonly type: ParamTypeMembers;
     };
   };
   readonly self: {
@@ -841,6 +909,13 @@ interface RuntimeState extends SimulateState {
     readonly params?: { readonly mark?: { readonly raw?: boolean } };
   };
 }
+
+type Mark = RuntimeState['params']['mark'];
+
+const onType = (
+  mark: Mark,
+  reads: (type: ParamTypeMembers) => boolean,
+): boolean => mark !== undefined && reads(mark.type);
 
 // A criterion that reads what the runtime lacks or keeps for itself doesn't throw: it just never matches.
 const MISSED = {
@@ -885,6 +960,43 @@ const MISSED = {
     misses: ({ params }) => String(params.mark).startsWith('{Param:mark '),
     instead: ({ self }) => self.params?.mark !== undefined,
   },
+  "a param type's text": {
+    misses: ({ params }) =>
+      // oxlint-disable-next-line typescript/no-base-to-string -- core's type has a toString
+      onType(params.mark, (type) => String(type).startsWith('{ParamType:')),
+    instead: ({ params }) =>
+      onType(params.mark, ({ name }) => name === 'string'),
+  },
+  "a param type's inherit": {
+    misses: ({ params }) =>
+      onType(params.mark, (type) => type.inherit !== undefined),
+    instead: ({ params }) =>
+      onType(params.mark, ({ name }) => name === 'string'),
+  },
+  "a param type's equals, tested first": {
+    misses: ({ params }) =>
+      onType(params.mark, (type) => type.equals?.('a', 'a') === true),
+    instead: ({ params }) =>
+      onType(params.mark, ({ name }) => name === 'string'),
+  },
+  "a param type's $normalize, tested first": {
+    misses: ({ params }) =>
+      onType(params.mark, (type) => type.$normalize?.('a') === 'a'),
+    instead: ({ params }) =>
+      onType(params.mark, ({ name }) => name === 'string'),
+  },
+  "a param type's $asArray": {
+    misses: ({ params }) =>
+      onType(params.mark, (type) => type.$asArray !== undefined),
+    instead: ({ params }) =>
+      onType(params.mark, ({ name }) => name === 'string'),
+  },
+  "a param type's constructor's name": {
+    misses: ({ params }) =>
+      onType(params.mark, (type) => type.constructor.name === 'ParamType'),
+    instead: ({ params }) =>
+      onType(params.mark, ({ name }) => name === 'string'),
+  },
 } satisfies Record<
   string,
   Record<'misses' | 'instead', (state: RuntimeState) => boolean>
@@ -897,7 +1009,7 @@ describe('a guard that matches on core alone', () => {
     urlPattern: 'mine',
     _initNode: 'mine',
     constructor: 'mine',
-    params: { mark: { value: 'a', raw: true } },
+    params: { mark: { type: 'string', value: 'a', raw: true } },
   };
 
   const guarded = (
@@ -943,6 +1055,23 @@ describe('a guard that matches on core alone', () => {
     '/p: {"kind":"redirect","mount":"/app","location":"/app/login","status":302}';
 
   const SHELL_ON_P = '/p: {"kind":"shell","mount":"/app"}';
+
+  it("rejects on the runtime entries: a direct call of a param type's equals()", async () => {
+    const mount = guarded(({ params }) =>
+      onType(params.mark, (type) => {
+        // SAFETY: core's type always has it, as an untyped guard takes it to.
+        const { equals } = type as Required<ParamTypeMembers>;
+
+        return equals.call(type, 'a', 'a');
+      }),
+    );
+
+    const [answer] = await answers(mount, ['/mark'], core);
+    assert.match(answer, /"location":"\/app\/login"/);
+
+    for (const simulate of Object.values(RUNTIME_ENTRIES))
+      await assert.rejects(answers(mount, ['/mark'], simulate), TypeError);
+  });
 
   for (const [what, { text, instead }] of Object.entries({
     'String(transition)': {

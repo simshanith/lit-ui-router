@@ -407,18 +407,22 @@ without either isn't for it:
   Nothing throws: the method is `undefined`, so the guard doesn't match. Write
   `state.name === 'admin'`.
 - **A guard that reads data only core keeps**: `raw`, `array`, `replace` or `config`
-  on one of the state's params, or `state.resolvables` without `resolvesPlugin`. It
-  is `undefined`. Read the route's own `state.self.params` or `state.self.resolve`.
+  on one of the state's params, a member of its `type` such as `inherit`, `equals` or
+  `$asArray`, or `state.resolvables` without `resolvesPlugin`. It is `undefined`, except
+  `equals` on some types. Read the route's own `state.self.params` or `state.self.resolve`, or
+  what a `type` has on both: `name`, `pattern`, `is`, `encode` and `decode`.
   A `ui-router-runtime/compat` location plugin adds the params' members, except
-  `config`.
+  `config`, and of those on a `type` only `equals`.
 - **A guard that compares a param's `location` with core's number.** It is a name, such as
   `'path'`. Read the route's own `state.self.params`.
 - **A guard that reads a route field named `constructor`, `urlPattern` or `_initNode` off
   the state**, where the runtime keeps a member of its own. Read it from `state.self`.
-- **A guard that matches on the text of a transition, its target or a param**:
-  `String(transition)`, `String(transition.targetState())` or `String(state.params.id)`, or their
-  `toString()`. Each is `[object Object]`. Write `transition.to().name`,
-  `transition.targetState().name()` or the param's `id`. A state's own text is its name on both.
+- **A guard that matches on the text of a transition, its target, a param or its `type`**:
+  `String(transition)`, `String(transition.targetState())`, `String(state.params.id)` or
+  `String(state.params.id.type)`, or their `toString()`. Each is `[object Object]`, and the
+  `constructor.name` of a `type` is `Object`. Write `transition.to().name`,
+  `transition.targetState().name()`, the param's `id` or its `type.name`. A state's own
+  text is its name on both.
 - **A guard that tests a route field named `is`, `fqn`, `root`, `parameter` or `parameters`, read
   off the state.** Core has its method there, whatever the route declares, so `state.root` is
   truthy on core for a route with `root: false`, and for one without the field. Here it is the
@@ -502,8 +506,11 @@ More verdicts differ, and stop no guard. The first three are for `urlPattern()` 
   redirected. Core redirects to the mount's base. Give the target a value the pattern
   accepts.
 - **A hook with a criterion set to `undefined`**, as `onBefore({ to: undefined }, guard)`
-  is. No router runs it. Core throws as it looks for the hooks to run, so every request
-  on the mount gets the shell, other guards' pages and unknown urls included.
+  is. No router runs it. Core throws as it looks for the hooks to run, so a request that
+  starts a transition gets the shell, also where another guard redirects or the mount's
+  `otherwise` state answers an unknown url. Core never reads `exiting` while no transition
+  exits a state, as a request's first exits none, and an unknown url on a mount without
+  `otherwise` starts no transition: those requests get the same answer on every entry.
   `/strategies/simulate-runtime` and `/strategies/simulate-router` both answer as if that
   hook weren't registered. On an `onError` hook, core's answers don't change. On an
   `onSuccess` or `onError` hook, core also leaves an unhandled rejection. Leave the key
@@ -515,9 +522,10 @@ More verdicts differ, and stop no guard. The first three are for `urlPattern()` 
   every strategy.
 - **A `setup` that uses what only core's router has** rejects the mount's requests too:
   installing `StickyStatesPlugin`, which a server router doesn't need, reading
-  `router.urlRouter`, where `urlService` has the same rules, or calling
-  `router.trace.enable()`. Leave `StickyStatesPlugin` to the client. For `router.trace`,
-  install `tracePlugin` from `ui-router-runtime/trace` first.
+  `router.urlRouter`, where `urlService` has the same rules, calling
+  `router.trace.enable()`, or registering a class marked `static __uiRouterState = true`,
+  unless your factory installs a compat location. Leave `StickyStatesPlugin` to the client, and register an
+  instance of the class. For `router.trace`, install `tracePlugin` from `ui-router-runtime/trace` first.
 - **A mount neither router builds** rejects too, where core hides the failure behind
   the shell:
   - a `setup` that throws: fix it;
@@ -582,7 +590,8 @@ error, where `/strategies/simulate` answers the plain shell at `200`:
 That covers every hook that can redirect, from `onBefore` to `onFinish`, an
 `onCreate` hook, and a function in any hook's criteria. What an `onSuccess` or
 `onError` hook throws is ignored on both, as is an async `onCreate` hook's
-rejection: nothing waits for them.
+rejection: nothing waits for them. A `stateService.onInvalid()` callback is no hook: when it
+throws, the request gets the shell on every entry.
 
 The rejection reaches your host: the fetch handler's promise rejects, Hono calls
 `onError`, Connect calls `next(error)`, and `prerender` fails on that path. So a

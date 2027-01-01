@@ -359,6 +359,33 @@ describe('a hook registered with a criterion set to undefined', () => {
         });
 });
 
+describe('a hook with a criterion set to undefined, on a mount without otherwise', () => {
+  const NOT_FOUND = '/nope: {"kind":"notFound","mount":"/app"}';
+
+  for (const key of KEYS)
+    it(`leaves an unknown url notFound on every entry: ${key}`, async () => {
+      for (const simulate of [core, ...Object.values(RUNTIME_ENTRIES)])
+        assert.deepEqual(
+          await answers(
+            {
+              routes: SMALL,
+              setup({ transitionService }) {
+                // SAFETY: what an untyped setup registers.
+                // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- a criterion's type leaves undefined out
+                (transitionService as unknown as Register).onBefore(
+                  { [key]: undefined },
+                  () => undefined,
+                );
+              },
+            },
+            ['/nope'],
+            simulate,
+          ),
+          [NOT_FOUND, NOT_FOUND],
+        );
+    });
+});
+
 describe('a target an onError hook returns', () => {
   it("leaves the route's own redirect its status, as the router ignores it", async () => {
     for (const simulate of [core, ...Object.values(RUNTIME_ENTRIES)]) {
