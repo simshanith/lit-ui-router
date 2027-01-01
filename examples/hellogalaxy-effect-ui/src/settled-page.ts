@@ -1,9 +1,8 @@
-import type { UIRouter } from '@uirouter/core';
 import { Schema } from 'effect';
 import { UiSchema } from 'effect/ui';
 import type { TypedRouteSnapshot } from 'ui-router-effect';
 
-import { Catalog, OpenStar } from './router.ts';
+import { type AppRouter, Catalog, hrefTo, OpenStar } from './router.ts';
 import { readResolve, settledInjector } from './service-resolve.ts';
 import { Star } from './stars.ts';
 
@@ -20,7 +19,7 @@ export type SettledPage = typeof SettledPage.Type;
 
 /** The page for a settled route, or `null` before the first one. */
 export const settledPage = (
-  router: UIRouter,
+  router: AppRouter,
   route: TypedRouteSnapshot,
 ): SettledPage | null => {
   if (route.includes('galaxy.astronaut')) return SettledPage.Astronaut();
@@ -32,7 +31,7 @@ export const settledPage = (
   return SettledPage.Stars({
     stars: readResolve(injector, Catalog).map((star) => ({
       star,
-      href: router.stateService.href('galaxy.stars.star', { starId: star.id }),
+      href: hrefTo(router, 'galaxy.stars.star', { starId: star.id }),
     })),
     open: route.includes('galaxy.stars.star')
       ? readResolve(injector, OpenStar)

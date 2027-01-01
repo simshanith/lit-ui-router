@@ -1,4 +1,3 @@
-import { servicesPlugin, UIRouter } from '@uirouter/core';
 import {
   Context,
   Effect,
@@ -19,6 +18,10 @@ import {
 import type { StatesOf } from 'ui-router-registry';
 // Types routeRef's snapshots by the states registered below.
 import type {} from 'ui-router-registry/effect';
+import { UIRouter } from 'ui-router-runtime';
+import { withPlugins } from 'ui-router-runtime/installed';
+import { resolvesPlugin } from 'ui-router-runtime/resolves';
+import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 
 import { ModelViewerLibrary } from './model-viewer.ts';
 import { provideResolve, provideResolveFrom } from './service-resolve.ts';
@@ -53,7 +56,7 @@ const loadStar = Effect.fn('loadStar')(function* (starId: string) {
   return star ?? (yield* new StarNotFound({ starId }));
 });
 
-// Outside the `as const` table: core's StateDeclaration takes a mutable array.
+// Outside the `as const` table: a StateDeclaration takes a mutable array.
 const starsResolves = [
   provideResolve(Catalog, () =>
     Effect.flatMap(StarsApi, (api) => api.fetchAll),
@@ -107,27 +110,35 @@ const observeOpenStar = Effect.gen(function* () {
 });
 
 /** A router with the app's states; the caller picks its location plugin. */
-export const createRouter = (): UIRouter => {
-  const router = new UIRouter();
-
-  router.plugin(servicesPlugin);
+export const createRouter = () => {
+  // The runtime starts headless: without these, a state's url is not compiled and its `resolve` throws.
+  const router = withPlugins(new UIRouter(), urlRulesPlugin, resolvesPlugin);
 
   states.forEach((state) => router.stateRegistry.register(state));
 
   router.urlService.rules.initial({ state: 'galaxy.stars' });
   router.urlService.rules.otherwise({ state: 'galaxy.stars' });
-  // The page shows failures from errorRef; core would also log each superseded click.
+  // The page shows failures from errorRef; the default handler would also log each superseded click.
   router.stateService.defaultErrorHandler(() => {});
 
   return router;
 };
 
+export type AppRouter = ReturnType<typeof createRouter>;
+
+/** A state's href. The runtime's is `null` without url rules or a url; `createRouter` installs the rules, and every state here has a url. */
+export const hrefTo = (
+  router: AppRouter,
+  state: string,
+  params?: Record<string, string>,
+): string => router.stateService.href(state, params)!;
+
 /** The router, as a service the page's Commands and Subscriptions ask for. */
-export class Router extends Context.Service<Router, UIRouter>()(
+export class Router extends Context.Service<Router, AppRouter>()(
   'hellogalaxy/Router',
 ) {
   /** Makes a router, binds the Effects its states need, then starts it; disposes it with the layer. */
-  static readonly layer = (make: () => UIRouter) =>
+  static readonly layer = (make: () => AppRouter) =>
     Layer.effect(
       Router,
       Effect.gen(function* () {
