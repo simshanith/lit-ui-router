@@ -2,6 +2,20 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-runtime/).
 
+## 0.10.1 (2027-01-01)
+
+<!-- notes-through: 64a3b7cb9a1f6c137a2f36d51c3542eb8f3f5528 -->
+
+### Bug Fixes
+
+* **ui-router-runtime:** run a hook registered with null or undefined criteria ([#3323](https://github.com/simshanith/lit-ui-router/issues/3323)) ([84aeb59](https://github.com/simshanith/lit-ui-router/commit/84aeb59a10355ca415fb263ebc7b28b2be20935f)), references [#2916](https://github.com/simshanith/lit-ui-router/issues/2916)
+
+### Documentation
+
+* **ui-router-runtime:** list hook criteria that differ from core ([#3325](https://github.com/simshanith/lit-ui-router/issues/3325)) ([64a3b7c](https://github.com/simshanith/lit-ui-router/commit/64a3b7cb9a1f6c137a2f36d51c3542eb8f3f5528)), references [#2916](https://github.com/simshanith/lit-ui-router/issues/2916)
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-runtime/0.10.1/) · [Diff from 0.10.0](https://lit-ui-router.dev/releases/ui-router-runtime/diff/0.10.0...0.10.1/)
+
 ## 0.10.0 (2026-12-31)
 
 <!-- notes-through: ac03ca5339f1d817f2037c799152dbe9ba916809 -->
