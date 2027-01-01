@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
 
+import { createCoreRouter } from '../src/core-router.ts';
 import { createServerRouter } from '../src/index.ts';
 import type {
   MountConfig,
@@ -17,11 +18,13 @@ import { createRuntimeServerRouter } from './router-kind.ts';
 
 const core: SimulateLoader = () => import('../src/strategies-simulate.ts');
 
+const on =
+  (createRouter: () => SimulateRouter): SimulateLoader =>
+  () =>
+    Promise.resolve({ simulateStrategy: createSimulateStrategy(createRouter) });
+
 const RUNTIME_ENTRIES = {
-  'simulate-router': () =>
-    Promise.resolve({
-      simulateStrategy: createSimulateStrategy(createRuntimeServerRouter),
-    }),
+  'simulate-router': on(createRuntimeServerRouter),
 } satisfies Record<string, SimulateLoader>;
 
 // Every url, then every url again: the second answers come from routers the first ones used.
@@ -153,6 +156,94 @@ describe('a hook registered without criteria', () => {
             expected,
           );
       });
+});
+
+describe('a hook the factory registered without criteria', () => {
+  // Which transitions the hook ran for, what the mount answered, and what went unhandled.
+  const ran = async (
+    createRouter: () => SimulateRouter,
+    hook: AnyHook,
+    criteria: null | undefined,
+  ) => {
+    const fired: string[] = [];
+    const unhandled: string[] = [];
+    const note = (reason: Error) => unhandled.push(reason.message);
+
+    const factory = () => {
+      const router = createRouter();
+
+      // SAFETY: the service registers every one of these.
+      const service = router.transitionService as SimulateTransitionService &
+        Register;
+
+      service[hook](criteria, (transition) => {
+        const to = transition.to().name;
+        fired.push(`${transition.from().name}>${to}`);
+
+        return to === 'p' ? router.stateService.target('login') : undefined;
+      });
+
+      return router;
+    };
+
+    process.on('unhandledRejection', note);
+
+    try {
+      const answered = await answers(
+        { routes: SMALL },
+        SMALL_URLS,
+        on(factory),
+      );
+
+      // Node reports a rejection once the microtasks are done.
+      await new Promise((resolve) => {
+        setImmediate(resolve);
+      });
+
+      return { fired: fired.sort(), answered, unhandled };
+    } finally {
+      process.off('unhandledRejection', note);
+    }
+  };
+
+  for (const criteria of [undefined, null])
+    for (const hook of ['onCreate', ...HOOKS] as const)
+      it(`runs as on core: ${hook}(${String(criteria)})`, async () => {
+        const expected = await ran(createCoreRouter, hook, criteria);
+
+        assert.deepEqual(expected.unhandled, []);
+
+        // A first transition exits nothing.
+        if (hook !== 'onExit') assert.ok(expected.fired.length > 0);
+
+        assert.deepEqual(
+          await ran(createRuntimeServerRouter, hook, criteria),
+          expected,
+        );
+      });
+
+  it('keeps the criteria a hook has', async () => {
+    const created: ReturnType<typeof createRuntimeServerRouter>[] = [];
+    const criteria = { to: 'p' };
+
+    const factory = () => {
+      const router = createRuntimeServerRouter();
+      router.transitionService.onBefore(criteria, () => false);
+      created.push(router);
+
+      return router;
+    };
+
+    await answers({ routes: SMALL }, [''], on(factory));
+    assert.ok(created.length > 0);
+
+    for (const { transitionService } of created)
+      assert.ok(
+        transitionService
+          .getHooks('onBefore')
+          .some(({ matchCriteria }) => matchCriteria === criteria),
+      );
+  });
 });
 
 describe('a target an onError hook returns', () => {

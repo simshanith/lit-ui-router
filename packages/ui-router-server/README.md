@@ -357,9 +357,9 @@ which answers the plain shell where core redirects:
   `config`.
 - **A guard that reads a route field named `urlPattern` or `_initNode` off the
   state**, where the runtime keeps a member of its own. Read it from `state.self`.
-- **A guard your factory registers with `null` or `undefined` criteria**, as in
-  `onBefore(null, guard)`. Pass `{}`, or register it in `setup`, where either one
-  runs for every transition as on core.
+- **A guard with `null` or `undefined` criteria that your factory's `onCreate` hook
+  registers on the transition**, on a mount without a `setup`. Pass `{}`. Anywhere
+  else, such a guard runs for every transition as on core.
 - **A `setup` hook that targets a `urlPattern()` value its group's regexp refuses**,
   such as `'bad'` for `:id(\d+)`. Core redirects to the mount's base
   ([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)).

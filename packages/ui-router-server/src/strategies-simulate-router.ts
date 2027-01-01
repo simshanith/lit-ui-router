@@ -70,6 +70,29 @@ const checked = (router: SimulateRouter): HeadlessRouter => {
   return router as HeadlessRouter;
 };
 
+/** What either router's transition service has past a mount's types: its events, and the live list of each one's hooks. */
+interface FactoryHooks {
+  readonly transitionService: {
+    readonly _pluginapi: {
+      _getEvents(): readonly { readonly name: string }[];
+    };
+    getHooks(event: string): readonly { matchCriteria: object | null }[];
+  };
+}
+
+// A hook the factory registers never passes the wrapper a setup's do, which gives missing criteria `{}`: a runtime router throws for them.
+const withCriteria = <R extends HeadlessRouter>(router: R): R => {
+  // SAFETY: as above, on either router.
+  const { transitionService } = router as R & FactoryHooks;
+
+  for (const { name } of transitionService._pluginapi._getEvents())
+    for (const hook of transitionService.getHooks(name))
+      // Readonly in the runtime's types, which assign it once, as the hook registers.
+      hook.matchCriteria ??= {};
+
+  return router;
+};
+
 /**
  * The strategy `createServerRouter`'s `simulate` loader resolves to, on
  * routers `createRouter` builds. Experimental: names and shape may change.
@@ -110,7 +133,7 @@ export const createSimulateStrategy = (
 ): SimulateStrategy => ({
   [simulateStrategyBrand]: true,
   createSimulateTier: () => {
-    const create = () => checked(createRouter());
+    const create = () => withCriteria(checked(createRouter()));
     const build = refusingStates(create, create());
 
     return createSimulateTier(
