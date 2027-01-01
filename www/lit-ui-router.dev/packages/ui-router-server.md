@@ -122,7 +122,7 @@ package's own esbuild probe:
 | `ui-router-server/strategies/simulate`        | yes (optional peer)                   | +~27.8 KiB, lazy                          | what would the real router do, for a `simulate` mount                                  |
 | `ui-router-server/strategies/simulate-router` | no; it drives the routers you build   | ~3.8 KiB gzip, ~23.1 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
 | `ui-router-server/headless`                   | yes (optional peer)                   | ~27.8 KiB gzip with core                  | a headless `@uirouter/core` router to drive yourself                                   |
-| `ui-router-server/headless/runtime`           | no; `ui-router-runtime` instead       | ~2.4 KiB gzip, ~21.7 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
+| `ui-router-server/headless/runtime`           | no; `ui-router-runtime` instead       | ~2.5 KiB gzip, ~21.8 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
 | `ui-router-server/location`                   | yes (optional peer)                   | ~1.0 KiB gzip                             | a path-shaped in-memory location for a server-side router                              |
 | `ui-router-server/location/runtime`           | no; `ui-router-runtime` instead       | ~1.6 KiB gzip, ~9.6 KiB with its plugins  | the same, for a `ui-router-runtime` router (experimental)                              |
 | `ui-router-server/url-config`                 | no; it configures the router you pass | ~0.8 KiB gzip                             | one url config for the client router, the mounts, and a server render                  |
@@ -372,17 +372,19 @@ One more verdict differs, and stops no guard: a `redirectTo` with a `bool` path
 param in a `urlPattern()` url redirects to the url, such as `/app/bool/1`, where
 core redirects to the mount's base (#3009 too).
 
-On [`/headless/runtime`](#a-headless-router-on-ui-router-runtime), a guard in the first four rows
-is skipped, so a state core stops is entered. The last two stop more than core does:
+On [`/headless/runtime`](#a-headless-router-on-ui-router-runtime), a guard in the first three
+rows is skipped, so a state core stops is entered. The last two stop more than core does:
 
 | A guard that                                                                     | Does this there                                                           | Write instead                                                                  |
 | -------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------ |
 | tests for a method only core has: `state.is?.('admin')`                          | never matches                                                             | `state.name === 'admin'`                                                       |
 | compares a route field named `urlPattern` or `_initNode`, read off the state     | compares the runtime's own member                                         | `state.self.urlPattern`                                                        |
 | matches on `String(transition)` or `transition.toString()`                       | gets `[object Object]`                                                    | `transition.to().name`                                                         |
-| has a criterion set to `undefined`: `{ to: undefined }`                          | never runs, where core throws and enters nothing                          | leave the key out                                                              |
 | calls a method only core has: `transition.entering()`                            | [throws](#a-headless-router-on-ui-router-runtime), so no state is entered | [what replaces it](/packages/ui-router-runtime#what-replaces-each-core-member) |
 | is registered with `undefined` or `null` criteria, on `ui-router-runtime` 0.10.0 | throws, so no state is entered                                            | `{}`, which matches every transition                                           |
+
+A criterion set to `undefined`, such as `{ to: undefined }`, throws there as on core, so a
+guard whose `to` is missing by mistake enters nothing. Leave the key out to match every state.
 
 A param's `array`, `raw`, `replace` and `config` are `undefined` there too, and its `location` is a
 name, such as `'path'`, where core's is a number. Read the route's own `state.self.params`.
@@ -1623,6 +1625,8 @@ entered:
 - `onSuccess` is too late to guard. A hook that throws there leaves the state entered. A criterion
   that throws there is an unhandled rejection, which ends a Node process by default, and
   `onceSettled` never settles.
+- An `onError` criterion that throws is an unhandled rejection too. `onceSettled` rejects with the
+  error that failed the transition, where core's never settles.
 
 Any other error thrown in these places does the same. Core differs in one: its `onceSettled` stays
 pending after a redirect or a lazy load too. A `redirectTo` that names no state also rejects here, and

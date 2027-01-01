@@ -30,6 +30,7 @@ import type { HeadlessRouterOptions } from './headless-options.ts';
 import { readyHeadlessRouter } from './headless-router.ts';
 import { installServerLocation } from './location-runtime.ts';
 import { settleWith } from './once-settled.ts';
+import { withRefusedCriteria } from './undefined-criteria.ts';
 import type { RouterUrlConfig } from './url-config.ts';
 
 export type { HeadlessRouterOptions } from './headless-options.ts';
@@ -97,15 +98,17 @@ export function createHeadlessRouter(
 ): HeadlessRouter {
   assertHeadlessOptions(options);
 
-  const router = withDeclaredFields(
-    installServerLocation(
-      withPlugins(
-        new UIRouter(),
-        viewsPlugin,
-        customUrlMatchersPlugin,
-        resolvesPlugin,
-        lazyLoadPlugin,
-        onInvalidPlugin,
+  const router = withRefusedCriteria(
+    withDeclaredFields(
+      installServerLocation(
+        withPlugins(
+          new UIRouter(),
+          viewsPlugin,
+          customUrlMatchersPlugin,
+          resolvesPlugin,
+          lazyLoadPlugin,
+          onInvalidPlugin,
+        ),
       ),
     ),
   );

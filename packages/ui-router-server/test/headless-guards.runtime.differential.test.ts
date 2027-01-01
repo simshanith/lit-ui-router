@@ -560,17 +560,5 @@ describe("a guard createHeadlessRouter's router skips on ui-router-runtime", () 
           ),
         );
       });
-
-    for (const criterion of ['to', 'entering'])
-      it(`a criterion set to undefined, ${criterion}: ${onCore ? 'enters nothing' : 'never guards'} (${name})`, async () => {
-        const router = create([page]);
-
-        router.transitionService.onStart(
-          { [criterion]: undefined },
-          () => false,
-        );
-
-        assert.equal(await visit(router, '/page'), onCore ? '' : 'page');
-      });
   }
 });

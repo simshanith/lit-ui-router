@@ -219,7 +219,7 @@ min+gzip by its bundle probe under esbuild and rolldown:
 | `ui-router-server` (root)              | no; a `simulate` mount loads it       | ~22.6 KiB min / ~8.5 KiB gzip                   | mounts in, verdict out, in one file with no `@uirouter/core`                           |
 | `ui-router-server/strategies/simulate` | yes (optional peer)                   | +~93 KiB min / ~27.8 KiB gzip, lazy             | what would the real router do, for a `simulate` mount                                  |
 | `ui-router-server/headless`            | yes (optional peer)                   | ~93 KiB min / ~27.8 KiB gzip with core          | a headless `@uirouter/core` router to drive yourself                                   |
-| `ui-router-server/headless/runtime`    | no; `ui-router-runtime` instead       | ~59.8 KiB min / ~21.7 KiB gzip with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
+| `ui-router-server/headless/runtime`    | no; `ui-router-runtime` instead       | ~60.2 KiB min / ~21.8 KiB gzip with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
 | `ui-router-server/location`            | yes (optional peer)                   | ~2.1 KiB min / ~1.0 KiB gzip                    | a path-shaped in-memory location for a server-side router                              |
 | `ui-router-server/url-config`          | no; it configures the router you pass | ~1.5 KiB min / ~0.8 KiB gzip                    | one url config for the client router, the mounts, and a server render                  |
 
