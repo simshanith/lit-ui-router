@@ -71,7 +71,10 @@ const viewsBuilder =
     return views;
   };
 
-const kit = (router: TraceKit['router'], trace: Trace): TraceKit => {
+export const traceKit = (
+  router: TraceKit['router'],
+  trace: Trace,
+): TraceKit => {
   let configId = 0;
   let viewId = 0;
 
@@ -129,7 +132,7 @@ export const coreTrace: TraceEngine = {
     );
 
     // SAFETY: core's router and trace have every member the cases use.
-    return kit(
+    return traceKit(
       router as unknown as TraceKit['router'],
       router.trace as unknown as Trace,
     );
@@ -151,7 +154,7 @@ export const runtimeTrace: TraceEngine = {
       viewsBuilder(ViewService.normalizeUIViewTarget),
     );
 
-    return kit(Object.assign(router, { viewService }), trace);
+    return traceKit(Object.assign(router, { viewService }), trace);
   },
 };
 
@@ -172,7 +175,7 @@ export interface TraceCase {
 const stable = (line: string): string =>
   line
     .replace(/^(Transition #\d+)-\d+/, '$1-R')
-    .replace(/Rejection\(\$id: \d+/, 'Rejection($id: N')
+    .replace(/Rejection\(\$id: \d+/g, 'Rejection($id: N')
     .replace(/UIRouter instance #\d+/, 'UIRouter instance #R');
 
 /** Runs `fn` and returns what it wrote to the console: each log line, each table and each warning. */
@@ -339,6 +342,132 @@ export const TRACE_CASES: readonly TraceCase[] = [
         `Transition #1-R: Started  -> "Transition#1( ''{} -> 'home'{} )"`,
         `Transition #0-R: <- Rejected "Transition#0( ''{} -> 'slow'{} )", reason: Transition Rejection($id: N type: 2, message: The transition has been superseded by a different transition, detail: [object Object])`,
         `Transition #1-R: <- Success  "Transition#1( ''{} -> 'home'{} )", final state: home`,
+      ],
+    },
+  },
+  {
+    label:
+      'TRANSITION and RESOLVE log the end of a transition a go to the current state aborts',
+    states: [{ name: 'home' }],
+    async run({ router: { stateRegistry, stateService }, trace }) {
+      let loading!: () => void;
+      let release!: (value: string) => void;
+
+      const atLoad = new Promise<void>((resolve) => {
+        loading = resolve;
+      });
+
+      const late = new Promise<string>((resolve) => {
+        release = resolve;
+      });
+
+      const resolveFn = () => {
+        loading();
+
+        return late;
+      };
+
+      stateRegistry.register({
+        name: 'slow',
+        resolve: [{ token: 'late', deps: [], resolveFn }],
+      });
+      await stateService.go('home');
+      trace.enable('TRANSITION', 'RESOLVE');
+      const slow = stateService.go('slow').catch(ignore);
+      await atLoad;
+      await stateService.go('home');
+      release('L');
+      await slow;
+    },
+    expected: [
+      `Transition #1-R: Started  -> "Transition#1( 'home'{} -> 'slow'{} )"`,
+      'Transition #1-R:         Resolving [object Object],[object Object] (EAGER)',
+      'Transition #1-R:         Resolving [object Object],[object Object] (LAZY)',
+      `Transition #2-R: Ignored  <> "Transition#2( 'home'{} -> 'home'{} )"`,
+      `Transition #2-R: <- Rejected "Transition#2( 'home'{} -> 'home'{} )", reason: Transition Rejection($id: N type: 5, message: The transition was ignored, detail: undefined)`,
+      'Transition #1-R:               <- Resolved  Resolvable(token: "late", requires: []) to: "L"',
+      `Transition #1-R: <- Rejected "Transition#1( 'home'{} -> 'slow'{} )", reason: Transition Rejection($id: N type: 3, message: The transition has been aborted, detail: undefined)`,
+    ],
+    runtime: {
+      why: "a path prints its state names, where core's nodes print as [object Object]",
+      lines: [
+        `Transition #1-R: Started  -> "Transition#1( 'home'{} -> 'slow'{} )"`,
+        'Transition #1-R:         Resolving (root),slow (EAGER)',
+        'Transition #1-R:         Resolving (root),slow (LAZY)',
+        `Transition #2-R: Ignored  <> "Transition#2( 'home'{} -> 'home'{} )"`,
+        `Transition #2-R: <- Rejected "Transition#2( 'home'{} -> 'home'{} )", reason: Transition Rejection($id: N type: 5, message: The transition was ignored, detail: undefined)`,
+        'Transition #1-R:               <- Resolved  Resolvable(token: "late", requires: []) to: "L"',
+        `Transition #1-R: <- Rejected "Transition#1( 'home'{} -> 'slow'{} )", reason: Transition Rejection($id: N type: 3, message: The transition has been aborted, detail: undefined)`,
+      ],
+    },
+  },
+  {
+    label:
+      'TRANSITION logs the rejection of an abstract target and of an invalid param',
+    states: [
+      { name: 'abs', abstract: true },
+      { name: 'typed', params: { id: { type: 'int', value: null } } },
+    ],
+    async run({ router: { stateService }, trace }) {
+      trace.enable('TRANSITION');
+      await stateService.go('abs').catch(ignore);
+      await stateService.go('typed', { id: 'zz' }).catch(ignore);
+    },
+    expected: [
+      `Transition #0-R: <- Rejected "Transition#0( ''{} -> (X) 'abs'{} )", reason: Transition Rejection($id: N type: 6, message: The transition errored, detail: Error: Transition Rejection($id: N type: 4, message: This transition is invalid, detail: Cannot transition to abstract state 'abs'))`,
+      `Transition #1-R: <- Rejected "Transition#1( ''{} -> (X) 'typed'{"id":null} )", reason: Transition Rejection($id: N type: 6, message: The transition errored, detail: Error: Transition Rejection($id: N type: 4, message: This transition is invalid, detail: The following parameter values are not valid for state 'typed': [id:null]))`,
+    ],
+    runtime: {
+      why: 'the plugin reads the reason once the transition has settled, where core logs it just before',
+      lines: [
+        `Transition #0-R: <- Rejected "Transition#0( ''{} -> 'abs'{} )", reason: Transition Rejection($id: N type: 4, message: This transition is invalid, detail: Cannot transition to abstract state 'abs')`,
+        `Transition #1-R: <- Rejected "Transition#1( ''{} -> 'typed'{"id":null} )", reason: Transition Rejection($id: N type: 4, message: This transition is invalid, detail: The following parameter values are not valid for state 'typed': [id:null])`,
+      ],
+    },
+  },
+  {
+    label:
+      'TRANSITION and RESOLVE log a transition superseded while it exits a state',
+    states: [{ name: 'home' }, { name: 'slow' }, { name: 'other' }],
+    async run({ router: { stateService, transitionService }, trace }) {
+      let release!: () => void;
+
+      const held = new Promise<void>((resolve) => {
+        release = resolve;
+      });
+
+      await stateService.go('home');
+      transitionService.onExit({ exiting: 'home' }, () => held);
+      trace.enable('TRANSITION', 'RESOLVE');
+      const slow = stateService.go('slow').catch(ignore);
+      await settle();
+      const other = stateService.go('other');
+      await settle();
+      release();
+      await slow;
+      await other;
+    },
+    expected: [
+      `Transition #1-R: Started  -> "Transition#1( 'home'{} -> 'slow'{} )"`,
+      `Transition #1-R:         Resolving [object Object],[object Object] (EAGER)`,
+      `Transition #2-R: Started  -> "Transition#2( 'home'{} -> 'other'{} )"`,
+      `Transition #2-R:         Resolving [object Object],[object Object] (EAGER)`,
+      `Transition #2-R:         Resolving [object Object],[object Object] (LAZY)`,
+      `Transition #1-R: <- Rejected "Transition#1( 'home'{} -> 'slow'{} )", reason: Transition Rejection($id: N type: 2, message: The transition has been superseded by a different transition, detail: Transition#2( 'home'{} -> 'other'{} ))`,
+      `Transition #2-R:         Resolving [object Object],[object Object] (LAZY)`,
+      `Transition #2-R: <- Success  "Transition#2( 'home'{} -> 'other'{} )", final state: other`,
+    ],
+    runtime: {
+      why: "the plugin's RESOLVE hooks add steps to a transition, so its rejection comes later, and a path and a detail print as above",
+      lines: [
+        `Transition #1-R: Started  -> "Transition#1( 'home'{} -> 'slow'{} )"`,
+        `Transition #1-R:         Resolving (root),slow (EAGER)`,
+        `Transition #2-R: Started  -> "Transition#2( 'home'{} -> 'other'{} )"`,
+        `Transition #2-R:         Resolving (root),other (EAGER)`,
+        `Transition #2-R:         Resolving (root),other (LAZY)`,
+        `Transition #2-R:         Resolving (root),other (LAZY)`,
+        `Transition #1-R: <- Rejected "Transition#1( 'home'{} -> 'slow'{} )", reason: Transition Rejection($id: N type: 2, message: The transition has been superseded by a different transition, detail: [object Object])`,
+        `Transition #2-R: <- Success  "Transition#2( 'home'{} -> 'other'{} )", final state: other`,
       ],
     },
   },
