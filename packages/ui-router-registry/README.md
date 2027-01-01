@@ -270,7 +270,7 @@ They also leave out what other runtime entries add, such as `ui-router-runtime/c
 
 Because of those gaps, most of these types don't pass to code typed with the runtime's own. Given `const t = route.transition!`:
 
-| On the runtime's `stateService`, or your own helper                                                            |          |
+| On the runtime's `stateService`, or your own helper                                                            | Result   |
 | -------------------------------------------------------------------------------------------------------------- | -------- |
 | `go(t.to(), t.params())`, `href(t.to())`, `go(route.current!)`, `go('home', {}, { relative: route.current! })` | Compiles |
 | A helper that takes the runtime's `Transition`, called with `t`                                                | TS2345   |
