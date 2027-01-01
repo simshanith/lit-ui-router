@@ -17,6 +17,27 @@ interface TransitionRefs {
 
 const transitionRefs = new WeakMap<TransitionStatusRouter, TransitionRefs>();
 
+// `RejectType.ERROR`, the same number on both cores.
+const ERROR = 6;
+
+/** How the newest transition failed before the refs attached: both cores record the last one to start. */
+function lastFailure(
+  router: TransitionStatusRouter,
+): RouterRejection | undefined {
+  // SAFETY: core marks `globals.transitionHistory` `@internal`; the type test and late-error-ref.spec.ts pin it on both cores.
+  const { transitionHistory } =
+    router.globals as TransitionStatusRouter['globals'] & {
+      readonly transitionHistory?: {
+        peekTail?(): RouterTransition | undefined;
+      };
+    };
+
+  const error = transitionHistory?.peekTail?.()?.error();
+  const type: number | undefined = error?.type;
+
+  return type === ERROR ? error : undefined;
+}
+
 /** Both refs for a router, fed by one `onStart` hook registered on first use. */
 function refsFor(router: TransitionStatusRouter): TransitionRefs {
   const existing = transitionRefs.get(router);
@@ -28,7 +49,7 @@ function refsFor(router: TransitionStatusRouter): TransitionRefs {
       SubscriptionRef.make<RouterTransition | undefined>(undefined),
     ),
     error: Effect.runSync(
-      SubscriptionRef.make<RouterRejection | undefined>(undefined),
+      SubscriptionRef.make<RouterRejection | undefined>(lastFailure(router)),
     ),
   };
 
@@ -85,8 +106,9 @@ export function pendingRef<R extends TransitionStatusRouter>(
  * resolve that throws, sets it; superseded, redirected, aborted and ignored
  * transitions leave it `undefined`, as does a success. The next transition
  * clears it as it starts, and a superseded transition that fails late never
- * sets it. A transition that fails before it starts, as when an `onBefore`
- * hook throws or a parameter value is invalid, neither sets nor clears it. Kept out of `RouteSnapshot`. Typed by the router, like
+ * sets it. One that failed before the first use is read from the router. A
+ * transition that fails before it starts, as when an `onBefore` hook throws or
+ * a parameter value is invalid, neither sets nor clears it. Kept out of `RouteSnapshot`. Typed by the router, like
  * {@link pendingRef}: core's `Rejection` for a core router. {@link clearError}
  * clears it without a transition.
  */

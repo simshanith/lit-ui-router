@@ -24,7 +24,10 @@ const on =
   () =>
     Promise.resolve({ simulateStrategy: createSimulateStrategy(createRouter) });
 
-const runtime = on(createRuntimeServerRouter);
+const RUNTIMES = {
+  'simulate-router': on(createRuntimeServerRouter),
+  'simulate-runtime': () => import('../src/strategies-simulate-runtime.ts'),
+} satisfies Record<string, SimulateLoader>;
 
 /** What core makes of a criterion on a request for `x`, its redirect to `login` included. */
 type Reading = 'nothing' | 'matches' | 'throws';
@@ -234,10 +237,14 @@ const request = async (
   return { answer, ran };
 };
 
-const STRATEGIES = [
-  ['core', core],
-  ['the runtime', runtime],
-] as const;
+const STRATEGIES = [['core', core] as const, ...Object.entries(RUNTIMES)];
+
+// Each strategy with the answer that core's gets, or the runtime's.
+const withAnswers = (onCore: string, onRuntime: string) =>
+  STRATEGIES.map(
+    ([name, simulate]) =>
+      [name, simulate, simulate === core ? onCore : onRuntime] as const,
+  );
 
 const SHELL = '{"kind":"shell","mount":"/app"}';
 
@@ -285,7 +292,9 @@ describe('a hook criterion of another type', () => {
         };
 
         const expected = await all(core);
-        assert.deepEqual(await all(runtime), expected);
+
+        for (const [name, simulate] of Object.entries(RUNTIMES))
+          assert.deepEqual(await all(simulate), expected, name);
 
         // Every key and hook is reached, so none of the above agrees by never being read.
         if (value === EVERY_STATE)
@@ -473,40 +482,41 @@ describe('the criterion getHooks() gives for a hook of setup', () => {
   });
 
   // Known: the runtime's strategy hands its router a view, which structuredClone refuses, and a Set's own methods too.
-  it('is a view of it on the runtime', async () => {
-    const list = ['x'];
-    const set = new Set(['x']);
-    let views = 0;
+  for (const [name, runtime] of Object.entries(RUNTIMES))
+    it(`is a view of it on ${name}`, async () => {
+      const list = ['x'];
+      const set = new Set(['x']);
+      let views = 0;
 
-    await answerAfter(runtime, list, (held) => {
-      assert.notEqual(held, list);
-      assert.throws(() => structuredClone(held), { name: 'DataCloneError' });
-      views++;
+      await answerAfter(runtime, list, (held) => {
+        assert.notEqual(held, list);
+        assert.throws(() => structuredClone(held), { name: 'DataCloneError' });
+        views++;
+      });
+      // oxlint-disable-next-line no-sparse-arrays -- the case
+      await answerAfter(runtime, [, 'x'], (given) => {
+        const entries: string[] = [];
+        const receivers: (readonly string[] | undefined)[] = [];
+
+        names(given).some(function (this: readonly string[] | undefined, name) {
+          entries.push(name);
+          receivers.push(this);
+
+          return false;
+        }, list);
+
+        // An array's own some skips the hole, and gives the callback its thisArg.
+        assert.deepEqual(entries, [undefined, 'x']);
+        assert.ok(!receivers.includes(list));
+        views++;
+      });
+      await answerAfter(runtime, set, (held) => {
+        // SAFETY: a view of the Set above.
+        assert.throws(() => (held as Set<string>).has('x'), TypeError);
+        views++;
+      });
+      assert.ok(views >= 3);
     });
-    // oxlint-disable-next-line no-sparse-arrays -- the case
-    await answerAfter(runtime, [, 'x'], (given) => {
-      const entries: string[] = [];
-      const receivers: (readonly string[] | undefined)[] = [];
-
-      names(given).some(function (this: readonly string[] | undefined, name) {
-        entries.push(name);
-        receivers.push(this);
-
-        return false;
-      }, list);
-
-      // An array's own some skips the hole, and gives the callback its thisArg.
-      assert.deepEqual(entries, [undefined, 'x']);
-      assert.ok(!receivers.includes(list));
-      views++;
-    });
-    await answerAfter(runtime, set, (held) => {
-      // SAFETY: a view of the Set above.
-      assert.throws(() => (held as Set<string>).has('x'), TypeError);
-      views++;
-    });
-    assert.ok(views >= 3);
-  });
 });
 
 describe('a list that grows while it is matched', () => {
@@ -536,11 +546,8 @@ describe('a list that grows while it is matched', () => {
 
 // Known: core reads a matching hook's criteria twice per event, the runtime once.
 describe('a list whose length changes between reads', () => {
-  for (const [router, simulate, answer] of [
-    ['core throws, and answers the shell', core, SHELL],
-    ['the runtime runs the guard', runtime, LOGIN],
-  ] as const)
-    it(router, async () => {
+  for (const [name, simulate, answer] of withAnswers(SHELL, LOGIN))
+    it(`${answer === SHELL ? 'throws, and answers the shell' : 'runs the guard'} on ${name}`, async () => {
       let reads = 0;
 
       const list = {
@@ -556,11 +563,8 @@ describe('a list whose length changes between reads', () => {
 
 describe('a criterion set to undefined beside another guard', () => {
   // Known: core throws for it; the runtime reads it as one that matches nothing.
-  for (const [router, simulate, answer] of [
-    ['answers the shell on core', core, SHELL],
-    ["runs the other guard on the runtime's strategy", runtime, LOGIN],
-  ] as const)
-    it(router, async () => {
+  for (const [name, simulate, answer] of withAnswers(SHELL, LOGIN))
+    it(`${answer === SHELL ? 'answers the shell' : 'runs the other guard'} on ${name}`, async () => {
       const { answer: given } = await request(
         simulate,
         '/x',
@@ -578,30 +582,33 @@ describe('a criterion set to undefined beside another guard', () => {
 describe('a process that serves hooks with criteria of other types', () => {
   for (const hook of ['onSuccess', 'onError'])
     it(`lives on and answers as on core: ${hook}`, () => {
-      const [onCore, onRuntime] = ['core', 'runtime'].map((router) => {
-        const { stdout, stderr, status } = spawnSync(
-          process.execPath,
-          [
-            ...process.execArgv.filter((arg) => !arg.startsWith('--test')),
-            fileURLToPath(
-              new URL('fixtures/criteria-types.ts', import.meta.url),
-            ),
-            router,
-            hook,
-          ],
-          {
-            encoding: 'utf8',
-            env: { ...process.env, NODE_TEST_CONTEXT: undefined },
-          },
-        );
+      const [onCore, ...onRuntimes] = ['core', ...Object.keys(RUNTIMES)].map(
+        (router) => {
+          const { stdout, stderr, status } = spawnSync(
+            process.execPath,
+            [
+              ...process.execArgv.filter((arg) => !arg.startsWith('--test')),
+              fileURLToPath(
+                new URL('fixtures/criteria-types.ts', import.meta.url),
+              ),
+              router,
+              hook,
+            ],
+            {
+              encoding: 'utf8',
+              env: { ...process.env, NODE_TEST_CONTEXT: undefined },
+            },
+          );
 
-        assert.equal(status, 0, stderr);
+          assert.equal(status, 0, stderr);
 
-        return stdout;
-      });
+          return stdout;
+        },
+      );
 
       assert.equal(onCore, `${LOGIN}\n`.repeat(8));
-      assert.equal(onRuntime, onCore);
+
+      for (const onRuntime of onRuntimes) assert.equal(onRuntime, onCore);
     });
 });
 
@@ -745,8 +752,10 @@ describe('a criterion with a locked some of its own', () => {
   const throwing = matcherThrows();
 
   for (const [name, locked] of Object.entries(LOCKED))
-    for (const hook of SETTLING)
-      it(`${throwing ? 'fails where core runs the other guard' : 'matches as on core'}: ${name}, on ${hook}`, async () => {
+    for (const [hook, entry, runtime] of SETTLING.flatMap((event) =>
+      Object.entries(RUNTIMES).map((named) => [event, ...named] as const),
+    ))
+      it(`${throwing ? 'fails where core runs the other guard' : 'matches as on core'}: ${name}, on ${hook} (${entry})`, async () => {
         const asOnCore = { answer: LOGIN, unhandled: [] };
         assert.deepEqual(await besideGuard(core, hook, locked), asOnCore);
 
@@ -771,11 +780,8 @@ describe('a criterion with a locked some of its own', () => {
 
 // Known, on any runtime: the view's proxy asks its target for a descriptor at every read.
 describe('a proxy criterion whose getOwnPropertyDescriptor trap throws', () => {
-  for (const [router, simulate, answer] of [
-    ['runs the other guard on core', core, LOGIN],
-    ['answers the shell on the runtime', runtime, SHELL],
-  ] as const)
-    it(router, async () => {
+  for (const [name, simulate, answer] of withAnswers(LOGIN, SHELL))
+    it(`${answer === SHELL ? 'answers the shell' : 'runs the other guard'} on ${name}`, async () => {
       const criterion = new Proxy(['none'], {
         getOwnPropertyDescriptor: () => {
           throw new Error('no descriptors');

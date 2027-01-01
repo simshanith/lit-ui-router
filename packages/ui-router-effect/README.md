@@ -17,7 +17,7 @@ On `@uirouter/core`, list it in your own dependencies.
 ## Features
 
 - **`routeRef(router)`**: a `SubscriptionRef<TypedRouteSnapshot>` of the current state, params and transition. There is one ref, and one `onSuccess` hook, per router, attached lazily on first use. Every value it holds is a settled route.
-- **`pendingRef(router)`** and **`errorRef(router)`**: `SubscriptionRef`s of the newest transition, kept out of `RouteSnapshot`. Two refs, and one `onStart` hook, per router, attached lazily on first use of either. `pendingRef` holds the transition still in flight, cleared when that transition settles, however it settles, unless a newer one has started. `errorRef` holds that transition's `RejectType.ERROR` rejection, cleared when the next transition starts, or by **`clearError(router)`**, an `Effect` that dismisses an error without one. Both are typed by the router: core's `Transition` and `Rejection` for a `@uirouter/core` router. A `SubscriptionRef` is invariant in its value type, so a variable annotated with the structural `SubscriptionRef<RouterTransition | undefined>` doesn't accept a core router's ref; annotate it with core's types, or let it infer.
+- **`pendingRef(router)`** and **`errorRef(router)`**: `SubscriptionRef`s of the newest transition, kept out of `RouteSnapshot`. Two refs, and one `onStart` hook, per router, attached lazily on first use of either. `pendingRef` holds the transition still in flight, cleared when that transition settles, however it settles, unless a newer one has started. `errorRef` holds that transition's `RejectType.ERROR` rejection, cleared when the next transition starts, or by **`clearError(router)`**, an `Effect` that dismisses an error without one; a failure from before the first use counts too. Both are typed by the router: core's `Transition` and `Rejection` for a `@uirouter/core` router. A `SubscriptionRef` is invariant in its value type, so a variable annotated with the structural `SubscriptionRef<RouterTransition | undefined>` doesn't accept a core router's ref; annotate it with core's types, or let it infer.
 - **`go(router, to, params?, options?)`**: lazy, interruptible `Effect<TypedRouteSnapshot, GoError>` over `router.stateService.go`, accepting `@uirouter/core` and `ui-router-runtime` routers without casts. Succeeds with the settled route snapshot (following transition-hook redirects, succeeding with the current snapshot when already at the target state and params, and following an already in-flight transition with the same target and any transition-hook redirects it triggers — even if it settles, redirects, or is superseded before the ignore is reported — without aborting it or its redirects on interruption). A `go` to the current state fails with `TransitionSuperseded` if another navigation moves the router to another state or other params while an asynchronous hook holds it, and so does one that a hook redirects back to the current state; this deliberately differs from `stateService.go`, which resolves with the state the router moved to. Maps rejections to tagged errors carrying the structural `RouterRejection` (`TransitionSuperseded`, `TransitionAborted`, `TransitionInvalid`, `TransitionIgnored`, `TransitionError`); a missing or abstract target and an invalid parameter value fail as `TransitionInvalid`, although `stateService.go` rejects the last two with `RejectType.ERROR`; a hook's redirect to an abstract state or an invalid parameter value fails the same way; a redirect the router could not create, for example past its redirect limit or to a missing state, fails as `TransitionError`, with `message` taken from `rejection.detail` when it is an `Error` (`detail.message`) or a `string`, otherwise `rejection.message`, falling back to the tag name when empty, and `TransitionError.cause` carrying `rejection.detail` when defined. Each error's `toJSON()` is plain data (tag, message, `RejectType` as `rejectType`, and the target `go` was given), so `JSON.stringify` and a JSON logger never reach the live transition. By default it writes every param value as `'[redacted]'` and keeps the message; the `redaction` option, a `Partial<Redaction>` as `ui-router-devtools` and `ui-router-otel` take, changes that: `{ params: ['id'] }` shows the listed keys and `{ params: 'all' }` every value, at your own risk. The message can contain a param value; `{ messages: false }` leaves it out. On fiber interruption, calls `abort()` on the transition this run started (without affecting a superseding transition); the abort takes effect at the transition's next hook boundary, and `onInvalid` redirects are not aborted. A `go` following that transition, or repeated right after the interruption, navigates again once the aborted transition settles, unless another navigation was requested in the meantime. A navigation to the same target still in its `onBefore` hooks can't be followed: both run, and one can supersede the other.
 - **`RouteSnapshot`** and **`snapshotRoute(router, transition?)`**: the value the ref holds. Its `includes()` evaluates `StateService.includes` against the snapshot, not the live router.
 - **`RouteTypes`**: an empty interface an app or a registry fills in by module augmentation. Its `snapshot` member types the ref's value, so a snapshot whose `includes(name)` is a type predicate narrows `current` and `params`. Empty, the ref holds a `RouteSnapshot`, whose `current`, `params` and `transition` are the structural `RouterStateDeclaration` (its `data` is `unknown` unless the app declares its type in the global `UIRouterAppTypes` interface), `RouterParams` and `RouterTransition`. `snapshotRoute` stays untyped.
@@ -189,6 +189,48 @@ const routing = Layer.effectDiscard(
 const runtime = ManagedRuntime.make(routing.pipe(Layer.provide(appLayer)));
 await runtime.runPromise(Effect.void);
 ```
+
+### Checking the services of declared resolves
+
+Write `declaredResolves` with `ResolveRequirementsOf`, even where no state needs a service yet, so that one added later is checked:
+
+```ts check
+import type { UIRouter } from '@uirouter/core';
+import { type Effect, Layer, type Scope } from 'effect';
+import {
+  declaredResolves,
+  effectResolve,
+  type ResolveRequirementsOf,
+} from 'ui-router-effect';
+
+interface Messages {
+  readonly folder: string;
+}
+
+declare const router: UIRouter;
+
+declare const loadMessages: Effect.Effect<readonly string[], Error, Messages>;
+
+const inbox = {
+  name: 'inbox',
+  url: '/inbox',
+  resolve: [effectResolve('messages', () => loadMessages)],
+};
+
+const states = [inbox] as const;
+
+export const resolvesLayer: Layer.Layer<
+  never,
+  never,
+  Exclude<ResolveRequirementsOf<typeof states>, Scope.Scope>
+> = Layer.effectDiscard(
+  declaredResolves<ResolveRequirementsOf<typeof states>>(router),
+);
+```
+
+`ResolveRequirementsOf` always includes `Scope`, while the default of `declaredResolves`'s type parameter is `never`. So the argument is never empty and never equals the default, and typescript-eslint's `no-unnecessary-type-arguments` and `no-redundant-type-constituents` leave it alone. A helper that left `Scope` out would trip one of them for some states, with `never` or `Scope.Scope` as the default, or with `Scope.Scope | …` written by hand ([why write it this way](https://lit-ui-router.dev/packages/ui-router-effect#why-write-it-this-way)).
+
+The `Layer` annotation excludes the `Scope` that `Layer.effectDiscard` (`Layer.scopedDiscard` on Effect 3) provides. Where the states need only `Scope`, or nothing, it equals the default of `Layer`'s own parameter and `no-unnecessary-type-arguments` does report it; let the type infer there.
 
 ### Resolves under a service key
 

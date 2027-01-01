@@ -9,6 +9,7 @@ import { UIRouter as RuntimeRouter } from 'ui-router-runtime';
 import { customUrlMatchersPlugin } from 'ui-router-runtime/custom-url-matchers';
 import { lazyLoadPlugin } from 'ui-router-runtime/lazy-load';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
+import { onInvalidPlugin } from 'ui-router-runtime/on-invalid';
 import { resolvesPlugin } from 'ui-router-runtime/resolves';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 import { viewsPlugin } from 'ui-router-runtime/views';
@@ -27,6 +28,20 @@ export const useRouterKind = (next: RouterKind): void => {
 
 export const routerKind = (): RouterKind => kind;
 
+/** The entry a 'simulate' mount's strategy comes from. */
+export type SimulateEntry = 'simulate' | 'simulate-router' | 'simulate-runtime';
+
+let runtimeEntry: SimulateEntry = 'simulate-router';
+
+/** Switches this process's specs to ui-router-runtime, their mounts on the entry that builds the router itself. */
+export const useRuntimeStrategy = (): void => {
+  kind = 'ui-router-runtime';
+  runtimeEntry = 'simulate-runtime';
+};
+
+export const simulateEntry = (): SimulateEntry =>
+  kind === '@uirouter/core' ? 'simulate' : runtimeEntry;
+
 /** A runtime router with every plugin a server mount can use, and no location. */
 export const createRuntimeRouter = (): RuntimeRouter => {
   const router = new RuntimeRouter();
@@ -37,6 +52,7 @@ export const createRuntimeRouter = (): RuntimeRouter => {
     resolvesPlugin,
     lazyLoadPlugin,
     customUrlMatchersPlugin,
+    onInvalidPlugin,
   ])
     router.plugin(plugin);
 
