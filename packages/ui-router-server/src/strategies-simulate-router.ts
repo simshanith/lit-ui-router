@@ -107,11 +107,10 @@ const withCriteria = <R extends HeadlessRouter>(router: R): R => {
  * - `resolvesPlugin` and `lazyLoadPlugin` for routes that declare `resolve`
  *   or `lazyLoad`.
  *
- * A state the factory registers itself is guarded as on core, except for one
- * without a `url` that it registers after a state builder. One with a `url`
- * goes in `routes` or `setup`: on either router, every 'simulate' mount rejects
- * its requests if the factory registered one, unless it still waits for its
- * parent.
+ * A state the factory registers itself, or queues for its parent, is guarded as
+ * on core, except in the cases the package README lists. One with a `url` goes
+ * in `routes` or `setup`: on either router, every 'simulate' mount rejects its
+ * requests if the factory registered one, unless it still waits for its parent.
  *
  * A mount whose router fails to build, such as one missing a plugin its
  * routes use, rejects its requests with an error naming the mount; other

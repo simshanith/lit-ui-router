@@ -4,6 +4,7 @@ import { describe, it } from 'node:test';
 import { memoryLocationPlugin, UIRouter } from 'ui-router-runtime/compat';
 import { memoryLocationPlugin as plainLocation } from 'ui-router-runtime/location/memory';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+import { viewsPlugin } from 'ui-router-runtime/views';
 
 import { createCoreRouter } from '../src/core-router.ts';
 import { withDeclaredFields } from '../src/declared-fields.ts';
@@ -231,7 +232,7 @@ describe('a guard on a router with a ui-router-runtime/compat location', () => {
     );
   });
 
-  it('shows no $$state in for…in, and an own abstract, when the location installs after the link', () => {
+  it('shows no $$state in for…in when the location installs after the link', () => {
     const keysOf = (router: UIRouter) => {
       router.stateRegistry.register({ name: 'page', url: '/page' });
 
@@ -240,13 +241,83 @@ describe('a guard on a router with a ui-router-runtime/compat location', () => {
 
       for (const key in state) keys.push(key);
 
-      return [keys.includes('$$state'), Object.hasOwn(state, 'abstract')];
+      return keys.includes('$$state');
     };
 
     const late = withDeclaredFields(plainRouter());
     late.plugin(memoryLocationPlugin, { html5Mode: true });
 
-    assert.deepEqual(keysOf(createRouter()), [true, false]);
-    assert.deepEqual(keysOf(late), [false, true]);
+    assert.equal(keysOf(createRouter()), true);
+    assert.equal(keysOf(late), false);
+  });
+
+  // Queued states, with a guard on the state's own field.
+  const queuing = (
+    factory: () => SimulateRouter,
+    edit: (router: UIRouter) => void = () => undefined,
+  ) =>
+    createServerRouter({
+      mounts: {
+        '/app': {
+          routes: [
+            { name: 'area', url: '' },
+            { name: 'login', url: '/login' },
+          ],
+          strategy: 'simulate',
+          setup(router) {
+            // SAFETY: setup gets the whole pooled router.
+            edit(router as UIRouter);
+            router.transitionService.onBefore(
+              { to: (state?: CoreState) => Boolean(state?.requiresAuth) },
+              () => router.stateService.target('login'),
+            );
+          },
+        },
+      },
+      simulate: () =>
+        Promise.resolve({ simulateStrategy: createSimulateStrategy(factory) }),
+    }).resolve('/app/page');
+
+  it('guards on routers built ahead that share one queued declaration, as on @uirouter/core', async () => {
+    for (const build of [createCoreRouter, createRouter]) {
+      const shared = {
+        ...{ requiresAuth: true },
+        name: 'page',
+        url: '/page',
+        parent: 'area',
+      };
+
+      const pool = Array.from({ length: 3 }, () => {
+        const router = build();
+        router.stateRegistry.register(shared);
+
+        return router;
+      });
+
+      assert.equal((await queuing(() => pool.pop()!)).kind, 'redirect');
+    }
+  });
+
+  it('reads a change to a state queued before the location installs, with a builder', async () => {
+    const factory = (): UIRouter => {
+      const router = new UIRouter();
+      router.plugin(viewsPlugin);
+      router.stateRegistry.decorator('probe', () => undefined);
+      router.stateRegistry.register({
+        ...{ requiresAuth: false },
+        name: 'page',
+        url: '/page',
+        parent: 'area',
+      });
+      router.plugin(memoryLocationPlugin, { html5Mode: true });
+
+      return router;
+    };
+
+    const { kind } = await queuing(factory, ({ stateRegistry }) => {
+      Object.assign(stateRegistry.get('page')!, { requiresAuth: true });
+    });
+
+    assert.equal(kind, 'redirect');
   });
 });

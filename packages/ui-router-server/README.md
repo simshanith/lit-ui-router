@@ -312,11 +312,11 @@ A router that fails to build for any other reason, such as a `setup` that
 throws, rejects its mount's requests the same way, where
 `/strategies/simulate` answers the shell. Other mounts keep serving.
 
-A state your factory registers itself is guarded as on `@uirouter/core`, except for
-[one without a `url` that it registers after a builder](#where-the-runtime-and-core-differ).
-Register one with a `url` in the mount's `routes` or `setup` instead: on either router,
-every request to the mount rejects if the factory registered it, unless it still waits for
-its parent.
+A state your factory registers itself, or queues for its parent, is guarded as on
+`@uirouter/core`, except in the cases listed under
+[Where the runtime and core differ](#where-the-runtime-and-core-differ). Register one with
+a `url` in the mount's `routes` or `setup` instead: on either router, every request to the
+mount rejects if the factory registered it, unless it still waits for its parent.
 
 The strategy also calls your factory once as it loads, to check it. If that
 call throws, or its router lacks one of the two required plugins, every
@@ -360,9 +360,6 @@ which answers the plain shell where core redirects:
   `config`.
 - **A guard that reads a route field named `urlPattern` or `_initNode` off the
   state**, where the runtime keeps a member of its own. Read it from `state.self`.
-- **A guard that reads `state.abstract`**, once the declaration's `abstract` changes. The
-  state keeps the value it was created with. Read `state.self.abstract`, or install a
-  `ui-router-runtime/compat` location plugin in your factory.
 - **A hook with `null` or `undefined` criteria registered after your factory returns**, on
   `ui-router-runtime` 0.10.0: one that your factory's `onStatesChanged` listener registers,
   one that its own hooks register on a mount without `setup`, or one registered through a
@@ -372,9 +369,14 @@ which answers the plain shell where core redirects:
   `stateRegistry.decorator()`. The builder can't read an inherited, non-enumerable or
   symbol-keyed field off it, and the state keeps the fields it had, whatever changes on its
   declaration later. Register it in `routes` or `setup`, or read `state.self`.
-- **A state queued before a `ui-router-runtime/compat` location plugin installs**, if a
-  builder, `trailingSlash` or `urlPattern` is in use and its declaration changes later. The
-  state keeps the earlier value. Install the location first.
+- **A state your factory queued for its parent**, in three cases. Until it registers,
+  `declaration.$$state()` gives a state without the declared fields: read the declaration.
+  A `parent` you change on its declaration isn't followed: set it before you register the
+  state. If `setup` installs `viewsPlugin` and a builder is in use, later changes to its
+  declaration don't show: install `viewsPlugin` in your factory.
+- **An `onEnter`, `onExit` or `onRetain` that `setup` assigns to the state object**, such as
+  one from `stateRegistry.matcher.find()`, without `viewsPlugin`. It never runs. Assign it to
+  the declaration, or use `transitionService.onEnter()`.
 - **A `setup` hook that targets a `urlPattern()` value its group's regexp refuses**,
   such as `'bad'` for `:id(\d+)`. Core redirects to the mount's base
   ([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)).

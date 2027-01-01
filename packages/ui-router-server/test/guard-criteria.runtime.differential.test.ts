@@ -101,6 +101,7 @@ interface DrivenRouter extends SimulateRouter {
       listener: (event: string, states: readonly Declared[]) => void,
     ): () => void;
   };
+  plugin(plugin: never): void;
   readonly stateService: SimulateRouter['stateService'] & {
     defaultErrorHandler(handler: () => void): void;
     go(name: string): Promise<object>;
@@ -1668,7 +1669,7 @@ describe('a guard whatever the router and the route hold', () => {
     });
   });
 
-  it("misses a change to its parent's abstract, as the docs list", async () => {
+  it("reads a change to its parent's abstract", async () => {
     const rows = [
       { name: 'area', url: '' },
       { name: 'page', url: '/page', parent: 'area' },
@@ -1682,7 +1683,225 @@ describe('a guard whatever the router and the route hold', () => {
     assert.deepEqual(await answer(createCoreRouter, rows, setup), LOGIN);
 
     for (const { createRouter } of runtimes)
-      assert.deepEqual(await answer(createRouter, rows, setup), SHELL);
+      assert.deepEqual(await answer(createRouter, rows, setup), LOGIN);
+  });
+
+  // A declaration without Object.prototype, as `routes` can't bring one: the mount copies each route.
+  const bare = (fields: Declared): Declared =>
+    // SAFETY: the fields, on no prototype.
+    Object.assign(Object.create(null) as Declared, fields);
+
+  const bareCases: {
+    from: string;
+    queue?(router: DrivenRouter): void;
+    register(router: DrivenRouter): void;
+    url?: string;
+  }[] = [
+    {
+      from: 'loaded by lazyLoad',
+      register: ({ stateRegistry }) => {
+        stateRegistry.register({
+          name: 'area.**',
+          url: '/area',
+          lazyLoad: () =>
+            Promise.resolve({
+              states: [
+                { name: 'area', url: '/area' },
+                bare({ ...page, name: 'area.page' }),
+              ],
+            }),
+        });
+      },
+      url: '/app/area/page',
+    },
+    {
+      from: 'registered in setup',
+      register: ({ stateRegistry }) => {
+        stateRegistry.register(bare(page));
+      },
+    },
+    {
+      from: 'queued by the factory',
+      queue: ({ stateRegistry }) => {
+        stateRegistry.register(bare({ ...page, ...{ parent: 'area' } }));
+      },
+      register: ({ stateRegistry }) => {
+        stateRegistry.register({ name: 'area', url: '' });
+      },
+    },
+  ];
+
+  const bareReads = {
+    'state.requiresAuth': (state: CoreState) => auth(state),
+    'state.self.requiresAuth': ({ self }: CoreState) => auth(self),
+    "'requiresAuth' in state": (state: CoreState) => 'requiresAuth' in state,
+  };
+
+  for (const { from, queue, register, url = '/app/page' } of bareCases)
+    for (const [reads, matches] of Object.entries(bareReads))
+      for (const { label, createRouter } of [
+        { label: '@uirouter/core', createRouter: createCoreRouter },
+        ...runtimes,
+      ])
+        it(`reads ${reads} of a declaration with no prototype, ${from} (${label})`, async () => {
+          const verdict = await createServerRouter({
+            mounts: {
+              '/app': {
+                routes: routes.slice(0, 2),
+                strategy: 'simulate',
+                setup(router) {
+                  // SAFETY: setup gets the whole pooled router.
+                  register(router as DrivenRouter);
+                  router.transitionService.onBefore(
+                    {
+                      to: (state?: CoreState) =>
+                        Boolean(state?.name.endsWith('page')) &&
+                        matches(state!),
+                    },
+                    () => router.stateService.target('login'),
+                  );
+                },
+              },
+            },
+            simulate: on(listening(createRouter, (router) => queue?.(router))),
+          }).resolve(url);
+
+          assert.deepEqual(verdict, LOGIN);
+        });
+
+  for (const internal of ['_compileState', '_create', '_states'])
+    it(`rejects on a runtime without ${internal}, naming the version it needs`, async () => {
+      for (const { createRouter } of runtimes) {
+        const factory = () => {
+          const router = createRouter();
+
+          Object.defineProperty(
+            internal === '_compileState' ? router : registryOf(router),
+            internal,
+            { value: undefined },
+          );
+
+          return router;
+        };
+
+        await assert.rejects(
+          answer(factory, [page], toLogin(auth)),
+          /mount '\/app' couldn't build its router: .*needs ui-router-runtime 0\.10\.0 or later/,
+        );
+      }
+    });
+
+  // The README's list: core redirects, and the runtime answers the shell.
+  const queuedMisses: {
+    when: string;
+    views?: boolean;
+    queue?(router: DrivenRouter, declaration: Declared): void;
+    setup(router: DrivenRouter, declaration: Declared): void;
+  }[] = [
+    {
+      when: 'calls $$state() on a declaration that is still queued',
+      queue: ({ stateRegistry }, declaration) => {
+        stateRegistry.register(declaration);
+      },
+      setup: (router, declaration) => {
+        router.stateRegistry.register({ ...page });
+        toLogin(() => auth(declaration.$$state!()))(router);
+      },
+    },
+    {
+      when: 'is an onEnter that setup gives the state, without viewsPlugin',
+      views: false,
+      setup: ({ stateRegistry, stateService }) => {
+        stateRegistry.register({ ...page });
+        Object.assign(stateRegistry.matcher.find('page')!, {
+          onEnter: () => stateService.target('login'),
+        });
+      },
+    },
+    {
+      when: "reads the parent of a queued state whose declaration's parent changed",
+      queue: ({ stateRegistry }, declaration) => {
+        stateRegistry.register(
+          Object.assign(declaration, { name: 'page', parent: 'before' }),
+        );
+      },
+      setup: (router, declaration) => {
+        Object.assign(declaration, { parent: 'after' });
+        router.stateRegistry.register({ name: 'after', url: '' });
+        router.stateRegistry.register({ name: 'before', url: '' });
+        toLogin(({ parent }) => parent?.name === 'after')(router);
+      },
+    },
+  ];
+
+  for (const { when, views, queue, setup } of queuedMisses)
+    it(`misses a guard that ${when}, as the docs list`, async () => {
+      const verdictOn = (createRouter: () => SimulateRouter) => {
+        let declaration: Declared = {};
+
+        return answer(
+          listening(createRouter, (router) => {
+            declaration = { ...page, name: 'queued', ...{ parent: 'never' } };
+            queue?.(router, declaration);
+          }),
+          [],
+          (router) => {
+            // SAFETY: setup gets the whole pooled router.
+            setup(router as DrivenRouter, declaration);
+          },
+        );
+      };
+
+      assert.deepEqual(await verdictOn(createCoreRouter), LOGIN);
+
+      for (const runtime of runtimes)
+        assert.deepEqual(
+          await verdictOn(runtime.createRouter),
+          views === undefined || runtime.views === views ? SHELL : LOGIN,
+          runtime.label,
+        );
+    });
+
+  it('misses a change to a queued state when setup installs viewsPlugin and a builder, as the docs list', async () => {
+    const verdictOn = (
+      createRouter: () => SimulateRouter,
+      install: (router: DrivenRouter) => void,
+    ) =>
+      answer(
+        listening(createRouter, ({ stateRegistry }) => {
+          stateRegistry.register({
+            ...page,
+            requiresAuth: false,
+            ...{ parent: 'area' },
+          });
+        }),
+        [],
+        (router) => {
+          // SAFETY: setup gets the whole pooled router.
+          const driven = router as DrivenRouter;
+          install(driven);
+          driven.stateRegistry.decorator!('probe', () => undefined);
+          driven.stateRegistry.register({ name: 'area', url: '' });
+          driven.stateRegistry.get('page')!.requiresAuth = true;
+          toLogin(auth)(router);
+        },
+      );
+
+    assert.deepEqual(await verdictOn(createCoreRouter, () => undefined), LOGIN);
+
+    for (const [createRouter, withViews, plugin] of [
+      [runtimeRouter(false), runtimeRouter(true), viewsPlugin],
+      [floorRouter(false), floorRouter(true), floorViews],
+    ] as const) {
+      assert.deepEqual(
+        await verdictOn(createRouter, (router) => {
+          // SAFETY: each router gets its own version's plugin.
+          router.plugin(plugin as never);
+        }),
+        SHELL,
+      );
+      assert.deepEqual(await verdictOn(withViews, () => undefined), LOGIN);
+    }
   });
 
   // Each asks which fields a state has, not what they hold.

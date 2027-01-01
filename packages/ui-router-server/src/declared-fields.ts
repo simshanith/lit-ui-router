@@ -30,11 +30,20 @@ interface RuntimeRouter {
 const inherits = (state: Created): boolean =>
   Object.prototype.isPrototypeOf.call(state.self, state);
 
+// The runtime takes a state by `instanceof Object`, which one that inherits a declaration without Object.prototype fails.
+const chainOf = (declaration: Declaration): Declaration =>
+  declaration instanceof Object
+    ? declaration
+    : new Proxy(declaration, { getPrototypeOf: () => Object.prototype });
+
 /**
  * Makes each of the router's states inherit its declaration, as core's do, so
  * a guard that reads a declared field off the state runs as on core: those
- * registered or queued already, and those that register later. A router whose
- * states already do, such as core's or a compat location's, is left as it is.
+ * registered or queued already, and those that register later. On a router with
+ * a compat location, whose states do already, it links those that location
+ * hasn't yet. A core router is left as it is.
+ *
+ * @throws if the router is neither core's nor a runtime one that has what this needs
  *
  * @internal
  */
@@ -43,9 +52,16 @@ export const withDeclaredFields = <
 >(
   router: R,
 ): R => {
-  const root: Created = router.stateRegistry.root();
+  // SAFETY: each member is checked below.
+  const runtime = router as R & Partial<RuntimeRouter>;
+  const { stateRegistry, _compileState: compile } = runtime;
+  const root: Created = stateRegistry.root();
 
-  if (inherits(root)) return router;
+  // Core's own.
+  if (!compile && inherits(root)) return router;
+
+  if (!compile || !stateRegistry._create || !stateRegistry._states)
+    throw new Error('needs ui-router-runtime 0.10.0 or later');
 
   // The state class's own, ahead of a declaration's as on core.
   const members = {
@@ -55,31 +71,27 @@ export const withDeclaredFields = <
   };
 
   const link = (state: Created): Created => {
-    if (!inherits(state))
+    if (!inherits(state)) {
+      // The state's own copy, made as it was created.
+      Reflect.deleteProperty(state, 'abstract');
       // SAFETY: Object.create gives an object.
       Object.setPrototypeOf(
         state,
-        Object.create(state.self, members) as object,
+        Object.create(chainOf(state.self), members) as object,
       );
+    }
 
     return state;
   };
 
-  // SAFETY: a router whose states don't inherit their declarations is the runtime's.
-  const runtime = router as R & RuntimeRouter;
-  const { stateRegistry } = runtime;
   const create = stateRegistry._create.bind(stateRegistry);
-  const compile = runtime._compileState;
 
   stateRegistry._create = (declaration, name) =>
     link(create(declaration, name));
-  // The root too, so a second call returns above.
   stateRegistry._states().forEach(link);
 
   // Defined, as viewsPlugin's setter would put this after the builders. A state the factory queued links here, and each declaration gets its last built state, as on core.
   Object.defineProperty(runtime, '_compileState', {
-    configurable: true,
-    writable: true,
     value: (state: Created) => {
       link(state).self.$$state = () => state;
       compile(state);
