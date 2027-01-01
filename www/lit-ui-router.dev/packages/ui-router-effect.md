@@ -785,6 +785,113 @@ rather than passing unseen. A service a parent's resolve supplies is provided
 inside the child's function, with `Effect.provideService`; left out, it is
 required of the runtime too.
 
+### Resolves under a service key
+
+**Experimental:** a minor release can change `provideResolve`, `readResolve`
+and their types, and its release note names them.
+
+[`provideResolve(key, load, options?)`](/reference/ui-router-effect/functions/provideResolve)
+declares a resolve with an Effect service key in place of a token string, and
+[`readResolve(injector, key)`](/reference/ui-router-effect/functions/readResolve)
+reads it back with the type the key has. `declaredResolves` runs it and
+`ResolveRequirementsOf` reads what it needs, as with `effectResolve`. With
+`{ parent: key }`, `load` can ask for a service that an ancestor state
+resolves, and the runtime is not asked to provide it.
+
+```ts check
+import { Context, Effect, Layer } from 'effect';
+import type { UIRouter } from '@uirouter/core';
+import {
+  declaredResolves,
+  provideResolve,
+  readResolve,
+  type ResolveInjector,
+  type ResolveRequirementsOf,
+} from 'ui-router-effect';
+
+interface Star {
+  readonly id: string;
+}
+
+class StarsApi extends Context.Service<
+  StarsApi,
+  { readonly fetchAll: Effect.Effect<readonly Star[]> }
+>()('app/StarsApi') {}
+
+class Catalog extends Context.Service<Catalog, readonly Star[]>()(
+  'app/Catalog',
+) {}
+
+class OpenStar extends Context.Service<OpenStar, Star | undefined>()(
+  'app/OpenStar',
+) {}
+
+const stars = {
+  name: 'stars',
+  url: '/stars',
+  resolve: [
+    provideResolve(Catalog, () =>
+      Effect.flatMap(StarsApi, (api) => api.fetchAll),
+    ),
+  ],
+};
+
+const star = {
+  name: 'stars.star',
+  url: '/:starId',
+  resolve: [
+    provideResolve(
+      OpenStar,
+      (transition) =>
+        Effect.map(Catalog, (catalog) =>
+          catalog.find(({ id }) => id === transition.params().starId),
+        ),
+      { parent: Catalog },
+    ),
+  ],
+};
+
+export const states = [stars, star] as const;
+
+// Requires StarsApi, and not Catalog: the parent state resolves that.
+export const resolvesLayer = (router: UIRouter) =>
+  Layer.effectDiscard(
+    declaredResolves<ResolveRequirementsOf<typeof states>>(router),
+  );
+
+// `Star | undefined`, from the key.
+export const openStar = (injector: ResolveInjector) =>
+  readResolve(injector, OpenStar);
+```
+
+The key is Effect 4's `Context.Key` or Effect 3's `Context.Tag`. On Effect 3,
+declare it as
+`class Catalog extends Context.Tag('app/Catalog')<Catalog, readonly Star[]>() {}`.
+
+- **Value**: `load` must return the key's service; a wider value is a type
+  error.
+- **Undeclared keys**: nothing checks that an ancestor declares the `parent`.
+  When none does, the navigation fails with a `TransitionError` naming the
+  key. `readResolve` of a key that no active state declares returns what the
+  router returns for an unknown token, usually `undefined`.
+- **More than one dependency**: `parent` is one key, other than the key being
+  declared. Read a second resolve from `load`'s `injector` argument, and list
+  its `key` in `deps`.
+- **`NOWAIT`**: the router's injector returns a promise for a `NOWAIT`
+  resolve, which `readResolve`'s type does not show. Read one with
+  `injector.getAsync(key.key)`.
+- **Lazy-loaded states**: `ResolveRequirementsOf` cannot see into them. The
+  resolve still runs, but a service it needs that nothing provides fails the
+  navigation instead of the build. Name the lazy module's states beside the
+  rest to have them checked; the type import loads nothing:
+
+  ```ts
+  declaredResolves<
+    | ResolveRequirementsOf<typeof states>
+    | ResolveRequirementsOf<(typeof import('./admin.states.js'))['states']>
+  >(router);
+  ```
+
 ### Tracing with `Effect.withSpan`
 
 Hooks and resolves add no spans of their own and strip any parent span active at
