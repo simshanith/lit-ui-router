@@ -381,27 +381,31 @@ runs with it. A navigation that a hook, a `resolve`, an `onEnter` or a
 that request with another request's redirect, or with the shell. So every
 request on a simulate mount gets its own router, with or without `setup`.
 
-**Don't pool routers yourself.** The factory you pass to
-`createSimulateStrategy` returns a new router from every call: never cache,
-memoise or reuse one across requests. A memoised factory answers one request,
-and every later one rejects with an error that a state is already registered.
-Don't work around that error by removing the states first: requests then share a
-router, and can get each other's answers. `resetRouter` doesn't make a router safe to
-share either, since it can't stop a navigation that is still running.
+**Don't pool routers in the factory** you pass to `createSimulateStrategy`.
+Return a new router from every call. The strategy refuses a router the factory
+has returned before, and the mount's requests reject with an error that says so.
+Reuse wouldn't be faster, because each request registers the mount's routes
+again. If part of your router is slow to build, build that part once and install
+it on each new router. In a test, keep a reference to the router your factory
+last built.
 
-If you drive routers of your own and reuse them anyway, look for:
+A router belongs to its request once the factory returns it. Changing it after
+that, such as by removing its states, can change that request's answer.
+
+If you drive routers of your own outside a simulate mount, such as in a prerender
+page loop, and reuse them, `resetRouter` can't stop a navigation that is still
+running. Look for:
 
 - **A `go()` in a hook.** Return the target state instead. On a
-  shared router a `go()` can reach the next request, even one the hook returns or
-  awaits.
+  shared router a `go()` can reach the next navigation, even one the hook returns
+  or awaits.
 - **Work that touches the router after its hook has returned**, such as a promise
   nobody waits for.
 - **Plugins and wrappers that add hooks or state decorators.** They hold the
-  router just as `setup`'s hooks do, on a mount that has no `setup`.
-- **Request data kept on the router.** The next request reads it. Pass it as
-  [`locals`](#guards-on-simulate-mounts), which belong to one request.
+  router just as your own hooks do.
+- **Request or page data kept on the router.** The next navigation reads it.
 
-Two more things to check, with or without a pool:
+Two more things to check on a simulate mount:
 
 - **Nothing outside the router may hold it.** A subscription or an interval that
   `setup`, the factory or a plugin starts, with a closure over the router, keeps
@@ -412,7 +416,7 @@ Two more things to check, with or without a pool:
 - **Route declarations are read-only in hooks.** Every router is built from the
   same `routes`, so a hook that changes a state's `data`, an entry of its `params`
   or a param's default object changes later requests. Per-request data goes in
-  `locals`.
+  [`locals`](#guards-on-simulate-mounts).
 
 The cost is one router build per request, which grows with the mount's routes.
 For a mount of 102 states, on Node 24:

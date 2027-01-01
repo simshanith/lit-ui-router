@@ -93,6 +93,19 @@ const withCriteria = <R extends HeadlessRouter>(router: R): R => {
   return router;
 };
 
+// Every router a factory has returned, the one the load checks included, in any strategy.
+const returned = new WeakSet<HeadlessRouter>();
+
+const unused = (router: HeadlessRouter): HeadlessRouter => {
+  if (returned.has(router))
+    throw new TypeError(
+      'createSimulateStrategy: the factory returned a router that was returned before; return a new router from every call',
+    );
+  returned.add(router);
+
+  return router;
+};
+
 /**
  * The strategy `createServerRouter`'s `simulate` loader resolves to, on
  * routers `createRouter` builds. Experimental: names and shape may change.
@@ -121,6 +134,11 @@ const withCriteria = <R extends HeadlessRouter>(router: R): R => {
  * its router lacks a location or url rules, every 'simulate' mount rejects
  * with that error until you build a new server router.
  *
+ * The strategy refuses a router that a factory has returned before, the one
+ * from that first call included: the build fails, and so does its request. A
+ * factory that always returns the same router is refused from the first
+ * request.
+ *
  * A guard may read any field a route declares off the state, such as
  * `state.requiresAuth` or `transition.$to().requiresAuth`, as on core. One that
  * uses a member only core has, such as `state.root()`, doesn't redirect on a
@@ -134,7 +152,7 @@ export const createSimulateStrategy = (
 ): SimulateStrategy => ({
   [simulateStrategyBrand]: true,
   createSimulateTier: () => {
-    const create = () => withCriteria(checked(createRouter()));
+    const create = () => withCriteria(unused(checked(createRouter())));
     create();
 
     return createSimulateTier(
