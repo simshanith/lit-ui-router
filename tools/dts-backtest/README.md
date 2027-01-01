@@ -117,6 +117,13 @@ The [effect-emit consumer](./effect-emit) sets `declaration` too. It exports
 literals spread from `ui-router-effect`'s `effectResolve` and `provideResolve`,
 states that hold them, and functions that return them.
 
+The [route-transition consumers](./route-transition) each declare
+`ui-router-effect`'s `RouteTypes.transition`, and read `routeRef`'s snapshot with
+it: `runtime` declares nothing else, `registry` declares it beside
+`ui-router-registry/effect`, and `snapshot` beside a hand-written union. Each sets
+`declaration`. `runtime` also runs on Effect 3. `undeclared` leaves `RouteTypes`
+empty and checks that the snapshot is the structural one.
+
 The [registry-data consumers](./registry-data) each declare the global
 `UIRouterAppTypes` in their own way, or not at all, and check what the registry's
 route snapshot reads a state's `data` as. Each also runs with

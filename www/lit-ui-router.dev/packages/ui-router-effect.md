@@ -1028,9 +1028,13 @@ declare it as
 - **`NOWAIT`**: the router's injector returns a promise for a `NOWAIT`
   resolve, which `readResolve`'s type does not show. Read one with
   `injector.getAsync(key.key)`.
-- **Route snapshots**: a snapshot's `transition` has no `injector()` in its
-  type. Cast it to your router's `Transition` to read from one:
-  `readResolve((snapshot.transition as Transition).injector(), OpenStar)`.
+- **Route snapshots**: to read from one,
+  [declare the type of its `transition`](#the-type-of-the-transition):
+  `snapshot.transition && readResolve(snapshot.transition.injector(), OpenStar)`
+  then compiles. Undeclared, the type has no `injector()`, unless
+  `ui-router-registry/effect` fills it in with `@uirouter/core` installed, and
+  the transition needs a cast:
+  `(snapshot.transition as Transition).injector()`.
 - **Lazy-loaded states**: `ResolveRequirementsOf`
   [cannot see into them](#what-the-check-sees). The resolve still runs, but a
   service it needs that nothing provides fails the navigation instead of the
@@ -1076,9 +1080,9 @@ returns `undefined`.
 `current`, `params` and `transition` are the structural
 `RouterStateDeclaration` (with `data` typed `unknown` unless the app declares its
 type in the global `UIRouterAppTypes` interface), `RouterParams` and
-`RouterTransition` for every router. Cast to reach a member of core's types:
-`(route.current as StateDeclaration | undefined)?.url`, or
-`route.transition as Transition | undefined`.
+`RouterTransition` for every router. To reach your router's own members,
+[declare the transition's type](#the-type-of-the-transition), and cast `current`:
+`(route.current as StateDeclaration | undefined)?.url`.
 
 ## Typed snapshots
 
@@ -1096,6 +1100,31 @@ declare module 'ui-router-effect' {
   }
 }
 ```
+
+### The type of the transition
+
+A snapshot's `transition` is a `RouterTransition`, the members every router's transition has. Declare your router's own class once, in a file your `tsconfig.json` includes, and every snapshot `routeRef` and `go` yield has it:
+
+```ts
+import type { Transition } from 'ui-router-runtime';
+// Adds `injector()` to the runtime's Transition.
+import type {} from 'ui-router-runtime/resolves';
+
+declare module 'ui-router-effect' {
+  interface RouteTypes {
+    transition: Transition;
+  }
+}
+```
+
+`route.transition?.injector().get('messages')` then needs no cast. A `@uirouter/core` app imports `Transition` from there; `ResolveTransition` from this package fits either router. Write the member without `?`: an optional one is ignored. Nothing checks the type against the router you pass, or that it is a transition at all, so a wrong one is an error only where the snapshot is used.
+
+Annotate a ref you store as `SubscriptionRef.SubscriptionRef<TypedRouteSnapshot>`: once `transition` is declared, `routeRef(router)` no longer assigns to `SubscriptionRef.SubscriptionRef<RouteSnapshot>`. `snapshotRoute` still returns a `RouteSnapshot`, so a helper that takes its result takes `RouteSnapshot`, not `TypedRouteSnapshot`.
+
+`ui-router-registry/effect` fills in `snapshot`. With `@uirouter/core` installed, that snapshot's `transition` is core's class, so on a core router there is nothing to add. On `ui-router-runtime`, declare `transition` beside it:
+
+- Once `includes(name)` narrows the snapshot, the type has core's members as well as the declared ones, and the runtime lacks some of them, such as `entering()`.
+- The snapshot no longer fits a helper that takes `ui-router-registry`'s own `TypedRouteSnapshot`, such as one shared with `ui-router-signals` code. Declaring core's `Transition` keeps it fitting, and keeps the members the runtime lacks.
 
 ## Releases
 
