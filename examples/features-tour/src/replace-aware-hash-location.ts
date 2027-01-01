@@ -38,6 +38,9 @@ export class ReplaceAwareHashLocationService implements LocationServices {
 
   private readonly disposed = new AbortController();
 
+  // The page the fragment belongs to. A host's router changes the URL before it takes this page down.
+  private readonly page = location.pathname;
+
   // The last state URL the fragment carried: what the router reads while the fragment is the page's.
   private stateUrl = '';
 
@@ -117,7 +120,7 @@ export class ReplaceAwareHashLocationService implements LocationServices {
     // The router rolls a refused transition back to the URL it last read, which is '' until a state URL has been in the fragment. That means the state the router is in, never the bare prefix, which is a page anchor.
     const url = written.startsWith('/') ? written : this.entered;
 
-    if (!url) return;
+    if (!url || location.pathname !== this.page) return;
 
     const hash = `#${this.prefix}${url}`;
 

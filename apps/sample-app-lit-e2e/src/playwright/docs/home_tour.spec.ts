@@ -2,6 +2,13 @@ import type { Page } from '@playwright/test';
 
 import { expect, test } from './fixtures.ts';
 
+declare global {
+  interface Window {
+    /** The listeners live on the window and document, kept by the test that counts them. */
+    tourListeners?: Set<unknown>;
+  }
+}
+
 // The home page runs the features tour inside the page, on a fragment it shares with the page's anchors:
 // `#see-it-run` is the section, `#see-it-run/views` the section showing a card.
 
@@ -374,5 +381,105 @@ test.describe('home page tour', () => {
     await expect(page).toHaveURL('/introduction');
     await page.goForward();
     await expectCard(page, 'Views', '/#see-it-run/views');
+  });
+
+  test("leaves the next page's URL alone when clicked while that page loads", async ({
+    page,
+  }) => {
+    // The host router pushes the URL, then waits for the page's chunk; held back, the tour is still on screen.
+    let release = () => {};
+
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    await page.route(/\/introduction\.md\.[^/]*\.js$/, async (route) => {
+      await held;
+      await route.continue();
+    });
+    await page.goto('/#see-it-run/states');
+    await hydrated(page);
+    await expectCard(page, 'States', '/#see-it-run/states');
+
+    await section(page)
+      .getByRole('link', { name: 'Read the introduction' })
+      .click();
+    await expect(page).toHaveURL('/introduction');
+
+    const before = await entries(page);
+
+    // The card moving is the sign each click was handled; the URL is the claim.
+    await pager(page).getByRole('link', { name: 'Next card' }).click();
+    await expectCard(page, 'Views', '/introduction');
+    await chip(page, 'resolves').click();
+    await expectCard(page, 'Views', '/introduction');
+
+    release();
+    await expect(section(page)).toHaveCount(0);
+    await expect(page).toHaveURL('/introduction');
+    expect(await entries(page)).toBe(before);
+
+    await page.goBack();
+    await expectCard(page, 'States', '/#see-it-run/states');
+  });
+
+  test('takes its listeners off the window and document with the page', async ({
+    page,
+  }) => {
+    await page.addInitScript(() => {
+      const live = new Set<unknown>();
+
+      window.tourListeners = live;
+
+      const counted = (target: EventTarget, type: string) =>
+        (target === window && type === 'hashchange') ||
+        (target === document && type === 'click');
+
+      const { addEventListener: add, removeEventListener: remove } =
+        EventTarget.prototype;
+
+      EventTarget.prototype.addEventListener = function (...args) {
+        const [type, listener, options] = args;
+
+        // A bare addEventListener() call has no receiver: it means the window.
+        if (counted(this ?? window, type)) {
+          live.add(listener);
+
+          // SAFETY: the boolean form has no signal, so the read is undefined there.
+          const { signal } = (options ?? {}) as AddEventListenerOptions;
+
+          if (signal) add.call(signal, 'abort', () => live.delete(listener));
+        }
+
+        add.apply(this ?? window, args);
+      };
+
+      EventTarget.prototype.removeEventListener = function (...args) {
+        if (counted(this ?? window, args[0])) live.delete(args[1]);
+        remove.apply(this ?? window, args);
+      };
+    });
+
+    const listeners = () => page.evaluate(() => window.tourListeners!.size);
+
+    await page.goto('/introduction');
+    await hydrated(page);
+
+    const before = await listeners();
+
+    await page
+      .getByRole('banner')
+      .getByRole('link', { name: 'Lit UI Router', exact: true })
+      .click();
+    await section(page).scrollIntoViewIfNeeded();
+    await expect(card(page)).toHaveText('States');
+    // The app's router and the section's own link listener.
+    expect(await listeners()).toBe(before + 2);
+
+    await section(page)
+      .getByRole('link', { name: 'Read the introduction' })
+      .click();
+    await expect(section(page)).toHaveCount(0);
+    expect(await listeners()).toBe(before);
   });
 });

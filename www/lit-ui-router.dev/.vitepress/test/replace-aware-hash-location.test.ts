@@ -8,6 +8,7 @@ import {
   beforeEach,
   describe,
   it,
+  type TestContext,
 } from 'node:test';
 
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
@@ -22,6 +23,36 @@ import {
   revealOnStateLinks,
   stateUrlOf,
 } from 'examples/features-tour/state-links';
+
+/** Counts the `type` listeners live on `target` from here on. happy-dom takes an aborted signal's listener off through removeEventListener, so those count too. */
+function countListeners(
+  t: TestContext,
+  target: Pick<Window, 'addEventListener' | 'removeEventListener'>,
+  type: string,
+): () => number {
+  const live = new Set<unknown>();
+  const add = target.addEventListener.bind(target);
+  const remove = target.removeEventListener.bind(target);
+
+  t.mock.method(
+    target,
+    'addEventListener',
+    (...args: Parameters<typeof add>) => {
+      if (args[0] === type) live.add(args[1]);
+      add(...args);
+    },
+  );
+  t.mock.method(
+    target,
+    'removeEventListener',
+    (...args: Parameters<typeof remove>) => {
+      if (args[0] === type) live.delete(args[1]);
+      remove(...args);
+    },
+  );
+
+  return () => live.size;
+}
 
 describe('a fragment shared with the host page', () => {
   it('carries a state URL only behind the prefix', () => {
@@ -337,15 +368,85 @@ describe('the replace-aware hash location', () => {
     router.dispose();
   });
 
-  it('stops listening when the router is disposed', async () => {
+  it('takes its listener off the window when the router is disposed', async (t) => {
+    const listeners = countListeners(t, window, 'hashchange');
     const router = start({ prefix: 'tour' });
 
     await settled();
+    assert.equal(listeners(), 1);
+
+    // One its caller never stops, so only the location's own dispose takes it off.
+    router.urlService?.onChange(() => {});
+    assert.equal(listeners(), 2);
+
     router.dispose();
-    window.history.pushState({}, '', '#tour/resolves');
-    hashchange();
+    assert.equal(listeners(), 0);
+  });
+
+  it('takes its listener off the window when the router stops listening', (t) => {
+    const listeners = countListeners(t, window, 'hashchange');
+    const router = start({ prefix: 'tour' });
+
+    assert.equal(listeners(), 1);
+    router.urlService?.listen(false);
+    assert.equal(listeners(), 0);
+    router.dispose();
+  });
+
+  // A host's router pushes the next page's URL, then loads the page; the tour is on screen until it has.
+  for (const location of ['replace', true] as const) {
+    it(`leaves the next page's URL alone while the host page goes away, with location: ${location}`, async () => {
+      const router = start({ prefix: 'tour' });
+
+      await settled();
+      window.history.pushState({ host: 2 }, '', '/next?q=1#install');
+
+      const entries = window.history.length;
+
+      await router.stateService.go('card', { cardId: 'views' }, { location });
+      assert.equal(window.location.href, 'https://host.test/next?q=1#install');
+      assert.equal(window.history.length, entries);
+      assert.deepEqual(window.history.state, { host: 2 });
+
+      // Back on its own page, it writes again.
+      window.history.replaceState({ host: 1 }, '', '/page');
+      await router.stateService.go(
+        'card',
+        { cardId: 'resolves' },
+        { location },
+      );
+      assert.equal(
+        window.location.href,
+        'https://host.test/page#tour/resolves',
+      );
+      router.dispose();
+    });
+  }
+
+  it("leaves the next page's URL alone when the host goes mid-transition", async () => {
+    const router = start({ prefix: 'tour' });
+
     await settled();
-    assert.equal(router.globals.params.cardId, 'states');
+
+    let release = () => {};
+
+    const held = new Promise<void>((resolve) => {
+      release = resolve;
+    });
+
+    router.transitionService.onEnter({}, () => held);
+
+    const moved = router.stateService.go(
+      'card',
+      { cardId: 'views' },
+      { location: 'replace' },
+    );
+
+    window.history.pushState({ host: 2 }, '', '/next');
+    release();
+    await moved;
+    assert.equal(window.location.href, 'https://host.test/next');
+    router.dispose();
   });
 
   describe('a state link inside the landmark', () => {
@@ -470,6 +571,23 @@ describe('the replace-aware hash location', () => {
       click(handled);
       assert.equal(window.location.hash, '');
       assert.deepEqual(heard, []);
+    });
+
+    it("takes the click but leaves the next page's URL alone while the host page goes away", () => {
+      window.history.pushState({ host: 2 }, '', '/next');
+
+      assert.equal(click(link('#tour/views')), true);
+      assert.equal(window.location.href, 'https://host.test/next');
+      assert.deepEqual(heard, []);
+    });
+
+    it('takes its listener off the document when stopped', (t) => {
+      const listeners = countListeners(t, window.document, 'click');
+      const stopAgain = revealOnStateLinks(landmark, 'tour');
+
+      assert.equal(listeners(), 1);
+      stopAgain();
+      assert.equal(listeners(), 0);
     });
 
     it('leaves the history entry to a link outside the landmark', () => {
