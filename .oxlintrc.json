@@ -526,6 +526,7 @@
         "tools/embed-heights/**/*.test.ts",
         "tools/eslint/**/*.test.ts",
         "tools/lcov-rebase/**/*.test.ts",
+        "tools/ledger-tui/**/*.test.ts",
         "tools/lint-elements/**/*.test.ts",
         "tools/lit-template-lint/**/*.test.ts",
         "tools/md-content-mapper/**/*.test.ts",
