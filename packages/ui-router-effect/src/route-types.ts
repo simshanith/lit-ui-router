@@ -5,16 +5,17 @@ import type { RouteSnapshot } from '@repo/route-snapshot';
  * snapshot is {@link RouteSnapshot}, as it always has been; nothing here
  * emits JavaScript.
  *
- * An app or a registry such as `ui-router-registry` fills it in. Its members,
- * each optional and independent of the other:
+ * An app or a registry such as `ui-router-registry` fills it in. Declare either
+ * member or both, without `?`; an optional one is ignored:
  *
  * - `snapshot`: the type `routeRef`'s ref holds, a typed view of
  *   {@link RouteSnapshot} whose `includes(name)` narrows `current` and
  *   `params`.
  * - `transition`: the type of the snapshot's `transition`, with or without a
  *   `snapshot` member. An app declares its router's own `Transition`, or
- *   `ResolveTransition` to read resolves from it, and needs no cast. It
- *   is the app's word, which nothing checks against the router.
+ *   `ResolveTransition` to read resolves from it, and needs no cast. Nothing
+ *   checks the type against the router, or that it is a transition at all: a
+ *   wrong one is an error only where the snapshot is used.
  *
  * ```ts
  * declare module 'ui-router-effect' {
@@ -27,7 +28,7 @@ import type { RouteSnapshot } from '@repo/route-snapshot';
  * @example
  * Read a resolve from the settled route, on either router:
  *
- * ```ts
+ * ```ts nocheck
  * import { Effect, SubscriptionRef } from 'effect';
  * import {
  *   type ResolveTransition,

@@ -187,8 +187,8 @@ export function provideResolve<
  * To read from a route snapshot, declare the type of its `transition` in
  * {@link "ui-router-effect"!RouteTypes | RouteTypes}, and pass
  * `snapshot.transition.injector()`. Undeclared, the type has no `injector()`,
- * unless `ui-router-registry/effect` fills it in, and the transition needs a
- * cast to your router's `Transition`.
+ * unless `ui-router-registry/effect` fills it in with `@uirouter/core`
+ * installed, and the transition needs a cast to your router's `Transition`.
  *
  * @experimental
  *

@@ -1032,7 +1032,8 @@ declare it as
   [declare the type of its `transition`](#the-type-of-the-transition):
   `snapshot.transition && readResolve(snapshot.transition.injector(), OpenStar)`
   then compiles. Undeclared, the type has no `injector()`, unless
-  `ui-router-registry/effect` fills it in, and the transition needs a cast:
+  `ui-router-registry/effect` fills it in with `@uirouter/core` installed, and
+  the transition needs a cast:
   `(snapshot.transition as Transition).injector()`.
 - **Lazy-loaded states**: `ResolveRequirementsOf`
   [cannot see into them](#what-the-check-sees). The resolve still runs, but a
@@ -1116,9 +1117,14 @@ declare module 'ui-router-effect' {
 }
 ```
 
-`route.transition?.injector().get('messages')` then needs no cast. A `@uirouter/core` app imports `Transition` from there; `ResolveTransition` from this package fits either router. Nothing checks the declaration against the router you pass.
+`route.transition?.injector().get('messages')` then needs no cast. A `@uirouter/core` app imports `Transition` from there; `ResolveTransition` from this package fits either router. Write the member without `?`: an optional one is ignored. Nothing checks the type against the router you pass, or that it is a transition at all, so a wrong one is an error only where the snapshot is used.
 
-`ui-router-registry/effect` fills in `snapshot`, whose `transition` is core's class, so on a core router there is nothing to add. On `ui-router-runtime`, declare `transition` beside it. Once `includes(name)` narrows the snapshot, the type has core's members as well as the declared ones, and the runtime lacks some of them, such as `entering()`.
+Annotate a ref you store as `SubscriptionRef.SubscriptionRef<TypedRouteSnapshot>`: once `transition` is declared, `routeRef(router)` no longer assigns to `SubscriptionRef.SubscriptionRef<RouteSnapshot>`. `snapshotRoute` still returns a `RouteSnapshot`, so a helper that takes its result takes `RouteSnapshot`, not `TypedRouteSnapshot`.
+
+`ui-router-registry/effect` fills in `snapshot`. With `@uirouter/core` installed, that snapshot's `transition` is core's class, so on a core router there is nothing to add. On `ui-router-runtime`, declare `transition` beside it:
+
+- Once `includes(name)` narrows the snapshot, the type has core's members as well as the declared ones, and the runtime lacks some of them, such as `entering()`.
+- The snapshot no longer fits a helper that takes `ui-router-registry`'s own `TypedRouteSnapshot`, such as one shared with `ui-router-signals` code. Declaring core's `Transition` keeps it fitting, and keeps the members the runtime lacks.
 
 ## Releases
 

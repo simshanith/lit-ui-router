@@ -58,9 +58,14 @@ declare module 'ui-router-effect' {
 }
 ```
 
-`route.transition?.injector().get('messages')` then needs no cast. A `@uirouter/core` app imports `Transition` from there; `ResolveTransition` from this package fits either router. Nothing checks the declaration against the router you pass.
+`route.transition?.injector().get('messages')` then needs no cast. A `@uirouter/core` app imports `Transition` from there; `ResolveTransition` from this package fits either router. Write the member without `?`: an optional one is ignored. Nothing checks the type against the router you pass, or that it is a transition at all, so a wrong one is an error only where the snapshot is used.
 
-`ui-router-registry/effect` fills in `snapshot`, whose `transition` is core's class, so on a core router there is nothing to add. On `ui-router-runtime`, declare `transition` beside it. Once `includes(name)` narrows the snapshot, the type has core's members as well as the declared ones, and the runtime lacks some of them, such as `entering()`.
+Annotate a ref you store as `SubscriptionRef.SubscriptionRef<TypedRouteSnapshot>`: once `transition` is declared, `routeRef(router)` no longer assigns to `SubscriptionRef.SubscriptionRef<RouteSnapshot>`. `snapshotRoute` still returns a `RouteSnapshot`, so a helper that takes its result takes `RouteSnapshot`, not `TypedRouteSnapshot`.
+
+`ui-router-registry/effect` fills in `snapshot`. With `@uirouter/core` installed, that snapshot's `transition` is core's class, so on a core router there is nothing to add. On `ui-router-runtime`, declare `transition` beside it:
+
+- Once `includes(name)` narrows the snapshot, the type has core's members as well as the declared ones, and the runtime lacks some of them, such as `entering()`.
+- The snapshot no longer fits a helper that takes `ui-router-registry`'s own `TypedRouteSnapshot`, such as one shared with `ui-router-signals` code. Declaring core's `Transition` keeps it fitting, and keeps the members the runtime lacks.
 
 ### Loading and error state
 
@@ -330,7 +335,7 @@ The key is Effect 4's `Context.Key` or Effect 3's `Context.Tag`: on Effect 3, de
 - Nothing checks that the state or an ancestor declares the `parent`. When none does, the navigation fails with a `TransitionError` naming the key. `readResolve` of a key that no active state declares returns what the router returns for an unknown token, usually `undefined`.
 - `parent` is one key, other than the key being declared. Pass it unconditionally: with a union of keys, `load` still requires both services, and the types do not see that it may be `undefined`. Read a second resolve from `load`'s `injector` argument, and list its `key` in `deps`.
 - For a `NOWAIT` resolve, the router's injector returns a promise, which `readResolve`'s type does not show. Read one with `injector.getAsync(key.key)`.
-- To read from a route snapshot, [declare the type of its `transition`](#the-type-of-the-transition): `snapshot.transition && readResolve(snapshot.transition.injector(), OpenStar)` then compiles. Undeclared, the type has no `injector()`, unless `ui-router-registry/effect` fills it in, and the transition needs a cast: `(snapshot.transition as Transition).injector()`.
+- To read from a route snapshot, [declare the type of its `transition`](#the-type-of-the-transition): `snapshot.transition && readResolve(snapshot.transition.injector(), OpenStar)` then compiles. Undeclared, the type has no `injector()`, unless `ui-router-registry/effect` fills it in with `@uirouter/core` installed, and the transition needs a cast: `(snapshot.transition as Transition).injector()`.
 - `ResolveRequirementsOf` cannot see into a lazy-loaded state. The resolve still runs, but a service it needs that nothing provides fails the navigation instead of the build. Name the lazy module's states beside the rest to have them checked; the type import loads nothing:
 
   ```ts

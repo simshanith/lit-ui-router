@@ -32,6 +32,11 @@ export const transition: Equal<
   Transition | undefined
 > = true;
 
+export const readonlyMember: Equal<
+  Pick<typeof route, 'transition'>,
+  { readonly transition: Transition | undefined }
+> = true;
+
 export const messages = route.transition?.injector().get<string[]>('messages');
 
 declare const OpenStar: {

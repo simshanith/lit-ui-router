@@ -371,6 +371,7 @@ const ROUTE_TRANSITION_PROGRAMS = Object.entries({
   runtime: ['ui-router-effect', 'ui-router-runtime'],
   registry: ['ui-router-effect', 'ui-router-registry', 'ui-router-runtime'],
   snapshot: ['ui-router-effect'],
+  undeclared: ['ui-router-effect'],
 }).flatMap(([dir, packages]): [string, string[]][] => [
   [`route-transition/${dir}/tsconfig.fixture.json`, packages.map(distDir)],
   [

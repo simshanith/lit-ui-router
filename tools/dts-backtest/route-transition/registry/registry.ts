@@ -1,3 +1,4 @@
+import type { Transition as CoreTransition } from '@uirouter/core';
 import { Effect, SubscriptionRef } from 'effect';
 import { routeRef, type TypedRouteSnapshot } from 'ui-router-effect';
 import type { StatesOf } from 'ui-router-registry';
@@ -56,8 +57,12 @@ export const star = (snapshot: TypedRouteSnapshot) => {
 
   const starId: string = snapshot.params.starId;
   const active: 'stars.star' = snapshot.current.name;
-  // The narrowed transition still has the declared members.
-  const declared: Transition | undefined = snapshot.transition;
+
+  // The registry's `includes` narrows to core's Transition, so the two meet.
+  const declared: Equal<
+    (typeof snapshot)['transition'],
+    (Transition & CoreTransition) | undefined
+  > = true;
 
   // @ts-expect-error -- a param is a string, not a number
   const wrong: number = snapshot.params.starId;
