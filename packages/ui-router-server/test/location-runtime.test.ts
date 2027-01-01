@@ -262,41 +262,69 @@ describe('installServerLocation errors on ui-router-runtime', () => {
     // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the two compilers' types differ by the member this lacks
     urlPatternMatcherCompiler as unknown as typeof urlPatternCompiler;
 
+  const views =
+    "\n  router.plugin(viewsPlugin); // from 'ui-router-runtime/views', for ";
+
+  const matchers =
+    "\n  router.plugin(customUrlMatchersPlugin); // from 'ui-router-runtime/custom-url-matchers', for urlPattern";
+
+  const lacks = (...lines: string[]) =>
+    `installServerLocation: the router lacks plugins these options need. Install them first:${lines.join('')}`;
+
+  const bare = () => new UIRouter();
+  const withViews = () => withPlugins(new UIRouter(), viewsPlugin);
+
+  // SAFETY: the number a JS caller can pass, which the guard under test refuses.
+  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- no number overlaps the type
+  const badSquash = 5 as unknown as string;
+
   const cases: [
     name: string,
     create: () => UIRouter,
     options: ServerLocationOptions,
-    message: RegExp,
+    message: string | RegExp,
   ][] = [
     [
       'a url config after a state with a url',
       withState,
       { urlConfig: { strict: false } },
-      /^applyUrlConfig: state 'sheet' is already registered/,
+      /^installServerLocation: state 'sheet' is already registered/,
     ],
     [
       'a url config after a when() rule',
       withRule,
       { urlConfig: { strict: false } },
-      /^applyUrlConfig: a url rule is already registered/,
+      /^installServerLocation: a url rule is already registered/,
     ],
     [
-      'a trailing-slash policy without viewsPlugin',
-      () => new UIRouter(),
+      'trailingSlash on a bare router',
+      bare,
       { urlConfig: slashed },
-      /trailingSlash needs .* install viewsPlugin from ui-router-runtime\/views first$/,
+      lacks(`${views}trailingSlash`),
     ],
     [
-      'urlPattern without customUrlMatchersPlugin',
-      () => withPlugins(new UIRouter(), viewsPlugin),
+      'urlPattern on a bare router',
+      bare,
       { urlPattern: urlPatternCompiler },
-      /^installServerLocation: urlPattern needs customUrlMatchersPlugin; install it from ui-router-runtime\/custom-url-matchers first$/,
+      lacks(`${views}urlPattern`, matchers),
     ],
     [
-      'urlPattern without viewsPlugin',
+      'both on a bare router',
+      bare,
+      { urlConfig: slashed, urlPattern: urlPatternCompiler },
+      lacks(`${views}urlPattern and trailingSlash`, matchers),
+    ],
+    [
+      'urlPattern with viewsPlugin alone',
+      withViews,
+      { urlPattern: urlPatternCompiler },
+      lacks(matchers),
+    ],
+    [
+      'urlPattern with customUrlMatchersPlugin alone',
       () => withPlugins(new UIRouter(), customUrlMatchersPlugin),
       { urlPattern: urlPatternCompiler },
-      /^urlPatternPlugin needs .* install viewsPlugin from ui-router-runtime\/views first$/,
+      lacks(`${views}urlPattern`),
     ],
     [
       'a compiler that carries no plugin',
@@ -304,12 +332,36 @@ describe('installServerLocation errors on ui-router-runtime', () => {
       { urlPattern: matcherOnly },
       /^installServerLocation: urlPattern needs urlPatternCompiler;/,
     ],
+    ...[withViews, fullRouter].map((create): (typeof cases)[number] => [
+      `a policy without strict: false on ${create.name}()`,
+      create,
+      {
+        urlConfig: {
+          caseInsensitive: true,
+          trailingSlash: { pages: 'always' },
+        },
+      },
+      'installServerLocation: trailingSlash needs strict: false, so both spellings match before the policy picks one',
+    ]),
+    [
+      'an invalid defaultSquashPolicy',
+      fullRouter,
+      {
+        urlConfig: {
+          strict: false,
+          caseInsensitive: true,
+          defaultSquashPolicy: badSquash,
+        },
+        urlPattern: urlPatternCompiler,
+      },
+      'installServerLocation: defaultSquashPolicy takes a boolean or a string, not 5',
+    ],
   ];
 
   for (const [name, create, options, message] of cases)
     it(`throws for ${name}, and leaves the router unchanged`, () => {
       const router = create();
-      const { urlService } = router;
+      const { urlService, urlMatcherFactory, locationConfig } = router;
       const plugins = router.getPlugin();
 
       assert.throws(
@@ -318,18 +370,63 @@ describe('installServerLocation errors on ui-router-runtime', () => {
       );
       assert.deepEqual(router.getPlugin(), plugins);
       assert.equal(router.urlService, urlService);
+      assert.equal(router.urlMatcherFactory, urlMatcherFactory);
       assert.equal(router.locationService, undefined);
-      assert.notEqual(urlService?.config.strictMode(), false);
+      assert.equal(router.locationConfig, locationConfig);
+
+      if (!urlMatcherFactory) return;
+      assert.equal(urlMatcherFactory.strictMode(), true);
+      assert.equal(urlMatcherFactory.caseInsensitive(), false);
+      assert.equal(urlMatcherFactory.defaultSquashPolicy(), false);
     });
 
-  it('throws as core does for a policy on a strict router', () => {
-    const urlConfig = { trailingSlash: { pages: 'always' } } as const;
-    const message = /trailingSlash needs strict: false/;
+  it('carries nothing of a refused config into a retry', () => {
+    const router = withViews();
 
-    assert.throws(() => installOnCore(coreRouter(), { urlConfig }), message);
-    assert.throws(
-      () => installServerLocation(fullRouter(), { urlConfig }),
-      message,
+    assert.throws(() =>
+      installServerLocation(router, {
+        urlConfig: {
+          caseInsensitive: true,
+          trailingSlash: { pages: 'always' },
+        },
+      }),
     );
+
+    const installed = installServerLocation(router, {
+      urlConfig: { strict: false },
+    });
+
+    installed.stateRegistry.register({ name: 's', url: '/s' });
+    assert.equal(installed.urlService.match({ path: '/S' }), null);
+    assert.equal(installed.stateService.href('s'), '/s');
+  });
+
+  it('takes a policy on a router already set to strictMode(false)', () => {
+    const router = withPlugins(new UIRouter(), viewsPlugin, urlRulesPlugin);
+    router.urlService.config.strictMode(false);
+
+    const installed = installServerLocation(router, {
+      urlConfig: { trailingSlash: { pages: 'always' } },
+    });
+
+    installed.stateRegistry.register({ name: 's', url: '/s' });
+    assert.equal(installed.stateService.href('s'), '/s/');
+  });
+
+  it('points a core router at the core entry, and leaves it unchanged', () => {
+    const router = coreRouter();
+    const plugins = router.getPlugin();
+    const { locationService } = router;
+
+    assert.throws(
+      // SAFETY: what a JS caller can pass.
+      () => installServerLocation(router as never, { url: '/x' }),
+      {
+        message:
+          'installServerLocation: this is a @uirouter/core router; import installServerLocation from ui-router-server/location for it',
+      },
+    );
+    assert.deepEqual(router.getPlugin(), plugins);
+    assert.equal(router.locationService, locationService);
   });
 });

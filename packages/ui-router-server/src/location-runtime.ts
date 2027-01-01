@@ -18,13 +18,96 @@ import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 
 import type { ServerLocationOptions } from './location-options.ts';
-import { assertDecorator, assertUncompiled } from './url-config-guards.ts';
+import { assertRespellable } from './trailing-slash.ts';
+import { assertUncompiled } from './url-config-guards.ts';
 import { applyUrlConfig } from './url-config.ts';
+import type { RouterUrlConfig } from './url-config.ts';
 
 export type {
   ServerLocationOptions,
   ServerLocationPluginOptions,
 } from './location-options.ts';
+
+const where = 'installServerLocation';
+
+// One error for every plugin the options need, so the fix takes one try.
+const assertPlugins = (
+  router: UIRouter,
+  { urlConfig, urlPattern }: ServerLocationOptions,
+): void => {
+  const forPattern = urlPattern ? ['urlPattern'] : [];
+
+  const forViews =
+    urlConfig?.trailingSlash === undefined
+      ? forPattern
+      : [...forPattern, 'trailingSlash'];
+
+  const missing: string[] = [];
+
+  const need = (plugin: string, entry: string, users: string[]): void => {
+    missing.push(
+      `\n  router.plugin(${plugin}); // from 'ui-router-runtime/${entry}', for ${users.join(' and ')}`,
+    );
+  };
+
+  if (forViews.length > 0 && !('decorator' in router.stateRegistry))
+    need('viewsPlugin', 'views', forViews);
+
+  if (urlPattern && !('paramFactory' in (router.urlMatcherFactory ?? {})))
+    need('customUrlMatchersPlugin', 'custom-url-matchers', forPattern);
+
+  if (missing.length > 0)
+    throw new Error(
+      `${where}: the router lacks plugins these options need. Install them first:${missing.join('')}`,
+    );
+};
+
+// What applyUrlConfig would throw for, which asks only once the url rules are in.
+const assertUrlConfig = (router: UIRouter, config: RouterUrlConfig): void => {
+  assertUncompiled(where, router);
+
+  const {
+    defaultSquashPolicy: squash,
+    strict = router.urlMatcherFactory?.strictMode(),
+    trailingSlash,
+  } = config;
+
+  assertRespellable(where, { strict, trailingSlash });
+
+  // String() and Boolean() return only a string or a boolean unchanged.
+  if (
+    squash !== undefined &&
+    squash !== Boolean(squash) &&
+    squash !== String(squash)
+  )
+    throw new Error(
+      `${where}: defaultSquashPolicy takes a boolean or a string, not ${String(squash)}`,
+    );
+};
+
+// Every check runs before the first install, so a throw leaves the router unchanged.
+const assertInstallable = (
+  router: UIRouter,
+  options: ServerLocationOptions,
+): void => {
+  // Every core router has urlRouter; no runtime one does, with ./compat or without.
+  if ('urlRouter' in router)
+    throw new Error(
+      `${where}: this is a @uirouter/core router; import installServerLocation from ui-router-server/location for it`,
+    );
+
+  const { urlConfig, urlPattern } = options;
+
+  // A JS caller can hand over urlPatternMatcherCompiler, whose type has no plugin.
+  if (urlPattern && !('plugin' in urlPattern))
+    throw new Error(
+      `${where}: urlPattern needs urlPatternCompiler; urlPatternMatcherCompiler carries no client plugin`,
+    );
+
+  assertPlugins(router, options);
+
+  if (urlConfig) assertUrlConfig(router, urlConfig);
+};
 
 /**
  * Installs the runtime's `urlRulesPlugin` and `memoryLocationPlugin` on
@@ -44,9 +127,12 @@ export type {
  * @param router - a freshly constructed router, with no location plugin yet
  * @param options - the request's url, the mount's shape, the url shape, the url config, and the urlPattern plugin
  * @returns `router`, for chaining
- * @throws if `urlConfig` is given and a state with a url, or a `when()` url rule, is already registered; the router is left unchanged
- * @throws if `urlConfig` has a `trailingSlash`, or `urlPattern` is given, and the router lacks a plugin it needs; the router is left unchanged
- * @throws if `urlPattern` carries no plugin, as {@link url-pattern/server!urlPatternMatcherCompiler | `urlPatternMatcherCompiler`} doesn't; the router is left unchanged
+ * @throws before installing anything, so the router is left unchanged:
+ * - if the router lacks a plugin `urlConfig.trailingSlash` or `urlPattern` needs; the one error lists each with its `router.plugin()` line
+ * - if `urlConfig` is given and a state with a url, or a `when()` url rule, is already registered
+ * - if `urlConfig` has a `trailingSlash` that respells a kind of state without `strict: false`, or an invalid `defaultSquashPolicy`
+ * - if `urlPattern` carries no plugin, as {@link url-pattern/server!urlPatternMatcherCompiler | `urlPatternMatcherCompiler`} doesn't
+ * - if `router` is a `@uirouter/core` router
  *
  * @example
  * ```ts
@@ -102,23 +188,7 @@ export function installServerLocation<R extends UIRouter>(
 ): RouterWith<typeof urlRulesPlugin | typeof memoryLocationPlugin, R> {
   const { baseHref, html5Mode = true, url, urlConfig, urlPattern } = options;
 
-  // A JS caller can hand over urlPatternMatcherCompiler, whose type has no plugin.
-  if (urlPattern && !('plugin' in urlPattern))
-    throw new Error(
-      'installServerLocation: urlPattern needs urlPatternCompiler; urlPatternMatcherCompiler carries no client plugin',
-    );
-
-  // urlPatternPlugin itself asks only when a state registers.
-  if (urlPattern && !('paramFactory' in (router.urlMatcherFactory ?? {})))
-    throw new Error(
-      'installServerLocation: urlPattern needs customUrlMatchersPlugin; install it from ui-router-runtime/custom-url-matchers first',
-    );
-
-  // applyUrlConfig asks both again, but only once the url rules are in: here, a throw leaves the router unchanged.
-  if (urlConfig) {
-    assertUncompiled(router);
-    assertDecorator(router, urlConfig);
-  }
+  assertInstallable(router, options);
 
   // Before the url config, whose url decorator then wraps the plugin's matchers too.
   if (urlPattern) router.plugin(urlPattern.plugin);

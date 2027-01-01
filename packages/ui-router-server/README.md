@@ -528,11 +528,35 @@ router.stateService.href('sheet', { num: '7B' }); // '/app/sheet/7B'
 
 It installs the runtime's `urlRulesPlugin`, unless the router has it, and `memoryLocationPlugin`,
 and returns the router typed with both, so `router.urlService.rules` needs no `!`. Install what
-else your states use before the call, or it throws naming the import:
+else the options need before the call, or it throws, naming each missing plugin and changing
+nothing:
 
-- `viewsPlugin` for a `trailingSlash` policy or `urlPattern`; `UIRouterLit` has it already;
-- `customUrlMatchersPlugin` for `urlPattern`, which takes `urlPatternCompiler` or
-  `{ plugin: urlPatternPlugin }`; the second leaves the server compiler out of a bundle.
+- `viewsPlugin` from `ui-router-runtime/views`, for a `trailingSlash` policy or `urlPattern`;
+  `UIRouterLit` has it already;
+- `customUrlMatchersPlugin` from `ui-router-runtime/custom-url-matchers`, for `urlPattern`.
+
+```ts check
+import { UIRouter } from 'ui-router-runtime';
+import { customUrlMatchersPlugin } from 'ui-router-runtime/custom-url-matchers';
+import { viewsPlugin } from 'ui-router-runtime/views';
+import { installServerLocation } from 'ui-router-server/location/runtime';
+import { urlPattern } from 'ui-router-server/url-pattern';
+import { urlPatternPlugin } from 'ui-router-server/url-pattern/client';
+
+const router = new UIRouter();
+router.plugin(viewsPlugin);
+router.plugin(customUrlMatchersPlugin);
+installServerLocation(router, {
+  url: '/users/42/',
+  urlConfig: { strict: false, trailingSlash: { pages: 'always' } },
+  urlPattern: { plugin: urlPatternPlugin },
+});
+router.stateRegistry.register({ name: 'user', url: urlPattern('/users/:id') });
+router.stateService.href('user', { id: '42' }); // '/users/42/'
+```
+
+`urlPattern` also takes `urlPatternCompiler`, as on core; the plugin alone leaves the server
+compiler out of a bundle.
 
 States that declare `resolve` need `resolvesPlugin`, which their registration asks for.
 
@@ -563,7 +587,8 @@ and a non-navigation request to a response state or delegate is answered at eith
 policy needs `strict: false`, so both spellings match before it picks one; `createServerRouter`,
 `compileRedirects` and `applyUrlConfig` throw without it. `applyUrlConfig` installs a
 `stateRegistry` url decorator, so `href()` and the urls a transition pushes come out canonical on a
-client router and on a server one built with `installServerLocation(router, { urlConfig })`.
+client router and on a server one built with `installServerLocation(router, { urlConfig })`. A
+`ui-router-runtime` router needs [`viewsPlugin`](#a-server-location-on-ui-router-runtime) for it.
 `prerender()` follows the mount's policy: it writes a `308` line from each page's or response
 state's other spelling onto the canonical path it was listed at. A
 Cloudflare `assets.html_handling` of `force-trailing-slash` maps to `{ pages: 'always' }`, and
@@ -673,6 +698,8 @@ installServerLocation(router, {
 });
 router.stateRegistry.register({ name: 'user', url: urlPattern('/users/:id') });
 ```
+
+On a `ui-router-runtime` router, [install the plugins it needs first](#a-server-location-on-ui-router-runtime).
 
 The [Shared URLPattern Routes example](https://lit-ui-router.dev/packages/ui-router-server#urlpattern-urls)
 runs one such table on both sides: a server answers each url with a 200, a 302 or a 404, and the

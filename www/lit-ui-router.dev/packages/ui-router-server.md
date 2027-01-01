@@ -123,7 +123,7 @@ package's own esbuild probe:
 | `ui-router-server/strategies/simulate-router` | no; it drives the routers you build   | ~3.4 KiB gzip, ~22.7 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
 | `ui-router-server/headless`                   | yes (optional peer)                   | ~27.8 KiB gzip with core                  | a headless `@uirouter/core` router to drive yourself                                   |
 | `ui-router-server/location`                   | yes (optional peer)                   | ~1.0 KiB gzip                             | a path-shaped in-memory location for a server-side router                              |
-| `ui-router-server/location/runtime`           | no; `ui-router-runtime` instead       | ~1.1 KiB gzip, ~9.2 KiB with its plugins  | the same, for a `ui-router-runtime` router (experimental)                              |
+| `ui-router-server/location/runtime`           | no; `ui-router-runtime` instead       | ~1.4 KiB gzip, ~9.5 KiB with its plugins  | the same, for a `ui-router-runtime` router (experimental)                              |
 | `ui-router-server/url-config`                 | no; it configures the router you pass | ~0.8 KiB gzip                             | one url config for the client router, the mounts, and a server render                  |
 | `ui-router-server/url-pattern`                | no                                    | ~1.3 KiB gzip                             | a state url declared in URLPattern syntax, validated when declared (experimental)      |
 | `ui-router-server/url-pattern/client`         | no; it plugs into the router you pass | ~2.4 KiB gzip                             | match those urls in a client router with the platform `URLPattern`                     |
@@ -1225,11 +1225,35 @@ router.stateService.href('sheet', { num: '7B' }); // '/app/sheet/7B'
 
 It installs the runtime's `urlRulesPlugin`, unless the router has it, and `memoryLocationPlugin`,
 and returns the router typed with both, so `router.urlService.rules` needs no `!`. Install what
-else your states use before the call, or it throws naming the import:
+else the options need before the call, or it throws, naming each missing plugin and changing
+nothing:
 
-- `viewsPlugin` for a `trailingSlash` policy or `urlPattern`; `UIRouterLit` has it already;
-- `customUrlMatchersPlugin` for `urlPattern`, which takes `urlPatternCompiler` or
-  `{ plugin: urlPatternPlugin }`; the second leaves the server compiler out of a bundle.
+- `viewsPlugin` from `ui-router-runtime/views`, for a `trailingSlash` policy or `urlPattern`;
+  `UIRouterLit` has it already;
+- `customUrlMatchersPlugin` from `ui-router-runtime/custom-url-matchers`, for `urlPattern`.
+
+```ts check
+import { UIRouter } from 'ui-router-runtime';
+import { customUrlMatchersPlugin } from 'ui-router-runtime/custom-url-matchers';
+import { viewsPlugin } from 'ui-router-runtime/views';
+import { installServerLocation } from 'ui-router-server/location/runtime';
+import { urlPattern } from 'ui-router-server/url-pattern';
+import { urlPatternPlugin } from 'ui-router-server/url-pattern/client';
+
+const router = new UIRouter();
+router.plugin(viewsPlugin);
+router.plugin(customUrlMatchersPlugin);
+installServerLocation(router, {
+  url: '/users/42/',
+  urlConfig: { strict: false, trailingSlash: { pages: 'always' } },
+  urlPattern: { plugin: urlPatternPlugin },
+});
+router.stateRegistry.register({ name: 'user', url: urlPattern('/users/:id') });
+router.stateService.href('user', { id: '42' }); // '/users/42/'
+```
+
+`urlPattern` also takes `urlPatternCompiler`, as on core; the plugin alone leaves the server
+compiler out of a bundle.
 
 States that declare `resolve` need `resolvesPlugin`, which their registration asks for.
 
@@ -1270,7 +1294,8 @@ before the `308`.
 - **Formatting:** [`applyUrlConfig`](/reference/ui-router-server/url-config/functions/applyUrlConfig)
   installs a `stateRegistry` url decorator, so `href()`, `ui-sref` and the urls a transition
   pushes come out canonical, on the client and on a server router built with
-  `installServerLocation(router, { urlConfig })`.
+  `installServerLocation(router, { urlConfig })`. A `ui-router-runtime` router needs
+  [`viewsPlugin`](#a-server-location-on-ui-router-runtime) for it.
 - **Composition:** the slash is added when a url is formatted, never spelled in a pattern, so a
   child url appends to its parent's without a `//`.
 - **Static sites:** [`prerender`](#emitting-a-static-site) writes each page or response state at
@@ -1383,6 +1408,8 @@ installServerLocation(router, {
 });
 router.stateRegistry.register({ name: 'user', url: urlPattern('/users/:id') });
 ```
+
+On a `ui-router-runtime` router, [install the plugins it needs first](#a-server-location-on-ui-router-runtime).
 
 In the example below, one table holds a redirect and a param typed `int`. A server answers each
 url and the client router renders it. The page prints the status the server's fetch handler

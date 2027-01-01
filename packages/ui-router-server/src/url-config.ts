@@ -15,7 +15,7 @@ import type { UrlCompileConfig } from '@repo/router-url/url-matcher';
 import { slashPolicies } from './slash-policies.ts';
 import { assertRespellable, respell, slashOf } from './trailing-slash.ts';
 import type { TrailingSlashPolicy } from './trailing-slash.ts';
-import { assertDecorator, assertUncompiled } from './url-config-guards.ts';
+import { assertUncompiled } from './url-config-guards.ts';
 
 export type { TrailingSlash, TrailingSlashPolicy } from './trailing-slash.ts';
 
@@ -175,14 +175,17 @@ export function applyUrlConfig<T extends UrlConfigRouter>(
   router: T,
   config: RouterUrlConfig = {},
 ): T {
-  assertUncompiled(router);
+  assertUncompiled('applyUrlConfig', router);
 
   if (!router.urlService?.rules)
     throw new Error(
       'applyUrlConfig needs the url service; on a ui-router-runtime router install urlRulesPlugin from ui-router-runtime/url-rules first',
     );
 
-  assertDecorator(router, config);
+  if (config.trailingSlash !== undefined && !router.stateRegistry.decorator)
+    throw new Error(
+      "applyUrlConfig: trailingSlash needs the state registry's decorator(); on a ui-router-runtime router install viewsPlugin from ui-router-runtime/views first",
+    );
 
   const urlConfig = router.urlService.config;
   urlConfig.strictMode(config.strict);
