@@ -38,7 +38,7 @@
  * @module strategies/simulate-router
  */
 
-import { withDeclaredFields } from './declared-fields.ts';
+import { refusingStates, withDeclaredFields } from './declared-fields.ts';
 import type { HeadlessRouter } from './headless-router.ts';
 import type { SimulateRouter } from './mount-hooks.ts';
 import { simulateStrategyBrand } from './server-router.ts';
@@ -84,6 +84,10 @@ const checked = (router: SimulateRouter): HeadlessRouter => {
  * - `resolvesPlugin` and `lazyLoadPlugin` for routes that declare `resolve`
  *   or `lazyLoad`.
  *
+ * Register states in the mount's `routes` or `setup`, not in the factory: on a
+ * `ui-router-runtime` router without a `ui-router-runtime/compat` location,
+ * every 'simulate' mount rejects its requests if the factory registered any.
+ *
  * A mount whose router fails to build, such as one missing a plugin its
  * routes use, rejects its requests with an error naming the mount; other
  * mounts keep serving. On `ui-router-server/strategies/simulate` such a mount
@@ -106,10 +110,11 @@ export const createSimulateStrategy = (
 ): SimulateStrategy => ({
   [simulateStrategyBrand]: true,
   createSimulateTier: () => {
-    checked(createRouter());
+    const create = () => checked(createRouter());
+    const build = refusingStates(create, create());
 
     return createSimulateTier(
-      () => withDeclaredFields(checked(createRouter())),
+      () => withDeclaredFields(build()),
       ({ base }, error) =>
         new Error(
           `createSimulateStrategy: mount '${base}' couldn't build its router: ${String(error)}`,

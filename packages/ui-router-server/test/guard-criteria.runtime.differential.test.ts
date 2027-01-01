@@ -742,6 +742,18 @@ describe('a guard whatever the router and the route hold', () => {
     assert.equal(auth(registryOf(router).matcher.find('page')), true);
   });
 
+  it('links a sealed declaration whose batch then throws', () => {
+    const shared = { name: 'page', url: '/page', requiresAuth: true };
+    runtimeRouter(false)().stateRegistry.register(shared);
+    Object.seal(shared);
+
+    const router = withDeclaredFields(runtimeRouter(false)());
+    router.stateRegistry.register({ name: 'page.bad', url: '/{x:[}' });
+    assert.throws(() => router.stateRegistry.register(shared));
+
+    assert.equal(auth(registryOf(router).matcher.find('page')), true);
+  });
+
   it('leaves a declaration that fails to register as it was', () => {
     const { stateRegistry } = withDeclaredFields(runtimeRouter(false)());
     const fresh = { name: 'page.**' };
@@ -800,6 +812,108 @@ describe('a guard whatever the router and the route hold', () => {
       assert.equal(router.stateService.target(state).name(), 'page');
       assert.equal(urlRuleFactory.create(state).type, 'STATE');
     }
+  });
+
+  describe('whose states the factory registered', () => {
+    const guard: Setup = ({ transitionService, stateService }) => {
+      transitionService.onBefore(
+        { to: (state?: CoreState) => auth(state) },
+        () => stateService.target('login'),
+      );
+      // To the url-less state, which no url reaches.
+      transitionService.onBefore(
+        { to: (state?: CoreState) => state?.name === 'page' && !auth(state) },
+        () => stateService.target('gate'),
+      );
+    };
+
+    const waiting = { ...page, parent: 'area' };
+
+    // What the factory registers, and the mount's own routes that lead there.
+    const factories = [
+      {
+        has: 'a queued state',
+        state: waiting,
+        rows: [{ name: 'area', url: '' }],
+      },
+      {
+        has: 'a url-less state',
+        state: { name: 'gate', requiresAuth: true },
+        rows: [{ name: 'page', url: '/page' }],
+      },
+    ];
+
+    const refusal = {
+      message:
+        "createSimulateStrategy: mount '/app' couldn't build its router: Error: register states in routes or setup, not in the factory",
+    };
+
+    for (const { has, state, rows } of factories) {
+      const listen = ({ stateRegistry }: DrivenRouter) => {
+        stateRegistry.register({ ...state });
+      };
+
+      it(`redirects on @uirouter/core, with ${has}`, async () => {
+        assert.deepEqual(
+          await answer(listening(createCoreRouter, listen), rows, guard),
+          LOGIN,
+        );
+      });
+
+      for (const { label, createRouter } of runtimes)
+        it(`refuses ${has}, whatever the routes (${label})`, async () => {
+          const factory = listening(createRouter, listen);
+
+          await assert.rejects(answer(factory, rows, guard), refusal);
+          await assert.rejects(answer(factory, [], guard), refusal);
+        });
+    }
+
+    it('refuses a state with a url', async () => {
+      for (const { createRouter } of runtimes) {
+        const factory = listening(createRouter, ({ stateRegistry }) => {
+          stateRegistry.register({ ...page });
+        });
+
+        await assert.rejects(answer(factory, [], guard), refusal);
+      }
+    });
+
+    it('refuses a router built with a state before the factory ran', async () => {
+      for (const { createRouter } of runtimes) {
+        const router = createRouter();
+        registryOf(router).register({ name: 'gate', requiresAuth: true });
+
+        await assert.rejects(
+          answer(() => router, [], guard),
+          refusal,
+        );
+      }
+    });
+
+    it("puts the registry class's own register back, after a factory that throws too", async () => {
+      for (const { createRouter } of runtimes) {
+        // SAFETY: a registry is an instance of its class.
+        const registryClass = Object.getPrototypeOf(
+          registryOf(createRouter()),
+        ) as DrivenRouter['stateRegistry'];
+
+        const { register } = registryClass;
+        let calls = 0;
+
+        const factory = () => {
+          if (++calls === 2) throw new Error('down');
+
+          return createRouter();
+        };
+
+        await assert.rejects(answer(factory, [page], toLogin(auth)), /down/);
+        assert.equal(registryClass.register, register);
+
+        await answer(createRouter, [page], toLogin(auth));
+        assert.equal(registryClass.register, register);
+      }
+    });
   });
 
   // What a core state or param holds that a runtime one doesn't, as the README lists.

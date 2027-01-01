@@ -83,4 +83,46 @@ describe('a guard on a router with a ui-router-runtime/compat location', () => {
 
     assert.equal(router.stateRegistry.register, register);
   });
+
+  for (const location of ['before', 'after'])
+    it(`guards a state the factory queued ${location} the location's install`, async () => {
+      const factory = (): UIRouter => {
+        const router = location === 'after' ? createRouter() : new UIRouter();
+        router.stateRegistry.register({
+          ...{ requiresAuth: true },
+          name: 'page',
+          url: '/page',
+          parent: 'area',
+        });
+
+        if (location === 'before')
+          router.plugin(memoryLocationPlugin, { html5Mode: true });
+
+        return router;
+      };
+
+      const { kind } = await createServerRouter({
+        mounts: {
+          '/app': {
+            routes: [
+              { name: 'area', url: '' },
+              { name: 'login', url: '/login' },
+            ],
+            strategy: 'simulate',
+            setup({ transitionService, stateService }) {
+              transitionService.onBefore(
+                { to: (state?: CoreState) => Boolean(state?.requiresAuth) },
+                () => stateService.target('login'),
+              );
+            },
+          },
+        },
+        simulate: () =>
+          Promise.resolve({
+            simulateStrategy: createSimulateStrategy(factory),
+          }),
+      }).resolve('/app/page');
+
+      assert.equal(kind, 'redirect');
+    });
 });

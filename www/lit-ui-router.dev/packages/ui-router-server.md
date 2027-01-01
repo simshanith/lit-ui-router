@@ -280,6 +280,9 @@ A router that fails to build for any other reason, such as a `setup` that
 throws, rejects its mount's requests the same way, where
 `/strategies/simulate` answers the shell. Other mounts keep serving.
 
+Return the router with no states of its own: register them in the mount's `routes`
+or `setup`.
+
 The strategy also calls your factory once as it loads, to check it. If that
 call throws, or its router lacks one of the two required plugins, every
 `simulate` mount rejects with that error, and the factory isn't called again
@@ -325,6 +328,11 @@ which answers the plain shell where core redirects:
 - **A `setup` hook that targets a `urlPattern()` value its group's regexp refuses**,
   such as `'bad'` for `:id(\d+)`. Core redirects to the mount's base
   ([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)).
+
+It refuses a router your factory registered states on, where core takes one that is
+queued for its parent or has no url: every request to the mount rejects, with an
+error that says to register them in `routes` or `setup`. A router with a
+`ui-router-runtime/compat` location answers as on core.
 
 One more verdict differs, and stops no guard: a `redirectTo` with a `bool` path
 param in a `urlPattern()` url redirects to the url, such as `/app/bool/1`, where
