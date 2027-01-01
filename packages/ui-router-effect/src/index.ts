@@ -48,6 +48,13 @@ export {
   type ResolveOptions,
 } from './resolve.js';
 
+export {
+  provideResolve,
+  type ProvideResolveOptions,
+  readResolve,
+  type ServiceKey,
+} from './service-resolve.js';
+
 export { causeOf } from './cause.js';
 
 export { clearError, errorRef, pendingRef } from './transition-refs.js';

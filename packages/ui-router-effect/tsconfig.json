@@ -10,5 +10,6 @@
     "types": ["node", "vitest/globals"]
   },
   "include": ["src/**/*", "vitest.config.ts", "vitest.setup.ts"],
-  "exclude": ["node_modules", "dist"]
+  // src/specs/effect3 is its own program, on effect 3
+  "exclude": ["node_modules", "dist", "src/specs/effect3"]
 }

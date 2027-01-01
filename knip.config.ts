@@ -151,6 +151,7 @@ const workspaces = {
       'registered/*.ts',
       'registry-data/**/*.ts',
       'registry-emit/**/*.ts',
+      'registry-loose/*.ts',
       'effect-emit/*.ts',
       'registry-runtime/*.ts',
       'barrels/*.ts',

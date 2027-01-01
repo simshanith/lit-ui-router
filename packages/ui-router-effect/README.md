@@ -25,6 +25,7 @@ On `@uirouter/core`, list it in your own dependencies.
 - **`onBefore`, `onStart`, `onExit`, `onRetain`, `onEnter`, `onFinish`** (with **`abort()`** and **`redirect()`**) and **`onSuccess` / `onError`**: scoped `Effect`s that register transition hooks on the caller's `Scope` and runtime, typed structurally against `HookRouter` so both `@uirouter/core` and headless `ui-router-runtime` fit without casts. Lifecycle hooks return `HookOutcome` (`void`, `abort()`, or `redirect(...)`) in the success channel — `TransitionAbort` and `TransitionRedirect` are hook return values telling UI-Router how to control the transition, distinct from `TransitionAborted` and `TransitionSuperseded` errors a settled navigation fails with. A failed Effect rejects with `RejectType.ERROR` and the failure value itself in `rejection.detail` (the died value for a defect), so `go` fails with a `TransitionError` whose `cause` is that value; a failure value that is itself a router `Rejection` is wrapped in an `Error`, so a failure never passes for an abort or a supersede. On supersede, `transition.abort()`, or `router.dispose()`, interruption starts and the transition settles promptly; finalizers run in the background and may still be finishing as the next transition proceeds. A newer navigation does not stop an older one that is still in its `onBefore` hooks, as it does not with plain hooks: work held in an Effect `onBefore` hook, or in an Effect resolve such a hook reads, keeps running after a newer navigation has succeeded, and the hook's answer counts when it finishes. So the older navigation's `go` stays pending and then gives its own result, the user can be taken back to the older page when the hook finishes, and a state asked for twice is entered twice. Closing the registration `Scope`, disposing the router, interrupting the `go` that started the navigation, or calling `transition.abort()` stops the held work; a newer navigation does not, before the older one starts, so a guard that asks a server forever is left asking once per visit. A `go` run inside an `onBefore` hook does not stop the outer navigation, which lands after the inner one; run inside a later hook it supersedes the outer navigation at once, is interrupted with the hook and aborts what it started, so return `redirect(...)` instead. A navigation that has started is the router's to end: a newer one that starts supersedes it, its Effect hooks and resolves are interrupted, and its `go` fails with `TransitionSuperseded`. As with plain hooks, an older navigation whose hook finishes while the newer one is still in flight starts last and supersedes it, and a `go` to the current state that finishes then aborts it. Closing the caller's `Scope` deregisters the hook, aborts affected transitions promptly, and awaits in-flight fibers and their finalizers. Post-settle `onSuccess` and `onError` hooks reject `abort()` / `redirect()` at compile time and log failures with `Effect.logError`.
 - **`resolve(router, state, token, resolveFn, options?)`**: a scoped `Effect` that attaches a resolvable on `state` (a non-empty exact state name) whenever a transition enters it via `transition.addResolvable`, running `resolveFn(transition, injector)` on the caller's runtime. Requires a `ResolveRouter` whose transitions provide UI-Router's resolve subsystem (`@uirouter/core` satisfies it; on `ui-router-runtime`, install `resolvesPlugin` from `ui-router-runtime/resolves` before registering `resolve(...)` — registering first fails at registration time with a defect naming `resolvesPlugin`, not a typed error in `E`, even if the plugin is installed before the first navigation). Supports `options.deps`, `options.policy` (`LAZY`/`EAGER`, `WAIT`/`NOWAIT`), interop with plain resolves, prompt interruption and settlement: a cancelled resolve rejects with the router's own superseded or aborted rejection, so its dependents do not run and a navigation waiting on it stays a cancellation, while a failed one rejects `resolvable.promise` and `injector.getAsync(token)` with the failure value. Registering a `token` already declared on `state` replaces the declared resolve for matching transitions, multiple Effect registrations for the same `(state, token)` follow last-registration-wins (closing the later `Scope` restores an earlier active registration for subsequent transitions), and a registration made while a transition is already in flight does not apply to that transition. A committed `NOWAIT` resolve stays alive across later transitions that retain `state` and is cancelled — rejecting its promise so awaiting views never hang — once a successful transition has left `state` and no navigation still in its hooks is retaining or exiting `state`, on `router.dispose()`, or on `Scope` close; an exited state and a closed `Scope` reject with the router's aborted rejection, so a navigation that reads a resolve whose `Scope` closed can then fail with `TransitionAborted`; a resolve read by an `onBefore` hook is not cancelled by a newer navigation; a cancelled `NOWAIT` promise nobody consumes stays quiet, and a failed one is left to the host's unhandled-rejection reporting.
 - **`effectResolve(token, resolveFn, options?)`** and **`declaredResolves(router)`**: the same resolve declared on the state. `effectResolve` builds a literal for a state declaration's `resolve` array, and the scoped `declaredResolves(router)` runs every declared Effect resolve on an entering state on the caller's runtime while its `Scope` is open. `declaredResolves<ResolveRequirementsOf<typeof states>>(router)` has the compiler require the services the declarations need, so one that nothing provides is a type error; without it, the services are not checked and a missing one fails the transition. The type always includes `Scope`, which `declaredResolves` needs itself; exclude it when annotating the `Layer` you build from the registration. Declare each state separately and without a `StateDeclaration` annotation; a state missing from the list, or whose type no longer has its `resolve`, is not checked ([what the check sees](https://lit-ui-router.dev/packages/ui-router-effect#what-the-check-sees)). An array inferred from a literal rejects one that needs a service it does not already cover; annotate it `EffectResolveLiteral<Api | Session>[]`, or `ResolveLiteral[]` where you don't read its requirements. A declared resolve reached with no registration open fails the transition with an `Error` naming `declaredResolves`.
+- **`provideResolve(key, load, options?)`** and **`readResolve(injector, key)`** (experimental): an `effectResolve` declared under an Effect service key and read back by it, so the key gives the token and the type. See [below](#resolves-under-a-service-key).
 - **`causeOf(value)`**: the Effect `Cause` behind a hook's or resolve's failure value, with its defects, interruptions and spans. Kept by reference for objects and functions, so a primitive failure value has no recorded cause and `causeOf` returns `undefined`.
 
 ## Usage
@@ -230,6 +231,94 @@ export const resolvesLayer: Layer.Layer<
 `ResolveRequirementsOf` always includes `Scope`, while the default of `declaredResolves`'s type parameter is `never`. So the argument is never empty and never equals the default, and typescript-eslint's `no-unnecessary-type-arguments` and `no-redundant-type-constituents` leave it alone. A helper that left `Scope` out would trip one of them for some states, with `never` or `Scope.Scope` as the default, or with `Scope.Scope | …` written by hand ([why write it this way](https://lit-ui-router.dev/packages/ui-router-effect#why-write-it-this-way)).
 
 The `Layer` annotation excludes the `Scope` that `Layer.effectDiscard` (`Layer.scopedDiscard` on Effect 3) provides. Where the states need only `Scope`, or nothing, it equals the default of `Layer`'s own parameter and `no-unnecessary-type-arguments` does report it; let the type infer there.
+
+### Resolves under a service key
+
+**Experimental:** a minor release can change `provideResolve`, `readResolve` and their types, and its release note names them.
+
+`provideResolve(key, load, options?)` declares a resolve with an Effect service key in place of a token string, and `readResolve(injector, key)` reads it back with the type the key has. `declaredResolves` runs it and `ResolveRequirementsOf` reads what it needs, as with `effectResolve`. With `{ parent: key }`, `load` can ask for a service that the same state or an ancestor resolves.
+
+```ts check
+import { Context, Effect, Layer } from 'effect';
+import type { UIRouter } from '@uirouter/core';
+import {
+  declaredResolves,
+  provideResolve,
+  readResolve,
+  type ResolveInjector,
+  type ResolveRequirementsOf,
+} from 'ui-router-effect';
+
+interface Star {
+  readonly id: string;
+}
+
+class StarsApi extends Context.Service<
+  StarsApi,
+  { readonly fetchAll: Effect.Effect<readonly Star[]> }
+>()('app/StarsApi') {}
+
+class Catalog extends Context.Service<Catalog, readonly Star[]>()(
+  'app/Catalog',
+) {}
+
+class OpenStar extends Context.Service<OpenStar, Star | undefined>()(
+  'app/OpenStar',
+) {}
+
+const stars = {
+  name: 'stars',
+  url: '/stars',
+  resolve: [
+    provideResolve(Catalog, () =>
+      Effect.flatMap(StarsApi, (api) => api.fetchAll),
+    ),
+  ],
+};
+
+const star = {
+  name: 'stars.star',
+  url: '/:starId',
+  resolve: [
+    provideResolve(
+      OpenStar,
+      (transition) =>
+        Effect.map(Catalog, (catalog) =>
+          catalog.find(({ id }) => id === transition.params().starId),
+        ),
+      { parent: Catalog },
+    ),
+  ],
+};
+
+export const states = [stars, star] as const;
+
+// Requires StarsApi, and not Catalog: the parent state resolves that.
+export const resolvesLayer = (router: UIRouter) =>
+  Layer.effectDiscard(
+    declaredResolves<ResolveRequirementsOf<typeof states>>(router),
+  );
+
+// `Star | undefined`, from the key.
+export const openStar = (injector: ResolveInjector) =>
+  readResolve(injector, OpenStar);
+```
+
+The key is Effect 4's `Context.Key` or Effect 3's `Context.Tag`: on Effect 3, declare it as `class Catalog extends Context.Tag('app/Catalog')<Catalog, readonly Star[]>() {}`.
+
+- `load` must return the key's service; a wider value is a type error.
+- Nothing checks that the state or an ancestor declares the `parent`. When none does, the navigation fails with a `TransitionError` naming the key. `readResolve` of a key that no active state declares returns what the router returns for an unknown token, usually `undefined`.
+- `parent` is one key, other than the key being declared. Pass it unconditionally: with a union of keys, `load` still requires both services, and the types do not see that it may be `undefined`. Read a second resolve from `load`'s `injector` argument, and list its `key` in `deps`.
+- For a `NOWAIT` resolve, the router's injector returns a promise, which `readResolve`'s type does not show. Read one with `injector.getAsync(key.key)`.
+- A route snapshot's `transition` has no `injector()` in its type. Cast it to your router's `Transition` to read from one: `readResolve((snapshot.transition as Transition).injector(), OpenStar)`.
+- `ResolveRequirementsOf` cannot see into a lazy-loaded state. The resolve still runs, but a service it needs that nothing provides fails the navigation instead of the build. Name the lazy module's states beside the rest to have them checked; the type import loads nothing:
+
+  ```ts
+  declaredResolves<
+    | ResolveRequirementsOf<typeof states>
+    | ResolveRequirementsOf<(typeof import('./admin.states.js'))['states']>
+  >(router);
+  ```
 
 ### Tracing with `Effect.withSpan`
 
