@@ -84,8 +84,11 @@ export const EXAMPLES = {
   'features-tour': {
     title: 'Features Tour',
     summary:
-      "The tour in the home page's [See it run] section: one state with a `cardId` param, re-entered as its pager steps through the feature cards. Runs on its own, or inside a host page on a fragment shared with the page's anchors",
-    links: [{ label: 'See it run', href: '/#see-it-run' }],
+      "The tour in the home page's [See it run] section, on the experimental [`ui-router-runtime`]: one state with a `cardId` param, re-entered as its pager steps through the feature cards. Runs on its own, or inside a host page on a fragment shared with the page's anchors",
+    links: [
+      { label: 'See it run', href: '/#see-it-run' },
+      { label: '`ui-router-runtime`', package: 'ui-router-runtime' },
+    ],
     // Reserves the tallest card at a phone's column (546px at 320-375), so the live page never scrolls inside; wider columns get slack below.
     height: '560px',
     file: 'src/tour.ts',
