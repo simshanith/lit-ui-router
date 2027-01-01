@@ -600,8 +600,8 @@ factory registers, not `setup`, and that throws. The first three do so on
 
 The settle timeout is wall-clock time from the start of the request's transition,
 so time the process spends on other requests counts toward it. Under a stall, a
-guard that waits on I/O can get the shell where it would have thrown or
-redirected.
+guard that waits on a timer or I/O can get the shell where it would have thrown
+or redirected.
 
 This is tested against the `ui-router-runtime` in the same repository and the
 lowest version the peer range admits, from npm.
