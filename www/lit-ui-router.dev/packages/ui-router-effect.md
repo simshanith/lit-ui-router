@@ -131,6 +131,19 @@ the same refs.
   thrown from an `onBefore` hook, or an invalid parameter value, neither sets
   the ref nor clears an earlier error.
 
+Going to the state already open starts no transition, so an earlier error
+stays in `errorRef`.
+[`clearError(router)`](/reference/ui-router-effect/functions/clearError) is an
+`Effect` that clears it, for a link to the open state or a dismiss button:
+
+```ts
+import { Effect } from 'effect';
+import { clearError, go } from 'ui-router-effect';
+
+const openFolder = (folder: string) =>
+  clearError(router).pipe(Effect.andThen(go(router, 'inbox', { folder })));
+```
+
 Both refs are typed by the router you pass: on a `@uirouter/core` router,
 `pendingRef` holds core's `Transition` and `errorRef` core's `Rejection`. A
 `SubscriptionRef` is invariant in its value type, so a variable annotated with
