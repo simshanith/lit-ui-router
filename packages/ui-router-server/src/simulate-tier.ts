@@ -174,6 +174,29 @@ const isPredicate = (
 ): criterion is SimulateHookSignatures['match'] =>
   typeof criterion === 'function';
 
+// Core reads any other criterion as globs, by its live `length`, holes included and a Set's or a number's as none; the runtime calls its `some`.
+const asGlobs = (criterion: readonly string[]): readonly string[] =>
+  new Proxy<readonly string[]>([], {
+    get: (_, key) =>
+      key === 'some'
+        ? (matches: (glob: string | undefined) => boolean) => {
+            for (let index = 0; index < criterion.length; index++)
+              if (matches(criterion[index])) return true;
+
+            return false;
+          }
+        : // SAFETY: a router reads the length and entries of any value but undefined.
+          criterion[key as never],
+  });
+
+// The runtime reads these as core does, but for `undefined`, which matches nothing there and throws on core.
+const isPlain = (
+  criterion: Criterion,
+): criterion is string | boolean | undefined =>
+  typeof criterion === 'string' ||
+  typeof criterion === 'boolean' ||
+  criterion === undefined;
+
 // A criterion runs as its hooks are matched, outside the router's handling of a hook's throw.
 const trackedCriteria = (
   criteria: AnyCriteria,
@@ -189,7 +212,9 @@ const trackedCriteria = (
 
             return noting(transition!, () => criterion(state, transition));
           }
-        : criterion,
+        : isPlain(criterion)
+          ? criterion
+          : asGlobs(criterion),
     ]),
   );
 
