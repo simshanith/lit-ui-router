@@ -57,7 +57,7 @@ export {
 
 export { causeOf } from './cause.js';
 
-export { errorRef, pendingRef } from './transition-refs.js';
+export { clearError, errorRef, pendingRef } from './transition-refs.js';
 
 export {
   go,

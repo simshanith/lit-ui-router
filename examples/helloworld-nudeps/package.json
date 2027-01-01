@@ -12,9 +12,10 @@
     "preview": "serve --no-clipboard dist"
   },
   "dependencies": {
-    "@uirouter/core": "6.1.2",
+    "@uirouter/core": "^6.1.2",
     "lit": "^3.3.3",
-    "lit-ui-router": "^1.31.0"
+    "lit-ui-router": "^1.32.0",
+    "ui-router-runtime": "^0.10.2"
   },
   "devDependencies": {
     "nudeps": "^0.4.4",
@@ -29,11 +30,7 @@
   "devEngines": {
     "packageManager": {
       "name": "npm",
-      "version": ">=12.0.0",
-      "onFail": "error"
+      "onFail": "warn"
     }
-  },
-  "patchedDependencies": {
-    "@uirouter/core@6.1.2": "patches/@uirouter/core@6.1.2.patch"
   }
 }

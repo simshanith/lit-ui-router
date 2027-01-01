@@ -129,22 +129,53 @@ const RENAMED_PAGES: Redirect[] = RENAMED_MODULES.flatMap(
   },
 );
 
-/** Reference pages that moved when a type alias became an interface. */
+/** Reference pages that moved: a type alias became an interface, or TypeDoc lists a shared type under another entry. */
 const MOVED_PAGES = [
   {
     name: 'ui-router-registry',
     from: 'index/type-aliases/TypedRouteSnapshot',
     to: 'index/interfaces/TypedRouteSnapshot',
   },
+  {
+    name: 'ui-router-runtime',
+    from: 'location/navigation/interfaces/BrowserHistory',
+    to: 'location/hash-history/interfaces/BrowserHistory',
+  },
+  {
+    name: 'ui-router-runtime',
+    from: 'location/navigation/interfaces/BrowserWindow',
+    to: 'location/hash-history/interfaces/BrowserWindow',
+  },
+  {
+    name: 'ui-router-runtime',
+    from: 'location/navigation/interfaces/NavigationLocationFallbackOptions',
+    to: 'location/hash-navigation/interfaces/NavigationLocationFallbackOptions',
+  },
+  {
+    name: 'ui-router-runtime',
+    from: 'location/navigation/interfaces/NavigationLocationPluginOptions',
+    to: 'location/hash-navigation/interfaces/NavigationLocationPluginOptions',
+  },
+  {
+    name: 'ui-router-runtime',
+    from: 'location/navigation/type-aliases/NavigationLocationFallback',
+    to: 'location/hash-navigation/type-aliases/NavigationLocationFallback',
+  },
 ] as const satisfies readonly {
-  name: keyof typeof API_DIRS;
+  name: PackageName;
   from: string;
   to: string;
 }[];
 
+// A reference newer than the move never had an /api/ directory.
+const OLD_DIRS: Partial<Record<PackageName, string>> = API_DIRS;
+
 // Static, so an old /api/ page skips the reference splat and lands in one hop.
 const MOVED_PAGE_RULES: Redirect[] = MOVED_PAGES.flatMap(({ name, from, to }) =>
-  [`/api/${API_DIRS[name]}`, `/reference/${name}`].flatMap((dir) =>
+  [
+    ...(name in OLD_DIRS ? [`/api/${OLD_DIRS[name]}`] : []),
+    `/reference/${name}`,
+  ].flatMap((dir) =>
     ['', '.md'].map((ext) => ({
       from: `${dir}/${from}${ext}`,
       to: `/reference/${name}/${to}${ext}`,
