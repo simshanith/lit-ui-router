@@ -376,6 +376,23 @@ describe('installServerLocation errors on ui-router-runtime', () => {
         untyped({ url: 5 }),
         'installServerLocation: url takes a string, such as pathname + search, not 5',
       ],
+      ...Object.entries({
+        false: false,
+        '0': 0,
+        NaN: Number.NaN,
+        '0n': 0n,
+      }).map(([name, url]): (typeof cases)[number] => [
+        `a url that is ${name} on ${create.name}()`,
+        create,
+        untyped({ url }),
+        `installServerLocation: url takes a string, such as pathname + search, not ${url}`,
+      ]),
+      [
+        `a trailingSlash that is a string on ${create.name}()`,
+        create,
+        untyped({ urlConfig: { strict: false, trailingSlash: 'always' } }),
+        "installServerLocation: trailingSlash takes an object, such as { pages: 'always' }, not always",
+      ],
       [
         `a null trailingSlash on ${create.name}()`,
         create,
@@ -417,6 +434,24 @@ describe('installServerLocation errors on ui-router-runtime', () => {
       assert.equal(urlMatcherFactory.strictMode(), true);
       assert.equal(urlMatcherFactory.caseInsensitive(), false);
       assert.equal(urlMatcherFactory.defaultSquashPolicy(), false);
+    });
+
+  for (const url of [null, undefined, ''])
+    it(`takes a url that is ${JSON.stringify(url)} as none`, () => {
+      const router = installServerLocation(withViews(), untyped({ url }));
+
+      assert.equal(router.urlService.url(), '');
+    });
+
+  for (const trailingSlash of [false, 0, ''])
+    it(`takes a trailingSlash that is ${JSON.stringify(trailingSlash)} as no policy`, () => {
+      const router = installServerLocation(
+        withViews(),
+        untyped({ urlConfig: { strict: false, trailingSlash } }),
+      );
+
+      router.stateRegistry.register({ name: 's', url: '/s' });
+      assert.equal(router.stateService.href('s'), '/s');
     });
 
   it('carries nothing of a refused config into a retry', () => {

@@ -46,7 +46,7 @@ const assertValues = ({
   const { defaultSquashPolicy: squash = false, trailingSlash = {} } =
     urlConfig ?? {};
 
-  if (url && !isString(url))
+  if (url != null && !isString(url))
     throw new Error(
       `${where}: url takes a string, such as pathname + search, not ${shown(url)}`,
     );
@@ -56,7 +56,11 @@ const assertValues = ({
       `${where}: defaultSquashPolicy takes a boolean or a string, not ${shown(squash)}`,
     );
 
-  if (Object(trailingSlash) !== trailingSlash)
+  // Any other falsy value is no policy, as on core.
+  if (
+    trailingSlash === null ||
+    (trailingSlash && Object(trailingSlash) !== trailingSlash)
+  )
     throw new Error(
       `${where}: trailingSlash takes an object, such as { pages: 'always' }, not ${shown(trailingSlash)}`,
     );
