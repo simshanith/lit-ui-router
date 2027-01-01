@@ -30,6 +30,7 @@ export type {
   RouteDeclaration,
   RouteIndex,
   RouteTableConfig,
+  ServerStateFields,
   UrlPatternCompiler,
   UrlPatternMatcherCompiler,
 } from './redirects.ts';

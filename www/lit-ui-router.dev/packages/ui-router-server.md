@@ -659,6 +659,61 @@ matched itself, as in core: `/mission/log` gets the shell from
 redirect or `otherwise` that targets an abstract state throws at
 construction.
 
+#### Typing states on ui-router-runtime
+
+Importing `ui-router-server` adds `response`, `delegate` and
+`redirectStatusCode` to core's `StateDeclaration`, so a `@uirouter/core` app
+needs nothing here. `ui-router-runtime`'s `StateDeclaration` doesn't have
+them. Type a runtime app's states one of two ways:
+
+- `as const satisfies readonly RouteDeclaration[]` for a data-only table: no
+  function `redirectTo`, `resolve` or component. It fits a mount and either
+  router's `stateRegistry.register()`.
+- `StateDeclaration &`
+  [`ServerStateFields`](/reference/ui-router-server/redirects/interfaces/ServerStateFields)
+  for everything else.
+
+```ts check
+import { UIRouter } from 'ui-router-runtime';
+import type { StateDeclaration, Transition } from 'ui-router-runtime';
+import type { ServerStateFields } from 'ui-router-server';
+
+type AppState = StateDeclaration & ServerStateFields;
+
+const states = [
+  { name: 'home', url: '/' },
+  { name: 'badge', url: '/badge.svg', response: true },
+  {
+    name: 'release',
+    url: '/releases/:tag',
+    redirectTo: (transition) =>
+      transition.params().tag === 'latest' ? 'home' : undefined,
+    redirectStatusCode: 307,
+  },
+] as const satisfies readonly AppState[];
+
+const router = new UIRouter();
+
+for (const state of states) router.stateRegistry.register(state);
+
+export const isResponse = (transition: Transition) =>
+  (transition.to() as AppState).response === true;
+```
+
+With `lit-ui-router/runtime`, intersect its `LitStateDeclaration` instead, and
+annotate a table that has `views`, as `const states: AppState[] = [...]`:
+`register()` rejects a row with `views` from an `as const satisfies` table. An
+annotated table is for the client router only. A mount and `routesFromStates`
+both reject it, so a table you share with a mount stays `as const satisfies`.
+
+The runtime's router still returns its own `StateDeclaration`, so reading one
+of the fields off `transition.to()` takes the cast. `register()` also rejects
+the fields in an object literal written in the call, even one that `satisfies
+AppState`. Register from the table, or through a helper that checks the whole
+literal: `const define = (state: AppState) => router.stateRegistry.register(state)`.
+A mount takes only a data `redirectTo`, so keep a state with a function one,
+such as `release`, out of its `routes`.
+
 ## The verdict
 
 ```ts
@@ -1158,6 +1213,8 @@ and its second parameter types each handler's resolves by state name.
 - The Connect adapter throws for response states unless `responses: 'next'`.
 - `ui-router-server` augments core's `StateDeclaration` with
   `response?: true`, as it does with `delegate` and `redirectStatusCode`.
+  On `ui-router-runtime`, see
+  [typing states](#typing-states-on-ui-router-runtime).
 
 ## Server-side hrefs
 
