@@ -109,8 +109,8 @@ and `MIN_VERSION` skips it on the classic legs, which run out of memory or time 
 it.
 
 The [effect-emit consumer](./effect-emit) sets `declaration` too. It exports
-literals spread from `ui-router-effect`'s `effectResolve`, a state that holds
-one, and a function that returns one.
+literals spread from `ui-router-effect`'s `effectResolve` and `provideResolve`,
+states that hold them, and functions that return them.
 
 The [registry-data consumers](./registry-data) each declare the global
 `UIRouterAppTypes` in their own way, or not at all, and check what the registry's
