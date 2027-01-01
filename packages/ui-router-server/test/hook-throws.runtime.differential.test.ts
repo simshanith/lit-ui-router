@@ -455,6 +455,17 @@ const KEPT: {
   answer?: object;
 }[] = [
   { when: 'a resolve fails', path: '/app/resolving', setup: none },
+  {
+    when: 'a hook throws a value whose $id getter throws',
+    setup: guard(() => {
+      // oxlint-disable-next-line typescript/only-throw-error -- the value under test
+      throw {
+        get $id() {
+          return throws();
+        },
+      };
+    }),
+  },
   { when: 'a lazyLoad fails', path: '/app/loading', setup: none },
   {
     when: "a state's redirectTo throws",
@@ -942,6 +953,23 @@ it("calls an onCreate hook with its options' bind as this", async () => {
     assert.deepEqual(seen, [bound]);
     assert.equal(seen[0], bound);
   }
+});
+
+it('answers the shell when a hook that the factory registered throws', async () => {
+  const factory = () => {
+    const router = createRuntimeServerRouter();
+    router.transitionService.onBefore(PAGE, throws);
+
+    return router;
+  };
+
+  const router = serve(
+    () =>
+      Promise.resolve({ simulateStrategy: createSimulateStrategy(factory) }),
+    none,
+  );
+
+  assert.deepEqual(await router.resolve('/app/page'), SHELL);
 });
 
 describe('requests to one mount at once', () => {

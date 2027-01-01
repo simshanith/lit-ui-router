@@ -66,7 +66,7 @@ const replayOf = new WeakMap<SimulateTransition, Replay>();
 const hookMoved = new WeakSet<SimulateTransition>();
 
 const note = (transition: SimulateTransition, error: unknown): never => {
-  // SAFETY: a read-only probe, of any value.
+  // SAFETY: a probe of any value. A getter that throws here leaves the error unnoted, so the request gets the shell, as on core.
   const { $id, type } = Object(error) as { $id?: unknown; type?: unknown };
 
   // The router's own abort Rejection (type 3) is a hook's denial, as `false` is; any other is a failure.
