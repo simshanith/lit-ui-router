@@ -1588,7 +1588,8 @@ The same states and urls give the same result as on core, except:
 - **`router.urlRouter`:** there is none; use `router.urlService`.
 
 A guard can read a route's own fields off the state, as on core:
-`{ to: (state) => state.requiresAuth }` works. These reads differ.
+`{ to: (state) => state.requiresAuth }` works. The reads that skip a guard are under
+[Known remaining differences](#known-remaining-differences).
 
 Before `onSuccess`, a guard that calls a method the runtime leaves out keeps the state from being
 entered:
@@ -1603,13 +1604,6 @@ entered:
   `onceSettled` never settles.
 - `onSuccess` is too late to guard. A hook that throws there leaves the state entered; a criterion
   that throws there is an unhandled rejection, which ends a Node process by default.
-
-A guard that reads one of these is skipped, so the state it guards on core is entered here:
-
-- **A method it tests for first**, as in `state.is?.('admin')`.
-- **A field set or changed after its state registered.** The state keeps what it registered with.
-  Read `state.self`, which has the new value.
-- **`state.lazyLoad`**, which is `undefined`. Read `state.self.lazyLoad`.
 
 `state.data`, `state.self.<field>` and `transition.to().<field>` read the same on both routers, and
 in the browser, where a client on `ui-router-runtime` [may need more](#on-ui-router-runtime) for
@@ -1628,6 +1622,19 @@ Two types change with the import:
   array as `(StateDeclaration & ServerStateFields)[]`, or see
   [Typing states on ui-router-runtime](#typing-states-on-ui-router-runtime) for a table a mount
   shares.
+
+### Known remaining differences
+
+On the router `createHeadlessRouter` builds here, a guard that reads one of these off the state is
+skipped without an error, so a state it stops on core is entered:
+
+| The guard reads                                                         | Here it gets                 | Write instead                                                                                                       |
+| ----------------------------------------------------------------------- | ---------------------------- | ------------------------------------------------------------------------------------------------------------------- |
+| A method only core has, if it's there: `state.is?.('admin')`            | `undefined`                  | `state.name === 'admin'`, or the method's [replacement](/packages/ui-router-runtime#what-replaces-each-core-member) |
+| A field set or changed after its state registered: `state.requiresAuth` | the value it registered with | `state.self.requiresAuth`                                                                                           |
+| `state.lazyLoad`                                                        | `undefined`                  | `state.self.lazyLoad`                                                                                               |
+
+Each replacement reads the same on core.
 
 ## Trailing slashes
 
