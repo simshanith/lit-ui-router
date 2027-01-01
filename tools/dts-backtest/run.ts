@@ -207,6 +207,9 @@ const CORELESS_SERVER_DIRS = ['ui-router-runtime', 'ui-router-server'].map(
   distDir,
 );
 
+// The other way round: a core app without the optional ui-router-runtime peer.
+const RUNTIMELESS_DIRS = ['ui-router-server'].map(distDir);
+
 // ui-router-registry/runtime names no core type either, though the root it loads does. Its types
 // differ once an app registers states, so each case is a program of its own.
 const CORELESS_REGISTRY_PROGRAMS = [
@@ -400,6 +403,8 @@ const CONFIGS = new Map([
   ['coreless/tsconfig.fixture.nodenext.json', CORELESS_DIRS],
   ['coreless/server/tsconfig.fixture.json', CORELESS_SERVER_DIRS],
   ['coreless/server/tsconfig.fixture.nodenext.json', CORELESS_SERVER_DIRS],
+  ['runtimeless/tsconfig.fixture.json', RUNTIMELESS_DIRS],
+  ['runtimeless/tsconfig.fixture.nodenext.json', RUNTIMELESS_DIRS],
   ...CORELESS_REGISTRY_PROGRAMS.map((config): [string, string[]] => [
     config,
     REGISTRY_RUNTIME_DIRS,

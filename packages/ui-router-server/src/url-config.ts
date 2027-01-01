@@ -15,6 +15,7 @@ import type { UrlCompileConfig } from '@repo/router-url/url-matcher';
 import { slashPolicies } from './slash-policies.ts';
 import { assertRespellable, respell, slashOf } from './trailing-slash.ts';
 import type { TrailingSlashPolicy } from './trailing-slash.ts';
+import { assertUncompiled } from './url-config-guards.ts';
 
 export type { TrailingSlash, TrailingSlashPolicy } from './trailing-slash.ts';
 
@@ -124,21 +125,6 @@ const respellFormat = (router: UrlConfigRouter): void => {
   router.stateRegistry.decorator?.('url', builder as never);
 };
 
-const compiledUrl = (router: UrlConfigRouter): string | undefined => {
-  // The root state ('') always exists; its url never reaches a child's regexp.
-  const state = router.stateRegistry
-    .get()
-    .find(({ name, url }) => name !== '' && url);
-
-  if (state) return `state '${state.name}'`;
-
-  const rule = router.urlService?.rules
-    ?.rules()
-    .find(({ type }) => type === 'URLMATCHER');
-
-  return rule ? 'a url rule' : undefined;
-};
-
 /**
  * Applies {@link RouterUrlConfig} to `router` through
  * `urlService.config.strictMode`, `caseInsensitive` and
@@ -189,12 +175,7 @@ export function applyUrlConfig<T extends UrlConfigRouter>(
   router: T,
   config: RouterUrlConfig = {},
 ): T {
-  const compiled = compiledUrl(router);
-
-  if (compiled)
-    throw new Error(
-      `applyUrlConfig: ${compiled} is already registered, and core compiled its url under the previous config. Apply the url config before registering states or url rules.`,
-    );
+  assertUncompiled('applyUrlConfig', router);
 
   if (!router.urlService?.rules)
     throw new Error(

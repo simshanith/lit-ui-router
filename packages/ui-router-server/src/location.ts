@@ -17,9 +17,12 @@ import {
 } from '@uirouter/core';
 import type { LocationPlugin, UIRouter } from '@uirouter/core';
 
-import type { UrlPatternCompiler } from './redirects.ts';
+import type {
+  ServerLocationOptions,
+  ServerLocationPluginOptions,
+} from './location-options.ts';
 import { applyUrlConfig } from './url-config.ts';
-import type { RouterUrlConfig, UrlConfigRouter } from './url-config.ts';
+import type { UrlConfigRouter } from './url-config.ts';
 
 /**
  * `@uirouter/core`'s `MemoryLocationConfig` with the `isHtml5` its location
@@ -43,14 +46,10 @@ class ServerLocationService extends MemoryLocationService {
   }
 }
 
-/** Options for {@link serverLocationPlugin | `serverLocationPlugin`}. */
-export interface ServerLocationPluginOptions {
-  /**
-   * Whether hrefs are paths (`/sheet/7B`) rather than fragments
-   * (`#/sheet/7B`). Defaults to `true`; pass `false` for a hash client.
-   */
-  html5Mode?: boolean;
-}
+export type {
+  ServerLocationOptions,
+  ServerLocationPluginOptions,
+} from './location-options.ts';
 
 /**
  * The memory location plugin a server render installs, in the url shape its
@@ -95,33 +94,6 @@ export function serverLocationPlugin(
   )(uiRouter);
 }
 
-/** Options for {@link installServerLocation | `installServerLocation`}. */
-export interface ServerLocationOptions extends ServerLocationPluginOptions {
-  /** The requested path, query included, as the server received it — `/sheet/7B?tab=notes`. */
-  url?: string;
-  /**
-   * The prefix the app is mounted under, added to every href. Pass
-   * {@link ServerLocationOptions.url | `url`} without it — the router matches
-   * paths relative to the mount, exactly as a `<base href>` client does.
-   */
-  baseHref?: string;
-  /**
-   * The url options the router compiles its urls with, applied through
-   * {@link url-config!applyUrlConfig | `applyUrlConfig`} before the location
-   * plugin and after only {@link ServerLocationOptions.urlPattern | `urlPattern`}'s
-   * plugin, so a mount's `config` passes as is.
-   */
-  urlConfig?: RouterUrlConfig;
-  /**
-   * The compiler for {@link url-pattern!urlPattern | urlPattern} urls:
-   * {@link url-pattern/server!urlPatternCompiler | `urlPatternCompiler`}.
-   * Its plugin is applied before
-   * {@link ServerLocationOptions.urlConfig | `urlConfig`}, so a
-   * `trailingSlash` policy formats these urls too.
-   */
-  urlPattern?: Pick<UrlPatternCompiler, 'plugin'>;
-}
-
 /**
  * The router {@link installServerLocation} takes: the members it reads off a
  * `@uirouter/core` `UIRouter` or a `ui-router-runtime` one. On the runtime,
@@ -150,10 +122,11 @@ export interface ServerLocationRouter extends UrlConfigRouter {
  * included — and constructing one here pins that choice. Build the router
  * yourself and hand it over; it comes back at the type it went in as.
  *
- * A `ui-router-runtime` router works too, once it has `urlRulesPlugin`. This
- * module still imports `@uirouter/core`, whose memory location it installs;
- * to keep core out, install the runtime's own `memoryLocationPlugin` and call
- * {@link url-config!applyUrlConfig | `applyUrlConfig`}.
+ * For a `ui-router-runtime` router, import
+ * {@link location/runtime!installServerLocation | `installServerLocation`}
+ * from `ui-router-server/location/runtime`, which loads no `@uirouter/core`.
+ * This one takes a runtime router too, once it has `urlRulesPlugin`, but
+ * installs core's memory location on it.
  *
  * The url is set before any transition runs, so the router's first sync
  * (`start()` on a `UIRouterLit`, `urlService.sync()` on a core router) heads
@@ -234,7 +207,7 @@ export const installServerLocation: <T extends ServerLocationRouter>(
 
   if (!urlService)
     throw new Error(
-      'installServerLocation needs the url service; on a ui-router-runtime router install urlRulesPlugin from ui-router-runtime/url-rules first',
+      'installServerLocation needs the url service; for a ui-router-runtime router import installServerLocation from ui-router-server/location/runtime, which installs it',
     );
 
   // With no config, applyUrlConfig only runs its ordering guard: first, so a throw leaves the router unchanged.

@@ -1,12 +1,24 @@
 {
-  // Typechecks src against the published floors of the @uirouter/core and
-  // hono peer ranges (the <peer>-floor aliases). Never emits.
+  // Typechecks src against the published floors of the @uirouter/core, hono and
+  // ui-router-runtime peer ranges (the <peer>-floor aliases). Never emits.
   "extends": "./tsconfig.src.json",
   "compilerOptions": {
     "noEmit": true,
     "paths": {
       "@uirouter/core": ["./node_modules/@uirouter/core-floor/lib/index.d.ts"],
-      "hono": ["./node_modules/hono-floor/dist/types/index.d.ts"]
+      "hono": ["./node_modules/hono-floor/dist/types/index.d.ts"],
+      "ui-router-runtime": [
+        "./node_modules/ui-router-runtime-floor/dist/index.d.ts"
+      ],
+      "ui-router-runtime/installed": [
+        "./node_modules/ui-router-runtime-floor/dist/installed.d.ts"
+      ],
+      "ui-router-runtime/location/memory": [
+        "./node_modules/ui-router-runtime-floor/dist/location-memory.d.ts"
+      ],
+      "ui-router-runtime/url-rules": [
+        "./node_modules/ui-router-runtime-floor/dist/url-rules.d.ts"
+      ]
     }
   }
 }

@@ -2944,6 +2944,9 @@ importers:
       ui-router-runtime:
         specifier: catalog:workspace
         version: link:../ui-router-runtime
+      ui-router-runtime-floor:
+        specifier: catalog:peerFloor
+        version: ui-router-runtime@0.10.0
       urlpattern-polyfill:
         specifier: 'catalog:'
         version: 10.1.0

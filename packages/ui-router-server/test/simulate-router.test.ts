@@ -16,6 +16,7 @@ import type {
 } from '../src/index.ts';
 import { installServerLocation } from '../src/location.ts';
 import type { ServerLocationRouter } from '../src/location.ts';
+import { installServerLocation as installOnRuntime } from '../src/location-runtime.ts';
 import { createSimulateStrategy } from '../src/strategies-simulate-router.ts';
 import { applyUrlConfig } from '../src/url-config.ts';
 import type { RouterUrlConfig } from '../src/url-config.ts';
@@ -58,6 +59,18 @@ const leastRouter = (): UIRouter => {
 const SHELL = { kind: 'shell', mount: '/app' };
 
 describe('createSimulateStrategy', () => {
+  it('serves a mount on routers installServerLocation readies', async () => {
+    const router = served(() => installOnRuntime(new UIRouter()));
+
+    assert.deepEqual(await router.resolve('/app/contacts/1'), SHELL);
+    assert.deepEqual(await router.resolve('/app/legacy'), {
+      kind: 'redirect',
+      mount: '/app',
+      location: '/app/home',
+      status: 302,
+    });
+  });
+
   it('serves a mount with a location and url rules alone, from pooled routers', async () => {
     let builds = 0;
 
@@ -289,18 +302,22 @@ describe('createSimulateStrategy', () => {
 });
 
 describe('a ui-router-runtime router without what the server helpers need', () => {
-  it('names urlRulesPlugin, before changing the router', () => {
+  it('names what installs the url service, before changing the router', () => {
     const calls: [string, (router: ServerLocationRouter) => void][] = [
-      ['applyUrlConfig', applyUrlConfig],
-      ['installServerLocation', installServerLocation],
+      [
+        'applyUrlConfig needs the url service; on a ui-router-runtime router install urlRulesPlugin from ui-router-runtime/url-rules first',
+        applyUrlConfig,
+      ],
+      [
+        'installServerLocation needs the url service; for a ui-router-runtime router import installServerLocation from ui-router-server/location/runtime, which installs it',
+        installServerLocation,
+      ],
     ];
 
-    for (const [name, call] of calls) {
+    for (const [message, call] of calls) {
       const router = new UIRouter();
 
-      assert.throws(() => call(router), {
-        message: `${name} needs the url service; on a ui-router-runtime router install urlRulesPlugin from ui-router-runtime/url-rules first`,
-      });
+      assert.throws(() => call(router), { message });
       assert.deepEqual(router.getPlugin(), []);
     }
   });
