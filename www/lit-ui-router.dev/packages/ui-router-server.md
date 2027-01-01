@@ -1717,8 +1717,11 @@ router's own transition type. A runtime router needs `urlRulesPlugin` and a
 location plugin for `settle`, and `resolvesPlugin` for states with resolves;
 `ui-router-runtime/compat` is not needed. `seed` infers the transition
 `onSeed` is handed from the router. In options annotated apart from the call, a
-bare `SeedOptions` has the members both routers' transitions share; name a
-router's own `Transition` to read the rest: `SeedOptions<Transition>`.
+bare `SeedOptions` hands `onSeed` an
+[`SsrTransition`](/reference/ui-router-server/ssr/interfaces/SsrTransition): it
+has only the members the `ssr` entries read, typed more loosely than either
+router's own, so `error()` may be `undefined` there. Name the router's
+`Transition` for its full type: `SeedOptions<Transition>`.
 
 A `redirectTo` chain settles on its final state.
 [`redirectedTo(router, transition)`](/reference/ui-router-server/ssr/functions/redirectedTo)
