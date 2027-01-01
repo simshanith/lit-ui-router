@@ -443,7 +443,8 @@ export class StateRegistry {
   #build(state: StateObject, parent: StateObject | null) {
     const { self } = state;
     state.parent = parent;
-    state.path = parent ? parent.path.concat([state]) : [state];
+    // The outer spread copies to the exact length.
+    state.path = parent ? [...[...parent.path, state]] : [state];
     state.includes = { ...parent?.includes, [state.name]: true };
 
     // Url compilation sets it again from the url it builds.

@@ -70,26 +70,38 @@ export interface UrlMatcherCompileConfig {
   state?: { params?: RawParams };
 }
 
+// The outer spread copies to the exact length; concat and slice are slow on a frozen list.
+const join = <T>(first: readonly T[], second: readonly T[]): T[] => [
+  ...[...first, ...second],
+];
+
 // As core's appended matcher: the two patterns' pieces under the second's settings.
 const joinPatterns = (
   base: CompiledPattern,
   leaf: CompiledPattern,
-): CompiledPattern => ({
-  ...leaf,
-  segments: base.segments
-    .slice(0, -1)
-    .concat(base.segments.at(-1)! + leaf.segments[0], leaf.segments.slice(1)),
-  pathParams: base.pathParams.concat(leaf.pathParams),
-  searchParams: base.searchParams.concat(leaf.searchParams),
-});
+): CompiledPattern => {
+  const segments = [...base.segments];
+  const rest = [...leaf.segments];
+
+  rest[0] = segments.pop()! + rest[0];
+
+  return {
+    ...leaf,
+    segments: join(segments, rest),
+    pathParams: join(base.pathParams, leaf.pathParams),
+    searchParams: join(base.searchParams, leaf.searchParams),
+  };
+};
 
 // Copies, as the compiler grows its lists by push, which keeps room for some 17 items in each.
 const exactParams = (params: readonly CompiledParam[]) =>
-  freeze(
-    params.map((param) =>
-      freeze({ ...param, replace: freeze([...param.replace]) }),
-    ),
-  );
+  params.length > 0
+    ? freeze(
+        params.map((param) =>
+          freeze({ ...param, replace: freeze([...param.replace]) }),
+        ),
+      )
+    : params;
 
 /* oxlint-disable anti-slop/no-unknown-returns -- a `'url'` builder returns core's untyped value */
 /** @internal Runs the `'url'` decorators over url compilation's built-in builder; `viewsPlugin` supplies it. */
@@ -157,7 +169,10 @@ export class UrlMatcher {
     return levels
       ? new UrlMatcher(
           // An empty pattern adds nothing to the chain.
-          this._levels.filter((level) => level.pattern).concat(levels),
+          join(
+            this._levels.filter((level) => level.pattern),
+            levels,
+          ),
           url.parameters(),
           this,
         )
@@ -189,7 +204,7 @@ export class UrlMatcher {
     const inherited =
       opts.inherit === false ? undefined : this.#parent?.parameters();
 
-    return (inherited ?? []).concat(this.#own);
+    return join(inherited ?? [], this.#own);
   }
 
   /** Whether every given value passes its param's validation. */
@@ -415,9 +430,11 @@ export const compileStateUrl = (
   // Core leaves a builder's url unchecked; a value the router can't match fails here, by name.
   if (url && !factory._isMatcher(url)) throw invalidUrl(url, state);
 
-  const params = new Map(
-    url?.parameters({ inherit: false }).map((param) => [param.id, param]),
-  );
+  const params = new Map<string, Param>();
+
+  if (url)
+    for (const param of url.parameters({ inherit: false }))
+      params.set(param.id, param);
 
   for (const [id, raw] of Object.entries(declared)) {
     if (params.has(id)) continue;
