@@ -7,14 +7,15 @@ import {
   type SVGTemplateResult,
 } from 'lit';
 import { customElement } from 'lit/decorators.js';
-import type { Transition } from '@uirouter/core';
+import type { Transition } from 'ui-router-runtime';
 import {
   TransitionController,
   uiSref,
   uiSrefActive,
   type LitStateDeclaration,
   type RoutedLitTemplate,
-} from 'lit-ui-router';
+} from 'lit-ui-router/runtime';
+import 'lit-ui-router/runtime/types';
 
 const DOCS = 'https://lit-ui-router.dev';
 

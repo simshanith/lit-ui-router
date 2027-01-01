@@ -75,6 +75,25 @@ export const floorStatusAssignable: Assignable<
 export const runtimeRouteAssignable: Assignable<RuntimeRouter, RouteRefRouter> =
   true;
 
+/** What `errorRef` reads for a failure from before its first use. */
+interface RecordsStarted {
+  readonly globals: {
+    readonly transitionHistory: {
+      peekTail(): CoreTransition | RuntimeTransition | undefined;
+    };
+  };
+}
+
+export const coreRecordsStarted: Assignable<CoreRouter, RecordsStarted> = true;
+
+export const floorRecordsStarted: Assignable<
+  FloorRouter['globals']['transitionHistory'],
+  { peekTail(): FloorTransition | undefined }
+> = true;
+
+export const runtimeRecordsStarted: Assignable<RuntimeRouter, RecordsStarted> =
+  true;
+
 export const coreStatusAssignable: Assignable<
   CoreRouter,
   TransitionStatusRouter

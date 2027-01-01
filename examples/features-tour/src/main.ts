@@ -1,5 +1,7 @@
 import { html, render } from 'lit';
-import { UIRouterLit } from 'lit-ui-router';
+import { UIRouterLit } from 'lit-ui-router/runtime';
+import { resolvesPlugin } from 'ui-router-runtime/resolves';
+import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 
 import {
   replaceAwareHashLocationPlugin,
@@ -15,10 +17,16 @@ router.plugin(replaceAwareHashLocationPlugin, {
   replace: 'location.replace',
 } satisfies ReplaceAwareHashLocationOptions);
 
+// Compiles state urls and syncs them with the location.
+const { urlService } = router.plugin(urlRulesPlugin);
+
+// Runs each state's resolves and gives a transition its injector().
+router.plugin(resolvesPlugin);
+
 router.stateRegistry.register(cardState);
 
 // In place: the empty fragment redirects to the first card without leaving an entry behind it.
-router.urlService.rules.initial({ ...INITIAL_CARD, options: IN_PLACE });
+urlService.rules.initial(() => ({ ...INITIAL_CARD, options: IN_PLACE }));
 
 router.start();
 
