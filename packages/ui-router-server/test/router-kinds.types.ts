@@ -17,7 +17,7 @@ import { installServerLocation } from '../src/location.ts';
 import type { ServerLocationRouter } from '../src/location.ts';
 import { installServerLocation as installOnRuntime } from '../src/location-runtime.ts';
 import type { SimulateRouter } from '../src/mount-hooks.ts';
-import type { RouteDeclaration } from '../src/redirects.ts';
+import type { RouteDeclaration, ServerStateFields } from '../src/redirects.ts';
 import { seed } from '../src/ssr-client.ts';
 import type { ResolvePayload, SeedOptions } from '../src/ssr-client.ts';
 import { dehydrate, redirectedTo, resetRouter, settle } from '../src/ssr.ts';
@@ -96,7 +96,7 @@ createHeadlessRouter([
   },
 ]);
 
-const serverStates: (StateDeclaration & RouteDeclaration)[] = [
+const serverStates: (StateDeclaration & ServerStateFields)[] = [
   {
     name: 'old',
     redirectTo: 'new',
@@ -107,6 +107,13 @@ const serverStates: (StateDeclaration & RouteDeclaration)[] = [
 ];
 
 createHeadlessRouter(serverStates);
+
+const constStates = [
+  { name: 'badge', url: '/badge.svg', response: true },
+  { name: 'old', redirectTo: () => 'badge', redirectStatusCode: 307 },
+] as const satisfies readonly (StateDeclaration & ServerStateFields)[];
+
+createHeadlessRouter(constStates);
 
 // The headless router's plugins are typed in, and a mount's own table registers on it.
 declare const routes: RouteDeclaration[];

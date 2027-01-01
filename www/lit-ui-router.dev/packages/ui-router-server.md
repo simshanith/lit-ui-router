@@ -1585,11 +1585,10 @@ The same states and urls give the same result as on core, except:
   `paramsChanged()`, `dynamic()`, `is()` or `originalTransition()`, and `StateObject` has no `is()`,
   `fqn()`, `root()`, `parameter()` or `parameters()`. Calling one throws a `TypeError`: a guard that
   does rejects its transition, so no state is entered, and in `onSuccess` the transition still
-  succeeds. [What replaces each one](/packages/ui-router-runtime#what-replaces-each-core-member).
-- **Hook criteria:** the state passed to a criterion function has its `data`, but not the
-  declaration's other fields. `{ to: (state) => state.requiresAuth }` never matches, so a guard
-  written that way doesn't run. Read `state.self.requiresAuth`, which works on both routers, or keep
-  the flag in `data`.
+  succeeds. `ui-router-runtime/compat` adds them back. [What replaces each one](/packages/ui-router-runtime#what-replaces-each-core-member).
+- **Hook criteria:** the state passed to a criterion function has its `data`; the declaration's other
+  fields are `undefined` on it. Read those from `state.self`, as in
+  `{ to: (state) => state.self.requiresAuth }`, which works on both routers.
 - **Urls that can't be built:** entering a state whose url can't be formatted leaves the url as it
   was. Core writes an empty one.
 - **`urlPattern()` params:** a `bool` path param works, where core's `href()` is `null` and its url
@@ -1606,8 +1605,9 @@ Two types change with the import:
   `StateDeclaration` doesn't compile here.
 - **Server fields:** `redirectStatusCode`, `response` and `delegate` aren't on the runtime's
   `StateDeclaration`, so a state written with one in the array passed in doesn't compile. Type the
-  array as `RouteDeclaration[]`, from `ui-router-server`, or as
-  `(StateDeclaration & RouteDeclaration)[]` if its states also have a `resolve` or `views`.
+  array as `(StateDeclaration & ServerStateFields)[]`, or see
+  [Typing states on ui-router-runtime](#typing-states-on-ui-router-runtime) for a table a mount
+  shares.
 
 ## Trailing slashes
 
