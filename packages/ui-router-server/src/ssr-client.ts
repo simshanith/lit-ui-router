@@ -9,8 +9,6 @@
  * @module ssr/client
  */
 
-import type { Transition } from '@uirouter/core';
-
 import { warnUntransported } from './dev-warn.ts';
 import { drawnFor, isNowait, isString, urlParams } from './resolve-payload.ts';
 import type {
@@ -36,9 +34,9 @@ export type { SsrRouter, SsrTransition, TransitionOf } from './ssr-router.ts';
 /**
  * Options for {@link seed | `seed`}.
  *
- * @typeParam T - the router's transition type: core's unless named, `Transition` from `ui-router-runtime` on that router. Experimental: it may change
+ * @typeParam T - the transition `onSeed` is handed: unless named, the members `@uirouter/core`'s `Transition` and `ui-router-runtime`'s share; `SeedOptions<Transition>` names one router's own. Experimental: it may change
  */
-export interface SeedOptions<T = Transition> {
+export interface SeedOptions<T = SsrTransition> {
   /**
    * Rebuilds the values transporters carried, keyed by the names `dehydrate`
    * was given them under. A resolve whose value needs a transporter it lacks,

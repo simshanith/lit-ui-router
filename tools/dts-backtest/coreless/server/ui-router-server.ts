@@ -151,13 +151,11 @@ type SeededBy<Options extends { readonly onSeed?: unknown }> =
     : never;
 
 export const namedSeed: Same<
-  SeededBy<SeedOptions<SsrTransition>>,
-  SsrTransition
+  SeededBy<SeedOptions<Transition>>,
+  Transition
 > = true;
 
-// oxlint-disable-next-line typescript/no-explicit-any -- the type an unresolved import reads as
-type Unresolved = any;
+export const bareSeed: Same<SeededBy<SeedOptions>, SsrTransition> = true;
 
-// A bare SeedOptions takes core's Transition by default.
-// @ts-expect-error -- pending with run.ts's PENDING_ERRORS: `any` without core
-export const bareSeed: Same<SeededBy<SeedOptions>, Unresolved> = false;
+export const seedBare = (app: UIRouter, options: SeedOptions): (() => void) =>
+  seed(app, undefined, options);

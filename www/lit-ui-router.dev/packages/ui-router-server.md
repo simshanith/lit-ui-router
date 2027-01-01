@@ -454,10 +454,7 @@ Nothing else is required: `@uirouter/core` (only for
 `hono`, and `vite` are **optional** peer
 dependencies, and the remaining adapters target a host you already have.
 
-The other entries also type-check without `@uirouter/core`, except
-`/ssr/client`, whose declarations import its `Transition` type: a TypeScript
-project that loads that entry without core either installs it as a dev
-dependency or keeps `skipLibCheck` on.
+The other entries also type-check without `@uirouter/core`.
 
 ### Single-file bundles
 
@@ -1718,8 +1715,10 @@ The `/ssr` and `/ssr/client` functions take a `@uirouter/core` router or a
 [`ui-router-runtime`](/packages/ui-router-runtime) one, and hand back that
 router's own transition type. A runtime router needs `urlRulesPlugin` and a
 location plugin for `settle`, and `resolvesPlugin` for states with resolves;
-`ui-router-runtime/compat` is not needed. `seed`'s options are typed for core's
-`Transition` unless you name the runtime's: `SeedOptions<Transition>`.
+`ui-router-runtime/compat` is not needed. `seed` infers the transition
+`onSeed` is handed from the router. In options annotated apart from the call, a
+bare `SeedOptions` has the members both routers' transitions share; name a
+router's own `Transition` to read the rest: `SeedOptions<Transition>`.
 
 A `redirectTo` chain settles on its final state.
 [`redirectedTo(router, transition)`](/reference/ui-router-server/ssr/functions/redirectedTo)
