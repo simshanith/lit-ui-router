@@ -10,14 +10,29 @@
       "ui-router-runtime": [
         "./node_modules/ui-router-runtime-floor/dist/index.d.ts"
       ],
+      "ui-router-runtime/custom-url-matchers": [
+        "./node_modules/ui-router-runtime-floor/dist/custom-url-matchers.d.ts"
+      ],
       "ui-router-runtime/installed": [
         "./node_modules/ui-router-runtime-floor/dist/installed.d.ts"
+      ],
+      "ui-router-runtime/lazy-load": [
+        "./node_modules/ui-router-runtime-floor/dist/lazy-load.d.ts"
       ],
       "ui-router-runtime/location/memory": [
         "./node_modules/ui-router-runtime-floor/dist/location-memory.d.ts"
       ],
+      "ui-router-runtime/on-invalid": [
+        "./node_modules/ui-router-runtime-floor/dist/on-invalid.d.ts"
+      ],
+      "ui-router-runtime/resolves": [
+        "./node_modules/ui-router-runtime-floor/dist/resolves.d.ts"
+      ],
       "ui-router-runtime/url-rules": [
         "./node_modules/ui-router-runtime-floor/dist/url-rules.d.ts"
+      ],
+      "ui-router-runtime/views": [
+        "./node_modules/ui-router-runtime-floor/dist/views.d.ts"
       ]
     }
   }

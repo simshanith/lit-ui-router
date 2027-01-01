@@ -80,6 +80,14 @@
       "node": "./dist/development/headless.js",
       "default": "./dist/headless.js"
     },
+    "./headless/runtime": {
+      "types": "./dist/headless-runtime.d.ts",
+      "development": "./dist/development/headless-runtime.js",
+      "production": "./dist/headless-runtime.js",
+      "deno": "./dist/headless-runtime.js",
+      "node": "./dist/development/headless-runtime.js",
+      "default": "./dist/headless-runtime.js"
+    },
     "./hono": {
       "types": "./dist/hono.d.ts",
       "development": "./dist/development/hono.js",
@@ -320,6 +328,11 @@
     "./headless": {
       "free": [
         "ui-router-runtime"
+      ]
+    },
+    "./headless/runtime": {
+      "free": [
+        "@uirouter/core"
       ]
     },
     "./hono": {

@@ -1,5 +1,6 @@
 import { useRouterKind } from './router-kind.ts';
+import { importOnHeadlessRuntime } from './spec-on-runtime.ts';
 
 useRouterKind('ui-router-runtime');
 
-await import('./url-pattern.test.ts');
+await importOnHeadlessRuntime('./url-pattern.test.ts');

@@ -10,10 +10,13 @@ import type { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 import type { viewsPlugin } from 'ui-router-runtime/views';
 
 import type { HeadlessRouter } from '../src/headless-router.ts';
+import { createHeadlessRouter } from '../src/headless-runtime.ts';
+import type { HeadlessRouter as RuntimeHeadlessRouter } from '../src/headless-runtime.ts';
 import { installServerLocation } from '../src/location.ts';
 import type { ServerLocationRouter } from '../src/location.ts';
 import { installServerLocation as installOnRuntime } from '../src/location-runtime.ts';
 import type { SimulateRouter } from '../src/mount-hooks.ts';
+import type { RouteDeclaration } from '../src/redirects.ts';
 import { seed } from '../src/ssr-client.ts';
 import type { ResolvePayload, SeedOptions } from '../src/ssr-client.ts';
 import { dehydrate, redirectedTo, resetRouter, settle } from '../src/ssr.ts';
@@ -77,6 +80,28 @@ accepts<boolean>(appRouter.locationConfig.html5Mode());
 
 // @ts-expect-error -- a core router goes through ui-router-server/location
 installOnRuntime(core);
+
+// The headless router's plugins are typed in, and a mount's own table registers on it.
+declare const routes: RouteDeclaration[];
+
+const headlessRuntime = createHeadlessRouter(routes, { strict: false });
+
+accepts<HeadlessRouter>(headlessRuntime);
+
+accepts<RuntimeHeadlessRouter>(headlessRuntime);
+
+headlessRuntime.urlService.rules.otherwise('/home');
+
+headlessRuntime.stateRegistry.decorator('views');
+
+headlessRuntime.viewService.sync();
+
+headlessRuntime.stateService.onInvalid(() => undefined);
+
+// @ts-expect-error -- tracePlugin is the caller's to install
+headlessRuntime.trace.enable();
+
+createSimulateStrategy(() => headlessRuntime);
 
 createSimulateStrategy(() => runtime);
 

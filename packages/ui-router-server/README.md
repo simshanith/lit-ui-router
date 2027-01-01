@@ -18,7 +18,8 @@ npm install ui-router-server
 ```
 
 `@uirouter/core` (only for `/strategies/simulate` and the `/headless` and `/location` entries),
-`ui-router-runtime` (only for [`/location/runtime`](#a-server-location-on-ui-router-runtime)),
+`ui-router-runtime` (only for [`/headless/runtime`](#a-headless-router-on-ui-router-runtime) and
+[`/location/runtime`](#a-server-location-on-ui-router-runtime)),
 `hono`, and `vite` are optional peer
 dependencies. The other entries also type-check without `@uirouter/core`.
 Full docs:
@@ -806,6 +807,78 @@ States that declare `resolve` need `resolvesPlugin`, which their registration as
 another minor installed gets an `ERESOLVE` error from npm and a warning from pnpm, whether or not
 it imports this entry, so upgrade the two packages together. An app without the runtime needs
 nothing; importing the entry there fails with Node's `ERR_MODULE_NOT_FOUND`.
+
+## A headless router on ui-router-runtime
+
+`createHeadlessRouter` from `ui-router-server/headless/runtime` takes the arguments of the one in
+`ui-router-server/headless`, and builds a `ui-router-runtime` router instead. It loads no
+`@uirouter/core`, and is experimental:
+
+```ts check
+import type { StateDeclaration } from 'ui-router-runtime';
+import {
+  createHeadlessRouter,
+  onceSettled,
+} from 'ui-router-server/headless/runtime';
+import { urlPattern } from 'ui-router-server/url-pattern';
+import { urlPatternCompiler } from 'ui-router-server/url-pattern/server';
+
+const states: StateDeclaration[] = [
+  { name: 'user', url: urlPattern('/users/:id') },
+  {
+    name: 'me',
+    url: '/me',
+    redirectTo: { state: 'user', params: { id: '42' } },
+  },
+];
+
+export async function landOn(url: string): Promise<string | undefined> {
+  const router = createHeadlessRouter(
+    states,
+    { strict: false, trailingSlash: { pages: 'always' } },
+    { urlPattern: urlPatternCompiler },
+  );
+
+  const settled = onceSettled(router);
+  router.urlService.url(url);
+  router.urlService.sync();
+
+  return (await settled) ? router.urlService.url() : undefined;
+}
+
+await landOn('/me'); // '/users/42/'
+```
+
+Each call registers copies of the declarations, so one array can back many routers at once. There
+are no plugins to install first. The router has:
+
+| Plugin                                   | For                                                                  |
+| ---------------------------------------- | -------------------------------------------------------------------- |
+| `urlRulesPlugin`, `memoryLocationPlugin` | state urls, `href()`, and `when()` and `otherwise()` rules           |
+| `viewsPlugin`                            | states' `views`, and the `decorator()` a `trailingSlash` policy uses |
+| `customUrlMatchersPlugin`                | `urlPattern()` urls                                                  |
+| `resolvesPlugin`                         | states' `resolve`, and `transition.injector()`                       |
+| `lazyLoadPlugin`                         | states' `lazyLoad`, and future states (`name.**`)                    |
+| `onInvalidPlugin`                        | `stateService.onInvalid()`                                           |
+
+The exported `HeadlessRouter` type is the router with all of them typed in, so
+`router.urlService.rules` needs no `!`. `tracePlugin` is left to you: `router.trace` is `undefined`
+until you install it. To set a `baseHref` or hash urls, pass the router to
+[`installServerLocation`](#a-server-location-on-ui-router-runtime).
+
+The same states and urls give the same result as on core, except:
+
+- **Param configs:** a function default, such as `params: { since: () => Date.now() }`, or a
+  `replace` config throws as the state registers. Use a static default.
+- **Hook criteria:** the state passed to a criterion function has its `data`, but not the
+  declaration's other fields. `{ to: (state) => state.requiresAuth }` never matches, so a guard
+  written that way doesn't run. Read `state.self.requiresAuth`, which works on both routers, or keep
+  the flag in `data`.
+- **Urls that can't be built:** entering a state whose url can't be formatted leaves the url as it
+  was. Core writes an empty one.
+- **`urlPattern()` params:** a `bool` path param works, where core's `href()` is `null` and its url
+  opens no state ([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)).
+- **`router.urlRouter`:** there is none; use `router.urlService`.
 
 ## Trailing slashes
 
