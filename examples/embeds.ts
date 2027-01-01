@@ -65,6 +65,18 @@ export const EXAMPLES = {
     height: '190px',
     file: 'public/main.js',
   },
+  'helloworld-buildless-runtime': {
+    title: 'Hello World (No Build, Runtime)',
+    summary:
+      "Experimental: the no-build starter on the modular [`ui-router-runtime`]. An [import map] points at the packages' published files on [jsDelivr], which the CDN neither rewrites nor bundles: unlike core's, the runtime's files import each other with file extensions, so a browser loads them as they are",
+    links: [
+      { label: '`ui-router-runtime`', package: 'ui-router-runtime' },
+      IMPORT_MAP,
+      { label: 'jsDelivr', href: 'https://www.jsdelivr.com' },
+    ],
+    height: '190px',
+    file: 'public/main.js',
+  },
   'helloworld-nudeps': {
     title: 'Hello World (nudeps)',
     summary:

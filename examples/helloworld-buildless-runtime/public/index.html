@@ -1,0 +1,43 @@
+<!doctype html>
+<html lang="en">
+  <head>
+    <meta charset="UTF-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+    <title>Hello World (No Build, Runtime) - lit-ui-router Tutorial</title>
+    <script type="importmap">
+      {
+        "imports": {
+          "lit": "https://cdn.jsdelivr.net/npm/lit@3.3.3/index.js",
+          "lit/": "https://cdn.jsdelivr.net/npm/lit@3.3.3/",
+          "lit-element/lit-element.js": "https://cdn.jsdelivr.net/npm/lit-element@4.2.2/lit-element.js",
+          "lit-html": "https://cdn.jsdelivr.net/npm/lit-html@3.3.3/lit-html.js",
+          "lit-html/": "https://cdn.jsdelivr.net/npm/lit-html@3.3.3/",
+          "@lit/reactive-element": "https://cdn.jsdelivr.net/npm/@lit/reactive-element@2.1.2/reactive-element.js",
+          "@lit/reactive-element/": "https://cdn.jsdelivr.net/npm/@lit/reactive-element@2.1.2/",
+          "@oxc-project/runtime/helpers/decorate": "https://cdn.jsdelivr.net/npm/@oxc-project/runtime@0.156.0/src/helpers/esm/decorate.js",
+          "lit-ui-router/runtime": "https://cdn.jsdelivr.net/npm/lit-ui-router@1.32.0/dist/runtime.js",
+          "ui-router-runtime": "https://cdn.jsdelivr.net/npm/ui-router-runtime@0.10.2/dist/index.js",
+          "ui-router-runtime/views": "https://cdn.jsdelivr.net/npm/ui-router-runtime@0.10.2/dist/views.js",
+          "ui-router-runtime/url-rules": "https://cdn.jsdelivr.net/npm/ui-router-runtime@0.10.2/dist/url-rules.js",
+          "ui-router-runtime/location/hash-history": "https://cdn.jsdelivr.net/npm/ui-router-runtime@0.10.2/dist/location-hash-history.js",
+          "ui-router-runtime/location/hash-navigation": "https://cdn.jsdelivr.net/npm/ui-router-runtime@0.10.2/dist/location-hash-navigation.js"
+        }
+      }
+    </script>
+    <style>
+      :root {
+        color-scheme: light dark;
+      }
+      body {
+        font-family: system-ui, -apple-system, sans-serif;
+        max-width: 800px;
+        margin: 40px auto;
+        padding: 0 20px;
+      }
+    </style>
+  </head>
+  <body>
+    <div id="root"></div>
+    <script type="module" src="./main.js"></script>
+  </body>
+</html>
