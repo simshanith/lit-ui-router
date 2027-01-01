@@ -281,7 +281,7 @@ npm install
 npm run dev
 ```
 
-Most examples log each transition to the browser console with `router.trace.enable('TRANSITION')`, called right after the location plugin. **features-tour** and **urlpattern-shared-routes** don't enable it, and **helloworld-runtime** leaves out the `tracePlugin` that gives a runtime router its `router.trace`; **hellogalaxy-effect-ui**, on the runtime too, installs it. **hellosolarsystem**, **hellosolarsystem-signals**, **hellogalaxy**, **hellogalaxy-effect** and **hellogalaxy-signals** also load the [`ui-router-devtools`](https://lit-ui-router.dev/packages/ui-router-devtools) panel when the page url has `?devtools` before the `#`, as in `http://localhost:5173/?devtools#/galaxy/stars`.
+Most examples log each transition to the browser console with `router.trace.enable('TRANSITION')`, called right after the location plugin. **features-tour** and **urlpattern-shared-routes** don't enable it, and **helloworld-runtime** and **helloworld-buildless-runtime** leave out the `tracePlugin` that gives a runtime router its `router.trace`; **hellogalaxy-effect-ui**, on the runtime too, installs it. **hellosolarsystem**, **hellosolarsystem-signals**, **hellogalaxy**, **hellogalaxy-effect** and **hellogalaxy-signals** also load the [`ui-router-devtools`](https://lit-ui-router.dev/packages/ui-router-devtools) panel when the page url has `?devtools` before the `#`, as in `http://localhost:5173/?devtools#/galaxy/stars`.
 
 The lint example runs the same way; `npm run lint` gives you the same report in the terminal, and `npm run lint:watch` re-lints on save without a browser.
 
