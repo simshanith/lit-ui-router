@@ -9,6 +9,15 @@
  * @module ssr/client
  */
 
+export type {
+  JsonValue,
+  ResolvePayload,
+  Transporter,
+} from './resolve-payload.ts';
+
+export type { SsrRouter, SsrTransition, TransitionOf } from './ssr-router.ts';
+
+// The re-exports stay above the imports: declaration emit drops the module comment with an import of values.
 import { warnUntransported } from './dev-warn.ts';
 import { drawnFor, isNowait, isString, urlParams } from './resolve-payload.ts';
 import type {
@@ -23,18 +32,10 @@ import type {
   TransitionOf,
 } from './ssr-router.ts';
 
-export type {
-  JsonValue,
-  ResolvePayload,
-  Transporter,
-} from './resolve-payload.ts';
-
-export type { SsrRouter, SsrTransition, TransitionOf } from './ssr-router.ts';
-
 /**
  * Options for {@link seed | `seed`}.
  *
- * @typeParam T - the transition `onSeed` is handed: unless named, the members `@uirouter/core`'s `Transition` and `ui-router-runtime`'s share; `SeedOptions<Transition>` names one router's own. Experimental: it may change
+ * @typeParam T - the transition `onSeed` is handed: unless named, {@link SsrTransition}, which types either router's loosely; `SeedOptions<Transition>` names `@uirouter/core`'s or `ui-router-runtime`'s own. Experimental: it may change
  */
 export interface SeedOptions<T = SsrTransition> {
   /**
