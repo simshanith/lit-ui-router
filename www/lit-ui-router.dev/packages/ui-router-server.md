@@ -120,7 +120,7 @@ package's own esbuild probe:
 | `ui-router-server/redirects`                  | no                                    | ~4.8 KiB gzip                             | given routes and a redirect table, where does this pathname go                         |
 | `ui-router-server` (root)                     | no; a `simulate` mount loads it       | ~8.5 KiB gzip                             | mounts in, verdicts out, in one file with no `@uirouter/core`                          |
 | `ui-router-server/strategies/simulate`        | yes (optional peer)                   | +~27.8 KiB, lazy                          | what would the real router do, for a `simulate` mount                                  |
-| `ui-router-server/strategies/simulate-router` | no; it drives the routers you build   | ~3.8 KiB gzip, ~23.1 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
+| `ui-router-server/strategies/simulate-router` | no; it drives the routers you build   | ~4.0 KiB gzip, ~23.3 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
 | `ui-router-server/headless`                   | yes (optional peer)                   | ~27.8 KiB gzip with core                  | a headless `@uirouter/core` router to drive yourself                                   |
 | `ui-router-server/headless/runtime`           | no; `ui-router-runtime` instead       | ~2.6 KiB gzip, ~21.9 KiB with the runtime | the same, on `ui-router-runtime` (experimental)                                        |
 | `ui-router-server/location`                   | yes (optional peer)                   | ~1.0 KiB gzip                             | a path-shaped in-memory location for a server-side router                              |
@@ -430,12 +430,22 @@ target instead.
 
 A failed resolve or `lazyLoad` still answers the shell on both, as does a throw
 from the `redirectTo` or `onEnter` of a state `setup` registers. A hook that
-awaits a failing resolve and lets it reject is a hook that throws. A hook whose
-transition another one superseded decides nothing, whatever it throws.
+awaits a failing resolve and lets it reject is a hook that throws. So is one that
+lets a failed navigation reject: of the router's own rejections only the abort is
+an answer, and any other arrives wrapped, as the `cause`.
 
-Two guards still fail without an error, on both: one that takes longer than the
-settle timeout, 100 ms, and one that redirects to a state the mount doesn't
-have. The request gets the shell.
+A hook can start a navigation of its own, with `stateService.go()`. The first of
+the request's transitions to settle then decides. If it succeeded, it answers the
+request, and a throw after that changes nothing. If it failed, the request
+rejects with the first error thrown on any of them, a superseded one included.
+When none has thrown yet, it waits for the others, up to the settle timeout of
+100 ms, and gets the shell if none does.
+A navigation started after its request was answered belongs to whichever request
+then holds the router, and so does its throw.
+
+Three guards still fail without an error, on both: one that takes longer than the
+settle timeout, one that redirects to a state the mount doesn't have, and guards
+that redirect to each other in a loop. The request gets the shell.
 
 This is tested against the `ui-router-runtime` in the same repository and the
 lowest version the peer range admits, from npm.

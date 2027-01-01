@@ -164,11 +164,20 @@ export const createSimulateStrategy = (
 
     return createSimulateTier(
       () => withDeclaredFields(create()),
-      ({ base }, error, what) =>
-        new Error(
-          `createSimulateStrategy: mount '${base}' ${what}: ${String(error)}`,
-          error ? { cause: error } : undefined,
-        ),
+      ({ base }, error, what) => {
+        let thrown = 'an object';
+
+        try {
+          thrown = String(error);
+        } catch {
+          // One with no string form, such as Object.create(null).
+        }
+
+        return new Error(
+          `createSimulateStrategy: mount '${base}' ${what}: ${thrown}`,
+          error === undefined ? undefined : { cause: error },
+        );
+      },
     );
   },
 });

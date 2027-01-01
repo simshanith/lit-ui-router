@@ -47,17 +47,32 @@ const SETTLE_TIMEOUT_MS = 100;
 // Set only for the synchronous sync() call, during which core creates the request's transition.
 let pendingLocals: { locals: Locals } | undefined;
 
-// The last transition a setup router created: the request's own, or the tail of its redirects.
-const lastCreated = new WeakMap<HeadlessRouter, SimulateTransition>();
+/** One request's use of a setup router. */
+interface Replay {
+  /** The last transition created: the request's own, the tail of its redirects, or one a hook started. */
+  last?: SimulateTransition;
+  /** The first value a setup hook or criterion threw, on any of them. */
+  threw?: { readonly error: unknown };
+  /** Resolves once every transition created so far has settled. */
+  settled?: Promise<unknown>;
+}
+
+const replays = new WeakMap<HeadlessRouter, Replay>();
+
+// Each setup router's transition, and the replay it was created in; one is bound and tracked once, as it enters.
+const replayOf = new WeakMap<SimulateTransition, Replay>();
 
 // Transitions a setup hook redirected by returning a target; the router's own redirectTo hook never lands here.
 const hookMoved = new WeakSet<SimulateTransition>();
 
-// What a setup hook or criterion threw on each transition; failedVerdict reads the request's last one.
-const thrown = new WeakMap<SimulateTransition, { readonly error: unknown }>();
-
 const note = (transition: SimulateTransition, error: unknown): never => {
-  thrown.set(transition, { error });
+  // SAFETY: a read-only probe, of any value.
+  const { $id, type } = Object(error) as { $id?: unknown; type?: unknown };
+
+  // The router's own abort Rejection (type 3) is a hook's denial, as `false` is; any other is a failure.
+  if (error instanceof Error || $id === undefined || type !== 3)
+    // SAFETY: an onCreate hook or criterion, the first to see a transition, prepares it.
+    replayOf.get(transition)!.threw ??= { error };
 
   throw error;
 };
@@ -199,9 +214,6 @@ const trackHooks = (
   }
 };
 
-// Each transition is bound and tracked once, by whichever onCreate hook runs first.
-const prepared = new WeakSet<SimulateTransition>();
-
 // A setup onCreate hook prepares its transition first, so it reads locals and its own hooks are tracked whatever its priority.
 const prepareFirst = (
   service: SimulateTransitionService,
@@ -268,11 +280,19 @@ const buildHeadlessRouter = (
     const isTarget = targetTest(router);
 
     const prepare = (transition: SimulateTransition): void => {
-      if (prepared.has(transition)) return;
-      prepared.add(transition);
+      if (replayOf.has(transition)) return;
+      // None yet for a transition setup itself starts.
+      const replay = replays.get(router) ?? {};
+      replay.last = transition;
+      replay.settled = Promise.allSettled([
+        replay.settled,
+        // SAFETY: both routers' transitions carry it; the public surface leaves it out.
+        (transition as SimulateTransition & { promise: Promise<unknown> })
+          .promise,
+      ]);
+      replayOf.set(transition, replay);
 
       if (pendingLocals) bindLocals(transition, pendingLocals.locals);
-      lastCreated.set(router, transition);
       trackHooks(transition, isTarget);
     };
 
@@ -378,7 +398,7 @@ const matchedStatus = (
 // Observed, not inferred: a step of the redirect chain a setup hook made, whatever state it names.
 const hookRedirected = (router: HeadlessRouter): boolean => {
   for (
-    let from = lastCreated.get(router)?.redirectedFrom();
+    let from = replays.get(router)?.last?.redirectedFrom();
     from;
     from = from.redirectedFrom()
   )
@@ -419,7 +439,6 @@ const syncWith = (
   bound: { locals: Locals } | undefined,
 ): void => {
   pendingLocals = bound;
-  lastCreated.delete(router);
 
   try {
     router.urlService.sync();
@@ -513,12 +532,27 @@ const untransitionedVerdict = (
     : decided;
 };
 
+// Whether the first of the request's transitions to settle succeeded. With a replay, a failure waits for the rest, whose hooks may yet throw.
+const answered = async (
+  settled: Promise<boolean>,
+  replay: Replay | undefined,
+): Promise<boolean> => {
+  const succeeded = await settled;
+  let seen: unknown;
+
+  while (replay && !succeeded && !replay.threw && seen !== replay.settled)
+    await (seen = replay.settled);
+
+  return succeeded;
+};
+
 // Null when the transition failed or timed out: that router may still be mid-transition.
 const replayVerdict = async (
   pooled: PooledRouter,
   mount: Mount,
   subpath: string,
   bound: { locals: Locals } | undefined,
+  replay: Replay | undefined,
 ): Promise<Verdict | null> => {
   const { router } = pooled;
 
@@ -527,37 +561,13 @@ const replayVerdict = async (
     bound === undefined ? untransitionedVerdict(router, mount, subpath) : null;
 
   if (decided !== null) return decided;
-  const settled = pooled.nextSettled();
+  const settled = answered(pooled.nextSettled(), replay);
   router.urlService.url(subpath);
   syncWith(router, bound);
 
   return (await settledWithinTimeout(settled))
     ? settledVerdict(router, mount, subpath)
     : null;
-};
-
-// A replay without a verdict: the shell, or what a setup hook threw on the request's last transition; an earlier one's late throw decides nothing.
-const failedVerdict = (
-  { router }: PooledRouter,
-  mount: Mount,
-  failure: MountFailure | undefined,
-): Verdict => {
-  const last = lastCreated.get(router);
-  const noted = last && thrown.get(last);
-
-  if (failure && noted) {
-    const { error } = noted;
-    // SAFETY: a read-only probe, of any value.
-    const { $id, type } = Object(error) as { $id?: unknown; type?: unknown };
-
-    // A hook may throw the router's own Rejection to deny; only its type 6, ERROR, carries a failure.
-    if ($id === undefined || type === 6)
-      throw error instanceof Error
-        ? error
-        : failure(mount, error, 'has a hook that threw');
-  }
-
-  return shellVerdict(mount);
 };
 
 const replayedVerdict = async (
@@ -567,8 +577,17 @@ const replayedVerdict = async (
   bound: { locals: Locals } | undefined,
   failure: MountFailure | undefined,
 ): Promise<Verdict> => {
+  const replay: Replay = {};
+  replays.set(pooled.router, replay);
+
   try {
-    const verdict = await replayVerdict(pooled, mount, subpath, bound);
+    const verdict = await replayVerdict(
+      pooled,
+      mount,
+      subpath,
+      bound,
+      failure && replay,
+    );
 
     // Failed and timed-out transitions degrade to the shell — the client
     // router re-runs them with its full configuration; never a wrong redirect.
@@ -579,7 +598,16 @@ const replayedVerdict = async (
     // never a wrong redirect or a spurious 404.
   }
 
-  return failedVerdict(pooled, mount, failure);
+  // A transition that succeeded has answered by now, whatever one it superseded threw.
+  if (failure && replay.threw) {
+    const { error } = replay.threw;
+
+    throw error instanceof Error
+      ? error
+      : failure(mount, error, 'has a hook that threw');
+  }
+
+  return shellVerdict(mount);
 };
 
 // The untransitioned answers alone: null when the url needs a transition.

@@ -196,12 +196,19 @@ describe('a setup hook that throws', () => {
   }
 });
 
-describe('a criterion of an onSuccess hook that throws', () => {
-  const setup: Setup = ({ transitionService }) =>
-    transitionService.onSuccess(
-      { to: (state) => state?.name === 'page' && throws() },
-      () => undefined,
-    );
+describe('a criterion of a hook for a settled transition that throws', () => {
+  const criteria = {
+    to: (state?: { name?: string }) => state?.name === 'page' && throws(),
+  };
+
+  const SETTLED = {
+    onSuccess: ({ transitionService }) =>
+      transitionService.onSuccess(criteria, () => undefined),
+    'onError, after a denial': ({ transitionService }) => {
+      transitionService.onBefore(PAGE, () => false);
+      transitionService.onError(criteria, () => undefined);
+    },
+  } satisfies Record<string, Setup>;
 
   // Both routers also leave a promise of their own rejected, which node:test fails a test for.
   const collecting = async (run: () => Promise<void>): Promise<void> => {
@@ -222,15 +229,46 @@ describe('a criterion of an onSuccess hook that throws', () => {
     assert.deepEqual(unhandled, [boom]);
   };
 
-  it('answers the shell on core', () =>
-    collecting(async () => {
-      assert.deepEqual(await serve(core, setup).resolve('/app/page'), SHELL);
-    }));
+  for (const [hook, setup] of Object.entries(SETTLED)) {
+    it(`answers the shell on core: ${hook}`, () =>
+      collecting(async () => {
+        assert.deepEqual(await serve(core, setup).resolve('/app/page'), SHELL);
+      }));
 
-  it('rejects the request with its error on the runtime', () =>
-    collecting(() =>
-      assert.rejects(serve(runtime, setup).resolve('/app/page'), isBoom),
-    ));
+    it(`rejects the request with its error on the runtime: ${hook}`, () =>
+      collecting(() =>
+        assert.rejects(serve(runtime, setup).resolve('/app/page'), isBoom),
+      ));
+  }
+
+  it("keeps the hook's own error when an onError criterion throws too", async () => {
+    const own = new Error('own');
+
+    await collecting(() =>
+      assert.rejects(
+        serve(runtime, ({ transitionService }) => {
+          transitionService.onBefore(PAGE, rejectsWith(own));
+          transitionService.onError(criteria, () => undefined);
+        }).resolve('/app/page'),
+        (error) => error === own,
+      ),
+    );
+  });
+
+  for (const [name, simulate] of [
+    ['core', core],
+    ['the runtime', runtime],
+  ] as const)
+    it(`changes nothing for a redirected transition (${name})`, () =>
+      collecting(async () => {
+        const router = serve(simulate, ({ transitionService }) => {
+          transitionService.onBefore(PAGE, toLogin);
+          transitionService.onError(criteria, () => undefined);
+        });
+
+        assert.deepEqual(await router.resolve('/app/page'), LOGIN);
+        await delay(1);
+      }));
 });
 
 // The docs' table, row by row; `error` is what the runtime rejects with.
@@ -311,6 +349,30 @@ describe('what a request gets, by what a setup hook does', () => {
     });
   }
 
+  for (const thrown of [0, '', null, false])
+    it(`keeps ${JSON.stringify(thrown)} as the cause`, async () => {
+      await assert.rejects(
+        serve(runtime, guard(rejectsWith(thrown))).resolve('/app/page'),
+        {
+          message: `createSimulateStrategy: mount '/app' has a hook that threw: ${String(thrown)}`,
+          cause: thrown,
+        },
+      );
+    });
+
+  it('names the mount for a value with no string form', async () => {
+    // SAFETY: Object.create is typed any.
+    const thrown = Object.create(null) as object;
+
+    await assert.rejects(
+      serve(runtime, guard(rejectsWith(thrown))).resolve('/app/page'),
+      (error: Error) =>
+        error.message ===
+          "createSimulateStrategy: mount '/app' has a hook that threw: an object" &&
+        error.cause === thrown,
+    );
+  });
+
   it('attaches no cause for a rejection with nothing', async () => {
     await assert.rejects(
       serve(runtime, guard(rejectsWith())).resolve('/app/page'),
@@ -318,12 +380,42 @@ describe('what a request gets, by what a setup hook does', () => {
     );
   });
 
-  it('rejects for the rejection of a navigation that failed', async () => {
-    const failed = Rejection.errored(boom);
+  // Of the router's rejections, only the abort is a hook's denial.
+  for (const kind of ['superseded', 'invalid', 'ignored', 'errored'] as const)
+    it(`rejects for the router's own ${kind} rejection`, async () => {
+      const failed = Rejection[kind](boom);
+
+      await assert.rejects(
+        serve(runtime, guard(rejectsWith(failed))).resolve('/app/page'),
+        { cause: failed },
+      );
+    });
+
+  it('rejects for a navigation the hook awaits to a state the mount lacks', async () => {
+    await assert.rejects(
+      serve(
+        runtime,
+        guard(async (transition) => {
+          await go(transition, 'nowhere');
+        }),
+      ).resolve('/app/page'),
+      /^Error: createSimulateStrategy: mount '\/app' has a hook that threw/,
+    );
+  });
+
+  it("rejects for a value that only has the abort rejection's type", async () => {
+    await assert.rejects(
+      serve(runtime, guard(rejectsWith({ type: 3 }))).resolve('/app/page'),
+      { cause: { type: 3 } },
+    );
+  });
+
+  it('rejects with an Error that looks like an abort rejection', async () => {
+    const lookalike = Object.assign(new Error('mine'), { $id: 1, type: 3 });
 
     await assert.rejects(
-      serve(runtime, guard(rejectsWith(failed))).resolve('/app/page'),
-      { cause: failed },
+      serve(runtime, guard(rejectsWith(lookalike))).resolve('/app/page'),
+      (error) => error === lookalike,
     );
   });
 });
@@ -377,6 +469,33 @@ const KEPT: {
       }),
   },
   {
+    when: 'an onSuccess hook throws for a navigation a denying hook started',
+    setup: ({ transitionService }) => {
+      transitionService.onBefore(PAGE, (transition) => {
+        void go(transition, 'open');
+
+        return false;
+      });
+      transitionService.onSuccess({ to: 'open' }, throws);
+    },
+  },
+  {
+    when: 'an onError hook throws',
+    setup: ({ transitionService }) => {
+      transitionService.onBefore(PAGE, () => false);
+      transitionService.onError(PAGE, throws);
+    },
+  },
+  {
+    when: 'two hooks redirect to each other',
+    setup: ({ transitionService }) => {
+      transitionService.onBefore(PAGE, toLogin);
+      transitionService.onBefore({ to: 'login' }, ({ router }) =>
+        router.stateService.target('page'),
+      );
+    },
+  },
+  {
     when: 'an onSuccess hook throws',
     setup: ({ transitionService }) => transitionService.onSuccess(PAGE, throws),
   },
@@ -410,6 +529,331 @@ describe('what both strategies answer alike', () => {
       });
 });
 
+// A page hook that starts a navigation; `first` and `second` are what it and the navigation's own hook throw.
+const first = new Error('first');
+
+const second = new Error('second');
+
+const later = (ms: number, error?: Error) => async () => {
+  await delay(ms);
+
+  if (error) throw error;
+};
+
+type Settled = Promise<unknown>;
+
+// Ends a hook at once, or once the other transition has settled, so the order never rests on a timer.
+const now = (error?: Error) => () =>
+  error ? Promise.reject(error) : Promise.resolve();
+
+const after = (error?: Error) => async (other: Settled) => {
+  await other;
+  await delay(1);
+
+  if (error) throw error;
+};
+
+const starts =
+  (
+    own: (navigation: Settled) => Promise<void>,
+    navigation?: (superseded: Settled) => Promise<void>,
+  ): Setup =>
+  ({ transitionService }) => {
+    let superseded: Settled = Promise.resolve();
+
+    transitionService.onStart(PAGE, (transition) => {
+      // SAFETY: both routers' transitions carry their promise; the public surface leaves it out.
+      const { promise } = transition as SimulateTransition & {
+        readonly promise: Settled;
+      };
+
+      superseded = Promise.allSettled([promise]);
+
+      return own(Promise.allSettled([go(transition, 'open')]));
+    });
+
+    if (navigation)
+      transitionService.onStart({ to: 'open' }, () => navigation(superseded));
+  };
+
+const OPEN = { ...LOGIN, location: '/app/open' };
+
+// Keeps a hook from running again on a navigation it starts to its own state.
+const once = (
+  hook: (transition: SimulateTransition) => Promise<void>,
+): ((transition: SimulateTransition) => SimulateHookResult) => {
+  let ran = false;
+
+  return (transition) => {
+    if (ran) return undefined;
+    ran = true;
+
+    return hook(transition);
+  };
+};
+
+const onErrorGoes =
+  (phase: 'onBefore' | 'onStart', hook: () => SimulateHookResult): Setup =>
+  ({ transitionService }) => {
+    transitionService[phase](PAGE, hook);
+    transitionService.onError(PAGE, (transition) => {
+      void go(transition, 'login');
+    });
+  };
+
+// `error` is what the runtime rejects with; without one both answer `onCore`.
+const NAVIGATING: {
+  when: string;
+  setup(): Setup;
+  onCore?: object;
+  error?: Error;
+}[] = [
+  ...(['onBefore', 'onStart'] as const).flatMap((phase) => [
+    {
+      when: `an ${phase} hook throws and an onError hook navigates`,
+      setup: () => onErrorGoes(phase, throws),
+      error: boom,
+    },
+    {
+      when: `an async ${phase} hook throws and an onError hook navigates`,
+      setup: () => onErrorGoes(phase, later(1, boom)),
+      error: boom,
+    },
+    {
+      when: `an ${phase} hook navigates, then throws`,
+      setup:
+        (): Setup =>
+        ({ transitionService }) =>
+          transitionService[phase](PAGE, (transition) => {
+            void go(transition, 'open');
+            throws();
+          }),
+      error: boom,
+    },
+    {
+      when: `an ${phase} hook throws after a navigation of its own is denied`,
+      setup:
+        (): Setup =>
+        ({ transitionService }) => {
+          transitionService.onBefore({ to: 'open' }, () => false);
+          transitionService[phase](PAGE, async (transition) => {
+            await go(transition, 'open').catch(() => undefined);
+            await delay(3);
+            throws();
+          });
+        },
+      error: boom,
+    },
+  ]),
+  {
+    when: 'a hook throws after a navigation to the pending state is ignored',
+    setup:
+      () =>
+      ({ transitionService }) =>
+        transitionService.onStart(
+          PAGE,
+          once(async (transition) => {
+            await go(transition, 'page').catch(() => undefined);
+            await delay(3);
+            throws();
+          }),
+        ),
+    error: boom,
+  },
+  {
+    when: 'an ignored navigation ends, then the hook redirects to a state whose hook throws',
+    setup:
+      () =>
+      ({ transitionService }) => {
+        let ran = false;
+        transitionService.onStart(PAGE, async (transition) => {
+          if (ran) return undefined;
+          ran = true;
+          await go(transition, 'page').catch(() => undefined);
+          await delay(1);
+
+          return toLogin(transition);
+        });
+        transitionService.onStart({ to: 'login' }, later(3, boom));
+      },
+    error: boom,
+  },
+  {
+    when: 'a superseded hook throws before the navigation answers',
+    setup: () => starts(now(first), after()),
+    error: first,
+  },
+  {
+    when: 'a superseded hook throws, then the hook of its navigation',
+    setup: () => starts(now(first), after(second)),
+    error: first,
+  },
+  {
+    when: 'the hook of a navigation throws, then the superseded one',
+    setup: () => starts(after(first), now(second)),
+    error: second,
+  },
+  {
+    when: 'a superseded hook passes and the hook of its navigation throws',
+    setup: () => starts(now(), after(second)),
+    error: second,
+  },
+  {
+    when: 'a superseded hook throws after the navigation succeeded',
+    setup: () => starts(after(first)),
+    onCore: OPEN,
+  },
+  {
+    when: 'a superseded hook never ends and the navigation succeeded',
+    setup: () => starts(() => new Promise(() => {})),
+    onCore: OPEN,
+  },
+  {
+    when: 'nothing throws and the superseded transition settles first',
+    setup: () => starts(now(), after()),
+  },
+];
+
+describe('a request whose hook starts a navigation', () => {
+  for (const { when, setup, onCore = SHELL, error } of NAVIGATING) {
+    it(`${when}, on core`, async () => {
+      assert.deepEqual(await serve(core, setup()).resolve('/app/page'), onCore);
+    });
+
+    it(`${when}, on the runtime: ${error ? `rejects with ${error.message}` : 'as on core'}`, async () => {
+      const verdict = serve(runtime, setup()).resolve('/app/page');
+
+      if (error)
+        await assert.rejects(verdict, (reason: Error) => reason === error);
+      else assert.deepEqual(await verdict, onCore);
+    });
+  }
+});
+
+describe('a denied request whose hook left a navigation running', () => {
+  for (const [name, simulate, waits] of [
+    ['answers at once on core', core, false],
+    ['waits for it on the runtime', runtime, true],
+  ] as const)
+    it(name, async () => {
+      let ended = false;
+
+      const router = serve(simulate, ({ transitionService }) => {
+        transitionService.onBefore(PAGE, (transition) => {
+          void go(transition, 'open');
+
+          return false;
+        });
+        transitionService.onStart({ to: 'open' }, async () => {
+          await delay(30);
+          ended = true;
+        });
+      });
+
+      assert.deepEqual(await router.resolve('/app/page'), SHELL);
+      assert.equal(ended, waits);
+    });
+});
+
+it('rejects for a noted throw without waiting for a navigation still running', async () => {
+  let ended = false;
+
+  const router = serve(
+    runtime,
+    starts(now(first), async () => {
+      await delay(30);
+      ended = true;
+    }),
+  );
+
+  await assert.rejects(router.resolve('/app/page'), (error) => error === first);
+  assert.equal(ended, false);
+});
+
+describe('a router that served a throw or a timeout', () => {
+  it('is not pooled when its request timed out', async () => {
+    let built = 0;
+
+    const router = serve(runtime, (ui) => {
+      built++;
+      guard(() => new Promise(() => {}))(ui);
+    });
+
+    assert.deepEqual(await router.resolve('/app/page'), SHELL);
+    await router.resolve('/app/open');
+    assert.equal(built, 2);
+  });
+
+  it('is not pooled when its request rejected', async () => {
+    let built = 0;
+
+    const router = serve(runtime, (ui) => {
+      built++;
+      guard(throws)(ui);
+    });
+
+    await router.resolve('/app/open');
+    await assert.rejects(router.resolve('/app/page'), isBoom);
+    assert.equal(built, 1);
+    await router.resolve('/app/open');
+    assert.equal(built, 2);
+  });
+
+  it('keeps a late throw from the next request', async () => {
+    const router = serve(runtime, (ui) => {
+      starts(after(first))(ui);
+      ui.transitionService.onBefore({ to: 'login' }, () => false);
+    });
+
+    assert.deepEqual(await router.resolve('/app/page'), OPEN);
+    await delay(10);
+    assert.deepEqual(await router.resolve('/app/login'), SHELL);
+  });
+
+  // Nothing ties such a navigation to the request whose hook started it.
+  it('charges a navigation started after its request answered to the request then on the router', async () => {
+    let started = false;
+
+    const router = serve(runtime, ({ transitionService }) => {
+      transitionService.onStart(PAGE, (transition) => {
+        setTimeout(() => {
+          started = true;
+          void go(transition, 'open');
+        }, 5);
+      });
+      transitionService.onStart({ to: 'login' }, later(20));
+      transitionService.onBefore({ to: 'open' }, throws);
+    });
+
+    assert.deepEqual(await router.resolve('/app/page'), SHELL);
+    await assert.rejects(router.resolve('/app/login'), isBoom);
+    assert.equal(started, true);
+  });
+});
+
+it("calls an onCreate hook with its options' bind as this", async () => {
+  const bound = { name: 'bound' };
+
+  for (const simulate of [core, runtime]) {
+    const seen: unknown[] = [];
+
+    await serve(simulate, ({ transitionService }) => {
+      // Both routers take `bind`, which the public options leave out.
+      const options = { priority: 0, bind: bound };
+      transitionService.onCreate(
+        PAGE,
+        // oxlint-disable-next-line anti-slop/no-unknown-parameters -- `this` is what the test observes
+        function (this: unknown) {
+          seen.push(this);
+        },
+        options,
+      );
+    }).resolve('/app/page');
+    assert.deepEqual(seen, [bound]);
+    assert.equal(seen[0], bound);
+  }
+});
+
 describe('requests to one mount at once', () => {
   it('reject only where their own hook throws', async () => {
     const router = serve(
@@ -423,8 +867,6 @@ describe('requests to one mount at once', () => {
         }),
       { prewarm: 2 },
     );
-
-    const [first, second] = [new Error('first'), new Error('second')];
 
     const ask = (failure?: Error) =>
       router.resolve('/app/page', { locals: () => ({ failure }) });
