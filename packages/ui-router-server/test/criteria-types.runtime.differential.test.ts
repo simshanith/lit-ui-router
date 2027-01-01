@@ -483,12 +483,29 @@ describe('the criterion getHooks() gives for a hook of setup', () => {
       assert.throws(() => structuredClone(held), { name: 'DataCloneError' });
       views++;
     });
+    // oxlint-disable-next-line no-sparse-arrays -- the case
+    await answerAfter(runtime, [, 'x'], (given) => {
+      const entries: string[] = [];
+      const receivers: (readonly string[] | undefined)[] = [];
+
+      names(given).some(function (this: readonly string[] | undefined, name) {
+        entries.push(name);
+        receivers.push(this);
+
+        return false;
+      }, list);
+
+      // An array's own some skips the hole, and gives the callback its thisArg.
+      assert.deepEqual(entries, [undefined, 'x']);
+      assert.ok(!receivers.includes(list));
+      views++;
+    });
     await answerAfter(runtime, set, (held) => {
       // SAFETY: a view of the Set above.
       assert.throws(() => (held as Set<string>).has('x'), TypeError);
       views++;
     });
-    assert.ok(views >= 2);
+    assert.ok(views >= 3);
   });
 });
 
@@ -672,5 +689,102 @@ describe('a hook the factory registered with a criterion of another type', () =>
             }
           : AS_ON_CORE,
       );
+    });
+});
+
+/** What a request for `x`, whose own guard redirects it, gets beside a hook of this criterion. */
+const besideGuard = async (
+  simulate: SimulateLoader,
+  hook: AnyHook,
+  criterion: AnyCriteria[string],
+) => {
+  let answer = '';
+
+  const unhandled = await unhandledDuring(async () => {
+    ({ answer } = await request(
+      simulate,
+      '/x',
+      hook,
+      { to: criterion },
+      'in setup',
+      true,
+    ));
+  });
+
+  return { answer, unhandled };
+};
+
+const SETTLING = ['onBefore', 'onSuccess', 'onError'] as const;
+
+// Known: a proxy must report a locked property of its target as it is, so the view can't give a matcher that calls `some` its own.
+describe('a criterion with a locked some of its own', () => {
+  class Names extends Array<string> {
+    override some = () => false;
+  }
+
+  const LOCKED = {
+    'a frozen array-like': Object.freeze({
+      length: 1,
+      0: 'none',
+      some: () => false,
+    }),
+    'a frozen array with some assigned': Object.freeze(
+      Object.assign(['none'], { some: () => false }),
+    ),
+    'a frozen array of a subclass with a some field': Object.freeze(
+      Names.of('none'),
+    ),
+    'an accessor without a getter': Object.defineProperty(
+      { length: 1, 0: 'none' },
+      'some',
+      { set: () => undefined },
+    ),
+  } satisfies Record<string, AnyCriteria[string]>;
+
+  const PROXY_ERROR = "TypeError: 'get' on proxy: property 'some'";
+  const throwing = matcherThrows();
+
+  for (const [name, locked] of Object.entries(LOCKED))
+    for (const hook of SETTLING)
+      it(`${throwing ? 'fails where core runs the other guard' : 'matches as on core'}: ${name}, on ${hook}`, async () => {
+        const asOnCore = { answer: LOGIN, unhandled: [] };
+        assert.deepEqual(await besideGuard(core, hook, locked), asOnCore);
+
+        const { answer, unhandled } = await besideGuard(runtime, hook, locked);
+
+        assert.deepEqual(
+          {
+            answer,
+            unhandled: unhandled.map((text) =>
+              text.slice(0, PROXY_ERROR.length),
+            ),
+          },
+          throwing
+            ? {
+                answer: hook === 'onError' ? LOGIN : SHELL,
+                unhandled: hook === 'onBefore' ? [] : [PROXY_ERROR],
+              }
+            : asOnCore,
+        );
+      });
+});
+
+// Known, on any runtime: the view's proxy asks its target for a descriptor at every read.
+describe('a proxy criterion whose getOwnPropertyDescriptor trap throws', () => {
+  for (const [router, simulate, answer] of [
+    ['runs the other guard on core', core, LOGIN],
+    ['answers the shell on the runtime', runtime, SHELL],
+  ] as const)
+    it(router, async () => {
+      const criterion = new Proxy(['none'], {
+        getOwnPropertyDescriptor: () => {
+          throw new Error('no descriptors');
+        },
+      });
+
+      assert.deepEqual(await besideGuard(simulate, 'onBefore', criterion), {
+        answer,
+        unhandled: [],
+      });
     });
 });

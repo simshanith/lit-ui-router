@@ -349,6 +349,12 @@ which answers the plain shell where core redirects:
   request gets the shell, and a hook on `onSuccess` or `onError` leaves an unhandled rejection,
   which ends a Node process by default. Register the hook in `setup`, where such a criterion
   matches as on core, or pass a string, an array of strings or a function.
+- **A criterion object with a locked `some` of its own**, in `setup`, on `ui-router-runtime`
+  0.10.0 to 0.10.2: a frozen array or array-like that has its own `some`, or one whose `some` can't be
+  reconfigured and is read-only or has no getter. Matching it throws, so the mount's other guards
+  are skipped too, and one on `onSuccess` or `onError` leaves an unhandled rejection, which ends a
+  Node process by default. Other frozen arrays match as on core. On any version, a `Proxy` criterion
+  whose `getOwnPropertyDescriptor` trap throws gets the shell too.
 - **A state without a `url` that your factory registered after it added a builder** with
   `stateRegistry.decorator()`. The builder can't read an inherited, non-enumerable or
   symbol-keyed field off it, and the state keeps the fields it had, whatever changes on its
@@ -372,9 +378,10 @@ a mount whose `setup` installs one over another location:
 - `for…in` over a state doesn't show `$$state`, so a guard that looks for it there
   answers the plain shell.
 
-`setup` hooks with a criterion that is a list, or of another type, match as on core. Where core
-throws on a list, at a hole, a number or a nested array it reaches before a match,
-`/strategies/simulate-router` answers the shell too. Three differences stop no guard that core runs:
+Otherwise, `setup` hooks with a criterion that is a list, or of another type, match as on core.
+Where core throws on a list, at a hole, a number or a nested array it reaches before a match,
+`/strategies/simulate-router` answers the shell too. Three more differences stop no guard that core
+runs:
 
 - **`{ to: undefined }` in `setup`.** Core throws and answers the shell. Here that hook matches
   nothing, and the mount's other guards still run.
@@ -383,7 +390,8 @@ throws on a list, at a hole, a number or a nested array it reaches before a matc
   shell.
 - **A criterion read back through `transitionService.getHooks()`.** An array reads and writes as
   the one you registered, but it is a view of it: not the same object, and `structuredClone`
-  throws for it. The methods of a `Set`, a `Map` or a `Date` throw when called on its view.
+  throws for it. Its `some` ignores a `thisArg` and visits holes. The methods of a `Set`, a `Map` or
+  a `Date` throw when called on its view.
 
 A declaration with no prototype, from `Object.create(null)`, has to stay extensible until
 its state registers. If you seal one with a `url` before then, also while it is queued for
