@@ -404,14 +404,19 @@ One more verdict differs, and stops no guard: a `redirectTo` with a `bool` path
 param in a `urlPattern()` url redirects to the url, such as `/app/bool/1`, where
 core redirects to the mount's base (#3009 too).
 
-On [`/headless/runtime`](#a-headless-router-on-ui-router-runtime), two reads fall short, and a
-third stops more than core does:
+On [`/headless/runtime`](#a-headless-router-on-ui-router-runtime), a guard in the first three rows
+is skipped, so a state core stops is entered. The last two stop more than core does:
 
-| A guard that                                                  | Does this there                                            | Write instead                                                                                           |
-| ------------------------------------------------------------- | ---------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| tests for a method only core has: `state.is?.('admin')`       | never matches, so the state is entered                     | `state.name === 'admin'`                                                                                |
-| compares a route field named `urlPattern`, read off the state | compares the runtime's own member, so the state is entered | `state.self.urlPattern`                                                                                 |
-| calls a method only core has: `transition.entering()`         | throws, so no state is entered                             | [what replaces it](https://lit-ui-router.dev/packages/ui-router-runtime#what-replaces-each-core-member) |
+| A guard that                                                  | Does this there                                                           | Write instead                                                                                           |
+| ------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| tests for a method only core has: `state.is?.('admin')`       | never matches                                                             | `state.name === 'admin'`                                                                                |
+| compares a route field named `urlPattern`, read off the state | compares the runtime's own member                                         | `state.self.urlPattern`                                                                                 |
+| matches on `String(transition)` or `transition.toString()`    | gets `[object Object]`                                                    | `transition.to().name`                                                                                  |
+| calls a method only core has: `transition.entering()`         | [throws](#a-headless-router-on-ui-router-runtime), so no state is entered | [what replaces it](https://lit-ui-router.dev/packages/ui-router-runtime#what-replaces-each-core-member) |
+| is registered with `undefined` or `null` criteria             | throws, so no state is entered                                            | `{}`, which matches every transition                                                                    |
+
+A param's `array` and `raw` are `undefined` there too, and its `location` is a name, such as
+`'path'`, where core's is a number.
 
 This is tested against the `ui-router-runtime` in the same repository and the
 lowest version the peer range admits, from npm.
@@ -890,7 +895,7 @@ The same states and urls give the same result as on core, except:
 - **`router.urlRouter`:** there is none; use `router.urlService`.
 
 A guard can read a route's own fields off the state, as on core:
-`{ to: (state) => state.requiresAuth }` works. Two reads skip a guard here:
+`{ to: (state) => state.requiresAuth }` works. A few reads skip a guard here:
 [where the runtime and core differ](#where-the-runtime-and-core-differ) has them, each with what to
 write instead.
 
@@ -903,10 +908,15 @@ entered:
   `ui-router-runtime/compat`, which adds them back.
 - In a hook from `onBefore` to `onFinish`, the call throws a `TypeError` that rejects the
   transition: no state is entered, `onceSettled` resolves `false`, and nothing is logged.
-- In an `onBefore` criterion, or an `onCreate` hook, `router.urlService.sync()` throws and
+- In an `onBefore` criterion, or an `onCreate` hook or criterion, no state is entered either, but
+  `onceSettled` never settles. On the url's first transition `router.urlService.sync()` throws. After
+  a `redirectTo` or a lazy load, `sync()` has already returned and nothing reports the error. Make
+  the call in the body of an `onBefore` hook instead, and race `onceSettled` against a timeout.
+- `onSuccess` is too late to guard. A hook that throws there leaves the state entered. A criterion
+  that throws there is an unhandled rejection, which ends a Node process by default, and
   `onceSettled` never settles.
-- `onSuccess` is too late to guard. A hook that throws there leaves the state entered; a criterion
-  that throws there is an unhandled rejection, which ends a Node process by default.
+
+Any other error thrown in these places does the same, on core too.
 
 `state.data`, `state.self.<field>` and `transition.to().<field>` read the same on both routers, and
 in the browser, where a client on `ui-router-runtime` [may need more](#on-ui-router-runtime) for

@@ -312,6 +312,107 @@ describe("a guard on createHeadlessRouter's router", () => {
       }, /is is not a function/);
       assert.equal(router.globals.current.name, '');
     });
+  }
+});
+
+describe("a guard that throws on createHeadlessRouter's router", () => {
+  for (const { name, create } of routers) {
+    const onCore = create === createOnCore;
+
+    // `home` is reached after sync() has returned.
+    const later: Record<'a redirect' | 'a lazy load', Declared[]> = {
+      'a redirect': [{ name: 'old', url: '/old', redirectTo: 'home' }, ...open],
+      'a lazy load': [
+        {
+          name: 'home.**',
+          url: '/old',
+          lazyLoad: () =>
+            Promise.resolve({ states: [{ name: 'home', url: '/old' }] }),
+        },
+        { name: 'login', url: '/login' },
+      ],
+    };
+
+    for (const [after, states] of Object.entries(later)) {
+      // What a visit ends in, 'pending' if onceSettled never settles.
+      const ending = async (setup: Setup) => {
+        const router = create(states);
+        const errors: Error[] = [];
+
+        router.stateService.defaultErrorHandler((error: Error) => {
+          errors.push(error);
+        });
+        setup(router);
+
+        const settled = onceSettled(router);
+        router.urlService.url('/old');
+        router.urlService.sync();
+
+        // The visit runs on promises alone, so the timer fires once it has ended.
+        const end = await Promise.race([
+          settled,
+          new Promise<'pending'>((resolve) => {
+            setTimeout(() => {
+              resolve('pending');
+            }, 5);
+          }),
+        ]);
+
+        return [end, router.globals.current.name, errors.length];
+      };
+
+      it(`state.is() in an onBefore criterion, after ${after}: ${onCore ? 'guards' : 'never settles'} (${name})`, async () => {
+        assert.deepEqual(
+          await ending(
+            byState((state) => state.name === 'home' && state.is('home')),
+          ),
+          onCore ? [true, 'login', 0] : ['pending', '', 0],
+        );
+      });
+
+      it(`an error in an onCreate hook, after ${after}: never settles (${name})`, async () => {
+        assert.deepEqual(
+          await ending(({ transitionService }) => {
+            transitionService.onCreate({}, (transition) => {
+              if (transition.to().name === 'home') throw new Error('refused');
+            });
+          }),
+          ['pending', '', 0],
+        );
+      });
+    }
+
+    it(`a hook with no criteria: ${onCore ? 'guards' : 'throws from sync()'} (${name})`, async () => {
+      for (const criteria of [undefined, null]) {
+        const router = create([...open, page]);
+        const { stateService, transitionService } = router;
+
+        transitionService.onBefore(
+          // SAFETY: what a JS caller can pass.
+          criteria as never,
+          (transition) =>
+            auth(transition.to()) ? stateService.target('login') : undefined,
+        );
+
+        if (onCore) {
+          assert.equal(await visit(router, '/page'), 'login');
+
+          continue;
+        }
+
+        router.urlService.url('/page');
+        assert.throws(() => {
+          router.urlService.sync();
+        }, TypeError);
+        assert.equal(router.globals.current.name, '');
+      }
+    });
+  }
+});
+
+describe("a guard createHeadlessRouter's router skips on ui-router-runtime", () => {
+  for (const { name, create } of routers) {
+    const onCore = create === createOnCore;
 
     // Each of these enters a state core stops; the docs give the replacement.
     const denied = async (router: UIRouter, setup: Setup) => {
@@ -334,6 +435,24 @@ describe("a guard on createHeadlessRouter's router", () => {
         await denied(
           fresh(),
           byState((state) => state.name === 'page'),
+        ),
+      );
+    });
+
+    it(`String(transition): ${onCore ? 'guards' : 'never guards'}, and to().name guards (${name})`, async () => {
+      const fresh = () => create([...open, page]);
+
+      assert.equal(
+        await denied(
+          fresh(),
+          byTransition((transition) => String(transition).includes("'page'")),
+        ),
+        onCore,
+      );
+      assert.ok(
+        await denied(
+          fresh(),
+          byTransition((transition) => transition.to().name === 'page'),
         ),
       );
     });
