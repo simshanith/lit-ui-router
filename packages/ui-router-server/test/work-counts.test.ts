@@ -180,6 +180,33 @@ describe('simulate strategy router builds', () => {
     });
   }
 
+  it('builds one router per request on a mount with setup', async () => {
+    const mount = mountConfig(10, 'simulate');
+
+    const router = createServerRouter({
+      mounts: {
+        [MOUNT]: {
+          ...mount,
+          routes: [
+            ...mount.routes,
+            { name: 'claims', url: '/claims', delegate: 'ledger' },
+          ],
+          setup: () => {},
+        },
+      },
+    });
+
+    const paths = [...hitPaths(10), MISS, ...REDIRECTS, `${MOUNT}/claims`];
+
+    for (const options of [undefined, { locals: () => ({}) }]) {
+      const { builds } = await buildsDuring(async () => {
+        for (const path of paths) await router.resolve(path, options);
+      });
+
+      assert.equal(builds, paths.length);
+    }
+  });
+
   it('builds at most one router per concurrent request on a cold mount', async () => {
     const router = createServerRouter(config(10, 'simulate'));
     const paths = [...hitPaths(10), MISS, ...REDIRECTS, ...hitPaths(10)];

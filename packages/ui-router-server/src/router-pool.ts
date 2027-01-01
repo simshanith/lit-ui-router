@@ -1,7 +1,8 @@
 /**
  * A per-mount pool of headless routers for the simulate tier. Each router is
  * checked out by at most one request at a time, so concurrent requests never
- * share one; release restores a fresh router's globals before reuse.
+ * share one; release restores a fresh router's globals before reuse. A
+ * single-use pool never takes one back.
  */
 
 import type { HeadlessRouter } from './headless-router.ts';
@@ -23,7 +24,8 @@ export interface PooledRouter {
   nextSettled(): Promise<boolean>;
   /**
    * Returns the router to the pool, reset. A router still mid-transition,
-   * one whose transition failed, or one past the idle cap is dropped instead.
+   * one whose transition failed, one past the idle cap, or any router of a
+   * single-use pool is dropped instead.
    */
   release(): void;
 }
@@ -43,6 +45,7 @@ export interface RouterPool {
 const pooledRouter = (
   router: HeadlessRouter,
   idle: PooledRouter[],
+  singleUse: boolean,
 ): PooledRouter => {
   let settle: ((succeeded: boolean) => void) | null = null;
   let failed = false;
@@ -65,7 +68,12 @@ const pooledRouter = (
     release() {
       settle = null;
 
-      if (failed || router.globals.transition || idle.length >= POOL_MAX_IDLE)
+      if (
+        singleUse ||
+        failed ||
+        router.globals.transition ||
+        idle.length >= POOL_MAX_IDLE
+      )
         return;
 
       resetRouter(router);
@@ -79,16 +87,18 @@ const pooledRouter = (
 /**
  * A lazily grown pool, empty until the first check-out or warm.
  *
+ * @param singleUse - drops each router on release, so only warmed ones ever sit idle
+ *
  * @internal
  */
-export function createRouterPool(): RouterPool {
+export function createRouterPool(singleUse = false): RouterPool {
   const idle: PooledRouter[] = [];
 
   return {
-    checkOut: (build) => idle.pop() ?? pooledRouter(build(), idle),
+    checkOut: (build) => idle.pop() ?? pooledRouter(build(), idle, singleUse),
     warm(build, count) {
       while (idle.length < Math.min(count, POOL_MAX_IDLE))
-        idle.push(pooledRouter(build(), idle));
+        idle.push(pooledRouter(build(), idle, singleUse));
     },
   };
 }

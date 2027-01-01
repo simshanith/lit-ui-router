@@ -1,4 +1,4 @@
-// Per-request locals for a 'simulate' mount's hooks: bound to each transition, never to the pooled router.
+// Per-request locals for a 'simulate' mount's hooks: bound to each transition, never to the router.
 
 import { sharedWeakMap } from './delegate-registry.ts';
 import type { SimulateTransition } from './mount-hooks.ts';
@@ -26,9 +26,9 @@ export interface ResolveOptions {
    * The request's {@link Locals}, read only for a 'simulate' mount with
    * {@link index!MountConfig.setup | setup}, and only for a url that needs a
    * transition: a delegate or response url answers without calling it.
-   * It's awaited while no router is checked out, so no router waits on its
-   * I/O. Its hooks read them with {@link locals}. A throw or rejection
-   * reaches the caller.
+   * It's awaited before the transition starts, so its I/O doesn't count
+   * toward the settle timeout. Its hooks read them with {@link locals}. A
+   * throw or rejection reaches the caller.
    */
   locals?: () => Locals | Promise<Locals>;
 }

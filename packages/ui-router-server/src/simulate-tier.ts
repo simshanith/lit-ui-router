@@ -255,7 +255,9 @@ const createMountPool = (
   mount: Mount,
   buildFailure: BuildFailure | undefined,
 ): MountPool => {
-  const pool: RouterPool = createRouterPool();
+  // setup's hooks hold the router, so a navigation one leaves running would reach the router's next request.
+  const pool: RouterPool = createRouterPool(mount.config.setup !== undefined);
+
   const build = () => buildHeadlessRouter(createRouter, mount);
 
   return {
@@ -477,7 +479,7 @@ const replayVerdict = async (
 ): Promise<Verdict | null> => {
   const { router } = pooled;
 
-  // A bound request ran these on its first check-out, before awaiting its locals.
+  // A bound request ran these before awaiting its locals.
   const decided =
     bound === undefined ? untransitionedVerdict(router, mount, subpath) : null;
 
@@ -492,15 +494,11 @@ const replayVerdict = async (
 };
 
 const replayedVerdict = async (
-  pool: MountPool,
+  pooled: PooledRouter,
   mount: Mount,
   subpath: string,
   bound: { locals: Locals } | undefined,
 ): Promise<Verdict> => {
-  const pooled = pool.checkOut();
-
-  if (pooled === null) return shellVerdict(mount);
-
   try {
     const verdict = await replayVerdict(pooled, mount, subpath, bound);
 
@@ -519,21 +517,14 @@ const replayedVerdict = async (
   }
 };
 
-// The untransitioned answers on a router checked straight back in: null when the url needs a transition.
+// The untransitioned answers alone: null when the url needs a transition.
 const untransitionedOnly = (
-  pool: MountPool,
+  { router }: PooledRouter,
   mount: Mount,
   subpath: string,
 ): Verdict | null => {
-  const pooled = pool.checkOut();
-
-  if (pooled === null) return shellVerdict(mount);
-
   try {
-    const decided = untransitionedVerdict(pooled.router, mount, subpath);
-    pooled.release();
-
-    return decided;
+    return untransitionedVerdict(router, mount, subpath);
   } catch {
     // The replay degrades the same throw to the shell.
     return shellVerdict(mount);
@@ -546,15 +537,19 @@ const simulateVerdict = async (
   subpath: string,
   locals: ResolveOptions['locals'],
 ): Promise<Verdict> => {
+  const pooled = pool.checkOut();
+
+  if (pooled === null) return shellVerdict(mount);
+
   // Only a mount with setup hooks reads locals.
   if (mount.config.setup === undefined || locals === undefined)
-    return replayedVerdict(pool, mount, subpath, undefined);
-  const decided = untransitionedOnly(pool, mount, subpath);
+    return replayedVerdict(pooled, mount, subpath, undefined);
+  const decided = untransitionedOnly(pooled, mount, subpath);
 
   if (decided !== null) return decided;
 
-  // Awaited between check-outs, right before the transition that reads them, so no router waits on the host's I/O.
-  return replayedVerdict(pool, mount, subpath, { locals: await locals() });
+  // Awaited right before the transition that reads them; the router is this request's alone, so no other waits on the host's I/O.
+  return replayedVerdict(pooled, mount, subpath, { locals: await locals() });
 };
 
 // Url matching only: the router is checked out, matched against and released without a transition.

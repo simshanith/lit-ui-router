@@ -163,11 +163,13 @@ export interface MountConfig<
   /**
    * Registers hooks on each headless router a 'simulate' mount builds, after
    * its states and rules: the routing that data can't express, such as an
-   * auth guard or a function-form `redirectTo` (an `onStart` hook). It runs
-   * once per pooled router, prewarm included, so it must be synchronous, do
-   * no I/O, and capture nothing per request: hooks read the request through
-   * {@link index!locals | locals}. On a 'matcher' mount it throws at
-   * construction.
+   * auth guard or a function-form `redirectTo` (an `onStart` hook). Such a
+   * mount builds a router for each request and never reuses it, so what a hook
+   * leaves running reaches no other request, at the cost of one router build
+   * per request. `setup` runs in each build, prewarm included, so it must be
+   * synchronous, do no I/O, and capture nothing per request: hooks read the
+   * request through {@link index!locals | locals}. On a 'matcher' mount it
+   * throws at construction.
    *
    * A hook that redirects answers as a redirect to the state it lands on,
    * even with `{ location: false }`, which on the client keeps the url: a
@@ -242,7 +244,8 @@ export interface MountConfig<
    * builds on demand. An integer from 0 to 16 (the pool's idle cap); any
    * other value, or a positive count on a 'matcher' mount, throws at
    * construction. A failed prewarm build is dropped silently and requests
-   * build on demand.
+   * build on demand. On a mount with {@link MountConfig.setup | setup} each
+   * prewarmed router serves one request, and later requests build their own.
    *
    * The builds chain onto the import that construction starts, ahead of
    * every request on the mount, so the first request never races them and

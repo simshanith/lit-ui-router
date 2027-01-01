@@ -254,7 +254,7 @@ such as `release`, out of its `routes`.
 
 ## Simulate mounts
 
-A mount with `strategy: 'simulate'` replays each path through pooled headless `@uirouter/core`
+A mount with `strategy: 'simulate'` replays each path through headless `@uirouter/core`
 routers. `createServerRouter` takes the strategy through its `simulate` option, an async loader of
 `ui-router-server/strategies/simulate`. The `import()` is in your code, so only a config that
 simulates bundles core. A `'simulate'` mount without the loader throws at construction.
@@ -278,6 +278,12 @@ const router = createServerRouter({
 
 `prerender({ mounts })` takes the same `simulate` option. See
 [simulate mounts](https://lit-ui-router.dev/packages/ui-router-server#simulate-mounts).
+
+A mount without `setup` keeps its routers in a pool: one request holds a router
+at a time, and it is reset before the next. A mount with
+[`setup`](#guards-on-simulate-mounts) builds a router for each request and never
+reuses it, since its hooks can hold the router past the request. That costs one
+router build per request, which grows with the mount's routes.
 
 ### On ui-router-runtime
 
@@ -490,14 +496,18 @@ error. Upgrade `ui-router-server`, `ui-router-runtime` and its companion package
 declares a type needs releases of each that read it. Nothing checks the mount's own `routes` against the
 type: a row whose `data` doesn't match it still compiles.
 
-`setup` runs once per pooled router, prewarm included, so it registers hooks
-and does no I/O. The `locals` option on the fetch, Hono, and Connect adapters
-runs only for a mount with `setup`, and only for a navigation that needs a
-transition: a delegate or response url answers without calling it. No router
-is checked out while it runs. It may be async, so a session lookup belongs
-there rather than in a hook: a hook that waits on I/O risks the tier's settle
-timeout, which degrades the request to the shell. `router.resolve(url, { locals })` takes the
-same thunk.
+A mount with `setup` builds a router for every request and drops it once the
+request answers, so nothing a hook leaves running reaches another request. The
+cost is one router build per request. `setup` runs in each build, so it
+registers hooks and does no I/O. `prewarm: 2` builds two routers ahead, and
+each serves one of the first two requests; later requests build their own.
+
+The `locals` option on the fetch, Hono, and Connect adapters runs only for a
+mount with `setup`, and only for a navigation that needs a transition: a
+delegate or response url answers without calling it. It may be async, so a
+session lookup belongs there rather than in a hook: a hook that waits on I/O
+risks the tier's settle timeout, which degrades the request to the shell.
+`router.resolve(url, { locals })` takes the same thunk.
 
 A guard that redirects answers in one of two ways:
 
@@ -539,7 +549,8 @@ their handlers. A hook should redirect rather than return `false`, since an
 aborted transition degrades to the plain shell. A hook may be `async` and
 return its target state directly. Only a target a hook returns is tracked as a
 guard's answer; a hook that calls `urlService.url()` or `stateService.go()`
-itself isn't, so return the target. On a mount with `setup`, a row's own
+itself isn't, so return the target, or await the navigation: one left running
+can still change its own request's answer. On a mount with `setup`, a row's own
 `onEnter`, `onExit`, or `onRetain` throws at construction: register state hooks
 in `setup` instead.
 

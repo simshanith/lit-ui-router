@@ -1651,10 +1651,10 @@ describe('simulate prewarm', () => {
     };
   };
 
-  const prewarmed = (prewarm?: number) =>
+  const prewarmed = (prewarm?: number, setup?: MountConfig['setup']) =>
     createServerRouter({
       mounts: {
-        '/app': { ...appMount('simulate'), prewarm },
+        '/app': { ...appMount('simulate'), prewarm, setup },
         '/static': appMount('matcher'),
       },
     });
@@ -1682,6 +1682,17 @@ describe('simulate prewarm', () => {
 
     await Promise.all([...paths, '/app'].map((path) => router.resolve(path)));
     assert.equal(builds(), 4);
+  });
+
+  it('spends each prewarmed router on one request on a mount with setup', async (t) => {
+    const { register, builds } = countBuilds();
+    t.after(() => register.mock.restore());
+    const router = prewarmed(2, () => {});
+
+    for (const built of [2, 2, 3, 4]) {
+      await router.resolve('/app/welcome');
+      assert.equal(builds(), built);
+    }
   });
 
   it('builds nothing at construction by default', async (t) => {

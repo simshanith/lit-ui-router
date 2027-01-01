@@ -1,6 +1,6 @@
 /**
  * The 'simulate' strategy on a router you build: each 'simulate' mount
- * replays a path through pooled routers from your factory, such as
+ * replays a path through routers from your factory, such as
  * `ui-router-runtime` ones, so the strategy brings no `@uirouter/core`.
  * `ui-router-server/strategies/simulate` is the same strategy on core.
  *
@@ -126,7 +126,7 @@ const withCriteria = <R extends HeadlessRouter>(router: R): R => {
  * uses a member only core has, such as `state.root()`, doesn't redirect on a
  * `ui-router-runtime` router without a `ui-router-runtime/compat` location.
  *
- * @param createRouter - builds one router; called once as the strategy loads to check it, then once per pooled router
+ * @param createRouter - builds one router; called once as the strategy loads to check it, then once per pooled router, or per request on a mount with `setup`
  * @returns the strategy, to resolve as the loader's `simulateStrategy`
  */
 export const createSimulateStrategy = (

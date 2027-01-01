@@ -130,4 +130,17 @@ describe('createRouterPool', () => {
     pool.warm(counted, POOL_MAX_IDLE + 5);
     assert.equal(builds, 3 + POOL_MAX_IDLE);
   });
+
+  it('warms a single-use pool, and drops each router on release', async () => {
+    const pool = createRouterPool(true);
+    const warmed = build();
+    pool.warm(() => warmed, 1);
+
+    const pooled = pool.checkOut(build);
+    assert.equal(pooled.router, warmed);
+    assert.equal(await navigate(pooled, '/b/7'), true);
+    pooled.release();
+
+    assert.notEqual(pool.checkOut(build), pooled);
+  });
 });

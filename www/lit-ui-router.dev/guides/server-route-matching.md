@@ -681,6 +681,10 @@ switch is the mount's
 `strategy` plus the `simulate` loader on `createServerRouter`, which the docs
 worker already passes for its simulate mounts.
 
+A mount with `setup` pools no routers: it builds one for each request and never
+reuses it, so nothing a hook leaves running reaches another request. Its cost is
+one router build per request, which grows with the mount's routes.
+
 ## Auth at the edge
 
 The `/full-stack-app` mount is the `/simulated-routing` config plus two
