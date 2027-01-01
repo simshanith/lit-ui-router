@@ -1,8 +1,6 @@
 // The router surface a simulate mount's setup hooks reach: a structural subset of @uirouter/core's UIRouter, owned here so a lighter runtime can stand behind it.
 
-import type { RawParams } from '@uirouter/core';
-
-import type { RouterStateDeclaration } from '@repo/router-types';
+import type { RouterParams, RouterStateDeclaration } from '@repo/router-types';
 
 // Neither alias is exported: a consumer's declarations would print it as an import of our `dist`.
 // Inferred, not `['data']`, which adds `undefined` and reorders unions in a consumer's declarations.
@@ -50,7 +48,7 @@ export interface SimulateTargetState {
   /** The target state's name. */
   name(): string;
   /** The target params. */
-  params(): RawParams;
+  params(): RouterParams;
 }
 
 /**
@@ -131,7 +129,7 @@ export interface SimulateTransition {
   /** The state the transition leaves from. */
   from(): SimulateStateDeclaration;
   /** The destination params, or another path's (`'from'`). */
-  params(pathname?: string): RawParams;
+  params(pathname?: string): RouterParams;
   /** The transition's options. */
   options(): SimulateTransitionOptions;
   /** The transition this one redirected from, or null. */
@@ -201,7 +199,7 @@ export interface SimulateStateService {
   /** A redirect target for a hook to return. */
   target(
     identifier: string,
-    params?: RawParams,
+    params?: RouterParams,
     options?: SimulateTransitionOptions,
   ): SimulateTargetState;
 }

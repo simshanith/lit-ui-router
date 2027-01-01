@@ -202,6 +202,11 @@ const CORELESS_DIRS = [
   'ui-router-signals',
 ].map(distDir);
 
+// Every ui-router-server entry but headless and location, whose declarations name core.
+const CORELESS_SERVER_DIRS = ['ui-router-runtime', 'ui-router-server'].map(
+  distDir,
+);
+
 // ui-router-registry/runtime names no core type either, though the root it loads does. Its types
 // differ once an app registers states, so each case is a program of its own.
 const CORELESS_REGISTRY_PROGRAMS = [
@@ -393,6 +398,8 @@ const CONFIGS = new Map([
   ['runtime-root/tsconfig.fixture.nodenext.json', COMPAT_DIRS],
   ['coreless/tsconfig.fixture.json', CORELESS_DIRS],
   ['coreless/tsconfig.fixture.nodenext.json', CORELESS_DIRS],
+  ['coreless/server/tsconfig.fixture.json', CORELESS_SERVER_DIRS],
+  ['coreless/server/tsconfig.fixture.nodenext.json', CORELESS_SERVER_DIRS],
   ...CORELESS_REGISTRY_PROGRAMS.map((config): [string, string[]] => [
     config,
     REGISTRY_RUNTIME_DIRS,
@@ -463,14 +470,56 @@ const EXPECTED_CODES = new Map<string, { codes: number[]; in?: string }>([
   ],
 ]);
 
+// One line per error, repeats included: SeedOptions' default imports core's Transition.
+const CORELESS_SERVER_PENDING = [
+  { file: `${distDir('ui-router-server')}ssr-client.d.ts`, code: 2306 },
+];
+
+const PENDING_ERRORS = new Map<string, { file: string; code: number }[]>([
+  ['coreless/server/tsconfig.fixture.json', CORELESS_SERVER_PENDING],
+  ['coreless/server/tsconfig.fixture.nodenext.json', CORELESS_SERVER_PENDING],
+]);
+
+type Reported = { code: number; fileName: string | undefined };
+
+const errorKey = ({ code, fileName }: Reported): string =>
+  `${fileName && realPath(fileName)}: TS${code}`;
+
+// undefined for a program with no pending errors
+function reportsPending(
+  configFile: string,
+  diagnostics: Reported[],
+): boolean | undefined {
+  const pending = PENDING_ERRORS.get(configFile);
+
+  if (!pending) return undefined;
+
+  const unlisted = diagnostics.map(errorKey);
+  let ok = true;
+
+  for (const { file, code } of pending) {
+    const key = errorKey({ code, fileName: file });
+    const index = unlisted.indexOf(key);
+
+    if (index === -1) {
+      console.error(`  no longer reported; delete it from the list: ${key}`);
+      ok = false;
+    } else {
+      unlisted.splice(index, 1);
+    }
+  }
+
+  return ok && unlisted.length === 0;
+}
+
 // undefined for a program that must check clean
 function reportsExpected(
   configFile: string,
-  diagnostics: { code: number; fileName: string | undefined }[],
+  diagnostics: Reported[],
 ): boolean | undefined {
   const expected = EXPECTED_CODES.get(configFile);
 
-  if (!expected) return undefined;
+  if (!expected) return reportsPending(configFile, diagnostics);
   const reportDir = expected.in ?? resolve(here, dirname(configFile)) + sep;
 
   const codes = new Set<number>();

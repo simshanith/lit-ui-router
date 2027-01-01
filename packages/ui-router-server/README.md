@@ -19,9 +19,10 @@ npm install ui-router-server
 
 `@uirouter/core` (only for `/strategies/simulate` and the `/headless` and `/location` entries),
 `hono`, and `vite` are optional peer
-dependencies. That is the runtime requirement: the other entries' type
-declarations still reference `@uirouter/core` types, so a TypeScript project
-without it either installs it as a dev dependency or keeps `skipLibCheck` on.
+dependencies. The other entries also type-check without `@uirouter/core`, except
+`/ssr/client`, whose declarations import its `Transition` type: a TypeScript
+project that loads that entry without core either installs it as a dev
+dependency or keeps `skipLibCheck` on.
 Full docs:
 [lit-ui-router.dev/packages/ui-router-server](https://lit-ui-router.dev/packages/ui-router-server).
 
@@ -29,8 +30,7 @@ Full docs:
 
 A bundler that emits one file, the usual shape of a Lambda or other function zip, inlines every
 dynamic `import()`. The root entry has none of its own, so a router without a `simulate` loader
-bundles into one file without `@uirouter/core`. Its declaration files still name core's types, so
-type-checking without the peer installed needs `skipLibCheck`. See
+bundles into one file, and type-checks, without `@uirouter/core`. See
 [matcher-only routers](https://lit-ui-router.dev/packages/ui-router-server#matcher-only-routers).
 
 A router with a `'simulate'` mount on `/strategies/simulate` needs `@uirouter/core` installed, since
@@ -248,9 +248,7 @@ where the two routers format a url differently
 
 This is tested against the `ui-router-runtime` in the same repository, not a
 published version, and `ui-router-server` doesn't declare it as a peer. The
-entry's declarations still name `@uirouter/core`'s types, so a TypeScript
-project without core keeps `skipLibCheck` on; params such as
-`transition.params()` are then `any`.
+entry type-checks without `@uirouter/core` installed.
 
 ## Guards on simulate mounts
 

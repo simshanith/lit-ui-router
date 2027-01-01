@@ -59,7 +59,12 @@ holds a core router, and pins the errors each such line reports. The [coreless
 consumers](./coreless) load `ui-router-devtools`, `ui-router-effect`,
 `ui-router-mobx`, `ui-router-otel` and `ui-router-signals`, whose
 `@uirouter/core` peer is optional, on a `ui-router-runtime` router, with core
-unresolvable for every file in the program. `registry-registered` and
+unresolvable for every file in the program. `server` loads every
+`ui-router-server` entry but `headless` and `location`, whose declarations name
+core, the same way, with hono and vite installed. It must report exactly the
+errors `PENDING_ERRORS` in `run.ts` lists, one line each, those of the
+declarations that still import core: a new one fails the run, and so does a
+listed one that is gone, until its line is deleted. `registry-registered` and
 `registry-unregistered` do the same for `ui-router-registry/runtime`, with
 `skipLibCheck` on because the registry's root, which the entry loads, imports
 core. A core type there would read as `any`, so they compare each type by

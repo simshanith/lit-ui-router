@@ -195,8 +195,7 @@ Picking one:
 loader. Without one, nothing the root entry imports reaches core, not even
 through a dynamic `import()`, so a bundler that emits one file, the usual
 shape of a Lambda or other function zip, bundles it without the optional
-peer. Its declaration files still name core's types, so type-checking without
-the peer installed needs `skipLibCheck`.
+peer. It type-checks without the peer too.
 
 ```ts
 import { createServerRouter, routesFromStates } from 'ui-router-server';
@@ -299,9 +298,7 @@ where the two routers format a url differently
 
 This is tested against the `ui-router-runtime` in the same repository, not a
 published version, and `ui-router-server` doesn't declare it as a peer. The
-entry's declarations still name `@uirouter/core`'s types, so a TypeScript
-project without core keeps `skipLibCheck` on; params such as
-`transition.params()` are then `any`.
+entry type-checks without `@uirouter/core` installed.
 
 ### Guards on simulate mounts
 
@@ -457,9 +454,10 @@ Nothing else is required: `@uirouter/core` (only for
 `hono`, and `vite` are **optional** peer
 dependencies, and the remaining adapters target a host you already have.
 
-That is the runtime requirement: the other entries' type declarations still
-reference `@uirouter/core` types, so a TypeScript project without it either
-installs it as a dev dependency or keeps `skipLibCheck` on.
+The other entries also type-check without `@uirouter/core`, except
+`/ssr/client`, whose declarations import its `Transition` type: a TypeScript
+project that loads that entry without core either installs it as a dev
+dependency or keeps `skipLibCheck` on.
 
 ### Single-file bundles
 
@@ -673,17 +671,21 @@ type Verdict =
       subpath: string;
       delegate: string;
       state: string;
-      params: RawParams;
+      params: RouterParams;
     }
   | {
       kind: 'response';
       mount: string;
       subpath: string;
       state: string;
-      params: RawParams;
+      params: RouterParams;
     }
   | { kind: 'notFound'; mount?: string };
 ```
+
+`RouterParams` is an untyped bag, `{ [key: string]: any }`: the same shape as
+`RawParams` in `@uirouter/core` and in `ui-router-runtime`, and assignable both
+ways with either.
 
 - **`shell`** — serve the app shell. An absent `status` means default shell
   handling, conditional 304s included; a set `status` (404 from the
@@ -1089,7 +1091,7 @@ and delegate keys: `delegates` must then map every key the routes name, a
 missing key is a compile error, and `delegateContext(request, key, router)`
 narrows `state` to the states that name `key`. Each router is typed on its
 own, so two routers in one program can name different keys. Untyped routes
-keep `string` keys and states and core's `RawParams`.
+keep `string` keys and states and untyped `RouterParams`.
 
 The router's type is `createFetchHandler`'s first type parameter and the
 host's arguments its second, so the key check holds however the arguments
@@ -1101,7 +1103,7 @@ as `const handler: FetchHandler<[env: Env]> = createFetchHandler(…)`.
 `params` reads the `DelegateSeam` interface that `ui-router-server/fetch`
 exports empty. A typed state registry augments it with a `params` member
 indexed by state name, and `DelegateParams<N>` returns that entry, or
-`RawParams` for a state it doesn't name.
+`RouterParams` for a state it doesn't name.
 
 `ui-router-server` augments `@uirouter/core`'s `StateDeclaration` with an
 optional `delegate?: string`, so a client tree typed with core's declarations

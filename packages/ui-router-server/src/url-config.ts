@@ -8,7 +8,7 @@
  * bundle that imports it pulls in no server code.
  */
 
-import type { RawParams } from '@uirouter/core';
+import type { RouterParams } from '@repo/router-types';
 
 import type { UrlCompileConfig } from '@repo/router-url/url-matcher';
 
@@ -91,7 +91,7 @@ export interface UrlConfigRouter {
 
 // A state's compiled url, on either router.
 interface FormattingUrl {
-  format: (values?: RawParams) => string | null;
+  format: (values?: RouterParams) => string | null;
 }
 
 // A state as the url builder reads it, on either router.
