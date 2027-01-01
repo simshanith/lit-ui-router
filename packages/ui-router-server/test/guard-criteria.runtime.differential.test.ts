@@ -731,6 +731,50 @@ describe('a guard whatever the router and the route hold', () => {
       assert.equal(shared.$$state!(), registryOf(second).matcher.find('page'));
     });
 
+  it('links no state of a router the entry never saw, when a listener registers the declaration there', () => {
+    const shared = { name: 'page', url: '/page', requiresAuth: true };
+    const router = withDeclaredFields(runtimeRouter(false)());
+    const bare = runtimeRouter(false)();
+
+    router.stateRegistry.onStatesChanged(() => {
+      bare.stateRegistry.register(shared);
+    });
+    router.stateRegistry.register(shared);
+
+    assert.equal(auth(registryOf(router).matcher.find('page')), true);
+    assert.equal(auth(registryOf(bare).matcher.find('page')), false);
+  });
+
+  it('links no earlier state of a sealed declaration that fails to register', () => {
+    const shared = { name: 'page', url: '/page', requiresAuth: true };
+    const bare = runtimeRouter(false)();
+    bare.stateRegistry.register(shared);
+    Object.seal(shared);
+
+    const { stateRegistry } = withDeclaredFields(runtimeRouter(false)());
+    stateRegistry.register({ name: 'page' });
+    assert.throws(() => stateRegistry.register(shared));
+
+    assert.equal(auth(registryOf(bare).matcher.find('page')), false);
+  });
+
+  it('leaves $$state on a declaration as the runtime does', () => {
+    const described = (router: UIRouter) => {
+      const declaration = { name: 'page', url: '/page' };
+      router.stateRegistry.register(declaration);
+
+      return {
+        ...Object.getOwnPropertyDescriptor(declaration, '$$state'),
+        value: undefined,
+      };
+    };
+
+    assert.deepEqual(
+      described(withDeclaredFields(runtimeRouter(false)())),
+      described(runtimeRouter(false)()),
+    );
+  });
+
   it('links a declaration sealed since an earlier registration', () => {
     const shared = { name: 'page', url: '/page', requiresAuth: true };
     runtimeRouter(false)().stateRegistry.register(shared);
