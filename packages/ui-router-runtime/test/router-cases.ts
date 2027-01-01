@@ -781,6 +781,41 @@ export const routerCases: RouterCase[] = [
     ],
   },
   {
+    label: "otherwise() and initial() pass a target definition's options",
+    async run(router, trace) {
+      const { transitionService, urlService } = router;
+      const { rules } = urlService;
+
+      transitionService.onSuccess({}, (transition) => {
+        const { location, custom } = transition.options();
+        trace.log('options', location, custom);
+      });
+
+      rules.initial({
+        state: 'users.user',
+        params: { id: 1 },
+        options: { location: false },
+      });
+      rules.otherwise({
+        state: 'home',
+        options: { location: 'replace', custom: { from: 'otherwise' } },
+      });
+
+      for (const url of ['/', '/missing']) {
+        urlService.url(url);
+        urlService.sync();
+        await settle();
+        trace.where(JSON.stringify(url));
+      }
+    },
+    expected: [
+      'options false {}',
+      '"/" users.user {"#":null,"page":1,"id":1} /',
+      'options "replace" {"from":"otherwise"}',
+      '"/missing" home {"#":null} /home',
+    ],
+  },
+  {
     label: 'removing a rule, and deregistering a state, stop its matches',
     run(router, trace) {
       const { urlService, stateRegistry } = router;

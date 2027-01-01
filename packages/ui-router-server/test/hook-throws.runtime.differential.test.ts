@@ -20,9 +20,9 @@ import type {
 } from '../src/index.ts';
 import { prerender } from '../src/prerender.ts';
 import { createSimulateStrategy } from '../src/strategies-simulate-router.ts';
-import { createRuntimeServerRouter } from './router-kind.ts';
+import { createRuntimeServerRouter, simulateEntry } from './router-kind.ts';
 
-// A setup hook that throws: simulate-router rejects the request with its error, where core's simulate answers the shell.
+// A setup hook that throws: a runtime entry rejects the request with its error, where core's simulate answers the shell. The entry is simulate-router, unless a *.runtime-strategy.* file asks for simulate-runtime.
 
 declare module '../src/index.ts' {
   interface Locals {
@@ -32,10 +32,18 @@ declare module '../src/index.ts' {
 
 const core: SimulateLoader = () => import('../src/strategies-simulate.ts');
 
-const runtime: SimulateLoader = () =>
-  Promise.resolve({
-    simulateStrategy: createSimulateStrategy(createRuntimeServerRouter),
-  });
+const OWN_ROUTER = simulateEntry() === 'simulate-runtime';
+
+const ENTRY = OWN_ROUTER
+  ? 'ui-router-server/strategies/simulate-runtime'
+  : 'createSimulateStrategy';
+
+const runtime: SimulateLoader = OWN_ROUTER
+  ? () => import('../src/strategies-simulate-runtime.ts')
+  : () =>
+      Promise.resolve({
+        simulateStrategy: createSimulateStrategy(createRuntimeServerRouter),
+      });
 
 // App states, whose own functions a RouteDeclaration leaves out.
 const failing = [
@@ -298,8 +306,7 @@ const ANSWERS: {
     setup: () => guard(rejectsWith()),
     onCore: SHELL,
     error: {
-      message:
-        "createSimulateStrategy: mount '/app' has a hook that threw: undefined",
+      message: `${ENTRY}: mount '/app' has a hook that threw: undefined`,
     },
   },
   {
@@ -307,8 +314,7 @@ const ANSWERS: {
     setup: () => guard(rejectsWith('401')),
     onCore: SHELL,
     error: {
-      message:
-        "createSimulateStrategy: mount '/app' has a hook that threw: 401",
+      message: `${ENTRY}: mount '/app' has a hook that threw: 401`,
       cause: '401',
     },
   },
@@ -362,7 +368,7 @@ describe('what a request gets, by what a setup hook does', () => {
       await assert.rejects(
         serve(runtime, guard(rejectsWith(thrown))).resolve('/app/page'),
         {
-          message: `createSimulateStrategy: mount '/app' has a hook that threw: ${String(thrown)}`,
+          message: `${ENTRY}: mount '/app' has a hook that threw: ${String(thrown)}`,
           cause: thrown,
         },
       );
@@ -376,7 +382,7 @@ describe('what a request gets, by what a setup hook does', () => {
       serve(runtime, guard(rejectsWith(thrown))).resolve('/app/page'),
       (error: Error) =>
         error.message ===
-          "createSimulateStrategy: mount '/app' has a hook that threw: an object" &&
+          `${ENTRY}: mount '/app' has a hook that threw: an object` &&
         error.cause === thrown,
     );
   });
@@ -407,7 +413,8 @@ describe('what a request gets, by what a setup hook does', () => {
           await go(transition, 'nowhere');
         }),
       ).resolve('/app/page'),
-      /^Error: createSimulateStrategy: mount '\/app' has a hook that threw/,
+      ({ message }: Error) =>
+        message.startsWith(`${ENTRY}: mount '/app' has a hook that threw`),
     );
   });
 

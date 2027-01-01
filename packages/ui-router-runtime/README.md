@@ -277,15 +277,14 @@ const { title } = (transition.to().data ?? {}) as { title?: string };
 
 ## Hook criteria and core
 
-Pass a string, a glob, an array of them, a function or `true` as a hook's criterion, and it matches as on core. Leave a key out instead of setting it to `undefined`. Other values differ:
+Pass a string, a glob, an array of them, a function or `true` as a hook's criterion, and it matches as on core. A value of another type is read as on core too: by its `length`, as a list of globs, so one without a `length`, such as `{ to: 0 }`, matches nothing. Leave a key out instead of setting it to `undefined`. These differ:
 
-| Criteria                                                                                                               | Core                                                                              | Runtime                                          |
-| ---------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------ |
-| A key set to `undefined`, such as `{ to: undefined }` or `{ exiting: undefined }`                                      | throws a `TypeError` when a transition with a state on that path reaches the hook | doesn't throw, and the hook doesn't run          |
-| A key set to `null`, such as `{ to: null }`                                                                            | throws a `TypeError` at the same point                                            | throws one too, with a different message         |
-| A number, a plain object, a `Set` or a boxed boolean, such as `{ to: 0 }`, `{ to: {} }` or `{ to: new Boolean(true) }` | matches nothing, so the hook doesn't run                                          | throws `criterion.some is not a function`        |
-| An array-like object, such as `{ to: { length: 1, 0: 'home' } }`, or a boxed string                                    | matches as a list of globs; a boxed string is a list of its characters            | throws `criterion.some is not a function`        |
-| A non-enumerable `to` of the criteria object's own                                                                     | ignores it, so the hook runs for every target                                     | reads it, so the hook runs only where it matches |
+| Criteria                                                                          | Core                                                                              | Runtime                                          |
+| --------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- | ------------------------------------------------ |
+| A key set to `undefined`, such as `{ to: undefined }` or `{ exiting: undefined }` | throws a `TypeError` when a transition with a state on that path reaches the hook | doesn't throw, and the hook doesn't run          |
+| A non-enumerable `to` of the criteria object's own                                | ignores it, so the hook runs for every target                                     | reads it, so the hook runs only where it matches |
+
+Core also reads a matching hook's criteria twice per event, where the runtime reads them once, so a criterion that changes between reads can throw or stop matching on core where the hook runs here.
 
 The first row matters most on a server. With an `onBefore` or `onStart` guard registered for `{ to: undefined }`, `settle(router, url)` from `ui-router-server/ssr` rejects on core and lands on the page on the runtime; the guard runs on neither.
 

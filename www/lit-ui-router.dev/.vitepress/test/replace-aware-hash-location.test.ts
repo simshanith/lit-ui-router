@@ -14,6 +14,10 @@ import { workspaceRoot } from '@tools/bootstrap/root.ts';
 
 import { Window } from 'happy-dom';
 
+import type { UIRouter } from 'ui-router-runtime';
+import type { LocationPlugin } from 'ui-router-runtime/location/hash';
+import type { UrlRulesPlugin } from 'ui-router-runtime/url-rules';
+
 import {
   revealOnStateLinks,
   stateUrlOf,
@@ -36,17 +40,25 @@ describe('a fragment shared with the host page', () => {
 });
 
 describe('the replace-aware hash location', () => {
-  type Core = typeof import('@uirouter/core');
+  type Plugin = (
+    router: UIRouter,
+    options?: {
+      prefix?: string;
+      replace?: 'replaceState' | 'location.replace';
+    },
+  ) => LocationPlugin;
 
-  type Plugin =
-    typeof import('examples/features-tour/replace-aware-hash-location').replaceAwareHashLocationPlugin;
+  // Typed by the workspace's runtime: a program holding the example's own copy too takes one for the other while their versions match.
+  interface Example {
+    UIRouter: new () => UIRouter;
+    urlRulesPlugin: (router: UIRouter) => UrlRulesPlugin;
+    replaceAwareHashLocationPlugin: Plugin;
+  }
 
-  let core: Core;
-  let replaceAwareHashLocationPlugin: Plugin;
+  let example: Example;
   let window: Window;
 
-  // @uirouter/core reads the global object as it loads, so the window comes first.
-  before(async () => {
+  before(() => {
     window = new Window({ url: 'https://host.test/page' });
     Object.assign(globalThis, {
       window,
@@ -61,13 +73,20 @@ describe('the replace-aware hash location', () => {
     });
     window.addEventListener = window.addEventListener.bind(window);
     window.removeEventListener = window.removeEventListener.bind(window);
-    // The example's own copy, the one its location service extends.
-    // SAFETY: require() is untyped; this is the package the type names.
-    core = createRequire(
+
+    // The example's own copy of the runtime, the one its location is written for.
+    const require = createRequire(
       join(workspaceRoot, 'examples/features-tour/package.json'),
-    )('@uirouter/core') as Core;
-    ({ replaceAwareHashLocationPlugin } =
-      await import('examples/features-tour/replace-aware-hash-location'));
+    );
+
+    // SAFETY: require() is untyped; these modules export what the type names.
+    example = {
+      ...require('ui-router-runtime'),
+      ...require('ui-router-runtime/url-rules'),
+      ...createRequire(import.meta.url)(
+        'examples/features-tour/replace-aware-hash-location',
+      ),
+    } as Example;
   });
 
   beforeEach(() => {
@@ -75,10 +94,12 @@ describe('the replace-aware hash location', () => {
   });
 
   function start(options: Parameters<Plugin>[1]) {
-    const router = new core.UIRouter();
+    const router = new example.UIRouter();
 
-    router.plugin(core.servicesPlugin);
-    router.plugin(replaceAwareHashLocationPlugin, options);
+    router.plugin(example.replaceAwareHashLocationPlugin, options);
+
+    const { urlService } = router.plugin(example.urlRulesPlugin);
+
     router.stateRegistry.register({
       name: 'card',
       url: '/:cardId',
@@ -90,13 +111,13 @@ describe('the replace-aware hash location', () => {
           ? undefined
           : { state: 'card', params: { cardId: 'states' } },
     });
-    router.urlService.rules.initial({
+    urlService.rules.initial(() => ({
       state: 'card',
       params: { cardId: 'states' },
       options: { location: false },
-    });
-    router.urlService.listen();
-    router.urlService.sync();
+    }));
+    urlService.listen();
+    urlService.sync();
 
     return router;
   }
@@ -135,7 +156,7 @@ describe('the replace-aware hash location', () => {
     hashchange();
     await settled();
     assert.equal(router.globals.params.cardId, 'views');
-    assert.equal(router.urlService.url(), '/views');
+    assert.equal(router.urlService?.url(), '/views');
 
     window.history.pushState({}, '', '#tour');
     hashchange();
@@ -271,11 +292,10 @@ describe('the replace-aware hash location', () => {
   });
 
   it('writes nothing for an empty URL before it has entered a state', () => {
-    const router = new core.UIRouter();
+    const router = new example.UIRouter();
 
-    router.plugin(core.servicesPlugin);
-    router.plugin(replaceAwareHashLocationPlugin, { prefix: 'tour' });
-    router.urlService.url('', true);
+    router.plugin(example.replaceAwareHashLocationPlugin, { prefix: 'tour' });
+    router.plugin(example.urlRulesPlugin).urlService.url('', true);
     assert.equal(window.location.hash, '');
     router.dispose();
   });
@@ -296,6 +316,25 @@ describe('the replace-aware hash location', () => {
       '#/views',
     );
     bare.dispose();
+  });
+
+  it('reads the query and hash of a state URL, left encoded', () => {
+    window.history.replaceState(
+      {},
+      '',
+      '#tour/views?q=a%20b&t=1&t=2&flag#part',
+    );
+
+    const router = start({ prefix: 'tour' });
+
+    assert.equal(router.urlService?.path(), '/views');
+    assert.deepEqual(router.urlService?.search(), {
+      q: 'a%20b',
+      t: ['1', '2'],
+      flag: '',
+    });
+    assert.equal(router.urlService?.hash(), 'part');
+    router.dispose();
   });
 
   it('stops listening when the router is disposed', async () => {

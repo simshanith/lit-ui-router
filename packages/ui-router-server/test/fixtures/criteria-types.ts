@@ -1,6 +1,7 @@
-// Serves, on the router and hook its arguments name, a guarded request beside a hook with each criterion of another type, and prints each answer. A process of its own, with no unhandledRejection listener: on a rejection Node ends it.
+// Serves, on the strategy and hook its arguments name, a guarded request beside a hook with each criterion of another type, and prints each answer. A process of its own, with no unhandledRejection listener: on a rejection Node ends it.
 import { createCoreRouter } from '../../src/core-router.ts';
 import { createServerRouter } from '../../src/index.ts';
+import type { SimulateLoader } from '../../src/index.ts';
 import { createSimulateStrategy } from '../../src/strategies-simulate-router.ts';
 import { createRuntimeServerRouter } from '../router-kind.ts';
 
@@ -8,6 +9,14 @@ const [, , router, hook] = process.argv;
 
 const createRouter =
   router === 'core' ? createCoreRouter : createRuntimeServerRouter;
+
+const simulate: SimulateLoader =
+  router === 'simulate-runtime'
+    ? () => import('../../src/strategies-simulate-runtime.ts')
+    : () =>
+        Promise.resolve({
+          simulateStrategy: createSimulateStrategy(createRouter),
+        });
 
 const values: unknown[] = [
   0,
@@ -41,10 +50,7 @@ for (const value of values) {
         },
       },
     },
-    simulate: () =>
-      Promise.resolve({
-        simulateStrategy: createSimulateStrategy(createRouter),
-      }),
+    simulate,
   });
 
   console.log(JSON.stringify(await resolve('/app/x')));
