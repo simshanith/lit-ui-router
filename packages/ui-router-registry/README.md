@@ -277,7 +277,12 @@ Because of those gaps, most of these types don't pass to code typed with the run
 | `go(t.$to())`, or options held in a `FallbackTransitionOptions` variable                                       | An error |
 | A `FallbackTargetState` or `FallbackTransitionPromise` where the runtime's type is expected                    | An error |
 
-In each case, and to read a member left out, take the object from the router, which has the runtime's own types: `router.globals.current` is the snapshot's declaration, and `router.globals.successfulTransitions.peekTail()` the transition that produced it. `router.globals.transition` is the one in flight. For the state service, and what its `go` and `target` return, import `TypedStateService` from `ui-router-registry/runtime`.
+In each case, and to read a member left out, take the object from the adapter or the router, which have the runtime's own types. For the transition that produced the current snapshot:
+
+- **In a render or other tracked code**, read `RouterSignals.for(router).transition.get()` or `RouterStore.for(router).transition`, which are tracked.
+- **Elsewhere**, `router.globals.successfulTransitions.peekTail()` returns the same transition, but no signal or MobX observer tracks it. It belongs to the current snapshot, not to one kept from an earlier navigation, and is `undefined` after `router.dispose()`. `router.globals.transition` is the one in flight.
+
+Likewise, `router.globals.current` is the current snapshot's declaration, untracked. For the state service, and what its `go` and `target` return, import `TypedStateService` from `ui-router-registry/runtime`.
 
 `current.data` is `unknown` until the app [declares its type](#the-type-of-data), as it is on the runtime. The root's `TypedStateService` also keeps core's return types, where the runtime's `href` can be `null` and its `is` and `includes` can be `undefined`; the one from `/runtime` has both.
 
