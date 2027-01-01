@@ -62,6 +62,10 @@
       "/packages/lit-ui-router-mobx/v1/*",
       "/reference/lit-ui-router-mobx/v1",
       "/reference/lit-ui-router-mobx/v1/*",
+      "/packages/ui-router-server/v0",
+      "/packages/ui-router-server/v0/*",
+      "/reference/ui-router-server/v0",
+      "/reference/ui-router-server/v0/*",
       // The unreleased docs' alias, redirected to the root.
       "/main",
       "/main/*",
