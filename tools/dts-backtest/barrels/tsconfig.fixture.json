@@ -1,0 +1,5 @@
+{
+  // An app's barrels over the registry and each sibling: two exports of one name are TS2308.
+  "extends": "../tsconfig.fixture.json",
+  "include": ["*.ts"]
+}

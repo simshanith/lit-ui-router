@@ -69,12 +69,17 @@ runtime's tag map. It must report exactly the errors `PENDING_ERRORS` in
 import core: a new one fails the run, and so does a listed one that is gone,
 until its line is deleted. The [runtimeless
 consumer](./runtimeless) is its reverse: every entry but `headless/runtime`,
-`location/runtime` and `strategies/simulate-runtime`, on core, with `ui-router-runtime` unresolvable. `registry-registered` and
-`registry-unregistered` do the same for `ui-router-registry/runtime`, with
-`skipLibCheck` on because the registry's root, which the entry loads, imports
-core. A core type there would read as `any`, so they compare each type by
-identity. The [routed consumers](./routed), whose `lit-ui-router` components
-read the registry they're registered in, are three more, one per table:
+`location/runtime` and `strategies/simulate-runtime`, on core, with
+`ui-router-runtime` unresolvable. `registry-registered` and
+`registry-unregistered` load every `ui-router-registry` entry without core, each
+also with `skipLibCheck` on, where a core type with no stand-in would read as
+`any` and report nothing. So they compare types by identity, and read each one
+wrong under `@ts-expect-error`. The [barrels](./barrels)
+re-export the registry's root beside each sibling package. They must report
+exactly the TS2308 errors `SHARED_EXPORTS` in `run.ts` lists, so a new root
+export that takes a sibling's name fails. The [routed consumers](./routed), whose
+`lit-ui-router` components read the registry they're registered in, are three
+more, one per table:
 
 - `classes` and `templates` check `TypedLitStateDeclaration`. `MIN_VERSION`
   in `run.ts` skips `templates` on legs older than TypeScript 5.5.
@@ -128,7 +133,8 @@ the types it infers from our packages can be named.
 [`emit-text.ts`](./emit-text.ts) covers what no diagnostic reports. It emits the
 [spread consumers](./emit-text) with each version's `tsc` and reads the text: with
 nothing declared, a state's `data` must print as `unknown`, not as an import of a
-package's `dist/shared` file.
+package's `dist/shared` file. It emits the coreless registry consumers too, whose
+text must name no file in a package's `dist`.
 
 The fixture compiles with `skipLibCheck: false`, so the packages' built
 `dist/*.d.ts` are themselves fully parsed **and** typechecked under each

@@ -1,7 +1,7 @@
 {
   "name": "ui-router-registry",
   "version": "0.13.0",
-  "description": "Typed state names and params for UI-Router: a types-only registry for @uirouter/core",
+  "description": "Typed state names and params for UI-Router: a types-only registry for @uirouter/core and ui-router-runtime",
   "homepage": "https://lit-ui-router.dev/packages/ui-router-registry",
   "bugs": {
     "url": "https://github.com/simshanith/lit-ui-router/issues"
@@ -64,6 +64,7 @@
   },
   "devDependencies": {
     "@release-it/conventional-changelog": "catalog:",
+    "@repo/router-types": "catalog:workspace",
     "@tools/compat-guards": "catalog:workspace",
     "@tools/oxc-emit": "catalog:workspace",
     "@tools/release-config": "catalog:workspace",
@@ -104,6 +105,9 @@
     "ui-router-signals": "catalog:publishedPeerSignals"
   },
   "peerDependenciesMeta": {
+    "@uirouter/core": {
+      "optional": true
+    },
     "ui-router-effect": {
       "optional": true
     },
