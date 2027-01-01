@@ -127,9 +127,11 @@ the same refs.
   throws, sets it; superseded, redirected, aborted and ignored transitions
   leave it `undefined`. The next transition clears it as it starts, so a retry
   clears the error as it begins, and a superseded transition that fails late
-  never sets it. A transition that fails before it starts is not seen: an error
-  thrown from an `onBefore` hook, or an invalid parameter value, neither sets
-  the ref nor clears an earlier error.
+  never sets it. A failure that settled before the first use is read from the
+  router, so an app may read the ref after the router has started. A transition
+  that fails before it starts is not seen: an error thrown from an `onBefore`
+  hook, or an invalid parameter value, neither sets the ref nor clears an
+  earlier error.
 
 Going to the state already open starts no transition, so an earlier error
 stays in `errorRef`.
