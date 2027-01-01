@@ -1,0 +1,5 @@
+{
+  // lit-ui-router-ssr's entries that check clean without @uirouter/core.
+  "extends": "../tsconfig.fixture.json",
+  "include": ["*.ts"]
+}
