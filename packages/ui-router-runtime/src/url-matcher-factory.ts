@@ -95,7 +95,7 @@ const joinPatterns = (
 
 // Copies, as the compiler grows its lists by push, which keeps room for some 17 items in each.
 const exactParams = (params: readonly CompiledParam[]) =>
-  params.length > 0
+  params[0]
     ? freeze(
         params.map((param) =>
           freeze({ ...param, replace: freeze([...param.replace]) }),
@@ -201,10 +201,9 @@ export class UrlMatcher {
    * them; with `inherit: false`, only the params of the patterns appended last.
    */
   parameters(opts: { inherit?: boolean } = {}): Param[] {
-    const inherited =
-      opts.inherit === false ? undefined : this.#parent?.parameters();
-
-    return join(inherited ?? [], this.#own);
+    return opts.inherit === false || !this.#parent
+      ? [...this.#own]
+      : [...this.#parent.parameters(), ...this.#own];
   }
 
   /** Whether every given value passes its param's validation. */
