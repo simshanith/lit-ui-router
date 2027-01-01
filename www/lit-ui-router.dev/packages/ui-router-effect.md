@@ -963,9 +963,9 @@ returns `undefined`.
 `current`, `params` and `transition` are the structural
 `RouterStateDeclaration` (with `data` typed `unknown` unless the app declares its
 type in the global `UIRouterAppTypes` interface), `RouterParams` and
-`RouterTransition` for every router. Cast to reach a member of core's types:
-`(route.current as StateDeclaration | undefined)?.url`, or
-`route.transition as Transition | undefined`.
+`RouterTransition` for every router. To reach your router's own members,
+[declare the transition's type](#the-type-of-the-transition), and cast `current`:
+`(route.current as StateDeclaration | undefined)?.url`.
 
 ## Typed snapshots
 
@@ -983,6 +983,26 @@ declare module 'ui-router-effect' {
   }
 }
 ```
+
+### The type of the transition
+
+A snapshot's `transition` is a `RouterTransition`, the members every router's transition has. Declare your router's own class once, in a file your `tsconfig.json` includes, and every snapshot `routeRef` and `go` yield has it:
+
+```ts
+import type { Transition } from 'ui-router-runtime';
+// Adds `injector()` to the runtime's Transition.
+import type {} from 'ui-router-runtime/resolves';
+
+declare module 'ui-router-effect' {
+  interface RouteTypes {
+    transition: Transition;
+  }
+}
+```
+
+`route.transition?.injector().get('messages')` then needs no cast. A `@uirouter/core` app imports `Transition` from there; `ResolveTransition` from this package fits either router. Nothing checks the declaration against the router you pass.
+
+`ui-router-registry/effect` fills in `snapshot`, whose `transition` is core's class, so on a core router there is nothing to add. On `ui-router-runtime`, declare `transition` beside it. Once `includes(name)` narrows the snapshot, the type has core's members as well as the declared ones, and the runtime lacks some of them, such as `entering()`.
 
 ## Releases
 
