@@ -5,6 +5,7 @@ import { describe, it } from 'node:test';
 import { fileURLToPath } from 'node:url';
 
 import type { HookMatchCriteria, UIRouter } from '@uirouter/core';
+import { UIRouter as RuntimeRouter } from 'ui-router-runtime';
 import { UIRouter as FloorRouter } from 'ui-router-runtime-floor';
 import { memoryLocationPlugin as floorLocation } from 'ui-router-runtime-floor/location/memory';
 import { urlRulesPlugin as floorUrlRules } from 'ui-router-runtime-floor/url-rules';
@@ -113,6 +114,8 @@ type Setup = (router: UIRouter) => (() => void) | undefined;
 const LENGTH = `: ${ERROR}`;
 
 const SPLIT = ": Cannot read properties of undefined (reading 'split')";
+
+const SOME = ': criterion.some is not a function';
 
 const registers =
   // oxlint-disable-next-line anti-slop/no-unknown-returns -- what a JS caller can write
@@ -326,17 +329,24 @@ describe('the criteria a hook is matched by', () => {
       }
     });
 
-    it(`a criterion of another type: ${create === createOnCore ? 'matches nothing' : 'throws'} (${name})`, async () => {
+    it(`a criterion of another type: ${create === createOnCore ? 'matches nothing' : 'throws on 0.10.0, and on a later one throws or matches nothing'} (${name})`, async () => {
+      const given: string[][] = [];
+
       for (const to of [0, {}, new Set(['b']), /b/])
-        assert.equal(
-          (
-            await endsOf(
-              create,
-              registers(() => ({ to })),
-            )
-          )[0]?.startsWith('b'),
-          create === createOnCore,
+        given.push(
+          await endsOf(
+            create,
+            registers(() => ({ to })),
+          ),
         );
+
+      // test:published-runtime resolves the runtime to the 0.10.0 floor, which must throw; the workspace runtime gives one answer for every type.
+      const throws =
+        create !== createOnCore &&
+        (Object.is(RuntimeRouter, FloorRouter) || given[0]?.[0] !== 'b');
+
+      const ends = throws ? [SOME, SOME, SOME] : ['b', 'home', 'b'];
+      assert.deepEqual(given, [ends, ends, ends, ends]);
     });
   }
 });

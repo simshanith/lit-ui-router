@@ -268,7 +268,8 @@
         "packages/lit-ui-router-effect/**",
         "packages/ui-router-effect/**",
         "apps/sample-app-lit-effect/**",
-        "examples/hellogalaxy-effect/**"
+        "examples/hellogalaxy-effect/**",
+        "examples/hellogalaxy-effect-ui/**"
       ],
       "rules": {
         "anti-slop-effect/no-manual-effect-error-tag": "error",
@@ -510,6 +511,7 @@
       "files": [
         "scripts/**/*.test.ts",
         "examples/*.test.ts",
+        "examples/*/test/*.test.ts",
         "tools/a11y/**/*.test.ts",
         "tools/bootstrap/**/*.test.ts",
         "tools/build_and_test/**/*.test.ts",
