@@ -544,7 +544,7 @@ The lines are core's, word for word, except where the list below says otherwise.
 - **The start of a transition prints from an `onBefore` hook at priority -9998,** after every other `onBefore` hook but core's ignored and invalid checks. Core prints it between the `onBefore` and `onStart` phases, so the line sits in the same place unless a hook has a lower priority still.
 - **A rejection's reason is the runtime's `Rejection#toString()`:** core's text in the development build, the id, type, and message in the production build. A detail whose `toString()` is [compat only](#core-members-on-compat), such as the transition that superseded this one, prints as `[object Object]` without compat.
 
-Disposing the plugin, by itself with `router.dispose(plugin)` or with its router, removes its hooks and leaves `router.trace` in place, as core's stays on a disposed router. Its switches still answer, and a view layer's lines still print under `UIVIEW`. Installing `tracePlugin` again replaces `router.trace`.
+Disposing the plugin, by itself with `router.dispose(plugin)` or with its router, removes its hooks and leaves `router.trace` in place, as core's stays on a disposed router. A transition already running still logs its end. The tracer's switches still answer, and a view layer's lines still print under `UIVIEW`. Installing `tracePlugin` again replaces `router.trace`.
 
 Install `tracePlugin` after `viewsPlugin` to log syncs from the start. Installed first, it logs them from the next transition on. `lit-ui-router/runtime`'s `UIRouterLit` installs `viewsPlugin` in its constructor, so any install is after it.
 
