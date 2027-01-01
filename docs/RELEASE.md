@@ -587,10 +587,11 @@ and it doesn't follow a root mise task into the tasks that one calls.
 
 To cover those, commit the change and run the job's tasks on the same install.
 Use a fresh worktree: packages linked by an earlier full install hide the
-failure.
+failure. Put it on a throwaway branch: a bump dry run fails on a detached `HEAD`,
+where release-it finds no branch to check the push with.
 
 ```bash
-git worktree add --detach ../release-install HEAD
+git worktree add -b release-install-test ../release-install HEAD
 cd ../release-install
 mise trust
 mise run setup --release
