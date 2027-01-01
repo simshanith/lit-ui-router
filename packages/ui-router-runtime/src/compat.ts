@@ -697,6 +697,7 @@ const completeUrlParams = (): void => {
       const own = built.parameters();
       const [level] = built._levels;
       const plain = [...level.pathParams, ...level.searchParams];
+      const { length } = level.pathParams;
       const compiled = own.map((param) => param._compiled!);
 
       if (compiled.every((each, index) => each === plain[index])) return built;
@@ -705,8 +706,8 @@ const completeUrlParams = (): void => {
         [
           {
             ...level,
-            pathParams: compiled.slice(0, level.pathParams.length),
-            searchParams: compiled.slice(level.pathParams.length),
+            pathParams: compiled.slice(0, length),
+            searchParams: compiled.slice(length),
           },
         ],
         own,

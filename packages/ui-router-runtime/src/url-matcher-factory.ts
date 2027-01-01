@@ -22,6 +22,7 @@ import type { StateParamType } from './params.ts';
 import type { StateDeclaration, StateObject } from './state-tree.ts';
 import type { RawParams } from './target-state.ts';
 import { getReplace } from '@repo/router-url/compiled-param';
+import type { CompiledParam } from '@repo/router-url/compiled-param';
 import { appendUrl } from '@repo/router-url/state-url';
 import {
   arrayType,
@@ -36,6 +37,8 @@ import type { CompiledMatcher } from '@repo/router-url/url-matcher';
 
 // Core's full message, except in dist/ (production), which throws a short code: see the README's error codes.
 const DEV = import.meta.env?.DEV !== false;
+
+const { freeze } = Object;
 
 const identity = (value: unknown) => value;
 
@@ -67,27 +70,26 @@ export interface UrlMatcherCompileConfig {
   state?: { params?: RawParams };
 }
 
-// As core's appended matcher: the chain's pieces under the last pattern's settings.
-const chainPattern = (levels: readonly CompiledPattern[]): CompiledPattern => {
-  if (levels.length === 1) return levels[0];
+// As core's appended matcher: the two patterns' pieces under the second's settings.
+const joinPatterns = (
+  base: CompiledPattern,
+  leaf: CompiledPattern,
+): CompiledPattern => ({
+  ...leaf,
+  segments: base.segments
+    .slice(0, -1)
+    .concat(base.segments.at(-1)! + leaf.segments[0], leaf.segments.slice(1)),
+  pathParams: base.pathParams.concat(leaf.pathParams),
+  searchParams: base.searchParams.concat(leaf.searchParams),
+});
 
-  // SAFETY: a matcher always has its own level.
-  const leaf = levels.at(-1)!;
-  const segments: string[] = [];
-
-  for (const level of levels) {
-    const [first = '', ...rest] = level.segments;
-
-    segments.push(`${segments.pop() ?? ''}${first}`, ...rest);
-  }
-
-  return {
-    ...leaf,
-    segments,
-    pathParams: levels.flatMap((level) => level.pathParams),
-    searchParams: levels.flatMap((level) => level.searchParams),
-  };
-};
+// Copies, as the compiler grows its lists by push, which keeps room for some 17 items in each.
+const exactParams = (params: readonly CompiledParam[]) =>
+  freeze(
+    params.map((param) =>
+      freeze({ ...param, replace: freeze([...param.replace]) }),
+    ),
+  );
 
 /* oxlint-disable anti-slop/no-unknown-returns -- a `'url'` builder returns core's untyped value */
 /** @internal Runs the `'url'` decorators over url compilation's built-in builder; `viewsPlugin` supplies it. */
@@ -123,7 +125,7 @@ export const isMatcher = (value: unknown): value is UrlMatcher =>
 export class UrlMatcher {
   /** This matcher's own pattern, without its parents'. */
   readonly pattern: string;
-  /** @internal The parents' levels, then this matcher's own. */
+  /** @internal The parents' levels, without empty patterns, then this matcher's own. */
   readonly _levels: readonly CompiledPattern[];
   /** @internal The whole chain as one compiled pattern. */
   readonly _parts: CompiledPattern;
@@ -138,7 +140,7 @@ export class UrlMatcher {
     parent?: UrlMatcher,
   ) {
     this._levels = levels;
-    this._parts = chainPattern(levels);
+    this._parts = levels.reduce(joinPatterns);
     this.pattern = this._parts.pattern;
     this.#own = own;
     this.#parent = parent;
@@ -153,20 +155,23 @@ export class UrlMatcher {
     const levels = (url as Partial<UrlMatcher>)._levels;
 
     return levels
-      ? new UrlMatcher([...this._levels, ...levels], url.parameters(), this)
+      ? new UrlMatcher(
+          // An empty pattern adds nothing to the chain.
+          this._levels.filter((level) => level.pattern).concat(levels),
+          url.parameters(),
+          this,
+        )
       : url;
   }
 
   /** The param values for a url that matches, else null. */
   exec(path: string, search?: RawParams, hash?: string): RawParams | null {
-    if (!this.#matcher) {
-      const { strict, caseInsensitive, ...rest } = this._parts;
+    const parts = this._parts;
 
-      this.#matcher = {
-        ...rest,
-        regexp: compileRegExp(this._levels, strict, caseInsensitive),
-      };
-    }
+    this.#matcher ??= {
+      ...parts,
+      regexp: compileRegExp(this._levels, parts.strict, parts.caseInsensitive),
+    };
 
     return exec(this.#matcher, path, search, hash);
   }
@@ -181,9 +186,10 @@ export class UrlMatcher {
    * them; with `inherit: false`, only the params of the patterns appended last.
    */
   parameters(opts: { inherit?: boolean } = {}): Param[] {
-    return opts.inherit === false || !this.#parent
-      ? [...this.#own]
-      : [...this.#parent.parameters(), ...this.#own];
+    const inherited =
+      opts.inherit === false ? undefined : this.#parent?.parameters();
+
+    return (inherited ?? []).concat(this.#own);
   }
 
   /** Whether every given value passes its param's validation. */
@@ -235,17 +241,14 @@ export class UrlMatcherFactory {
 
   /** Gets, or sets, the squash policy of a param that declares none. */
   defaultSquashPolicy(value?: boolean | string): boolean | string {
-    if (
-      value !== undefined &&
-      value !== true &&
-      value !== false &&
-      !isString(value)
-    )
-      throw new Error(
-        `Invalid squash policy: ${String(value)}. Valid policies: false, true, arbitrary-string`,
-      );
+    if (value !== undefined) {
+      if (value !== true && value !== false && !isString(value))
+        throw new Error(
+          `Invalid squash policy: ${String(value)}. Valid policies: false, true, arbitrary-string`,
+        );
 
-    if (value !== undefined) this.#squash = value;
+      this.#squash = value;
+    }
 
     return this.#squash;
   }
@@ -307,18 +310,25 @@ export class UrlMatcherFactory {
     owner: StateDeclaration,
     config?: UrlMatcherCompileConfig,
   ): UrlMatcher {
-    const level = compilePattern(
+    const compiled = compilePattern(
       pattern,
       this._config(params, config),
       undefined,
     );
 
+    const level = freeze({
+      ...compiled,
+      segments: [...compiled.segments],
+      pathParams: exactParams(compiled.pathParams),
+      searchParams: exactParams(compiled.searchParams),
+    });
+
     const own = [...level.pathParams, ...level.searchParams].map(
-      (compiled) =>
+      (param) =>
         new Param(
-          compiled,
-          compiled.isSearch ? 'search' : 'path',
-          unwrapShorthand(params[compiled.id]),
+          param,
+          param.isSearch ? 'search' : 'path',
+          unwrapShorthand(params[param.id]),
           owner,
         ),
     );
@@ -365,7 +375,7 @@ export const compileStateUrl = (
 ): void => {
   const { self, parent } = state;
   const declared = declaredParamsOf(state);
-  let urlPattern: string | null = null;
+  let urlPattern: string | undefined;
   let built: unknown;
 
   const builtIn = (): UrlMatcher | null => {
@@ -411,14 +421,17 @@ export const compileStateUrl = (
     for (const param of url.parameters({ inherit: false }))
       params.set(param.id, param);
 
-  const lookupType = (name: string) => factory.type(name);
-  const defaultSquash = factory.defaultSquashPolicy();
-
   for (const [id, raw] of Object.entries(declared)) {
     if (params.has(id)) continue;
     const config = unwrapShorthand(raw);
     const mode = getArrayMode(id, false, config);
-    let compiled = configParam(lookupType, defaultSquash, id, config);
+
+    let compiled = configParam(
+      (name) => factory.type(name),
+      factory.defaultSquashPolicy(),
+      id,
+      config,
+    );
 
     if (mode)
       compiled = {
@@ -433,7 +446,8 @@ export const compileStateUrl = (
 
   state.params = Object.fromEntries(params);
   state.url = url;
-  state.urlPattern = url && (url === built ? urlPattern : String(url));
+  // SAFETY: built and urlPattern are set together.
+  state.urlPattern = url && (url === built ? urlPattern! : String(url));
   // As core's navigable builder: the state when it has a url.
   state.navigable = parent && url ? state : (parent?.navigable ?? null);
 };

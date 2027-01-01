@@ -242,8 +242,8 @@ export class StateRegistry {
     string,
     StateObject | undefined
   >;
-  readonly #queue: StateObject[] = [];
-  readonly #parents = new WeakMap<StateObject, string>();
+  // Each with its parent's name.
+  readonly #queue: (readonly [state: StateObject, parent: string])[] = [];
   readonly #listeners: StatesChangedListener[] = [];
   readonly #stateHooks: StateHooks[] = [];
   readonly #root: StateObject;
@@ -294,7 +294,7 @@ export class StateRegistry {
 
     if (
       this.#states[name] ||
-      this.#queue.some((queued) => queued.name === name)
+      this.#queue.some(([queued]) => queued.name === name)
     )
       throw new Error(
         DEV ? `State '${name}' is already defined` : `UIR3 ${name}`,
@@ -318,8 +318,7 @@ export class StateRegistry {
       );
 
     const state = this._create(declaration, name);
-    this.#parents.set(state, parent);
-    this.#queue.push(state);
+    this.#queue.push([state, parent]);
     this.#flush();
 
     return state;
@@ -419,8 +418,8 @@ export class StateRegistry {
 
     while (queue.length > 0) {
       // SAFETY: the queue isn't empty.
-      const state = queue.shift()!;
-      const parent = this.#states[this.#parents.get(state)!];
+      const [state, name] = queue.shift()!;
+      const parent = this.#states[name];
 
       if (parent) {
         this.#build(state, parent);
@@ -431,7 +430,7 @@ export class StateRegistry {
         registered.push(state);
         orphans = 0;
       } else {
-        queue.push(state);
+        queue.push([state, name]);
 
         // One past a full pass, as core stops: the next flush starts from the same orphan.
         if (++orphans > queue.length) break;
@@ -444,7 +443,7 @@ export class StateRegistry {
   #build(state: StateObject, parent: StateObject | null) {
     const { self } = state;
     state.parent = parent;
-    state.path = parent ? [...parent.path, state] : [state];
+    state.path = parent ? parent.path.concat(state) : [state];
     state.includes = { ...parent?.includes, [state.name]: true };
 
     // Url compilation sets it again from the url it builds.

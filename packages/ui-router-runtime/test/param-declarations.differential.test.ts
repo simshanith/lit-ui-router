@@ -283,6 +283,7 @@ describe('params that declare neither, on ./compat', () => {
 
     assert.ok(Object.isFrozen(plain));
     assert.ok(Object.isFrozen(plain.pathParams));
+    assert.ok(Object.isFrozen(plain.pathParams[0].replace));
 
     const used = levelOf('used', { bar: () => 'x', q: 'y' });
 

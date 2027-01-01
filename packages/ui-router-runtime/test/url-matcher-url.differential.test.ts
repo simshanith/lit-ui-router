@@ -25,6 +25,37 @@ describe("differential: a matcher as a state's url", () => {
       });
 });
 
+describe('differential: a chain of urls with empty ones in it', () => {
+  for (const engine of [coreOracle, compatRuntime])
+    it(`matches, formats and lists every url's params on ${engine.name}`, () => {
+      const { stateRegistry, stateService, urlService } = engine.create(true);
+
+      stateRegistry.register({ name: 'home', url: '' });
+      stateRegistry.register({ name: 'home.a', url: '/a/:id?q' });
+      stateRegistry.register({ name: 'home.a.b', url: '' });
+      stateRegistry.register({ name: 'home.a.b.c', url: '/c/:id2?r' });
+
+      const params = { id: '1', q: '2', id2: '3', r: '4' };
+      const { url } = stateRegistry.get('home.a.b.c')!.$$state!();
+
+      assert.equal(stateService.href('home.a.b.c', params), '/a/1/c/3?q=2&r=4');
+      assert.deepEqual(
+        { ...url!.exec('/a/1/c/3', { q: '2', r: '4' }) },
+        params,
+      );
+      assert.equal(url!.exec('/c/3'), null);
+      assert.deepEqual(
+        url!.parameters().map(({ id }) => id),
+        ['id', 'q', 'id2', 'r'],
+      );
+      assert.equal(stateService.href('home'), '');
+      assert.deepEqual(
+        urlService.rules.rules().map((rule) => String(rule.urlMatcher)),
+        ['', '/a/:id?q', '', '/c/:id2?r'],
+      );
+    });
+});
+
 describe('runtime (./compat): a matcher with only the functions the runtime calls', () => {
   it('takes one declared as the url, with no weights to sort by', () => {
     const { stateRegistry, stateService, urlService } =
