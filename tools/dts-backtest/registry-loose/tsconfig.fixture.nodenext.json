@@ -1,0 +1,5 @@
+{
+  "extends": "../tsconfig.fixture.nodenext.json",
+  "compilerOptions": { "strict": false },
+  "include": ["*.ts"]
+}
