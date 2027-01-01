@@ -117,6 +117,9 @@ The [registry-data consumers](./registry-data) each declare the global
 route snapshot reads a state's `data` as. Each also runs with
 `exactOptionalPropertyTypes` on and with `strictNullChecks` off.
 
+The [registry-loose consumer](./registry-loose) loads every `ui-router-registry`
+entry with `strict` off.
+
 The [emit program](./emit) loads no package. It sets `declaration`, and it must
 fail with TS4023, an error only declaration emit reports. That proves every leg
 collects those errors, so any fixture that sets `declaration` also checks that

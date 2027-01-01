@@ -918,6 +918,9 @@ type Held<N, K, Go = unknown, Path = never, Root = unknown> = [
 
 type Mutable<V> = V extends readonly (infer E)[] ? E[] : V;
 
+// Without `strictNullChecks`, `[number]` on an `Extract` fails to check, and a distributed `undefined` reads as `unknown`.
+type ElementOf<V> = [V] extends [readonly unknown[]] ? V[number] : never;
+
 // An array param reads a scalar back unwrapped once an `any` param took it; an absent query value reads `undefined`.
 type Taken<D, K> =
   | KeyType<D, K, 'output'>
@@ -925,7 +928,7 @@ type Taken<D, K> =
       K extends keyof ParamsBlock<D> ? ParamsBlock<D>[K] : unknown,
       K
     > extends true
-      ? Extract<KeyType<D, K, 'output'>, readonly unknown[]>[number]
+      ? ElementOf<Extract<KeyType<D, K, 'output'>, readonly unknown[]>>
       : never)
   | (IsQuery<D, K> extends true ? undefined : never);
 
