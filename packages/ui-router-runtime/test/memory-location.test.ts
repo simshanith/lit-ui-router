@@ -9,6 +9,21 @@ import { memoryLocationPlugin } from '../src/memory-location.ts';
 import { UIRouter } from '../src/router.ts';
 import { urlRulesPlugin } from '../src/rules.ts';
 
+describe('differential: a repeated query key in memory', () => {
+  it('reads as one flat list, and writes back in order', () => {
+    const runtime = new UIRouter();
+    runtime.plugin(memoryLocationPlugin);
+
+    for (const { urlService } of [coreRouter(), runtime]) {
+      assert.equal(urlService!.url('/p?a=1&b=x&a=2&a=3'), '/p?a=1&a=2&a=3&b=x');
+      assert.deepEqual(
+        { ...urlService!.search() },
+        { a: ['1', '2', '3'], b: 'x' },
+      );
+    }
+  });
+});
+
 describe('memoryLocationPlugin dispose', () => {
   it('drops the listeners without calling them, unlike core', () => {
     const router = new UIRouter();

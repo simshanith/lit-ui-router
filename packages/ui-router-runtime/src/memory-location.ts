@@ -21,31 +21,23 @@ import { splitUrl } from '@repo/router-url/url-parts';
 
 // Core's getParams: `a=1&a=2&b` to { a: ['1', '2'], b: '' }, values left encoded. Here so the memory location keeps its module set.
 export const searchValues = (query: string): RawParams => {
-  const values: RawParams = {};
+  const lists = new Map<string, string[]>();
 
   for (const pair of query.split('&')) {
     if (!pair) continue;
     const cut = pair.indexOf('=');
     const key = cut === -1 ? pair : pair.slice(0, cut);
     const value = cut === -1 ? '' : pair.slice(cut + 1);
-    const prior: unknown = Object.hasOwn(values, key) ? values[key] : undefined;
+    const list = lists.get(key);
 
-    // defineProperty, so a `__proto__` key stays a key.
-    Object.defineProperty(values, key, {
-      value:
-        prior === undefined
-          ? value
-          : Array.isArray(prior)
-            ? // SAFETY: an array here is one this loop built.
-              [...(prior as unknown[]), value]
-            : [prior, value],
-      enumerable: true,
-      writable: true,
-      configurable: true,
-    });
+    if (list) list.push(value);
+    else lists.set(key, [value]);
   }
 
-  return values;
+  // fromEntries defines each key, so a `__proto__` key stays a key.
+  return Object.fromEntries(
+    [...lists].map(([key, list]) => [key, list.length > 1 ? list : list[0]]),
+  );
 };
 
 /** Core's `MemoryLocationService`: the url lives in memory, and setting it notifies listeners. */

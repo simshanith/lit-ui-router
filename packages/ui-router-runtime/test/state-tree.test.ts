@@ -89,6 +89,20 @@ describe('runtime StateRegistry', () => {
     assert.equal(leaf.abstract, undefined);
   });
 
+  it('gives each state a path of its own', () => {
+    const tree = registry({ name: 'a' }, { name: 'a.b' }, { name: 'a.c' });
+
+    const names = (name: string) =>
+      stateOf(tree, name).path.map((state) => state.name);
+
+    stateOf(tree, 'a.b').path.pop();
+    stateOf(tree, 'a').path.push(stateOf(tree, 'a.c'));
+
+    assert.deepEqual(names('a'), ['', 'a', 'a.c']);
+    assert.deepEqual(names('a.b'), ['', 'a']);
+    assert.deepEqual(names('a.c'), ['', 'a', 'a.c']);
+  });
+
   it('returns a queued state and flushes a chain in one notification', () => {
     const tree = new StateRegistry();
     const changes: string[][] = [];
