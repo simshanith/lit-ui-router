@@ -77,6 +77,11 @@ export interface SimulateHookSignatures {
     transition: SimulateTransition,
     state: SimulateStateDeclaration,
   ): SimulateHookResult;
+  /** An onInvalid callback: the target that names no state, and the state left. */
+  invalidHook(
+    to?: SimulateTargetState,
+    from?: SimulateTargetState,
+  ): SimulateHookResult;
   /** An onCreate hook; core's onCreate hooks return nothing. */
   createHook(transition: SimulateTransition): void;
 }
@@ -202,6 +207,13 @@ export interface SimulateStateService {
     params?: RouterParams,
     options?: SimulateTransitionOptions,
   ): SimulateTargetState;
+  /**
+   * Adds a callback for a url rule's target that names no state; it may return
+   * a target to go to instead. Missing only from a router
+   * `createSimulateStrategy`'s factory builds on `ui-router-runtime` without
+   * `onInvalidPlugin`.
+   */
+  onInvalid?(callback: SimulateHookSignatures['invalidHook']): void;
 }
 
 /**

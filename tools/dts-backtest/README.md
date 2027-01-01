@@ -68,8 +68,8 @@ runtime's tag map. It must report exactly the errors `PENDING_ERRORS` in
 `run.ts` lists, one line each, all in `lit-ui-router` declarations that still
 import core: a new one fails the run, and so does a listed one that is gone,
 until its line is deleted. The [runtimeless
-consumer](./runtimeless) is its reverse: every entry but `headless/runtime` and
-`location/runtime`, on core, with `ui-router-runtime` unresolvable. `registry-registered` and
+consumer](./runtimeless) is its reverse: every entry but `headless/runtime`,
+`location/runtime` and `strategies/simulate-runtime`, on core, with `ui-router-runtime` unresolvable. `registry-registered` and
 `registry-unregistered` do the same for `ui-router-registry/runtime`, with
 `skipLibCheck` on because the registry's root, which the entry loads, imports
 core. A core type there would read as `any`, so they compare each type by
