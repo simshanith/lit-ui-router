@@ -150,6 +150,25 @@ const registrations: {
   },
 ];
 
+// Core's methods the runtime's classes lack.
+const coreOnly = {
+  'transition.entering()': (transition) => transition.entering(),
+  'transition.exiting()': (transition) => transition.exiting(),
+  'transition.retained()': (transition) => transition.retained(),
+  'transition.paramsChanged()': (transition) => transition.paramsChanged(),
+  'transition.dynamic()': (transition) => transition.dynamic(),
+  // oxlint-disable-next-line typescript/no-deprecated -- core still has it
+  'transition.is()': (transition) => transition.is({ to: 'page' }),
+  'transition.originalTransition()': (transition) =>
+    transition.originalTransition(),
+  'state.is()': (transition) => transition.$to().is('page'),
+  // oxlint-disable-next-line typescript/no-deprecated -- core still has it
+  'state.fqn()': (transition) => transition.$to().fqn(),
+  'state.root()': (transition) => transition.$to().root(),
+  'state.parameter()': (transition) => transition.$to().parameter('id'),
+  'state.parameters()': (transition) => transition.$to().parameters(),
+} satisfies Record<string, (transition: Transition) => void>;
+
 describe("a guard on createHeadlessRouter's router", () => {
   for (const { name, create } of routers) {
     for (const [reads, setup] of Object.entries(guards))
@@ -240,6 +259,79 @@ describe("a guard on createHeadlessRouter's router", () => {
         [state.onEnter, state.onExit, state.onRetain],
         [hook, hook, hook],
       );
+    });
+
+    for (const [method, call] of Object.entries(coreOnly))
+      it(`${method} in a hook: ${onCore ? 'enters the state' : 'enters nothing'} (${name})`, async () => {
+        for (const hook of [
+          'onBefore',
+          'onStart',
+          'onEnter',
+          'onFinish',
+        ] as const) {
+          const router = create([page]);
+          router.transitionService[hook]({}, (transition) => {
+            call(transition);
+          });
+
+          assert.equal(await visit(router, '/page'), onCore ? 'page' : '');
+        }
+      });
+
+    it(`state.is() in an onBefore criterion: ${onCore ? 'guards' : 'throws from sync()'} (${name})`, async () => {
+      const router = create([...open, page]);
+      byState((state) => state.is('page'))(router);
+
+      if (onCore) {
+        assert.equal(await visit(router, '/page'), 'login');
+
+        return;
+      }
+
+      router.urlService.url('/page');
+      assert.throws(() => {
+        router.urlService.sync();
+      }, /is is not a function/);
+      assert.equal(router.globals.current.name, '');
+    });
+
+    // The guards below deny on core and never run here.
+    const denied = async (router: UIRouter, setup: Setup) => {
+      setup(router);
+
+      return (await visit(router, '/page')) === 'login';
+    };
+
+    it(`a method tested for before the call: ${onCore ? 'guards' : 'never guards'} (${name})`, async () => {
+      assert.equal(
+        await denied(
+          create([...open, page]),
+          byState((state) => 'is' in state && state.is('page')),
+        ),
+        onCore,
+      );
+    });
+
+    it(`a field set after the state registered: ${onCore ? 'guards' : 'never guards'} (${name})`, async () => {
+      const router = create([...open, { ...page, requiresAuth: false }]);
+      Object.assign(router.stateRegistry.get('page'), { requiresAuth: true });
+
+      assert.equal(await denied(router, byState(auth)), onCore);
+    });
+
+    it(`lazyLoad, in a guard that runs before the load: ${onCore ? 'guards' : 'never guards'} (${name})`, async () => {
+      const router = create([
+        ...open,
+        { ...page, lazyLoad: () => Promise.resolve({}) },
+      ]);
+
+      router.transitionService.onBefore(
+        { to: (state) => Boolean(state?.lazyLoad) },
+        () => router.stateService.target('login'),
+        { priority: 1000 },
+      );
+
+      assert.equal(await visit(router, '/page'), onCore ? 'login' : 'page');
     });
   }
 });

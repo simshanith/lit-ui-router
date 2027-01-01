@@ -1581,21 +1581,39 @@ The same states and urls give the same result as on core, except:
   for either on any other param. Give the param a static default, such as `null`, and compute or map
   the value where you read it. Importing
   `ui-router-runtime/compat` lifts this only for params that aren't in the url.
-- **Missing methods:** `Transition` has no `entering()`, `exiting()`, `retained()`,
-  `paramsChanged()`, `dynamic()`, `is()` or `originalTransition()`, and `StateObject` has no `is()`,
-  `fqn()`, `root()`, `parameter()` or `parameters()`. Calling one throws a `TypeError`: a guard that
-  does rejects its transition, so no state is entered, and in `onSuccess` the transition still
-  succeeds. `ui-router-runtime/compat` adds them back. [What replaces each one](/packages/ui-router-runtime#what-replaces-each-core-member).
-- **A state's own fields:** a guard can read them off the state, as in
-  `{ to: (state) => state.requiresAuth }`, except `lazyLoad`, which is `undefined` there. A field
-  changed after its state registered keeps the value it registered with. `state.self` has `lazyLoad`
-  and the new value. A client router in the browser may need more: see
-  [On ui-router-runtime](#on-ui-router-runtime).
 - **Urls that can't be built:** entering a state whose url can't be formatted leaves the url as it
   was. Core writes an empty one.
 - **`urlPattern()` params:** a `bool` path param works, where core's `href()` is `null` and its url
   opens no state ([#3009](https://github.com/simshanith/lit-ui-router/issues/3009)).
 - **`router.urlRouter`:** there is none; use `router.urlService`.
+
+A guard can read a route's own fields off the state, as on core:
+`{ to: (state) => state.requiresAuth }` works. These reads differ.
+
+Before `onSuccess`, a guard that calls a method the runtime leaves out keeps the state from being
+entered:
+
+- `Transition` has no `entering()`, `exiting()`, `retained()`, `paramsChanged()`, `dynamic()`,
+  `is()` or `originalTransition()`. `StateObject` has no `is()`, `fqn()`, `root()`, `parameter()` or
+  `parameters()`. [What replaces each one](/packages/ui-router-runtime#what-replaces-each-core-member), or import
+  `ui-router-runtime/compat`, which adds them back.
+- In a hook from `onBefore` to `onFinish`, the call throws a `TypeError` that rejects the
+  transition: no state is entered, `onceSettled` resolves `false`, and nothing is logged.
+- In an `onBefore` criterion, or an `onCreate` hook, `router.urlService.sync()` throws and
+  `onceSettled` never settles.
+- `onSuccess` is too late to guard. A hook that throws there leaves the state entered; a criterion
+  that throws there is an unhandled rejection, which ends a Node process by default.
+
+A guard that reads one of these is skipped, so the state it guards on core is entered here:
+
+- **A method it tests for first**, as in `state.is?.('admin')`.
+- **A field set or changed after its state registered.** The state keeps what it registered with.
+  Read `state.self`, which has the new value.
+- **`state.lazyLoad`**, which is `undefined`. Read `state.self.lazyLoad`.
+
+`state.data`, `state.self.<field>` and `transition.to().<field>` read the same on both routers, and
+in the browser, where a client on `ui-router-runtime` [may need more](#on-ui-router-runtime) for
+`state.<field>`.
 
 As on core, `createHeadlessRouter` silences the router's error handler, so an error a hook throws
 isn't logged. While you move an app over, call
