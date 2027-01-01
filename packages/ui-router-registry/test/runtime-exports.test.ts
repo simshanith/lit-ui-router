@@ -78,10 +78,15 @@ const coreNamesIn = (type: ts.Symbol): string[] => {
 // Each names core's `Transition`, which the runtime's never matches.
 const ROOT_ONLY = ['RegisteredRouteTypes', 'TypedRouteSnapshot'];
 
+// What a coreless app's declarations name through the root. The runtime entry has the runtime's own types instead.
+const STAND_INS = [...root.keys()].filter((name) =>
+  name.startsWith('Fallback'),
+);
+
 describe('ui-router-registry/runtime', () => {
   it("exports the root's types, so moving a file to it is one specifier change", () => {
     assert.deepEqual(
-      new Set([...runtime.keys(), ...ROOT_ONLY]),
+      new Set([...runtime.keys(), ...ROOT_ONLY, ...STAND_INS]),
       new Set(root.keys()),
     );
   });
@@ -91,6 +96,22 @@ describe('ui-router-registry/runtime', () => {
       assert.deepEqual(coreNamesIn(type), []);
     });
   }
+
+  it('leaves the stand-ins on the root, which exports each by name', () => {
+    assert.deepEqual(STAND_INS.sort(), [
+      'FallbackHrefOptions',
+      'FallbackParam',
+      'FallbackParams',
+      'FallbackRejection',
+      'FallbackStateDeclaration',
+      'FallbackStateObject',
+      'FallbackStateOrName',
+      'FallbackTargetState',
+      'FallbackTransition',
+      'FallbackTransitionOptions',
+      'FallbackTransitionPromise',
+    ]);
+  });
 
   for (const name of ROOT_ONLY) {
     it(`${name} stays on the root, as it names core's Transition`, () => {

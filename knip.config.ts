@@ -155,6 +155,7 @@ const workspaces = {
       'effect-emit/*.ts',
       'route-transition/*/*.ts',
       'registry-runtime/*.ts',
+      'barrels/*.ts',
       'compat/*.ts',
       'runtime-root/*.ts',
       'coreless/**/*.ts',
