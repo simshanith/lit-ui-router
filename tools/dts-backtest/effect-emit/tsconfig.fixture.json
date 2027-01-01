@@ -1,0 +1,6 @@
+{
+  // `declaration` makes every leg report an inferred type it cannot name.
+  "extends": "../tsconfig.fixture.json",
+  "compilerOptions": { "declaration": true },
+  "include": ["*.ts"]
+}

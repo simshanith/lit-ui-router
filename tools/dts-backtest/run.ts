@@ -356,6 +356,9 @@ const REGISTRY_EMIT_PROGRAMS = [
   `registry-emit/${dir}/tsconfig.fixture.nodenext.json`,
 ]);
 
+// A spread of an `effectResolve` literal has to be nameable too, the key that carries its services included.
+const EFFECT_EMIT_DIRS = ['ui-router-effect'].map(distDir);
+
 // `UIRouterAppTypes` is global, so each way an app declares it, or doesn't, is a program of its own.
 const REGISTRY_DATA_DIRS = ['ui-router-registry', 'ui-router-signals'].map(
   distDir,
@@ -456,6 +459,8 @@ const CONFIGS = new Map([
     config,
     REGISTRY_EMIT_DIRS,
   ]),
+  ['effect-emit/tsconfig.fixture.json', EFFECT_EMIT_DIRS],
+  ['effect-emit/tsconfig.fixture.nodenext.json', EFFECT_EMIT_DIRS],
   ...REGISTRY_DATA_PROGRAMS.map((config): [string, string[]] => [
     config,
     REGISTRY_DATA_DIRS,
