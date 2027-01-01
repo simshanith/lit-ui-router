@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import { createRouterPool } from '../src/router-pool.ts';
 import type { PooledRouter } from '../src/router-pool.ts';
-import { POOL_MAX_IDLE } from '../src/server-router.ts';
+import { PREWARM_MAX } from '../src/server-router.ts';
 import { readyHeadlessRouter } from '../src/headless-router.ts';
 import { serverLocationPlugin } from '../src/location.ts';
 import { createRouter } from './router-kind.ts';
@@ -84,7 +84,7 @@ describe('createRouterPool', () => {
     pool.checkOut(counted);
     assert.equal(builds, 3);
 
-    pool.warm(counted, POOL_MAX_IDLE + 5);
-    assert.equal(builds, 3 + POOL_MAX_IDLE);
+    pool.warm(counted, PREWARM_MAX + 5);
+    assert.equal(builds, 3 + PREWARM_MAX);
   });
 });

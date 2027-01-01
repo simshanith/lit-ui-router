@@ -170,6 +170,13 @@ export interface MountConfig<
    * {@link index!locals | locals}. On a 'matcher' mount it throws at
    * construction.
    *
+   * Let nothing outside the router hold it: a subscription or an interval
+   * that `setup` starts keeps one more router in memory for every request.
+   * Nothing tells `setup` that a request is over, and a hook that releases one
+   * doesn't run for a url that starts no transition. Every router is built
+   * from the same {@link MountConfig.routes | routes}, so a hook treats a
+   * state's `data` and `params` as read-only.
+   *
    * A hook that redirects answers as a redirect to the state it lands on,
    * even with `{ location: false }`, which on the client keeps the url: a
    * guard sending a signed-out request to `login` gives a `302` to login's
@@ -648,7 +655,7 @@ export type ResponseVerdict = Extract<Verdict, { kind: 'response' }>;
  *
  * @internal
  */
-export const POOL_MAX_IDLE = 16;
+export const PREWARM_MAX = 16;
 
 /** One compiled mount. */
 export interface Mount {
@@ -930,9 +937,9 @@ const validateTypes = (base: string, config: MountConfig): void => {
 const validatePrewarm = (base: string, config: MountConfig): number => {
   const prewarm = config.prewarm ?? 0;
 
-  if (!Number.isInteger(prewarm) || prewarm < 0 || prewarm > POOL_MAX_IDLE)
+  if (!Number.isInteger(prewarm) || prewarm < 0 || prewarm > PREWARM_MAX)
     throw new Error(
-      `Mount '${base}': prewarm must be an integer from 0 to ${POOL_MAX_IDLE}`,
+      `Mount '${base}': prewarm must be an integer from 0 to ${PREWARM_MAX}`,
     );
 
   if (prewarm > 0 && config.strategy !== 'simulate')

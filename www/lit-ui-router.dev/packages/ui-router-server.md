@@ -401,13 +401,36 @@ If you drive routers of your own and reuse them anyway, look for:
 - **Request data kept on the router.** The next request reads it. Pass it as
   [`locals`](#guards-on-simulate-mounts), which belong to one request.
 
+Two more things to check, with or without a pool:
+
+- **Nothing outside the router may hold it.** A subscription or an interval that
+  `setup`, the factory or a plugin starts, with a closure over the router, keeps
+  one more router in memory for every request. Nothing tells `setup` that a
+  request is over, and a hook that releases the subscription doesn't run for a
+  url that starts no transition. Subscribe once, outside `setup`, without the
+  router.
+- **Route declarations are read-only in hooks.** Every router is built from the
+  same `routes`, so a hook that changes a state's `data`, an entry of its `params`
+  or a param's default object changes later requests. Per-request data goes in
+  `locals`.
+
 The cost is one router build per request, which grows with the mount's routes.
 For a mount of 102 states, on Node 24:
 
 | Router              | Time per request | Memory allocated per request |
 | ------------------- | ---------------- | ---------------------------- |
-| `@uirouter/core`    | 1.8 ms           | 1.8 MiB                      |
-| `ui-router-runtime` | 0.4 ms           | 1.1 MiB                      |
+| `@uirouter/core`    | 1.8 ms           | 4.1 MiB                      |
+| `ui-router-runtime` | 0.4 ms           | 1.2 MiB                      |
+
+The time is the median of three runs. The memory is the growth of the heap over
+40 requests, with no garbage collection in between, divided by 40. It is garbage
+once the request answers.
+
+With the fetch and Hono adapters, a request that isn't a navigation pays for a
+build too, on a mount with a `delegate` or `response` state: its url is matched on
+a new router to see whether such a state answers it. On the mount above, an image request took 1.7 ms
+on `@uirouter/core` and 0.4 ms on `ui-router-runtime`. On a mount without such
+states it builds nothing.
 
 `prewarm` moves the first builds ahead of the traffic: `prewarm: 2` builds two
 routers once the strategy loads, and each serves one of the first two requests.

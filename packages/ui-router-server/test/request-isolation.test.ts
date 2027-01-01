@@ -138,7 +138,8 @@ const during = async (
   path: string,
 ): Promise<Verdict> => {
   const verdict = router.resolve(path);
-  await entered.opened;
+  // The verdict too, so a request whose hook never runs fails its test instead of hanging it.
+  await Promise.race([entered.opened, verdict]);
   late.open();
   await settled();
   held.open();

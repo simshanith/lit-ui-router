@@ -5,7 +5,7 @@
  */
 
 import type { HeadlessRouter } from './headless-router.ts';
-import { POOL_MAX_IDLE } from './server-router.ts';
+import { PREWARM_MAX } from './server-router.ts';
 
 /**
  * A checked-out router, which one request owns for good.
@@ -62,7 +62,7 @@ export function createRouterPool(): RouterPool {
   return {
     checkOut: (build) => unused.pop() ?? pooledRouter(build()),
     warm(build, count) {
-      while (unused.length < Math.min(count, POOL_MAX_IDLE))
+      while (unused.length < Math.min(count, PREWARM_MAX))
         unused.push(pooledRouter(build()));
     },
   };

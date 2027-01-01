@@ -265,8 +265,8 @@ Picking a tier:
   page rendered on the server reaches them after `settle`, as
   [which decides when](/packages/lit-ui-router-ssr#page-response-state-or-redirect-which-decides-when)
   covers.
-  A simulate mount's `prewarm` count builds idle routers once core loads, so
-  its first requests skip the cold build.
+  A simulate mount's `prewarm` count builds that many routers ahead once core
+  loads, and as many requests skip the build.
 - **`/headless`** — the building block the simulate strategy runs on:
   `createHeadlessRouter(states, config)` builds core's headless router, and
   `onceSettled(router)` waits for its transition, for a server that drives one
