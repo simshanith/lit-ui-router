@@ -36,6 +36,7 @@ const routers = [
 interface Guarded {
   readonly requiresAuth?: boolean;
   readonly urlPattern?: string;
+  readonly _initNode?: string;
 }
 
 type Declared = StateDeclaration & Guarded;
@@ -323,6 +324,11 @@ describe("a guard on createHeadlessRouter's router", () => {
   }
 });
 
+// ui-router-runtime 0.10.0, the peer floor, throws for a hook with no criteria.
+const takesNoCriteria = !import.meta
+  .resolve('ui-router-runtime')
+  .includes('ui-router-runtime@0.10.0');
+
 const refused = new Error('refused');
 
 const refuse = (): never => {
@@ -456,7 +462,9 @@ describe("a guard that throws on createHeadlessRouter's router", () => {
         );
       });
 
-    it(`a hook with no criteria: ${onCore ? 'guards' : 'throws from sync()'} (${name})`, async () => {
+    const runs = onCore || takesNoCriteria;
+
+    it(`a hook with no criteria: ${runs ? 'guards' : 'throws from sync()'} (${name})`, async () => {
       for (const criteria of [undefined, null]) {
         const router = create([...open, page]);
         const { stateService, transitionService } = router;
@@ -468,7 +476,7 @@ describe("a guard that throws on createHeadlessRouter's router", () => {
             auth(transition.to()) ? stateService.target('login') : undefined,
         );
 
-        if (onCore) {
+        if (runs) {
           assert.equal(await visit(router, '/page'), 'login');
 
           continue;
@@ -531,25 +539,38 @@ describe("a guard createHeadlessRouter's router skips on ui-router-runtime", () 
       );
     });
 
-    it(`a field named urlPattern: ${onCore ? 'guards' : 'never guards'}, and state.self guards (${name})`, async () => {
-      const named = () => create([...open, { ...page, urlPattern: 'auth' }]);
+    for (const field of ['urlPattern', '_initNode'] as const)
+      it(`a field named ${field}: ${onCore ? 'guards' : 'never guards'}, and state.self guards (${name})`, async () => {
+        const named = () => create([...open, { ...page, [field]: 'auth' }]);
 
-      const reads = (from: (StateObject | StateDeclaration) & Guarded) =>
-        from.urlPattern === 'auth';
+        const reads = (from: (StateObject | StateDeclaration) & Guarded) =>
+          from[field] === 'auth';
 
-      assert.equal(
-        await denied(
-          named(),
-          byState((state) => reads(state)),
-        ),
-        onCore,
-      );
-      assert.ok(
-        await denied(
-          named(),
-          byState(({ self }) => reads(self)),
-        ),
-      );
-    });
+        assert.equal(
+          await denied(
+            named(),
+            byState((state) => reads(state)),
+          ),
+          onCore,
+        );
+        assert.ok(
+          await denied(
+            named(),
+            byState(({ self }) => reads(self)),
+          ),
+        );
+      });
+
+    for (const criterion of ['to', 'entering'])
+      it(`a criterion set to undefined, ${criterion}: ${onCore ? 'enters nothing' : 'never guards'} (${name})`, async () => {
+        const router = create([page]);
+
+        router.transitionService.onStart(
+          { [criterion]: undefined },
+          () => false,
+        );
+
+        assert.equal(await visit(router, '/page'), onCore ? '' : 'page');
+      });
   }
 });

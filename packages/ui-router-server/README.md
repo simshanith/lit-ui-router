@@ -404,19 +404,20 @@ One more verdict differs, and stops no guard: a `redirectTo` with a `bool` path
 param in a `urlPattern()` url redirects to the url, such as `/app/bool/1`, where
 core redirects to the mount's base (#3009 too).
 
-On [`/headless/runtime`](#a-headless-router-on-ui-router-runtime), a guard in the first three rows
+On [`/headless/runtime`](#a-headless-router-on-ui-router-runtime), a guard in the first four rows
 is skipped, so a state core stops is entered. The last two stop more than core does:
 
-| A guard that                                                  | Does this there                                                           | Write instead                                                                                           |
-| ------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
-| tests for a method only core has: `state.is?.('admin')`       | never matches                                                             | `state.name === 'admin'`                                                                                |
-| compares a route field named `urlPattern`, read off the state | compares the runtime's own member                                         | `state.self.urlPattern`                                                                                 |
-| matches on `String(transition)` or `transition.toString()`    | gets `[object Object]`                                                    | `transition.to().name`                                                                                  |
-| calls a method only core has: `transition.entering()`         | [throws](#a-headless-router-on-ui-router-runtime), so no state is entered | [what replaces it](https://lit-ui-router.dev/packages/ui-router-runtime#what-replaces-each-core-member) |
-| is registered with `undefined` or `null` criteria             | throws, so no state is entered                                            | `{}`, which matches every transition                                                                    |
+| A guard that                                                                     | Does this there                                                           | Write instead                                                                                           |
+| -------------------------------------------------------------------------------- | ------------------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------- |
+| tests for a method only core has: `state.is?.('admin')`                          | never matches                                                             | `state.name === 'admin'`                                                                                |
+| compares a route field named `urlPattern` or `_initNode`, read off the state     | compares the runtime's own member                                         | `state.self.urlPattern`                                                                                 |
+| matches on `String(transition)` or `transition.toString()`                       | gets `[object Object]`                                                    | `transition.to().name`                                                                                  |
+| has a criterion set to `undefined`: `{ to: undefined }`                          | never runs, where core throws and enters nothing                          | leave the key out                                                                                       |
+| calls a method only core has: `transition.entering()`                            | [throws](#a-headless-router-on-ui-router-runtime), so no state is entered | [what replaces it](https://lit-ui-router.dev/packages/ui-router-runtime#what-replaces-each-core-member) |
+| is registered with `undefined` or `null` criteria, on `ui-router-runtime` 0.10.0 | throws, so no state is entered                                            | `{}`, which matches every transition                                                                    |
 
-A param's `array` and `raw` are `undefined` there too, and its `location` is a name, such as
-`'path'`, where core's is a number.
+A param's `array`, `raw`, `replace` and `config` are `undefined` there too, and its `location` is a
+name, such as `'path'`, where core's is a number. Read the route's own `state.self.params`.
 
 This is tested against the `ui-router-runtime` in the same repository and the
 lowest version the peer range admits, from npm.
