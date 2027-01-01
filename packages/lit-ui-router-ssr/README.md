@@ -199,33 +199,26 @@ re-exports `isMalformedUrlError`, which the server has exported since 0.14.
 
 ### Without core
 
-From 0.19 the `@uirouter/core` peer is optional. Nothing in this package imports core, in its
-JavaScript or its types, and every entry loads with core missing. An app on a `@uirouter/core`
-router lists core in its own dependencies. `ui-router-server`'s core peer is optional too: only its
-`/headless`, `/location` and `/strategies/simulate` entries load core.
+The `@uirouter/core` peer is optional. Nothing in this package imports core, in its JavaScript or
+its types, and every entry loads with core missing. An app on a `@uirouter/core` router lists core
+in its own dependencies. `ui-router-server`'s core peer is optional too: only its `/headless`,
+`/location` and `/strategies/simulate` entries load core.
 
-Installing this package still installs core, because its `lit-ui-router` peer requires core through
-1.x. An app on [`ui-router-runtime`](#on-ui-router-runtime) can keep it out with an override in its
-package manager. With pnpm, drop the peer in `pnpm-workspace.yaml`:
+Installing this package still installs core, because its `lit-ui-router` peer requires it. With
+pnpm, an app on [`ui-router-runtime`](#on-ui-router-runtime) that needs core for nothing else can
+drop that peer in `pnpm-workspace.yaml`:
 
 ```yaml
 overrides:
   'lit-ui-router>@uirouter/core': '-'
 ```
 
-npm can't drop a peer, so point it at the runtime the app already has, in `package.json`:
+npm has no clean way to keep core out while `lit-ui-router` requires it. Its `legacy-peer-deps`
+setting does, but turns off peer checking for the whole install: npm then installs no peer for you
+and reports no mismatch. A runtime app's bundle leaves core out either way.
 
-```json
-{
-  "overrides": {
-    "@uirouter/core": "npm:ui-router-runtime@^0.10.0"
-  }
-}
-```
-
-npm then installs a second copy of the runtime under core's name, and anything that imports
-`@uirouter/core` gets that copy. Use either override only when nothing in the app needs core.
-Keep TypeScript's `skipLibCheck` on, since `lit-ui-router`'s declarations still import core's types.
+With core out, keep TypeScript's `skipLibCheck` on, since `lit-ui-router`'s declarations still
+import core's types.
 
 ## Quick Start
 
