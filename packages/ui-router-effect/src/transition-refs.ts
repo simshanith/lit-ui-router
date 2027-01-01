@@ -28,11 +28,11 @@ function lastFailure(
   const { transitionHistory } =
     router.globals as TransitionStatusRouter['globals'] & {
       readonly transitionHistory?: {
-        peekTail(): RouterTransition | undefined;
+        peekTail?(): RouterTransition | undefined;
       };
     };
 
-  const error = transitionHistory?.peekTail()?.error();
+  const error = transitionHistory?.peekTail?.()?.error();
   const type: number | undefined = error?.type;
 
   return type === ERROR ? error : undefined;
@@ -106,10 +106,9 @@ export function pendingRef<R extends TransitionStatusRouter>(
  * resolve that throws, sets it; superseded, redirected, aborted and ignored
  * transitions leave it `undefined`, as does a success. The next transition
  * clears it as it starts, and a superseded transition that fails late never
- * sets it. One that failed before the first use is read from the router, so
- * when the ref is created does not matter. A transition that fails before it
- * starts, as when an `onBefore` hook throws or a parameter value is invalid,
- * neither sets nor clears it. Kept out of `RouteSnapshot`. Typed by the router, like
+ * sets it. One that failed before the first use is read from the router. A
+ * transition that fails before it starts, as when an `onBefore` hook throws or
+ * a parameter value is invalid, neither sets nor clears it. Kept out of `RouteSnapshot`. Typed by the router, like
  * {@link pendingRef}: core's `Rejection` for a core router. {@link clearError}
  * clears it without a transition.
  */

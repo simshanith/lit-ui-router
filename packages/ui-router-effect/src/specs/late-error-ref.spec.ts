@@ -2,13 +2,24 @@ import { describe, expect, it } from 'vitest';
 import { Effect, SubscriptionRef } from 'effect';
 
 import { RejectType } from '@uirouter/core';
+import type { RouterTransition } from '@repo/router-types';
 
-import { errorRef, pendingRef } from '../transition-refs.js';
-import { hookRouters } from './hook-routers.js';
+import { clearError, errorRef, pendingRef } from '../transition-refs.js';
+import { hookRouters, type TestRouter } from './hook-routers.js';
 import { tick } from './test-utils.js';
 
 const get = <T>(ref: SubscriptionRef.SubscriptionRef<T>) =>
   Effect.runSync(SubscriptionRef.get(ref));
+
+// SAFETY: core marks `transitionHistory` `@internal`; router-types.types.ts pins its shape.
+const recordedError = (router: TestRouter) =>
+  (
+    router.globals as TestRouter['globals'] & {
+      transitionHistory: { peekTail(): RouterTransition | undefined };
+    }
+  ).transitionHistory
+    .peekTail()
+    ?.error();
 
 describe.each(hookRouters)('errorRef first used late, on %s', (_name, make) => {
   const boom = new Error('boom');
@@ -44,6 +55,34 @@ describe.each(hookRouters)('errorRef first used late, on %s', (_name, make) => {
     expect(get(error)).toBeUndefined();
   });
 
+  it('stays cleared by clearError while the router still records the failure', async () => {
+    const router = failingOn('a');
+    await router.stateService.go('a').catch(() => {});
+    await tick();
+
+    const error = errorRef(router);
+    expect(get(error)?.detail).toBe(boom);
+    Effect.runSync(clearError(router));
+    await tick();
+
+    expect(recordedError(router)?.detail).toBe(boom);
+    expect(get(error)).toBeUndefined();
+    expect(get(errorRef(router))).toBeUndefined();
+
+    await router.stateService.go('a').catch(() => {});
+    await tick();
+    expect(get(error)?.detail).toBe(boom);
+  });
+
+  it('is cleared when clearError is the first use', async () => {
+    const router = failingOn('a');
+    await router.stateService.go('a').catch(() => {});
+    await tick();
+    Effect.runSync(clearError(router));
+
+    expect(get(errorRef(router))).toBeUndefined();
+  });
+
   it('reads undefined when a success or an abort came last', async () => {
     const router = failingOn('a');
     router.transitionService.onEnter({ entering: 'login' }, () => false);
@@ -58,6 +97,27 @@ describe.each(hookRouters)('errorRef first used late, on %s', (_name, make) => {
     await tick();
     expect(get(errorRef(settled))).toBeUndefined();
   });
+
+  it.each([undefined, {}])(
+    'starts undefined when the router records no history (%j)',
+    async (transitionHistory) => {
+      const router = failingOn('a');
+      await router.stateService.go('a').catch(() => {});
+      await tick();
+
+      const unrecorded = {
+        globals: { transition: undefined, transitionHistory },
+        transitionService: router.transitionService,
+      };
+
+      const error = errorRef(unrecorded);
+      expect(get(error)).toBeUndefined();
+
+      await router.stateService.go('a').catch(() => {});
+      await tick();
+      expect(get(error)?.detail).toBe(boom);
+    },
+  );
 
   it('reads undefined on a router disposed before the first use', async () => {
     const router = failingOn('a');
