@@ -650,7 +650,10 @@ An import above `ui-router-server` in one module isn't enough: import sorting
 can move it, and any file read earlier that imports `ui-router-server`, even
 with `import type`, loads that package first. An app's own
 `declare module '@uirouter/core'` splits the type the same way, and the
-`files` entry covers that too.
+`files` entry covers that too. Typing the table as
+`StateDeclaration & ServerStateFields` doesn't avoid the split, so keep the
+entry while this package's
+[deprecated augmentation](#typing-states-on-ui-router-core) remains.
 
 An abstract state with a url prefixes its children's urls and is never
 matched itself, as in core: `/mission/log` gets the shell from
@@ -659,12 +662,45 @@ matched itself, as in core: `/mission/log` gets the shell from
 redirect or `otherwise` that targets an abstract state throws at
 construction.
 
+#### Typing states on UI-Router core
+
+Type a table that uses `delegate`, `response` or `redirectStatusCode` as
+`StateDeclaration &`
+[`ServerStateFields`](/reference/ui-router-server/redirects/interfaces/ServerStateFields):
+
+```ts check
+import { UIRouter } from '@uirouter/core';
+import type { StateDeclaration, Transition } from '@uirouter/core';
+import type { ServerStateFields } from 'ui-router-server';
+
+type AppState = StateDeclaration & ServerStateFields;
+
+const states = [
+  { name: 'home', url: '/' },
+  { name: 'claims', url: '/claims', delegate: 'ledger' },
+  { name: 'badge', url: '/badge.svg', response: true },
+  { name: 'old', url: '/old', redirectTo: 'home', redirectStatusCode: 308 },
+] as const satisfies readonly AppState[];
+
+const router = new UIRouter();
+
+for (const state of states) router.stateRegistry.register(state);
+
+export const isResponse = (transition: Transition) =>
+  (transition.to() as AppState).response === true;
+```
+
+Importing `ui-router-server` also adds the three fields to core's
+`StateDeclaration` itself. That implicit augmentation is deprecated, and a later
+breaking release removes it. Until then a bare `StateDeclaration` still accepts
+the fields, and no compiler or editor warning marks them. Once it is removed,
+`register()` rejects the fields in an object literal written in the call, so
+register from the table, and reading one off `transition.to()` takes the cast.
+
 #### Typing states on ui-router-runtime
 
-Importing `ui-router-server` adds `response`, `delegate` and
-`redirectStatusCode` to core's `StateDeclaration`, so a `@uirouter/core` app
-needs nothing here. `ui-router-runtime`'s `StateDeclaration` doesn't have
-them. Type a runtime app's states one of two ways:
+`ui-router-runtime`'s `StateDeclaration` doesn't have `response`, `delegate` or
+`redirectStatusCode`. Type a runtime app's states one of two ways:
 
 - `as const satisfies readonly RouteDeclaration[]` for a data-only table: no
   function `redirectTo`, `resolve` or component. It fits a mount and either
@@ -1160,10 +1196,11 @@ exports empty. A typed state registry augments it with a `params` member
 indexed by state name, and `DelegateParams<N>` returns that entry, or
 `RouterParams` for a state it doesn't name.
 
-`ui-router-server` augments `@uirouter/core`'s `StateDeclaration` with an
-optional `delegate?: string`, so a client tree typed with core's declarations
-can carry the key. The augmentation applies in programs that import
-`ui-router-server`; a client-only program adds `import type {} from 'ui-router-server';`.
+A client tree that carries the key is typed as
+`StateDeclaration & ServerStateFields`
+([typing states](#typing-states-on-ui-router-core)). The `delegate?: string` that
+importing `ui-router-server` adds to `@uirouter/core`'s own `StateDeclaration` is
+deprecated.
 
 ### Response states
 
@@ -1211,10 +1248,12 @@ and its second parameter types each handler's resolves by state name.
   the state there and runs its handler; the `Response` goes out untouched. A typed router that declares response states requires
   `serveResponse` at compile time, and construction throws without it.
 - The Connect adapter throws for response states unless `responses: 'next'`.
-- `ui-router-server` augments core's `StateDeclaration` with
-  `response?: true`, as it does with `delegate` and `redirectStatusCode`.
-  On `ui-router-runtime`, see
-  [typing states](#typing-states-on-ui-router-runtime).
+- A client tree that carries the marker is typed as
+  `StateDeclaration & ServerStateFields`, on
+  [`@uirouter/core`](#typing-states-on-ui-router-core) and on
+  [`ui-router-runtime`](#typing-states-on-ui-router-runtime). The
+  `response?: true` on core's own `StateDeclaration` is deprecated, as are
+  `delegate` and `redirectStatusCode` there.
 
 ## Server-side hrefs
 
