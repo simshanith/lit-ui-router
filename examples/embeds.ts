@@ -68,8 +68,12 @@ export const EXAMPLES = {
   'helloworld-nudeps': {
     title: 'Hello World (nudeps)',
     summary:
-      'The same starter with [`nudeps`]: npm packages self-hosted through a generated [import map], no CDN and no build step',
-    links: [{ label: '`nudeps`', href: 'https://nudeps.dev' }, IMPORT_MAP],
+      'The same starter with [`nudeps`]: npm packages self-hosted through a generated [import map], no CDN and no build step, on the experimental [`ui-router-runtime`]',
+    links: [
+      { label: '`nudeps`', href: 'https://nudeps.dev' },
+      IMPORT_MAP,
+      { label: '`ui-router-runtime`', package: 'ui-router-runtime' },
+    ],
     height: '190px',
     file: 'public/main.js',
   },

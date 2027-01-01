@@ -104,7 +104,7 @@ describe('the version manifest', () => {
         id: 'v1',
         label: '1.x',
         path: SNAPSHOT_PREFIX,
-        tag: 'lit-ui-router-ssr@0.15.1',
+        tag: 'ui-router-effect@0.7.1',
       },
     );
   });
