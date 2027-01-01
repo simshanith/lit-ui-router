@@ -64,7 +64,11 @@ const importIn = (app: string, entries: string[], condition?: string) => {
 const { entries } = readPackageProbe(packageDir);
 
 // The entries that import ui-router-runtime.
-const RUNTIME_LABELS = ['headless/runtime', 'location/runtime'];
+const RUNTIME_LABELS = [
+  'headless/runtime',
+  'location/runtime',
+  'strategies/simulate-runtime',
+];
 
 // vite's own import needs vite installed.
 const otherEntries = entries
@@ -87,7 +91,7 @@ describe('an install with one router', () => {
     });
 
     it(`loads the runtime entries without @uirouter/core (${condition})`, () => {
-      const app = install('ui-router-runtime');
+      const app = install('ui-router-runtime', 'escape-html');
 
       assert.equal(importIn(app, runtimeEntries, condition), '');
       assert.match(
@@ -98,7 +102,9 @@ describe('an install with one router', () => {
   }
 
   it("fails to load a runtime entry without ui-router-runtime, with Node's own error", () => {
-    const failures = importIn(install(), runtimeEntries).split('\n');
+    const failures = importIn(install('escape-html'), runtimeEntries).split(
+      '\n',
+    );
 
     assert.equal(failures.length, runtimeEntries.length);
 

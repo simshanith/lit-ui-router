@@ -14,7 +14,7 @@ import type { UIRouter, UIRouterPlugin } from './router.ts';
 import { StateObject } from './state-tree.ts';
 import type { StateDeclaration } from './state-tree.ts';
 import { isTargetStateDef, TargetState } from './target-state.ts';
-import type { RawParams } from './target-state.ts';
+import type { RawParams, TargetStateDef } from './target-state.ts';
 import type { Transition } from './transition.ts';
 import {
   compileStateUrl,
@@ -82,7 +82,7 @@ export type UrlRuleHandler = string | UrlMatcher | UrlRuleHandlerFn;
 export type UrlRuleFallback =
   | string
   | TargetState
-  | { state: string; params?: RawParams }
+  | TargetStateDef
   | UrlRuleHandlerFn;
 
 // Core's BaseUrlRule: a RAW rule; an earlier rule weighs more.

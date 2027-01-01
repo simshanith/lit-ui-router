@@ -128,6 +128,54 @@ describe('createServerRouter simulate loader', () => {
     });
   });
 
+  it('serves from the simulate-runtime module as from the simulate one', async () => {
+    const answers = async (simulate: SimulateLoader) => {
+      const router = createServerRouter({
+        mounts: { '/sim': { ...app, strategy: 'simulate' } },
+        simulate,
+      });
+
+      return Promise.all(
+        ['', '/contacts', '/legacy', '/nope'].map((path) =>
+          router.resolve(`/sim${path}`),
+        ),
+      );
+    };
+
+    const onRuntime = await answers(
+      () => import('../src/strategies-simulate-runtime.ts'),
+    );
+
+    assert.deepEqual(onRuntime, await answers(counted().load));
+    assert.deepEqual(onRuntime[2], {
+      kind: 'redirect',
+      mount: '/sim',
+      location: '/sim/contacts',
+      status: 302,
+    });
+  });
+
+  // Every strategy entry: the mount's routes compile before the loader runs.
+  for (const [entry, load] of Object.entries({
+    simulate: () => import('../src/strategies-simulate.ts'),
+    'simulate-runtime': () => import('../src/strategies-simulate-runtime.ts'),
+  } satisfies Record<string, SimulateLoader>))
+    it(`throws at construction for config.types and for a future state, on ${entry}`, () => {
+      const build = (mount: Partial<MountConfig>) => () =>
+        createServerRouter({
+          mounts: { '/sim': { ...app, strategy: 'simulate', ...mount } },
+          simulate: load,
+        });
+
+      assert.throws(build({ config: { types: {} } }), {
+        message: /^Mount '\/sim': config\.types needs the 'matcher' strategy/,
+      });
+      assert.throws(
+        build({ routes: [...app.routes, { name: 'later.**', url: '/later' }] }),
+        { message: "Route 'later.**' has no ancestor 'later'" },
+      );
+    });
+
   it('names createSimulateStrategy when the loader resolves to the simulate-router module', async () => {
     const router = createServerRouter({
       mounts: { '/sim': { ...app, strategy: 'simulate' } },
