@@ -44,9 +44,10 @@
       "dependsOn": ["^build:types", "build:types", "@tools/lint-elements#test"]
     },
     // transit carries the dep closure's hashes: the shims this withdraws live
-    // in @tools/wintercg-globals, so editing one must invalidate this task
+    // in @tools/wintercg-globals, so editing one must invalidate this task.
+    // location-runtime.ts resolves to ui-router-runtime's dist d.ts
     "typecheck:runtime-globals": {
-      "dependsOn": ["transit"],
+      "dependsOn": ["transit", "ui-router-runtime#build:types"],
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/tsconfig.base.json"]
     },
     "test:ci": {
