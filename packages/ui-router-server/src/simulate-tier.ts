@@ -15,6 +15,8 @@ import type { PooledRouter, RouterPool } from './router-pool.ts';
 import type {
   SimulateHookCriteria,
   SimulateHookOptions,
+  SimulateHookSignatures,
+  SimulateState,
   SimulateTransition,
   SimulateTransitionService,
 } from './mount-hooks.ts';
@@ -51,6 +53,24 @@ const lastCreated = new WeakMap<HeadlessRouter, SimulateTransition>();
 // Transitions a setup hook redirected by returning a target; the router's own redirectTo hook never lands here.
 const hookMoved = new WeakSet<SimulateTransition>();
 
+// What a setup hook or criterion threw on each transition; failedVerdict reads the request's last one.
+const thrown = new WeakMap<SimulateTransition, { readonly error: unknown }>();
+
+const note = (transition: SimulateTransition, error: unknown): never => {
+  thrown.set(transition, { error });
+
+  throw error;
+};
+
+// Runs a setup function for a transition, noting what it throws.
+const noting = <T>(transition: SimulateTransition, run: () => T): T => {
+  try {
+    return run();
+  } catch (error) {
+    return note(transition, error);
+  }
+};
+
 // What each router tests a hook's result with: `instanceof` its own TargetState, so a look-alike is no redirect here either.
 type IsTarget = (result: unknown) => boolean;
 
@@ -80,36 +100,32 @@ type HookCallback = (
 // What core takes, past the types: nullish criteria match every transition there, and throw in the runtime.
 type AnyCriteria = SimulateHookCriteria | null | undefined;
 
-const criteriaOf = (criteria: AnyCriteria): SimulateHookCriteria =>
-  criteria ?? {};
-
-// A hook's registration, on a transition service or a transition; each router types the callback as its own.
+// A tracked hook's registration, on a transition service or a transition; each router types the callback as its own.
 type RegisterHook = (
   criteria: AnyCriteria,
   callback: HookCallback,
   options?: HookOptions,
 ) => unknown;
 
-type RedirectingHook =
-  | 'onBefore'
-  | 'onStart'
-  | 'onExit'
-  | 'onRetain'
-  | 'onEnter'
-  | 'onFinish';
-
-type HookName = RedirectingHook | 'onSuccess' | 'onError';
-
-type HookRegistry = Record<HookName, RegisterHook>;
-
-const REDIRECTING_HOOKS: readonly HookName[] = [
+const REDIRECTING_HOOKS = [
   'onBefore',
   'onStart',
   'onExit',
   'onRetain',
   'onEnter',
   'onFinish',
-] satisfies RedirectingHook[];
+] as const;
+
+// The last two can't redirect, and the router ignores what they throw but not what their criteria do.
+const TRACKED_HOOKS = [...REDIRECTING_HOOKS, 'onSuccess', 'onError'] as const;
+
+type TrackedHook = (typeof TRACKED_HOOKS)[number];
+
+type HookRegistry = Record<TrackedHook, RegisterHook>;
+
+const redirects = (name: TrackedHook): boolean =>
+  // SAFETY: each redirecting hook is a tracked one.
+  (REDIRECTING_HOOKS as readonly TrackedHook[]).includes(name);
 
 // A router calls a hook with its options' `bind` as `this`, so the wrapper does too.
 const tracked =
@@ -125,30 +141,59 @@ const tracked =
       return result;
     };
 
-    const result: unknown = callback.call(options?.bind, transition, ...rest);
+    return noting(transition, () => {
+      const result: unknown = callback.call(options?.bind, transition, ...rest);
 
-    return isPromise(result)
-      ? Promise.resolve(result).then(noted)
-      : noted(result);
+      return isPromise(result)
+        ? Promise.resolve(result).then(noted, (error: unknown) =>
+            note(transition, error),
+          )
+        : noted(result);
+    });
   };
+
+type Criterion = SimulateHookCriteria[keyof SimulateHookCriteria];
+
+const isPredicate = (
+  criterion: Criterion,
+): criterion is SimulateHookSignatures['match'] =>
+  typeof criterion === 'function';
+
+// A criterion runs as its hooks are matched, outside the router's handling of a hook's throw.
+const trackedCriteria = (
+  criteria: AnyCriteria,
+  prepare?: (transition: SimulateTransition) => void,
+): SimulateHookCriteria =>
+  Object.fromEntries(
+    Object.entries({ ...criteria }).map(([path, criterion]) => [
+      path,
+      isPredicate(criterion)
+        ? (state?: SimulateState, transition?: SimulateTransition) => {
+            // SAFETY: both routers pass a predicate its transition.
+            prepare?.(transition!);
+
+            return noting(transition!, () => criterion(state, transition));
+          }
+        : criterion,
+    ]),
+  );
 
 // The router registered its own redirectTo hook at construction, so from here on only setup's hooks pass through tracked(), on the service or a transition.
 const trackHooks = (
   registry: SimulateTransition | SimulateTransitionService,
   isTarget: IsTarget,
 ): void => {
-  // SAFETY: both routers' transition service and transition carry each of these hooks' registration methods.
+  // SAFETY: both routers' transition service and transition carry every tracked hook's registration method.
   // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- the public surface leaves a transition's own hooks out
   const hooks = registry as unknown as HookRegistry;
 
-  for (const name of [...REDIRECTING_HOOKS, 'onSuccess', 'onError'] as const) {
+  for (const name of TRACKED_HOOKS) {
     const register = hooks[name].bind(registry);
-    const redirects = REDIRECTING_HOOKS.includes(name);
 
     hooks[name] = (criteria, callback, options) =>
       register(
-        criteriaOf(criteria),
-        redirects ? tracked(callback, options, isTarget) : callback,
+        trackedCriteria(criteria),
+        redirects(name) ? tracked(callback, options, isTarget) : callback,
         options,
       );
   }
@@ -166,12 +211,15 @@ const prepareFirst = (
 
   service.onCreate = (criteria, callback, options?: HookOptions) =>
     onCreate(
-      criteriaOf(criteria),
+      // Its criteria run before any onCreate hook, the one that prepares included.
+      trackedCriteria(criteria, prepare),
       (transition) => {
         prepare(transition);
 
         // A rejected promise from an onCreate hook is the router's to report.
-        return callback.call(options?.bind, transition);
+        return noting(transition, () =>
+          callback.call(options?.bind, transition),
+        );
       },
       options,
     );
@@ -240,20 +288,22 @@ const buildHeadlessRouter = (
   return router;
 };
 
-/** What a request rejects with when its mount's router fails to build. */
-type BuildFailure = (mount: Mount, error: unknown) => Error;
+/** What a request rejects with when its mount's router fails to build, or for a setup hook's throw that is no Error; `what` says which. */
+type MountFailure = (mount: Mount, error: unknown, what: string) => Error;
 
 /** One mount's routers, one per request. */
 interface MountPool {
   /** Null when the router fails to build on a strategy that degrades that to the shell. */
   checkOut(): PooledRouter | null;
   warm(count: number): void;
+  /** Undefined on a strategy that answers the shell for either. */
+  readonly failure: MountFailure | undefined;
 }
 
 const createMountPool = (
   createRouter: CreateRouter,
   mount: Mount,
-  buildFailure: BuildFailure | undefined,
+  failure: MountFailure | undefined,
 ): MountPool => {
   const pool: RouterPool = createRouterPool();
   const build = () => buildHeadlessRouter(createRouter, mount);
@@ -263,12 +313,13 @@ const createMountPool = (
       try {
         return pool.checkOut(build);
       } catch (error) {
-        if (buildFailure) throw buildFailure(mount, error);
+        if (failure) throw failure(mount, error, "couldn't build its router");
 
         return null;
       }
     },
     warm: (count) => pool.warm(build, count),
+    failure,
   };
 };
 
@@ -304,16 +355,15 @@ const ruleState = (rule: {
 }): MatchedState | undefined =>
   rule.type === 'STATE' ? rule.state : undefined;
 
+const matchUrl = (router: HeadlessRouter, subpath: string) =>
+  router.urlService.match({ path: subpath, search: {}, hash: '' });
+
 // The url's own state, as the matcher reads it; a pattern rule's match has none.
 const urlState = (
   router: HeadlessRouter,
   subpath: string,
 ): MatchedState | undefined => {
-  const matched = router.urlService.match({
-    path: subpath,
-    search: {},
-    hash: '',
-  });
+  const matched = matchUrl(router, subpath);
 
   return matched ? ruleState(matched.rule) : undefined;
 };
@@ -384,11 +434,7 @@ const matchedVerdict = (
   mount: Mount,
   subpath: string,
 ): Verdict | null => {
-  const matched = router.urlService.match({
-    path: subpath,
-    search: {},
-    hash: '',
-  });
+  const matched = matchUrl(router, subpath);
 
   if (!matched) return notFoundVerdict(mount);
   const state = ruleState(matched.rule)?.name;
@@ -490,24 +536,50 @@ const replayVerdict = async (
     : null;
 };
 
+// A replay without a verdict: the shell, or what a setup hook threw on the request's last transition; an earlier one's late throw decides nothing.
+const failedVerdict = (
+  { router }: PooledRouter,
+  mount: Mount,
+  failure: MountFailure | undefined,
+): Verdict => {
+  const last = lastCreated.get(router);
+  const noted = last && thrown.get(last);
+
+  if (failure && noted) {
+    const { error } = noted;
+    // SAFETY: a read-only probe, of any value.
+    const { $id, type } = Object(error) as { $id?: unknown; type?: unknown };
+
+    // A hook may throw the router's own Rejection to deny; only its type 6, ERROR, carries a failure.
+    if ($id === undefined || type === 6)
+      throw error instanceof Error
+        ? error
+        : failure(mount, error, 'has a hook that threw');
+  }
+
+  return shellVerdict(mount);
+};
+
 const replayedVerdict = async (
   pooled: PooledRouter,
   mount: Mount,
   subpath: string,
   bound: { locals: Locals } | undefined,
+  failure: MountFailure | undefined,
 ): Promise<Verdict> => {
   try {
     const verdict = await replayVerdict(pooled, mount, subpath, bound);
 
     // Failed and timed-out transitions degrade to the shell — the client
     // router re-runs them with its full configuration; never a wrong redirect.
-    return verdict ?? shellVerdict(mount);
+    if (verdict !== null) return verdict;
   } catch {
     // Matching and sync can throw synchronously; degrade to the shell —
     // the client router re-runs the url with its full configuration —
     // never a wrong redirect or a spurious 404.
-    return shellVerdict(mount);
   }
+
+  return failedVerdict(pooled, mount, failure);
 };
 
 // The untransitioned answers alone: null when the url needs a transition.
@@ -536,13 +608,19 @@ const simulateVerdict = async (
 
   // Only a mount with setup hooks reads locals.
   if (mount.config.setup === undefined || locals === undefined)
-    return replayedVerdict(pooled, mount, subpath, undefined);
+    return replayedVerdict(pooled, mount, subpath, undefined, pool.failure);
   const decided = untransitionedOnly(pooled, mount, subpath);
 
   if (decided !== null) return decided;
 
   // Awaited right before the transition that reads them; the router is this request's alone, so no other waits on the host's I/O.
-  return replayedVerdict(pooled, mount, subpath, { locals: await locals() });
+  return replayedVerdict(
+    pooled,
+    mount,
+    subpath,
+    { locals: await locals() },
+    pool.failure,
+  );
 };
 
 // Url matching only: no transition runs on the router.
@@ -572,11 +650,11 @@ const simulateMarked = (
  * The simulate tier for one router: each mount builds a router for every request.
  *
  * @param createRouter - builds the bare router each mount's states register on
- * @param buildFailure - what requests to a mount whose router fails to build reject with; without it they answer the shell
+ * @param failure - given, a request rejects when its mount's router fails to build, and with what a `setup` hook or criterion throws; it makes the error for the first, and for a thrown value that is no Error. Without it both answer the shell
  */
 export const createSimulateTier = (
   createRouter: CreateRouter,
-  buildFailure?: BuildFailure,
+  failure?: MountFailure,
 ): SimulateTier => {
   const pools = new WeakMap<Mount, MountPool>();
 
@@ -584,10 +662,7 @@ export const createSimulateTier = (
     let pool = pools.get(mount);
 
     if (!pool)
-      pools.set(
-        mount,
-        (pool = createMountPool(createRouter, mount, buildFailure)),
-      );
+      pools.set(mount, (pool = createMountPool(createRouter, mount, failure)));
 
     return pool;
   };
