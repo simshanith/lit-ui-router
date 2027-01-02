@@ -268,6 +268,7 @@
         "packages/lit-ui-router-effect/**",
         "packages/ui-router-effect/**",
         "apps/sample-app-lit-effect/**",
+        "apps/sample-app-native-effect-ui/**",
         "examples/hellogalaxy-effect/**",
         "examples/hellogalaxy-effect-ui/**"
       ],
@@ -543,6 +544,7 @@
         "packages/ui-router-runtime/test/**/*.test.ts",
         "packages/ui-router-server/test/**/*.test.ts",
         "apps/sample-app-lit-e2e/scripts/**/*.test.ts",
+        "apps/sample-app-native-effect-ui/test/**/*.test.ts",
         "apps/sample-app-routes/test/**/*.test.ts",
         "www/lit-ui-router.dev/worker/test/**/*.test.ts",
         "www/lit-ui-router.dev/.vitepress/test/**/*.test.ts",

@@ -28,6 +28,7 @@ catalog:
   '@distilled.cloud/cloudflare': 1.0.0-rc.25
   '@distilled.cloud/core': 1.0.0-rc.25
   '@effect/sql-d1': ~4.2.2
+  '@effect/ui-native': 4.2.2
   '@iconify-json/lucide': ^1.2.170
   '@lit-labs/signals': ^0.3.0
   '@lit-labs/ssr': ^4.1.0
@@ -355,6 +356,10 @@ overrides:
   'miniflare>zod': ^4.6.7
 
 packageExtensions:
+  '@effect/ui-native':
+    peerDependenciesMeta:
+      react-native:
+        optional: true
   '@pierre/trees':
     peerDependenciesMeta:
       react:

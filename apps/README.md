@@ -18,6 +18,10 @@ Portions are derived from the ui-router sample apps (MIT); see
 | [`sample-app-shared`](./sample-app-shared/)           | Private, source-only package with everything the apps have in common: feature modules, router config, styles, fixtures.                                                   |
 | [`sample-app-lit-e2e`](./sample-app-lit-e2e/)         | One Playwright suite, run against all the apps — this is what enforces the behavioral identity.                                                                           |
 
+[`sample-app-native-effect-ui`](./sample-app-native-effect-ui/) is separate from
+the comparison: a small proof that the router works without a browser, as a
+native app would run it, tested in Node.
+
 ## How an app is assembled
 
 Each app keeps only the handful of modules that express its idiom. Its
