@@ -3,7 +3,6 @@ import { describe, expect, it } from 'vitest';
 
 import { styles } from '../element/styles.ts';
 import {
-  forcedTokenDeclarations,
   TOKENS,
   tokensCss,
   tokenValue,
@@ -31,7 +30,8 @@ const colours = (
 
   root.walkRules((each) => {
     rule ??=
-      each.selector === selector && (forced || each.parent?.type === 'root')
+      each.selector.replace(/\s+/g, ' ') === selector &&
+      (forced || each.parent?.type === 'root')
         ? each
         : undefined;
   });
@@ -60,21 +60,18 @@ describe('the token sheet', () => {
     expect(colours(styles.cssText, ':host')).toEqual(expected);
   });
 
-  it('replaces the identity and selection tokens with system colours under forced colours, on :root and the host alike', () => {
-    const forced = new Map(
-      forcedTokenDeclarations()
-        .split('\n')
-        .map((line) => {
-          const [, name, value] = /^--uird-([\w-]+): (\w+);$/.exec(line)!;
+  it('replaces every token with a system colour under forced colours, on :root, the figure and the host alike', () => {
+    const forced = colours(styles.cssText, ':host', true);
 
-          return [name, value];
-        }),
+    expect([...forced.keys()]).toEqual(NAMES);
+    expect(new Set(forced.values())).toEqual(
+      new Set(['Canvas', 'CanvasText', 'Highlight']),
     );
-
-    expect(forced.get('depth-1')).toBe('CanvasText');
+    expect(forced.get('ink')).toBe('CanvasText');
+    expect(forced.get('red')).toBe('CanvasText');
+    expect(forced.get('on-red')).toBe('Canvas');
     expect(forced.get('select')).toBe('Highlight');
-    expect(colours(tokensCss(), ':root', true)).toEqual(forced);
-    expect(colours(styles.cssText, ':host', true)).toEqual(forced);
+    expect(colours(tokensCss(), ':root, .uird-map', true)).toEqual(forced);
   });
 
   it('pairs follow color-scheme; derived tokens point at others', () => {

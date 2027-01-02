@@ -65,8 +65,16 @@ export const tokenDeclarations = (): string =>
     .map((name) => `--uird-${name}: ${tokenValue(name)};`)
     .join('\n');
 
-// The tokens a system colour replaces under forced colours; the user agent forces the rest where they paint HTML.
+// SVG fill and stroke are not forced by the user agent, so every token has a system colour.
 const FORCED = {
+  surface: 'Canvas',
+  'surface-raised': 'Canvas',
+  ink: 'CanvasText',
+  muted: 'CanvasText',
+  rule: 'CanvasText',
+  'rule-strong': 'CanvasText',
+  red: 'CanvasText',
+  'on-red': 'Canvas',
   active: 'CanvasText',
   exit: 'CanvasText',
   'active-wash': 'Canvas',
@@ -75,15 +83,15 @@ const FORCED = {
   'depth-3': 'CanvasText',
   'depth-4': 'CanvasText',
   select: 'Highlight',
-} as const satisfies Partial<Record<TokenName, string>>;
+} as const satisfies Record<TokenName, string>;
 
 /**
- * The declarations that replace the identity and selection tokens with system colours, one per line,
- * for a `@media (forced-colors: active)` block. SVG fill and stroke are not forced by the user agent.
+ * The declarations that replace every token with a system colour, one per line, for a
+ * `@media (forced-colors: active)` block. They are important, so a page's own colours give way to the user's.
  */
 export const forcedTokenDeclarations = (): string =>
   Object.entries(FORCED)
-    .map(([name, value]) => `--uird-${name}: ${value};`)
+    .map(([name, value]) => `--uird-${name}: ${value} !important;`)
     .join('\n');
 
 const indent = (text: string, by: string) =>
@@ -94,7 +102,7 @@ const indent = (text: string, by: string) =>
 
 /**
  * The text of `tokens.css`: every token on `:root`, so a page draws in the panel's colours,
- * and the panel's system colours under `forced-colors: active`.
+ * and system colours under `forced-colors: active`, there and on a figure from `renderMapSvg`.
  */
 export const tokensCss = (): string =>
   `/* ui-router-devtools colour tokens. light-dark() follows color-scheme, so a page that switches schemes by class sets color-scheme with it. */
@@ -103,7 +111,8 @@ ${indent(tokenDeclarations(), '  ')}
 }
 
 @media (forced-colors: active) {
-  :root {
+  :root,
+  .uird-map {
 ${indent(forcedTokenDeclarations(), '    ')}
   }
 }
