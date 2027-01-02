@@ -3,7 +3,8 @@ import { memoryLocationPlugin, servicesPlugin, UIRouter } from '@uirouter/core';
 
 import { record } from '../index.ts';
 import type { RouterEvent, Session, SpanRecord } from '../schema.ts';
-import { replaySpan, sessionAt } from '../element/playback.ts';
+import { replaySpan, sessionAt, stopAt } from '../element/playback.ts';
+import { fold } from '../fold.ts';
 import { settled } from '../testing.ts';
 
 const recordSession = async (targets: readonly string[]): Promise<Session> => {
@@ -127,4 +128,65 @@ it('drops spans not yet started and reopens the ones still running at the playhe
     ['open', undefined],
   ]);
   expect(sessionAt(recorded, 30)).not.toHaveProperty('spans');
+});
+
+const txsOf = (session: Session) => fold(session.events).txs;
+
+it('stops just before the next transition starts, by order and not by clock', async () => {
+  const recorded = await recordSession(['a', 'b', 'a']);
+
+  // Firefox rounds its clock, so events either side of a stop can share a time.
+  const session: Session = {
+    ...recorded,
+    events: recorded.events.map((event) => ({ ...event, t: 5 })),
+  };
+
+  const stops = txsOf(session);
+
+  const shown = stops.map((_tx, stop) => {
+    const { current, txs } = fold(stopAt(session, stops, stop).events);
+
+    return [current.name, txs.map((tx) => tx.result?.outcome)];
+  });
+
+  expect(shown).toEqual([
+    ['a', ['success']],
+    ['b', ['success', 'success']],
+    ['a', ['success', 'success', 'success']],
+  ]);
+});
+
+it('shows the states snapshot each stop had, and the earliest one before any', async () => {
+  const recorded = await recordSession(['a', 'b']);
+  const states = recorded.events.find((event) => event.type === 'states')!;
+
+  const second = recorded.events.findLast(
+    (event) => event.type === 'transition',
+  )!;
+
+  const last = Math.max(...recorded.events.map((event) => event.seq));
+
+  const session: Session = {
+    ...recorded,
+    events: [
+      ...recorded.events.filter((event) => event.type !== 'states'),
+      { ...states, states: states.states.slice(0, 1), seq: second.seq - 0.5 },
+      { ...states, seq: last + 1 },
+    ],
+  };
+
+  const count = (stop: number) =>
+    fold(stopAt(session, txsOf(session), stop).events).states.length;
+
+  expect(count(0)).toBe(1);
+  expect(count(1)).toBe(2);
+
+  const latest: Session = {
+    ...session,
+    events: session.events.filter(
+      (event) => event.type !== 'states' || event.seq > last,
+    ),
+  };
+
+  expect(fold(stopAt(latest, txsOf(latest), 0).events).states).toHaveLength(2);
 });

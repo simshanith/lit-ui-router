@@ -807,6 +807,10 @@ export const styles: CSSResult = css`
     margin-inline: -12px -16px;
   }
 
+  .icon.pause {
+    margin-inline: -12px;
+  }
+
   .inspector-pane,
   .router-pane {
     display: none;
@@ -882,6 +886,15 @@ export const styles: CSSResult = css`
 
     .tree-pane {
       grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    /* A tag and the pause button together take the room of the tabs' numbers. */
+    .titlestrip:has(.pause):has(.imported) {
+      gap: 8px;
+    }
+
+    .titlestrip:has(.pause):has(.imported) .tabs .num {
+      display: none;
     }
 
     /* No title shares the row here. */
@@ -2117,7 +2130,16 @@ export const styles: CSSResult = css`
   /* A strip says where the router is and how the latest transition went. */
   @container uird (height < 72px) {
     .body,
-    .titlestrip > :not(.summary, .imported, .spacer, .counts, .close) {
+    .titlestrip
+      > :not(
+        .summary,
+        .imported,
+        .spacer,
+        .counts,
+        .held,
+        .pause:focus,
+        .close
+      ) {
       display: none;
     }
 
@@ -2132,7 +2154,16 @@ export const styles: CSSResult = css`
 
   /* A small box shows the one view it opens on, under the strip. */
   @container uird (height >= 72px) and ((height < 240px) or ((width < 640px) and (height < 400px))) {
-    .titlestrip > :not(.summary, .imported, .spacer, .counts, .close) {
+    .titlestrip
+      > :not(
+        .summary,
+        .imported,
+        .spacer,
+        .counts,
+        .held,
+        .pause:focus,
+        .close
+      ) {
       display: none;
     }
 

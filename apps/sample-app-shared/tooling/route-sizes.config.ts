@@ -30,6 +30,7 @@ const optional = [
   '/app/global/otlpExport.ts',
   'ui-router-devtools/dist/session-schema.js',
   'ui-router-devtools/dist/element/map.js',
+  'ui-router-devtools/dist/element/seek.js',
   'ui-router-devtools/dist/element/timeline.js',
   'ui-router-devtools/dist/element/viewmap.js',
 ];

@@ -77,7 +77,7 @@ The last one only this repo can offer.
 
 | Idea                                                  | Why not                                                                                                                         |
 | ----------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------- |
-| Time travel                                           | Resolves, lazy loads and app side effects cannot rewind. Offer "run this transition again" instead                              |
+| Time travel                                           | Resolves, lazy loads and app side effects cannot rewind. Seeking in the panel rewinds its view of the recording only            |
 | Per-hook timing; listening to `trace`                 | Hook calls are not observable, and `trace` is one object shared by every router in the realm. A core change, not a patch        |
 | Resolve timing by wrapping `resolveFn`                | The adapter does it behind the opt-in `timeResolves` option, and it is monkey-patching. A core notification is the clean source |
 | Replacing `defaultErrorHandler` to see errors         | It displaces the app's handler. `transition.promise` and `onInvalid` already carry the outcome                                  |

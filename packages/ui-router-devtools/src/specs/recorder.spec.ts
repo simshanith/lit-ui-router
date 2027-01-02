@@ -2,6 +2,7 @@ import { expect, it, vi } from 'vitest';
 import { memoryLocationPlugin, servicesPlugin, UIRouter } from '@uirouter/core';
 
 import { record } from '../index.ts';
+import { historyOf } from '../recorder.ts';
 import { settled } from '../testing.ts';
 
 const makeRouter = () => {
@@ -150,6 +151,54 @@ it('drops and counts the later events of a transition trimmed while it ran', asy
   expect(
     recorder.events.some((event) => 'id' in event && event.id === first?.id),
   ).toBe(false);
+  recorder.stop();
+  router.dispose();
+});
+
+it('keeps the states snapshots between transitions, outside the session', async () => {
+  const router = makeRouter();
+  const recorder = record(router);
+
+  const counts = () =>
+    historyOf(recorder).flatMap((event) =>
+      event.type === 'states' ? [event.states.length] : [],
+    );
+
+  router.stateRegistry.register({ name: 'c' });
+  router.stateRegistry.register({ name: 'd' });
+  // Nothing ran between those registrations, so only the last is a shape a stop can show.
+  expect(counts()).toEqual([4]);
+
+  await router.stateService.go('a');
+  router.stateRegistry.register({ name: 'e' });
+  await router.stateService.go('b');
+  expect(counts()).toEqual([4, 5]);
+  expect(
+    recorder.session().events.filter((event) => event.type === 'states'),
+  ).toHaveLength(1);
+
+  recorder.clear();
+  expect(counts()).toEqual([5]);
+  recorder.stop();
+  router.dispose();
+});
+
+it('keeps no views snapshot when views are not recorded', async () => {
+  const router = makeRouter();
+  const recorder = record(router, { views: false });
+
+  await router.stateService.go('a');
+  recorder.clear();
+  expect(historyOf(recorder).map(({ type }) => type)).toEqual(['states']);
+  recorder.stop();
+  router.dispose();
+});
+
+it('has no earlier snapshots for a recorder of another make', () => {
+  const router = makeRouter();
+  const recorder = record(router);
+
+  expect(historyOf({ ...recorder })).toEqual([]);
   recorder.stop();
   router.dispose();
 });

@@ -116,6 +116,21 @@ export const minGlyph: SVGTemplateResult = frame(
   'min',
 );
 
+export const pauseGlyph: SVGTemplateResult = frame(
+  svg`<path d="M4 2.5v7M8 2.5v7" />`,
+  'pause',
+);
+
+export const resumeGlyph: SVGTemplateResult = frame(
+  svg`<polygon class="solid" points="3,1.5 10.5,6 3,10.5" />`,
+  'resume',
+);
+
+export const stepGlyph: SVGTemplateResult = frame(
+  svg`<polyline points="3,2.5 6.5,6 3,9.5" /><path d="M9 2.5v7" />`,
+  'step',
+);
+
 export const copyGlyph: SVGTemplateResult = frame(
   svg`<path d="M1.25 8.25v-7h7" /><rect x="3.75" y="3.75" width="7" height="7" />`,
   'copy',
