@@ -264,6 +264,16 @@ const agentJobs = (jobs: readonly Job[]): Job[] =>
     ({ name, conclusion }) => name === AGENT_JOB && conclusion !== 'SKIPPED',
   );
 
+const stateOf = (run: ListedRun): PullfrogRun['state'] => {
+  if (run.status !== 'completed') return 'in-flight';
+
+  return run.conclusion === 'failure' ? 'failed' : 'done';
+};
+
+/** By start; a job without one is the newest. */
+const byStart = (a: Job, b: Job): number =>
+  (a.startedAt ?? Infinity) - (b.startedAt ?? Infinity);
+
 /** The latest attempt's claim on the model. A rerun keeps the gate job of an attempt that passed it. */
 const claimOf = (
   run: ListedRun,
@@ -284,7 +294,7 @@ const claimOf = (
 
   const gate = jobs
     .filter(({ name }) => name === GATE_JOB)
-    .toSorted((a, b) => (a.startedAt ?? Infinity) - (b.startedAt ?? Infinity))
+    .toSorted(byStart)
     .at(-1);
 
   if (gate?.conclusion == null) return 'undecided';
@@ -298,6 +308,33 @@ const claimOf = (
 
   // The rerun of a deferred run goes through the gate again
   return isCurrent(gate) ? 'none' : 'undecided';
+};
+
+/**
+ * The deferral behind a gate job GitHub lists as null: pullfrog.yml skips the agent job
+ * of a failed run only then. A hidden agent job could have failed for any reason.
+ */
+const hiddenDeferral = (
+  run: ListedRun,
+  { agent, gate }: v.InferOutput<typeof JobsSchema>['checkSuite'],
+): Attempt[] => {
+  if (stateOf(run) !== 'failed' || !gate.nodes.includes(null)) return [];
+
+  const agents = agent.nodes.filter((job) => job !== null);
+
+  if (agents.length < agent.nodes.length) return [];
+
+  const latest = agents.toSorted(byStart).at(-1);
+
+  return latest?.conclusion === 'SKIPPED'
+    ? [
+        {
+          startedAt: run.run_started_at,
+          endedAt: run.updated_at,
+          outcome: 'deferred',
+        },
+      ]
+    : [];
 };
 
 /** What a run's jobs say about it. */
@@ -326,7 +363,11 @@ async function readJobs(
     if (jobs.length < all.length && mayStillShow(listed.get(databaseId)!, now))
       onUnready(`run ${databaseId} has a job GitHub can't show yet`);
 
-    return { databaseId, jobs };
+    return {
+      databaseId,
+      jobs,
+      hidden: hiddenDeferral(listed.get(databaseId)!, checkSuite),
+    };
   });
 
   const failed = jobsByRun
@@ -354,12 +395,13 @@ async function readJobs(
       onUnready(`the failed job ${job.id} has no error annotation yet`);
 
   return new Map(
-    jobsByRun.map(({ databaseId, jobs }) => [
+    jobsByRun.map(({ databaseId, jobs, hidden }) => [
       databaseId,
       {
-        attempts: jobs
-          .flatMap((job) => readAttempt(job, errors))
-          .toSorted((a, b) => a.startedAt - b.startedAt),
+        attempts: [
+          ...jobs.flatMap((job) => readAttempt(job, errors)),
+          ...hidden,
+        ].toSorted((a, b) => a.startedAt - b.startedAt),
         agentStarts: agentJobs(jobs).flatMap(({ startedAt }) =>
           startedAt === null ? [] : [startedAt],
         ),
@@ -368,12 +410,6 @@ async function readJobs(
     ]),
   );
 }
-
-const stateOf = (run: ListedRun): PullfrogRun['state'] => {
-  if (run.status !== 'completed') return 'in-flight';
-
-  return run.conclusion === 'failure' ? 'failed' : 'done';
-};
 
 /** Whether a run's jobs are worth a query: an old served run's own times will do. */
 const needsJobs = (run: ListedRun, now: number): boolean => {

@@ -170,7 +170,9 @@ it('serves every request of the 2 January burst within the cap', (t) => {
   assert.equal(runs.length, 25);
   assert.ok(runs.every(({ state }) => state === 'done'));
   assert.equal(peak.inFlight, MAX_IN_FLIGHT);
-  assert.equal(peak.perHour, MAX_PER_HOUR);
+  // The whole burst fits in the hour
+  assert.ok(REQUESTS.length <= MAX_PER_HOUR);
+  assert.equal(peak.perHour, REQUESTS.length);
   // Deferring and rerunning again and again would spend a run's attempts
   assert.ok(runs.every(({ attempt }) => attempt <= 2));
 });

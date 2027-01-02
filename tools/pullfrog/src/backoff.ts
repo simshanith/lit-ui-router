@@ -32,8 +32,8 @@ export const MAX_ATTEMPTS = 12;
 /** Reviews at once, to keep bursts small: with 12 in flight on 2 January one was refused. */
 export const MAX_IN_FLIGHT = 5;
 
-/** Reviews started in any hour: the busiest hour of 16 December had as many and no refusal. */
-export const MAX_PER_HOUR = 15;
+/** Reviews started in any hour, loose on purpose: over 30 were served in one on 6 and 13 December. */
+export const MAX_PER_HOUR = 30;
 
 /** Reruns one drain starts once the back-off is clear; during one it sends a single probe. */
 export const MAX_RERUNS_PER_DRAIN = 3;

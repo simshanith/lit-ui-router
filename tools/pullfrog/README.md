@@ -44,10 +44,12 @@ for and at most three. It runs after every Pullfrog run and every half hour. A n
 request doesn't queue behind the waiting runs: it takes any room it finds.
 
 The cap is for bursts like that of 2 January 2027, when one run was refused with 12 in
-flight; `src/burst.test.ts` replays that day's requests. It can't prevent a refusal under light load. On
-17 December 2026 one came with one other run in flight and 7 started in the hour, and
-on 19 December two came with at most one other in flight and 2 in the hour. Nor is the
-cap a measured limit: on 13 December 12 reviews ran together without a refusal.
+flight; `src/burst.test.ts` replays that day's requests. The limit at once does that
+work, and the hourly one is loose on purpose. The cap can't prevent a refusal under
+light load. On 17 December 2026 one came with one other run in flight and 7 started in
+the hour, and on 19 December two came with at most one other in flight and 2 in the
+hour. Nor is it a measured limit: on 13 December 12 reviews ran together, and 33 were
+served in an hour, without a refusal.
 
 There is no lock, so the cap can be exceeded:
 
@@ -69,10 +71,13 @@ which a job timeout can cause, is never retried. If the drain can't read everyth
 it needs, it fails and reruns nothing, since a missing refusal would look like a clear
 back-off. A failed agent job with no error annotation counts as unreadable for five
 minutes, and after that as a failure that says nothing about the limit. A failed
-`backoff` job with none counts as a deferral. A job GitHub
-lists without any data, as it does while creating one, is unreadable until five minutes
-after its run ended. After that it is left out: it starts and clears no back-off, and
-its run is judged by the jobs that do show. The gate carries on past an unreadable job
+`backoff` job with none counts as a deferral.
+
+A job GitHub lists without any data, as it does while creating one, is unreadable until
+five minutes after its run ended. After that it is left out: it starts and clears no
+back-off, and its run is judged by the jobs that do show. A failed run that hides its
+`backoff` job but shows a skipped agent job was deferred, and is rerun. One that hides
+both is not, unless an earlier attempt shows a refusal or a deferral. The gate carries on past an unreadable job
 and applies the cap.
 
 ## What counts as a refusal

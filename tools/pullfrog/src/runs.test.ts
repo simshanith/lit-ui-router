@@ -457,6 +457,50 @@ describe('readRuns', () => {
     }
   });
 
+  it('waits for a job GitHub is creating for as long as its run is in flight', async () => {
+    const { exec } = fakeGh([
+      {
+        id: 1,
+        status: 'in_progress',
+        conclusion: null,
+        jobs: [{ name: GATE_JOB, conclusion: null, hidden: true }],
+      },
+    ]);
+
+    const now = Date.parse(minute(2)) + 2 * HIDDEN_JOB_GRACE_MS;
+
+    await assert.rejects(readRuns(now, exec), /run 1 has a job GitHub/);
+  });
+
+  it('reruns a deferred run whose gate job GitHub never shows', async () => {
+    const now = Date.parse(minute(2)) + HIDDEN_JOB_GRACE_MS;
+    const hiddenGate = { ...gateFailed(DEFERRED), hidden: true };
+
+    const queued = async (jobs: readonly FakeJob[]): Promise<number> => {
+      const runs = await readRuns(now, fakeGh([{ id: 1, jobs }]).exec);
+
+      assert.equal(backoffAt(runs, now).kind, 'clear');
+
+      return planDrain(runs, now).rerun.length;
+    };
+
+    assert.equal(await queued([hiddenGate, AGENT_SKIPPED]), 1);
+
+    // An agent job that ran last, or is hidden too, may have failed for any reason
+    const ran = {
+      name: AGENT_JOB,
+      conclusion: 'FAILURE',
+      errors: ['x'],
+      at: 1,
+    };
+
+    const hiddenAgent = { ...ran, hidden: true };
+
+    assert.equal(await queued([hiddenGate, AGENT_SKIPPED, ran]), 0);
+    assert.equal(await queued([hiddenGate, hiddenAgent]), 0);
+    assert.equal(await queued([hiddenGate, AGENT_SKIPPED, hiddenAgent]), 0);
+  });
+
   it('lets a run with a job GitHub never shows neither start nor clear a back-off', async () => {
     const now = Date.parse(minute(2)) + HIDDEN_JOB_GRACE_MS;
     const refused = { id: 1, jobs: [agentFailed(REFUSED)] };
