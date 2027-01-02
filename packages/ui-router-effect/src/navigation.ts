@@ -611,6 +611,27 @@ const WITH_IGNORE = { priority: -9999 } as const;
 // After every other `onCreate` hook, which can add hooks to the transition too.
 const LAST = { priority: Number.MIN_SAFE_INTEGER } as const;
 
+// Before every other `onBefore` hook, so none runs for a redirect that is to be aborted.
+const FIRST = { priority: Number.MAX_SAFE_INTEGER } as const;
+
+/** Aborts the redirect the router creates from an interrupted `transition` in the same task. */
+function abortRedirectOf(router: GoRouter, transition: GoTransition): void {
+  const deregister = router.transitionService.onCreate({}, (created) => {
+    if (created.redirectedFrom() !== transition) return;
+
+    interrupted.add(created);
+    // Not here: core leaves the rejection of a transition aborted in `onCreate` unhandled.
+    // SAFETY: both cores' transitions have `onBefore`, with a priority.
+    (created as GoTransition & Pick<Prioritized, 'onBefore'>).onBefore(
+      {},
+      () => created.abort(),
+      FIRST,
+    );
+  });
+
+  void Promise.resolve().then(() => deregisterAll([deregister]));
+}
+
 function createTrail(router: GoRouter): Trail {
   const redirects: Trail['redirects'] = new WeakMap();
   const repeats: Trail['repeats'] = new WeakMap();
@@ -659,6 +680,10 @@ function createTrail(router: GoRouter): Trail {
       watch(transition);
       fresh.add(transition);
       void Promise.resolve().then(() => fresh.delete(transition));
+      // Attached before the router's own handler, which creates a redirect whether or not the transition was aborted.
+      transition.promise.catch(() => {
+        if (interrupted.has(transition)) abortRedirectOf(router, transition);
+      });
     }),
     service.onCreate(
       {},
