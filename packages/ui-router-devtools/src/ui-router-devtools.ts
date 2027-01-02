@@ -78,6 +78,14 @@ export interface UIRouterDevtools extends LitElement {
   play(session: Session, options?: PlayOptions): Promise<void>;
   /** Stops a replay where it is. */
   stop(): void;
+  /** Holds the panel, a live one at its newest transition and a replay at its playhead, while recording goes on. It never touches the router. */
+  pause(): void;
+  /** Goes on from `pause()`: a live panel back to the router, a replay from its playhead, or from its start once it has ended. An imported session stays as it is. */
+  resume(): void;
+  /** Shows the router as transition `tx` left it, pausing first; `tx` is its number in the log, and one the log does not hold throws a `RangeError`. */
+  seek(tx: number): void;
+  /** Whether the panel is held, by `pause()` or `seek()`, at a replay's end or on an imported session. */
+  readonly paused: boolean;
 }
 
 /** The `<ui-router-devtools>` class; `ui-router-devtools/define` registers it. */

@@ -8,6 +8,8 @@ export {
   type NestedLayout,
 } from './nested.ts';
 
+export { flip, measureMovers } from './flip.ts';
+
 export { MINI_FOOT, startPan, wheelPan } from './mapview.ts';
 
 export {

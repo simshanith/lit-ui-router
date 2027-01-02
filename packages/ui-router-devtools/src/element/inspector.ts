@@ -304,10 +304,7 @@ export const renderRouterCard = (
       <dt>Session</dt>
       <dd class="literal">${facts.routerId || '—'}</dd>
       <dt>Schema</dt>
-      <dd>
-        v${SCHEMA_VERSION},
-        ${host._imported ? (host._imported.replay ? 'replay' : 'imported') : 'live'}
-      </dd>
+      <dd>v${SCHEMA_VERSION}, ${host._imported?.kind ?? 'live'}</dd>
     </dl>
     ${sub(host, '3.1', 'Plugins')}
     <ul class="plain literal">

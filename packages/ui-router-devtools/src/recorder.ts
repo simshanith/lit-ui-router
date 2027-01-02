@@ -97,6 +97,15 @@ type Buffered = Exclude<
   ConfigEvent | StatesEvent | CurrentEvent | ViewsEvent
 >;
 
+/** A snapshot a session holds only the latest of, where a paused panel shows the one each stop had. */
+export type PastSnapshot = StatesEvent | ViewsEvent;
+
+const histories = new WeakMap<Recorder, () => readonly PastSnapshot[]>();
+
+/** The states and views snapshots seen between the kept transitions, oldest first; none for a recorder `record` did not make. */
+export const historyOf = (recorder: Recorder): readonly PastSnapshot[] =>
+  histories.get(recorder)?.() ?? [];
+
 // A transition's events share its id; an invalid target is one event of its own.
 const keyOf = (event: Buffered): number =>
   'id' in event ? event.id : -event.seq;
@@ -113,6 +122,31 @@ export const record = (
   const cut = new Set<number>();
 
   const snapshots: Snapshots = {};
+  let past: PastSnapshot[] = [];
+
+  // A snapshot replaced before another event was kept is one no stop can show.
+  const remember = (snapshot: PastSnapshot) => {
+    const last = ring.at(-1)?.seq ?? 0;
+
+    past = [
+      ...past.filter(({ type, seq }) => type !== snapshot.type || seq < last),
+      snapshot,
+    ];
+  };
+
+  // Keeps, of each type, the newest snapshot from before the oldest kept event and all after it.
+  const forget = () => {
+    const first = ring[0]?.seq ?? Infinity;
+
+    const floor = (type: PastSnapshot['type']) =>
+      past.findLast(
+        (snapshot) => snapshot.type === type && snapshot.seq < first,
+      )?.seq ?? 0;
+
+    const floors = { states: floor('states'), views: floor('views') };
+
+    past = past.filter(({ type, seq }) => seq >= floors[type]);
+  };
 
   const listeners = new Set<(event: RouterEvent) => void>();
 
@@ -126,6 +160,7 @@ export const record = (
     const kept = ring.filter((event) => !gone.has(keyOf(event)));
     dropped += ring.length - kept.length;
     ring = kept;
+    forget();
   };
 
   // Drops whole transitions, oldest first, to a tenth under the limit, so trims are rare and leave no orphan events.
@@ -174,6 +209,8 @@ export const record = (
       else if (event.type === 'views') snapshots.views = event;
       else keep(event);
 
+      if (event.type === 'states' || event.type === 'views') remember(event);
+
       for (const listener of listeners) listener(event);
     },
     { ...options, views },
@@ -189,7 +226,7 @@ export const record = (
       (event): event is NonNullable<typeof event> => event !== undefined,
     );
 
-  return {
+  const recorder: Recorder = {
     routerId: routerIdOf(router),
     get events() {
       return ring;
@@ -225,4 +262,8 @@ export const record = (
       return () => void listeners.delete(listener);
     },
   };
+
+  histories.set(recorder, () => past);
+
+  return recorder;
 };

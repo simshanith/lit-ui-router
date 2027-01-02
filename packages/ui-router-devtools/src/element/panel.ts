@@ -11,7 +11,7 @@ import {
 } from 'lit';
 import type { ObservableRouter } from '@repo/router-events/observable-router';
 import type * as SessionSchema from '../session-schema.ts';
-import { record, type Recorder } from '../recorder.ts';
+import { record, historyOf, type Recorder } from '../recorder.ts';
 import {
   ancestorsOf,
   apply,
@@ -47,6 +47,8 @@ import {
   depthClass,
   maxGlyph,
   minGlyph,
+  pauseGlyph,
+  resumeGlyph,
   statusGlyph,
   statusLabel,
   took,
@@ -69,7 +71,8 @@ import {
   type StateView,
   type Tier,
 } from './embed.ts';
-import { replaySpan, sessionAt } from './playback.ts';
+import { replaySpan, sessionAt, stopAt, type ReplaySpan } from './playback.ts';
+import type * as SeekChunk from './seek.ts';
 import type { DevtoolsSelection, PlayOptions } from '../ui-router-devtools.ts';
 import type { Rect } from './route.ts';
 import { placeBeside } from './popover.ts';
@@ -96,7 +99,40 @@ type TimelineModule = typeof TimelineChunk;
 
 type ViewMapModule = typeof ViewMapChunk;
 
+type SeekModule = typeof SeekChunk;
+
 type SessionReader = typeof SessionSchema;
+
+// What the panel shows in place of the live router.
+interface Shown {
+  /** An imported file, a replay from `play()`, or the live recording as it stood when it was paused. */
+  kind: 'imported' | 'replay' | 'paused';
+  /** The whole recording, its transitions, and which of them it is shown at. */
+  source: Session;
+  txs: readonly Tx[];
+  stop: number;
+  /** The recording as it stood there. */
+  session: Session;
+  model: Model;
+}
+
+// A replay's clock, kept once it ends or is stopped so that it can go on. It runs while it has a timer.
+interface Replay extends ReplaySpan {
+  speed: number;
+  loop: boolean;
+  /** Where the playhead is, on the session's clock. */
+  at: number;
+  began: number;
+  timer?: ReturnType<typeof setTimeout> | undefined;
+  folded?: { count: number; model: Model };
+  done: () => void;
+}
+
+const SHOWN: Record<Shown['kind'], string> = {
+  imported: 'Imported',
+  replay: 'Replay',
+  paused: 'Paused',
+};
 
 // Kept outside the recorder's ring buffer, so not counted as recorded events.
 const SNAPSHOTS: ReadonlySet<string> = new Set([
@@ -118,11 +154,15 @@ interface Notice {
   fault: boolean;
 }
 
-const MAP_FAILED = 'The Map did not load. Switch views to retry.';
+// What a chunk that did not load says, by the flag that records it.
+const FAILED = {
+  _mapFailed: 'The Map did not load. Switch views to retry.',
+  _timelineFailed: 'The Timeline did not load. Switch views to retry.',
+  _viewsFailed: 'The Views did not load. Switch views to retry.',
+  _seekFailed: 'The step controls did not load. Pause again to retry.',
+};
 
-const TIMELINE_FAILED = 'The Timeline did not load. Switch views to retry.';
-
-const VIEWS_FAILED = 'The Views did not load. Switch views to retry.';
+type Chunk = keyof typeof FAILED;
 
 const HEADINGS: Record<StateView, string> = {
   outline: 'States',
@@ -150,9 +190,6 @@ const hasPopover = (): boolean => {
 /** Below this inline size the nested layout is the Outline with borders, so it is not offered. */
 const NESTED_MIN_WIDTH = 560;
 
-/** How long boxes take to move to their new places; `nested.ts` delays edges by as much. */
-const SETTLE = 200;
-
 /** The room the dock's inspector popover takes beside the diagram: its inline size and a module either side. */
 const ASIDE = 320;
 
@@ -160,12 +197,6 @@ const MARGIN = 12;
 
 /** How far a press travels before it is a drag; `mapview.ts` pans past as much. */
 const DRAG = 4;
-
-const EASE_OUT = 'cubic-bezier(0.23, 1, 0.32, 1)';
-
-const FLIP = 'uird-flip';
-
-const RESCALE = 'uird-rescale';
 
 // A replay's frame interval, as the live ticker's, and the pause before a loop starts again.
 const FRAME = 100;
@@ -233,97 +264,13 @@ const rectOf = (element: Element, origin: DOMRect): Rect => {
   };
 };
 
-// Where the popover may stand over the dock: clear of the header strip and the transitions strip.
-const popBounds = (origin: Size): Rect => ({
+// Where the popover may stand over the dock: clear of the header strip, with the seek row under it, and the transitions strip.
+const popBounds = (origin: Size, row: number): Rect => ({
   x: 8,
-  y: 34,
+  y: 34 + row,
   width: origin.width - 16,
-  height: origin.height - 70,
+  height: origin.height - 70 - row,
 });
-
-// The Map's root and every element that stands for a state, parents first.
-const MOVERS = ':is(.nested, .map), [data-name]';
-
-const moverKey = (element: HTMLElement): string => element.dataset.name ?? '';
-
-// The key the Map's room is measured under, beside its movers; no state has a name with a space.
-const ROOM = ' room';
-
-// A change of type size is one object changing size: the diagram scales from its old outline and its boxes ride it.
-const rescale = (
-  root: HTMLElement,
-  was: DOMRect,
-  shift: { x: number; y: number },
-): void => {
-  const now = root.getBoundingClientRect();
-  const from = `translate(${was.x + shift.x - now.x}px, ${was.y + shift.y - now.y}px) scale(${was.width / now.width}, ${was.height / now.height})`;
-
-  root.animate(
-    [
-      { transformOrigin: '0 0', transform: from },
-      { transformOrigin: '0 0', transform: 'none' },
-    ],
-    { id: RESCALE, duration: SETTLE, easing: EASE_OUT },
-  );
-};
-
-// Whether two outlines have the same proportions, within a tenth.
-const alike = (a: DOMRect, b: DOMRect): boolean =>
-  Math.abs(Math.log((a.width * b.height) / (a.height * b.width || 1))) < 0.1;
-
-// While a box changes size its header keeps its final width, so no name is elided mid-flight, and what the box does not hold yet stays out of sight.
-const holdInside = (box: HTMLElement, rtl: boolean): (() => void) => {
-  const head = box.querySelector<HTMLElement>(':scope > .head');
-  const width = `${head?.offsetWidth ?? 0}px`;
-  const timing = { id: FLIP, duration: SETTLE };
-
-  // The clip leaves room for the selection outline, and at the inline start for the default-child marker.
-  const clipPath = rtl
-    ? 'inset(-4px -24px -4px -4px)'
-    : 'inset(-4px -4px -4px -24px)';
-
-  // The header is measured at rest, before the box's own animation narrows or widens it.
-  return () => {
-    head?.animate([{ minWidth: width }, { minWidth: width }], timing);
-    box.animate([{ clipPath }, { clipPath }], timing);
-  };
-};
-
-const sizeOf = (rect: DOMRect) => ({
-  width: `${rect.width}px`,
-  height: `${rect.height}px`,
-});
-
-// Only a box changes size: the root would re-centre mid-flight, and a tree node is its label.
-const ease = (
-  element: HTMLElement,
-  was: DOMRect,
-  now: DOMRect,
-  { x, y, rtl }: { x: number; y: number; rtl: boolean },
-): void => {
-  const grows =
-    element.matches('.box') &&
-    (Math.abs(was.width - now.width) >= 1 ||
-      Math.abs(was.height - now.height) >= 1);
-
-  if (!grows && Math.abs(x) < 1 && Math.abs(y) < 1) return;
-
-  const hold = grows ? holdInside(element, rtl) : undefined;
-  const from: Keyframe = { transform: `translate(${x}px, ${y}px)` };
-  const to: Keyframe = { transform: 'none' };
-
-  if (grows) {
-    Object.assign(from, sizeOf(was));
-    Object.assign(to, sizeOf(now));
-  }
-
-  element.animate([from, to], {
-    id: FLIP,
-    duration: SETTLE,
-    easing: EASE_OUT,
-  });
-  hold?.();
-};
 
 const elide = (name: string): string => {
   if (name.length <= 28) return name;
@@ -392,6 +339,7 @@ export class DevtoolsPanel extends LitElement {
     _timelineCollapsed: { state: true },
     _spanCount: { state: true },
     _viewsFailed: { state: true },
+    _seekFailed: { state: true },
     _viewFocus: { state: true },
     _viewSelected: { state: true },
   };
@@ -427,13 +375,11 @@ export class DevtoolsPanel extends LitElement {
   #pending: DevtoolsSelection | null | undefined;
   // The last selection set from outside, which a replay keeps.
   #chosen: DevtoolsSelection | null = null;
-  #playback:
-    | { timer: ReturnType<typeof setTimeout>; done: () => void }
-    | undefined;
+  #replay: Replay | undefined;
   #panelResize: ResizeObserver | undefined;
   #panelObserved: Element | null = null;
   declare _live: Model;
-  declare _imported: { session: Session; model: Model; replay: boolean } | null;
+  declare _imported: Shown | null;
   declare _tab: 'tree' | 'log';
   declare _view: StateView;
   declare _layoutPref: MapLayout;
@@ -475,6 +421,8 @@ export class DevtoolsPanel extends LitElement {
   declare _spanCount: number;
   // The Views' chunk failed to load; choosing the Views again retries it.
   declare _viewsFailed: boolean;
+  // The seek row's chunk failed to load; holding the panel again retries it.
+  declare _seekFailed: boolean;
   // The view with the roving tab stop, and the one whose details show, by the renderer's view id.
   declare _viewFocus: number | null;
   declare _viewSelected: number | null;
@@ -490,11 +438,14 @@ export class DevtoolsPanel extends LitElement {
   _importTimeline = (): Promise<TimelineModule> => import('./timeline.ts');
   // The Timeline's waterfall and its render, loaded on first use of the Timeline view.
   _timeline: TimelineModule | undefined;
-  #timelineLoading = false;
   // Loads the Views' chunk; a spec swaps it to fail the load.
   _importViews = (): Promise<ViewMapModule> => import('./viewmap.ts');
   _viewMap: ViewMapModule | undefined;
-  #viewsLoading = false;
+  // Loads the seek row's chunk; a spec swaps it to fail the load.
+  _importSeek = (): Promise<SeekModule> => import('./seek.ts');
+  #seekRow: SeekModule | undefined;
+  // The chunks on their way.
+  readonly #loading = new Set<Chunk>();
   // The state whose view path a view was selected from, which the path keeps drawing while the view is selected.
   #pathFrom: string | null = null;
   // The states the selection was last checked against; a registration or a lazy load replaces the list.
@@ -511,7 +462,6 @@ export class DevtoolsPanel extends LitElement {
   _rung: Rung | undefined;
   // The Map's layouts and edge router, loaded on first use of the Map tab.
   _map: MapModule | undefined;
-  #mapLoading = false;
   // What the Map last drew, and where its states were before a change to it.
   #geometry: readonly unknown[] = [];
   #before: Map<string, DOMRect> | null = null;
@@ -578,6 +528,7 @@ export class DevtoolsPanel extends LitElement {
     this._timelineCollapsed = new Set();
     this._spanCount = 0;
     this._viewsFailed = false;
+    this._seekFailed = false;
   }
 
   // The recorder behind the panel, for reporters that should share it; one set here is replayed, then followed.
@@ -764,106 +715,82 @@ export class DevtoolsPanel extends LitElement {
     }
   }
 
-  // The Map, the Timeline and the Views load on first use; a failed load retries when the view, or the view path, is chosen again.
+  // The Map, the Timeline, the Views and the seek row load on first use; a failed load retries when the view, the view path or Pause is chosen again.
   #loadViews(changed: PropertyValues<this>) {
     const retry = changed.has('_view') || changed.has('_mapViews');
 
-    const due = (
-      shown: boolean,
-      loaded: boolean,
-      loading: boolean,
-      failed: boolean,
-    ) => shown && !loaded && !loading && (!failed || retry);
-
-    if (
-      due(
-        this._view === 'map',
-        Boolean(this._map),
-        this.#mapLoading,
-        this._mapFailed,
-      )
-    )
-      this.#loadMap();
-
-    if (
-      due(
-        this._view === 'timeline',
-        Boolean(this._timeline),
-        this.#timelineLoading,
-        this._timelineFailed,
-      )
-    )
-      this.#loadTimeline();
-
-    // The Map draws the view path under it, so it loads the views too.
-    const views =
-      this._view === 'views' ||
-      (this._view === 'map' && this._mapViews && this.#holdsViews());
-
-    if (
-      due(views, Boolean(this._viewMap), this.#viewsLoading, this._viewsFailed)
-    )
-      this.#loadViewMap();
-  }
-
-  #loadViewMap() {
-    this.#viewsLoading = true;
-    this._viewsFailed = false;
-
-    if (this._announcement === VIEWS_FAILED) this._announcement = '';
-
-    void this._importViews().then(
-      (views) => {
-        this._viewMap = views;
-        this.#viewsLoading = false;
-        this.#adopt(views.viewMapStyles);
-        this.requestUpdate();
-      },
-      () => {
-        this._viewsFailed = true;
-        this.#viewsLoading = false;
-        this._announcement = VIEWS_FAILED;
-      },
+    this.#load(
+      this._view === 'map' && !this._map,
+      '_mapFailed',
+      retry,
+      this._importMap,
+      (map) => (this._map = map),
     );
-  }
 
-  #loadMap() {
-    this.#mapLoading = true;
-    this._mapFailed = false;
-
-    if (this._announcement === MAP_FAILED) this._announcement = '';
-
-    void this._importMap().then(
-      (map) => {
-        this._map = map;
-        this.#mapLoading = false;
-        this.requestUpdate();
-      },
-      () => {
-        this._mapFailed = true;
-        this.#mapLoading = false;
-        this._announcement = MAP_FAILED;
-      },
-    );
-  }
-
-  #loadTimeline() {
-    this.#timelineLoading = true;
-    this._timelineFailed = false;
-
-    if (this._announcement === TIMELINE_FAILED) this._announcement = '';
-
-    void this._importTimeline().then(
+    this.#load(
+      this._view === 'timeline' && !this._timeline,
+      '_timelineFailed',
+      retry,
+      this._importTimeline,
       (timeline) => {
         this._timeline = timeline;
-        this.#timelineLoading = false;
         this.#adopt(timeline.timelineStyles);
+      },
+    );
+
+    // The Map draws the view path under it, so it loads the views too.
+    this.#load(
+      !this._viewMap &&
+        (this._view === 'views' ||
+          (this._view === 'map' && this._mapViews && this.#holdsViews())),
+      '_viewsFailed',
+      retry,
+      this._importViews,
+      (views) => {
+        this._viewMap = views;
+        this.#adopt(views.viewMapStyles);
+      },
+    );
+
+    this.#load(
+      !this.#seekRow && this._heldWithControls(),
+      '_seekFailed',
+      changed.has('_imported'),
+      this._importSeek,
+      (seek) => {
+        this.#seekRow = seek;
+        this.#adopt(seek.seekStyles);
+      },
+    );
+  }
+
+  #load<M>(
+    wanted: boolean,
+    failed: Chunk,
+    retry: boolean,
+    load: () => Promise<M>,
+    use: (module: M) => void,
+  ) {
+    if (!wanted || this.#loading.has(failed) || (this[failed] && !retry))
+      return;
+
+    const text = FAILED[failed];
+
+    this.#loading.add(failed);
+    this[failed] = false;
+
+    if (this._announcement === text) this._announcement = '';
+
+    void load().then(
+      (module) => {
+        this.#loading.delete(failed);
+        use(module);
         this.requestUpdate();
       },
       () => {
-        this._timelineFailed = true;
-        this.#timelineLoading = false;
-        this._announcement = TIMELINE_FAILED;
+        this.#loading.delete(failed);
+        this[failed] = true;
+        this._announcement = text;
       },
     );
   }
@@ -927,7 +854,7 @@ export class DevtoolsPanel extends LitElement {
 
     if (!dropped) this.#pathFocused = focused?.closest('.vp') ? focused : null;
 
-    this.#before = this.#mapMoved() ? this.#measureMovers() : null;
+    this.#before = this.#mapMoved() ? this._map!.measureMovers(this) : null;
     super.update(changed);
   }
 
@@ -967,113 +894,6 @@ export class DevtoolsPanel extends LitElement {
     return [nested?.placed ?? this._layoutPref, this._maxed, view?.x, view?.y];
   }
 
-  get #movers(): HTMLElement[] {
-    return [
-      ...(this.renderRoot
-        .querySelector('.map-scroll')
-        ?.querySelectorAll<HTMLElement>(MOVERS) ?? []),
-    ];
-  }
-
-  // Where each state is drawn now, mid-flight included, so an interrupted move starts from what the eye sees.
-  #measureMovers(): Map<string, DOMRect> {
-    const room = this.renderRoot.querySelector('.map-scroll');
-
-    return new Map([
-      ...this.#movers.map(
-        (element) =>
-          [moverKey(element), element.getBoundingClientRect()] as const,
-      ),
-      ...(room ? [[ROOM, room.getBoundingClientRect()] as const] : []),
-    ]);
-  }
-
-  // How far the middle of the Map's room has moved on the page since `before` was read: the panel changes size at once, and the diagram is followed from where it sat in the room.
-  #roomShift(before: ReadonlyMap<string, DOMRect>): { x: number; y: number } {
-    const was = before.get(ROOM);
-
-    const now = this.renderRoot
-      .querySelector('.map-scroll')
-      ?.getBoundingClientRect();
-
-    return was && now
-      ? {
-          x: now.x + now.width / 2 - was.x - was.width / 2,
-          y: now.y + now.height / 2 - was.y - was.height / 2,
-        }
-      : { x: 0, y: 0 };
-  }
-
-  // Ends the moves in flight and, when the type size changed, starts the one that scales the whole diagram.
-  #rescaled(
-    root: HTMLElement | undefined,
-    outline: DOMRect | undefined,
-    shift: { x: number; y: number },
-  ) {
-    // The panel's own resize re-packs once more while the diagram is still changing size; that stays one move.
-    const rescaling =
-      this.#resized ||
-      root?.getAnimations().some((animation) => animation.id === RESCALE);
-
-    for (const element of this.renderRoot.querySelectorAll('.map-scroll *'))
-      for (const animation of element.getAnimations())
-        if (animation.id === FLIP || animation.id === RESCALE)
-          animation.cancel();
-
-    if (!rescaling || !root?.matches('.nested') || !outline?.width)
-      return false;
-
-    // One object changing size keeps its proportions; a step that also rearranges the boxes moves them one by one.
-    if (!alike(outline, root.getBoundingClientRect())) return false;
-
-    rescale(root, outline, shift);
-
-    return true;
-  }
-
-  // FLIP: each state's element starts where and as large as the state was and eases to its new place and size; a child moves relative to its parent.
-  #flip(before: ReadonlyMap<string, DOMRect>) {
-    const movers = this.#movers;
-    const room = this.#roomShift(before);
-
-    if (this.#rescaled(movers[0], before.get(''), room)) return;
-
-    // A box hangs from its parent's inline-start edge, so that is the edge a shift is measured at.
-    const rtl = getComputedStyle(this).direction === 'rtl';
-    const edge = (rect: DOMRect) => (rtl ? rect.right : rect.x);
-    const shifts = new Map<Element, { x: number; y: number }>();
-
-    // Every box is read before any is animated, since a parent's animation would move what its children report.
-    const plans = movers.map((element) => {
-      const read = before.get(moverKey(element));
-      const now = element.getBoundingClientRect();
-
-      const was =
-        read &&
-        new DOMRect(read.x + room.x, read.y + room.y, read.width, read.height);
-
-      const carried = shifts.get(
-        element.parentElement?.closest(MOVERS) ?? element,
-      ) ?? { x: 0, y: 0 };
-
-      // A state that was not drawn rides with its parent and fades in.
-      const shift = was
-        ? { x: edge(was) - edge(now), y: was.y - now.y }
-        : carried;
-
-      shifts.set(element, shift);
-
-      return {
-        element,
-        was: was ?? now,
-        now,
-        by: { x: shift.x - carried.x, y: shift.y - carried.y, rtl },
-      };
-    });
-
-    for (const { element, was, now, by } of plans) ease(element, was, now, by);
-  }
-
   protected firstUpdated(): void {
     if (this.isConnected && !this.inline) this.#pill?.showPopover();
   }
@@ -1092,7 +912,7 @@ export class DevtoolsPanel extends LitElement {
     this.#placePopover();
     this.#showTick();
 
-    if (this.#before) this.#flip(this.#before);
+    if (this.#before) this._map?.flip(this, this.#before, this.#resized);
     this.#before = null;
 
     this.#keepPathFocus();
@@ -1190,6 +1010,12 @@ export class DevtoolsPanel extends LitElement {
     panel.style.setProperty('--uird-pop-y', `${place.y}px`);
   }
 
+  get #rowSize(): number {
+    return (
+      this.renderRoot.querySelector<HTMLElement>('.seek')?.offsetHeight ?? 0
+    );
+  }
+
   #anchoredPlace(popover: Element, origin: DOMRect) {
     const root = this.renderRoot.querySelector<HTMLElement>('.nested');
     const nested = root && this._nested();
@@ -1232,7 +1058,7 @@ export class DevtoolsPanel extends LitElement {
 
     const anchor = rectOf(item, origin);
 
-    return placeBeside(anchor, size, popBounds(origin), [
+    return placeBeside(anchor, size, popBounds(origin, this.#rowSize), [
       { ...anchor, weight: 1000 },
       ...this.#chips(origin),
     ]);
@@ -1250,7 +1076,10 @@ export class DevtoolsPanel extends LitElement {
   #besidePlace(size: Size, origin: Size) {
     const rtl = getComputedStyle(this).direction === 'rtl';
 
-    return { x: rtl ? MARGIN : origin.width - MARGIN - size.width, y: 38 };
+    return {
+      x: rtl ? MARGIN : origin.width - MARGIN - size.width,
+      y: 38 + this.#rowSize,
+    };
   }
 
   // Beside the diagram the popover has a column of its own; over it, it takes the place that covers least.
@@ -1260,7 +1089,7 @@ export class DevtoolsPanel extends LitElement {
     origin: DOMRect,
     map?: { nested: NestedLayout; at: { x: number; y: number } },
   ) {
-    const bounds = popBounds(origin);
+    const bounds = popBounds(origin, this.#rowSize);
 
     if (!map) return placeBeside(anchor, size, bounds);
 
@@ -1461,6 +1290,9 @@ export class DevtoolsPanel extends LitElement {
 
   #detach() {
     const router = this.#attached;
+
+    // A held recording belongs to the recorder that made it.
+    if (this._imported?.kind === 'paused') this._imported = null;
 
     if (router) this.#followed.splice(this.#followed.indexOf(this), 1);
     this.#followed = [];
@@ -1926,7 +1758,15 @@ export class DevtoolsPanel extends LitElement {
   // Session export and import
 
   session(redaction?: Partial<Redaction>): Session | undefined {
-    const session = this._imported?.session ?? this.#liveSession();
+    const shown = this._imported;
+
+    // A paused panel still records, so its session is the whole recording; a replay's ends at the playhead.
+    const session =
+      !shown || shown.kind === 'paused'
+        ? this.#liveSession()
+        : shown.kind === 'replay'
+          ? shown.session
+          : shown.source;
 
     return (
       session &&
@@ -1953,9 +1793,24 @@ export class DevtoolsPanel extends LitElement {
   importSession(session: Session): void {
     checkVersion(session);
     this.stop();
-    this._imported = { session, model: fold(session.events), replay: false };
+    this.#replay = undefined;
+    this.#hold('imported', session, fold(session.events));
     this.#resetSelection();
-    this._announcement = `Imported session ${session.routerId}, ${this._imported.model.txs.length} transitions. Live updates paused.`;
+    this._announcement = `Imported session ${session.routerId}, ${this._model.txs.length} transitions. Live updates paused.`;
+  }
+
+  // Shows `source` at its last transition.
+  #hold(kind: Shown['kind'], source: Session, model: Model) {
+    const { txs } = model;
+
+    this._imported = {
+      kind,
+      source,
+      txs,
+      stop: txs.length - 1,
+      session: source,
+      model,
+    };
   }
 
   /**
@@ -1976,61 +1831,203 @@ export class DevtoolsPanel extends LitElement {
     this.#pending = this.#chosen ?? undefined;
     this._notice = null;
     this._announcement = `Replaying session ${session.routerId}.`;
+    this.#hold('replay', session, fold(session.events));
 
-    const { start, end } = replaySpan(session);
+    const span = replaySpan(session);
 
     return new Promise((done) => {
-      let began = performance.now();
-      let folded: { count: number; model: Model } | undefined;
-
-      const frame = () => {
-        const at = Math.min(end, start + (performance.now() - began) * speed);
-        const now = sessionAt(session, at);
-
-        const count = now.events.length;
-
-        // A frame that adds no event moves the clock alone, so running transitions tick without a new fold.
-        const model = folded?.count === count ? folded.model : fold(now.events);
-
-        folded = { count, model };
-        this._imported = { session: now, model, replay: true };
-
-        const next =
-          at < end
-            ? frame
-            : loop
-              ? () => {
-                  began = performance.now();
-                  frame();
-                }
-              : undefined;
-
-        if (!next) {
-          this.#playback = undefined;
-          done();
-
-          return;
-        }
-
-        this.#playback = {
-          timer: setTimeout(next, at < end ? FRAME : LOOP_PAUSE),
-          done,
-        };
-      };
-
-      frame();
+      this.#replay = { ...span, speed, loop, at: span.start, began: 0, done };
+      this.#run(this.#replay);
     });
+  }
+
+  // Runs a replay's clock from its playhead.
+  #run(replay: Replay) {
+    replay.began =
+      performance.now() - (replay.at - replay.start) / replay.speed;
+    this.#frame(replay);
+  }
+
+  #frame(replay: Replay) {
+    const shown = this._imported;
+
+    if (!shown) return;
+
+    const { start, end, speed, loop, began, folded } = replay;
+    const at = Math.min(end, start + (performance.now() - began) * speed);
+    const session = sessionAt(shown.source, at);
+    const count = session.events.length;
+
+    // A frame that adds no event moves the clock alone, so running transitions tick without a new fold.
+    const model = folded?.count === count ? folded.model : fold(session.events);
+
+    replay.at = at;
+    replay.folded = { count, model };
+    this._imported = { ...shown, session, model, stop: model.txs.length - 1 };
+
+    if (at < end) replay.timer = setTimeout(() => this.#frame(replay), FRAME);
+    else if (loop)
+      replay.timer = setTimeout(() => {
+        replay.at = start;
+        this.#run(replay);
+      }, LOOP_PAUSE);
+    else {
+      replay.timer = undefined;
+      replay.done();
+    }
+  }
+
+  // Stops a replay's clock and says whether it ran.
+  #halt(): boolean {
+    const replay = this.#replay;
+
+    if (!replay?.timer) return false;
+    clearTimeout(replay.timer);
+    replay.timer = undefined;
+    this.requestUpdate();
+
+    return true;
   }
 
   /** Stops a replay where it is, and settles the promise `play()` returned. */
   stop(): void {
-    const playback = this.#playback;
+    this.#halt();
+    this.#replay?.done();
+  }
 
-    this.#playback = undefined;
+  /** Whether the panel is held: it follows neither the router nor a replay's clock. */
+  get paused(): boolean {
+    return Boolean(this._imported) && !this.#replay?.timer;
+  }
 
-    if (!playback) return;
-    clearTimeout(playback.timer);
-    playback.done();
+  /** Holds a live panel at its newest transition, or a replay at its playhead. */
+  pause(): void {
+    if (this.paused) return;
+
+    if (this.#halt()) {
+      this._announcement = `Replay paused. ${this._stopText()}`;
+
+      return;
+    }
+
+    const session = this.#liveSession();
+
+    if (!session || !this.#recorder) return;
+
+    const history = historyOf(this.#recorder);
+
+    // The snapshots the recorder kept include the latest of each, which are the ones the session holds.
+    const events = history.length
+      ? [
+          ...session.events.filter(
+            ({ type }) => type !== 'states' && type !== 'views',
+          ),
+          ...history,
+        ]
+      : session.events;
+
+    this.#hold('paused', { ...session, events }, this._live);
+    this._notice = null;
+    this._announcement = `Paused. ${this._stopText()} Recording continues.`;
+  }
+
+  /** Goes back to the live router, or on with a replay: from its start when it had reached its end. */
+  resume(): void {
+    if (!this.paused) return;
+
+    const replay = this.#replay;
+
+    if (replay) {
+      if (replay.at >= replay.end) {
+        replay.at = replay.start;
+        this.#pending = this.#chosen ?? undefined;
+      }
+
+      this.#run(replay);
+      this.#dropGoneTx();
+      this._announcement = 'Replay resumed.';
+    } else if (this._imported?.kind === 'paused') {
+      const fresh = this._fresh();
+
+      this._imported = null;
+      this._notice = null;
+      this.#dropGoneTx();
+      this._announcement = `Showing the live router.${fresh ? ` ${fresh} new ${fresh === 1 ? 'transition' : 'transitions'}.` : ''}`;
+    }
+  }
+
+  /** Shows the router as transition `tx` left it, pausing first. */
+  seek(tx: number): void {
+    const stop = (this._imported?.txs ?? this._live.txs).findIndex(
+      ({ id }) => id === tx,
+    );
+
+    if (stop < 0) throw new RangeError(`no transition ${tx} in the log`);
+
+    this.pause();
+    this._seekTo(stop);
+    this._announcement = this._stopText();
+  }
+
+  _seekTo(stop: number): void {
+    const shown = this._imported;
+
+    if (!shown) return;
+
+    const session = stopAt(shown.source, shown.txs, stop);
+    const model = fold(session.events);
+
+    // The source can hold older transitions than the log does.
+    const txs = model.txs.slice(-stop - 1);
+
+    this._imported = { ...shown, stop, session, model: { ...model, txs } };
+    this.#dropGoneTx();
+
+    if (this.#replay) this.#replay.at = Math.min(this.#replay.end, session.t);
+  }
+
+  // A selected transition the model does not hold, one after the stop or dropped while paused, is no longer selected.
+  #dropGoneTx() {
+    if (this._selectedTx === null || this._tx(this._selectedTx)) return;
+
+    this._selectedTx = null;
+
+    if (this._inspect === 'tx') this._inspect = 'none';
+  }
+
+  /** The transition a held panel is shown at. */
+  get _stopTx(): Tx | undefined {
+    return this.paused ? this._model.txs.at(-1) : undefined;
+  }
+
+  _stopText(): string {
+    const shown = this._imported;
+    const tx = this._stopTx;
+
+    if (!shown || !tx) return 'No transitions yet.';
+
+    const what =
+      tx.id < 0
+        ? 'Invalid target'
+        : `Transition ${tx.id} ${statusLabel[tx.result?.outcome ?? 'running']}`;
+
+    return `${what}: ${tx.to}, ${shown.stop + 1} of ${shown.txs.length}.`;
+  }
+
+  // How many transitions the recorder has added since the panel was paused.
+  _fresh(): number {
+    const shown = this._imported;
+
+    if (shown?.kind !== 'paused') return 0;
+
+    const last = shown.txs.at(-1)?.id;
+    const { txs } = this._live;
+
+    return txs.length - 1 - txs.findIndex(({ id }) => id === last);
+  }
+
+  _heldWithControls(): boolean {
+    return this.paused && !this._hides('controls');
   }
 
   // What the session holds beyond the folded model: its event count and what it lost.
@@ -2056,6 +2053,7 @@ export class DevtoolsPanel extends LitElement {
 
   #goLive() {
     this.stop();
+    this.#replay = undefined;
     this._imported = null;
     this._notice = null;
     this.#resetSelection();
@@ -2259,6 +2257,7 @@ export class DevtoolsPanel extends LitElement {
         @keydown=${this.#onKey}
       >
         ${this.#renderTitle()}
+        ${this._heldWithControls() ? this.#seekRow?.renderSeek(this) : nothing}
         <div class="body">
           <section
             class="pane tree-pane"
@@ -2353,7 +2352,7 @@ export class DevtoolsPanel extends LitElement {
           this._timeline
             ? this._timeline.renderTimeline(this)
             : this._timelineFailed
-              ? html`<p class="empty">${TIMELINE_FAILED}</p>`
+              ? html`<p class="empty">${FAILED._timelineFailed}</p>`
               : nothing
         }
       </div>`;
@@ -2364,7 +2363,7 @@ export class DevtoolsPanel extends LitElement {
           this._viewMap
             ? this._viewMap.renderViewMap(this)
             : this._viewsFailed
-              ? html`<p class="empty">${VIEWS_FAILED}</p>`
+              ? html`<p class="empty">${FAILED._viewsFailed}</p>`
               : nothing
         }
       </div>`;
@@ -2393,7 +2392,9 @@ export class DevtoolsPanel extends LitElement {
   }
 
   #mapNotice() {
-    return this._mapFailed ? html`<p class="empty">${MAP_FAILED}</p>` : nothing;
+    return this._mapFailed
+      ? html`<p class="empty">${FAILED._mapFailed}</p>`
+      : nothing;
   }
 
   // Outline or Map, and on the Map the nested boxes or the node-link tree; a view offered alone needs no switch.
@@ -2452,7 +2453,7 @@ export class DevtoolsPanel extends LitElement {
       <button
         aria-pressed=${this._mapViews && !failed}
         ?disabled=${failed}
-        title=${failed ? VIEWS_FAILED : this._mapViews ? 'Hide the view path under the Map' : 'Show the view path under the Map'}
+        title=${failed ? FAILED._viewsFailed : this._mapViews ? 'Hide the view path under the Map' : 'Show the view path under the Map'}
         @click=${() => this.#chooseViews(!this._mapViews)}
       >
         View path
@@ -2581,9 +2582,7 @@ export class DevtoolsPanel extends LitElement {
       ><span class="pill-name">${elide(name)}</span
       >${took === nothing ? nothing : html`<span class="num">${took}</span>`}${
         this._imported
-          ? html`<span class="tag"
-              >${this._imported.replay ? 'Replay' : 'Imported'}</span
-            >`
+          ? html`<span class="tag">${SHOWN[this._imported.kind]}</span>`
           : nothing
       }
     </button>`;
@@ -2695,21 +2694,22 @@ export class DevtoolsPanel extends LitElement {
 
   // Export and Import belong to the header's controls, and a replay has neither.
   _exports(): boolean {
-    return !this._imported?.replay && !this._hides('controls');
+    return this._imported?.kind !== 'replay' && !this._hides('controls');
   }
 
   // A replay offers only Live, and only with a live router to return to.
   _sessionShown(): boolean {
     return (
       this._exports() ||
-      (Boolean(this._imported?.replay && this.router) &&
+      (this._imported?.kind === 'replay' &&
+        Boolean(this.router) &&
         !this._hides('controls'))
     );
   }
 
   _sessionButtons(): TemplateResult {
     return html`${
-      this._imported?.replay
+      this._imported?.kind === 'replay'
         ? nothing
         : html`<button
             @click=${this.#export}
@@ -2718,7 +2718,7 @@ export class DevtoolsPanel extends LitElement {
             Export
           </button>`
     }${
-      this._imported
+      this._imported && this._imported.kind !== 'paused'
         ? html`<button
             class="live"
             @click=${this.#goLive}
@@ -2736,6 +2736,8 @@ export class DevtoolsPanel extends LitElement {
   }
 
   #renderTitle() {
+    const notice = this._notice ?? this.#seekNotice;
+
     const count = (outcome: string) =>
       this._model.txs.filter((tx) => tx.result?.outcome === outcome).length;
 
@@ -2759,14 +2761,14 @@ export class DevtoolsPanel extends LitElement {
       ${this._hides('inspector') ? nothing : this.#renderBrand()}
       <div class="strip-switch">${this.#renderSwitch()}</div>
       ${this.#renderTabs()}
-      ${imported ? html`<span class="imported tag" title=${imported.session.routerId}>${imported.replay ? 'Replay' : 'Imported'}</span>` : nothing}
+      ${imported ? html`<span class="imported tag" title=${imported.session.routerId}>${SHOWN[imported.kind]}</span>` : nothing}
       <span class="spacer"
         >${
-          this._notice
+          notice
             ? html`<span
-                class="notice ${this._notice.fault ? 'fault' : ''}"
-                title=${this._notice.text}
-                >${this._notice.text}</span
+                class="notice ${notice.fault ? 'fault' : ''}"
+                title=${notice.text}
+                >${notice.text}</span
               >`
             : nothing
         }</span
@@ -2783,7 +2785,7 @@ export class DevtoolsPanel extends LitElement {
         )}
       </span>
       ${this._sessionShown() ? html`<span class="session">${this._sessionButtons()}</span>` : nothing}
-      ${this._hides('controls') ? nothing : this.#renderMax()}
+      ${this._hides('controls') ? nothing : html`${this.#renderPause()}${this.#renderMax()}`}
       <button
         class="icon close"
         aria-label="Collapse devtools"
@@ -2794,6 +2796,12 @@ export class DevtoolsPanel extends LitElement {
     </div>`;
   }
 
+  get #seekNotice(): Notice | undefined {
+    return this._seekFailed && this.paused
+      ? { text: FAILED._seekFailed, fault: true }
+      : undefined;
+  }
+
   #renderBrand() {
     return html`<button
       class="brand ${this._inspect === 'router' || this._inspect === 'tx' ? 'anchor' : ''}"
@@ -2802,6 +2810,23 @@ export class DevtoolsPanel extends LitElement {
       @click=${this.#toggleRouter}
     >
       Router
+    </button>`;
+  }
+
+  // One button for both, so a press keeps its focus; an imported session has nothing to go on with.
+  #renderPause() {
+    if (this._imported ? this._imported.kind === 'imported' : !this.router)
+      return nothing;
+
+    const label = this.paused ? 'Resume' : 'Pause';
+
+    return html`<button
+      class="icon pause"
+      aria-label=${label}
+      title=${label}
+      @click=${() => (this.paused ? this.resume() : this.pause())}
+    >
+      ${this.paused ? resumeGlyph : pauseGlyph}
     </button>`;
   }
 

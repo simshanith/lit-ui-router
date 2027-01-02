@@ -24,7 +24,7 @@ The outline marks what a declaration says about a state: a box in place of the r
 
 The Map tab draws the state tree two ways, chosen in the panel header and remembered per viewer: nested boxes, child states inside their parent, and a node-link tree. The nested layout keeps every box at its natural size, composes them for the panel's shape and steps down a fit ladder when the tree is too large; under 560px of width the tree shows. A layout that still does not fit, or one zoomed with `−` and `+` in the panel header, is panned: by a drag, the wheel, Shift with an arrow key or the minimap that shows while it overflows, and `Fit` returns to the fitted view. Zoom moves between whole type sizes and never scales the drawing. No edge is drawn at rest: selecting a transition draws its edge, and selecting a state draws the traffic it has seen, with a count on a line travelled more than once. The inspector's close button, a click on the Map's empty room, a second click on the selection or `Escape` anywhere in the panel clears the selection or closes the Router card, and on the Map hides the inspector popover. Boxes move to their new places when the layout changes, and edges draw in after them; under reduced motion nothing moves. The Map's code loads on first use of the tab. The rules are in [the nested Map](../../docs/visualizer-proposal/map.md).
 
-A click on a state in the Outline, on the Map or in the tree selects it, and a second click clears the selection. A double-click goes to the state, as the inspector's Go button does, and leaves it selected; a lazy state loads first, and the selection moves from `reports.**` to the `reports` its load registers. A selected state the router lets go of with nothing in its place is no longer selected. A state the Go button does not offer, one that is abstract, has a required param or belongs to an imported session, is only selected.
+A click on a state in the Outline, on the Map or in the tree selects it, and a second click clears the selection. A double-click goes to the state, as the inspector's Go button does, and leaves it selected; a lazy state loads first, and the selection moves from `reports.**` to the `reports` its load registers. A selected state the router lets go of with nothing in its place is no longer selected. A state the Go button does not offer, one that is abstract, has a required param or belongs to an imported session, a replay or a paused panel, is only selected.
 
 The inspector shows a state's full name, which a box on the Map shortens to its last segment. A copy button beside the name copies it as a target for `go()`, so a lazy `reports.**` copies `reports`, and one beside the URL copies the URL pattern. Each says what it copied through the panel's live region and shows a check for a moment. Where the Clipboard API is missing or refuses, it selects the text in the inspector to copy by hand and says so. Copying works in an imported session too.
 
@@ -80,6 +80,18 @@ router.plugin(DevtoolsPlugin, {
 ```
 
 `viewTree(views)` nests a views snapshot by path, for exporters as well as the panel.
+
+## Pause and seek
+
+`Pause` in the panel header holds the panel at the newest transition while the app runs on, and the header and the pill say `Paused`. A row under the header then steps through the recorded transitions, with a button either way and a slider with one stop for each. The Outline, the Map, the Timeline, the Views, the log and the inspector all show the router as that transition left it, just before the next one started, so one that the next cut short is still running at its stop. `Resume`, the same button, goes back to the live router.
+
+Seeking is a view of the recording. It never calls the router: nothing navigates, resolves or loads, the URL stays, and the Go button and double-click are off until the panel is live again.
+
+Recording goes on while the panel is paused. The row counts the transitions recorded since, as in `3 new`, and `Resume` shows them; `Export` writes them too. The slider's stops are the transitions the log held when it was paused, at most `history` of them.
+
+An imported session has the same row, and opens at its last transition. A [replay](#playback) has both the button and the row.
+
+The slider is a native range input: the arrow keys, Page Up, Page Down, Home and End move it, and it names each stop's transition, outcome and target. The step buttons keep focus at either end. Pausing, stepping and resuming are announced through the panel's live region, and a transition recorded while paused is not. The row's code and styles load when a panel is first paused.
 
 ## Drawing a Map outside the panel
 
@@ -268,7 +280,7 @@ Between 640px and 839px wide the dock drops Export and Import from its header, k
 - `log` takes away the transition log, its tab and the transition strip.
 - `inspector` takes away the inspector, the Router card and its button.
 - `path` takes away the view path under the Map and its toggle.
-- `controls` takes away the header's layout switch, zoom, view-path toggle, Export, Import and maximise. The close button stays on a fixed panel.
+- `controls` takes away the header's layout switch, zoom, view-path toggle, Export, Import, Pause and maximise, and the row that steps through transitions. The close button stays on a fixed panel.
 
 The panes that are left take the room the hidden ones held.
 
@@ -285,6 +297,25 @@ declare const session: Session;
 
 const player = document.querySelector<UIRouterDevtools>('#player');
 void player?.play(session, { loop: true });
+```
+
+The panel's own controls for holding it and stepping through it have methods too, which work on a live panel as well as a replay, and under `hide="controls"`:
+
+| Member     | Effect                                                                                                                                                       |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pause()`  | Holds a live panel at its newest transition, or a replay at its playhead. The promise from `play()` stays pending                                            |
+| `resume()` | Takes a live panel back to the router, or a replay on from its playhead, and from its start once it has ended. An imported session stays as it is            |
+| `seek(tx)` | Shows the router as transition `tx` left it, pausing first. `tx` is its number in the log, as in `selection`; one the log doesn't hold throws a `RangeError` |
+| `paused`   | Read-only: whether the panel is held, by `pause()` or `seek()`, at a replay's end or on an imported session                                                  |
+
+```ts check
+import 'ui-router-devtools/define';
+import type { UIRouterDevtools } from 'ui-router-devtools/define';
+
+const panel = document.querySelector<UIRouterDevtools>('#panel');
+
+// Transitions are numbered from 0.
+panel?.seek(0);
 ```
 
 ### Colour scheme and announcements
@@ -376,5 +407,6 @@ Two scripts work against the running demo: `pnpm shots` writes the proposal scre
 - The transition strip and the log name states in ink; identity colour is on the Map, the Outline, the tree and the inspector.
 - The Views show the latest views snapshot, not a history, and have no fit ladder, zoom or pan: a tree larger than the panel scrolls.
 - The view path does not take a transition's status colours, since the snapshot holds the latest views only; the configs no view took are listed in the Views tab alone.
-- A replay shows the session's latest views snapshot throughout, since a session holds no views history.
+- A replay and an imported session show the session's latest states and views snapshots at every stop, since a session file holds no history of either. A paused live panel shows each stop's own, as far back as its recorder's buffer goes.
+- A paused panel goes live when it is given another router or recorder, or leaves the page.
 - `litViewLocator` matches an element by path, since `<ui-view>`'s registration id is not public; of two views with one path it outlines the first.
