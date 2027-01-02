@@ -13,6 +13,7 @@ import {
   type TransitionOf,
   type TransitionStatusRouter,
 } from '@repo/transition-status';
+import * as RejectType from '@repo/transition-status/transition-reject-type';
 
 import type {
   TypedStoreName,
@@ -58,6 +59,16 @@ export interface RouterStoreRouter extends TransitionStatusRouter {
       params?: RouterParams,
     ): boolean | undefined;
   };
+}
+
+/** The failure of a transition that has settled, if it errored. */
+function failureOf(
+  transition: RouterTransition | undefined,
+): RouterRejection | undefined {
+  // Before it settles, `error()` can answer for an invalid target.
+  const error = transition?.success === false ? transition.error() : undefined;
+
+  return error?.type === RejectType.ERROR ? error : undefined;
 }
 
 /**
@@ -109,6 +120,9 @@ export class RouterStore<
 
   private deregister?: (() => void) | undefined = undefined;
 
+  /** Counts attachments, so a transition from an earlier one can tell. */
+  private attachment = 0;
+
   private static readonly stores = new WeakMap<
     RouterStoreRouter,
     RouterStore
@@ -137,12 +151,13 @@ export class RouterStore<
   constructor() {
     makeAutoObservable<
       RouterStore<TTransition, TRejection>,
-      'router' | 'deregister'
+      'router' | 'deregister' | 'attachment'
     >(
       this,
       {
         router: false,
         deregister: false,
+        attachment: false,
         // Not an action: reads inside actions are untracked, and this must
         // be trackable from observer renders.
         includes: false,
@@ -187,7 +202,16 @@ export class RouterStore<
       this.update,
     ) as () => void;
 
-    const untrack = trackTransitionStatus(router, this.setStatus);
+    const attachment = ++this.attachment;
+    // The transition an earlier attachment held pending no longer clears it, nor reports its failure.
+    this.setStatus({
+      pending: undefined,
+      error: failureOf(this.pending) ?? this.error,
+    });
+
+    const untrack = trackTransitionStatus(router, (status) => {
+      if (attachment === this.attachment) this.setStatus(status);
+    });
 
     const detach = () => {
       // A second call must not clear a later attachment, whose hooks would run on.
