@@ -1,7 +1,7 @@
 import { describe, expect, it } from 'vitest';
 
 import { RouterSignals } from '../router-signals.js';
-import { createTestRouter, testStates } from './test-utils.js';
+import { createTestRouter, hold, testStates, tick } from './test-utils.js';
 
 describe('RouterSignals attached again', () => {
   it('ignores a second call of an earlier deregistration function', async () => {
@@ -20,5 +20,60 @@ describe('RouterSignals attached again', () => {
     second();
     await router.stateService.go('b', { id: '1' });
     expect(mirror.current.get()?.name).toBe('a');
+  });
+
+  it('keeps pending on the newest transition when one from the last attachment settles', async () => {
+    const router = createTestRouter(testStates);
+    const mirror = new RouterSignals();
+    const detach = mirror.attach(router);
+    const releaseA = hold(router, 'a');
+    const releaseB = hold(router, 'b');
+    router.stateService.go('a').catch(() => {});
+    await tick();
+
+    detach();
+    mirror.attach(router);
+    const newest = router.stateService.go('b', { id: '1' });
+    await tick();
+    releaseA();
+    await tick();
+    expect(mirror.pending.get()?.to().name).toBe('b');
+
+    releaseB();
+    await newest;
+    await tick();
+    expect(mirror.pending.get()).toBeUndefined();
+  });
+
+  it('clears pending when the transition it held ended up superseded while detached', async () => {
+    const router = createTestRouter(testStates);
+    const mirror = new RouterSignals();
+    const detach = mirror.attach(router);
+    hold(router, 'a');
+    router.stateService.go('a').catch(() => {});
+    await tick();
+
+    detach();
+    await router.stateService.go('b', { id: '1' });
+    await tick();
+    mirror.attach(router);
+
+    expect(mirror.pending.get()).toBeUndefined();
+  });
+
+  it('clears pending once its transition settles, although detached', async () => {
+    const router = createTestRouter(testStates);
+    const mirror = new RouterSignals();
+    const detach = mirror.attach(router);
+    const release = hold(router, 'a');
+    const navigation = router.stateService.go('a');
+    await tick();
+
+    detach();
+    expect(mirror.pending.get()?.to().name).toBe('a');
+    release();
+    await navigation;
+    await tick();
+    expect(mirror.pending.get()).toBeUndefined();
   });
 });

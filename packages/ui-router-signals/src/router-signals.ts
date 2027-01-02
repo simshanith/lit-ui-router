@@ -126,6 +126,9 @@ export class RouterSignals<
 
   private deregister?: () => void = undefined;
 
+  /** Counts attachments, so a transition from an earlier one can tell. */
+  private attachment = 0;
+
   private static readonly instances = new WeakMap<
     RouterSignalsRouter,
     RouterSignals
@@ -185,9 +188,14 @@ export class RouterSignals<
       this.state.set(snapshotRoute(router, transition)),
     ) as () => void;
 
-    const untrack = trackTransitionStatus(router, (status) =>
-      this.status.set(status),
-    );
+    const attachment = ++this.attachment;
+    const { error } = Signal.subtle.untrack(() => this.status.get());
+    // The transition an earlier attachment held pending no longer clears it.
+    this.status.set({ pending: undefined, error });
+
+    const untrack = trackTransitionStatus(router, (status) => {
+      if (attachment === this.attachment) this.status.set(status);
+    });
 
     const detach = () => {
       // A second call must not clear a later attachment, whose hooks would run on.
