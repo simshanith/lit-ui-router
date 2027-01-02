@@ -54,7 +54,7 @@ import {
   type Status,
 } from './glyphs.ts';
 import { styles } from './styles.ts';
-import { renderOutline } from './tree.ts';
+import { logicalKey, renderOutline } from './tree.ts';
 import type { NestedLayout } from './nested.ts';
 import type { MapRow } from './layout.ts';
 import type * as MapChunk from './map.ts';
@@ -2244,7 +2244,6 @@ export class DevtoolsPanel extends LitElement {
         <div class="body">
           <section
             class="pane tree-pane"
-            id="pane-tree"
             role="tabpanel"
             aria-labelledby="h-states"
           >
@@ -2278,7 +2277,6 @@ export class DevtoolsPanel extends LitElement {
   #renderLogPane() {
     return html`<section
       class="pane log-pane"
-      id="pane-log"
       role="tabpanel"
       aria-labelledby="h-log"
     >
@@ -2307,7 +2305,6 @@ export class DevtoolsPanel extends LitElement {
       </section>
       <section
         class="pane router-pane"
-        id="pane-router"
         role="tabpanel"
         aria-labelledby="h-router"
       >
@@ -2590,14 +2587,41 @@ export class DevtoolsPanel extends LitElement {
     if (this._inspect === 'router') this._inspect = 'none';
   }
 
+  // The tablist is one tab stop; the arrows wrap, and a tab is selected as it takes focus.
+  #onTabKey(event: KeyboardEvent) {
+    if (event.ctrlKey || event.metaKey || event.altKey) return;
+
+    // SAFETY: the listener is on the tablist, whose children are its tabs
+    const tabs = [
+      ...(event.currentTarget as HTMLElement).children,
+    ] as HTMLElement[];
+
+    const at = tabs.findIndex((tab) => tab === event.target);
+
+    const to = new Map([
+      ['ArrowLeft', at - 1],
+      ['ArrowRight', (at + 1) % tabs.length],
+      ['Home', 0],
+      ['End', -1],
+    ]).get(logicalKey(this, event.key));
+
+    if (to === undefined) return;
+
+    const tab = tabs.at(to)!;
+
+    event.preventDefault();
+    tab.focus();
+    tab.click();
+  }
+
   #renderTabs() {
     const router = this._inspect === 'router';
 
     const tabs = (
       [
-        ['tree', '1', 'States', 'pane-tree', !router && this._tab === 'tree'],
-        ['log', '2', 'Transitions', 'pane-log', !router && this._tab === 'log'],
-        ['router', '3', 'Router', 'pane-router', router],
+        ['tree', '1', 'States', !router && this._tab === 'tree'],
+        ['log', '2', 'Transitions', !router && this._tab === 'log'],
+        ['router', '3', 'Router', router],
       ] as const
     ).filter(
       ([tab]) =>
@@ -2607,13 +2631,18 @@ export class DevtoolsPanel extends LitElement {
 
     if (tabs.length < 2) return nothing;
 
-    return html`<div class="tabs" role="tablist" aria-label="Devtools views">
+    return html`<div
+      class="tabs"
+      role="tablist"
+      aria-label="Devtools views"
+      @keydown=${this.#onTabKey}
+    >
       ${tabs.map(
-        ([tab, n, label, id, selected]) =>
+        ([tab, n, label, selected]) =>
           html`<button
             role="tab"
             aria-selected=${selected}
-            aria-controls=${id}
+            tabindex=${selected ? 0 : -1}
             @click=${() => this.#showTab(tab)}
           >
             <span class="num">${n}</span><span class="label">${label}</span>
