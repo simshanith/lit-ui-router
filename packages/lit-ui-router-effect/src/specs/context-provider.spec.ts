@@ -1,3 +1,5 @@
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest';
 import { ContextProvider, ContextRoot } from '@lit/context';
 import { LitElement } from 'lit';
@@ -9,6 +11,7 @@ import {
   createTestRouter,
   routerGo,
   testStates,
+  tick,
   waitForUpdate,
 } from './test-utils.js';
 
@@ -23,7 +26,6 @@ class RouterProvider extends ContextProvider<typeof routerContext> {
 customElements.define('effect-context-provider-host', ContextProviderHost);
 
 describe('RouterRefController under a @lit/context ContextProvider', () => {
-  const held: Event[] = [];
   let root: HTMLElement;
   let host: ContextProviderHost;
   let onChange: ReturnType<typeof vi.fn<(name?: string) => void>>;
@@ -42,7 +44,6 @@ describe('RouterRefController under a @lit/context ContextProvider', () => {
   afterEach(() => {
     root.remove();
     vi.restoreAllMocks();
-    held.length = 0;
   });
 
   async function routerAt(name: string): Promise<UIRouterLit> {
@@ -59,10 +60,15 @@ describe('RouterRefController under a @lit/context ContextProvider', () => {
   const announce = (provider: { hostConnected(): void }) =>
     provider.hostConnected();
 
-  /** A `ContextRoot` on `element`. It keeps a request only weakly, so the requests are held here. */
-  const attachRoot = (element: HTMLElement): void => {
-    element.addEventListener('context-request', (event) => held.push(event));
+  const attachRoot = (element: HTMLElement): void =>
     new ContextRoot().attach(element);
+
+  /** Collects garbage, as a `ContextRoot` keeps a request only weakly. `--expose-gc` reaches contexts created after it is set. */
+  const collect = async (): Promise<void> => {
+    setFlagsFromString('--expose-gc');
+    // A WeakRef holds its target until the job that made it ends.
+    await tick();
+    runInNewContext('gc')();
   };
 
   async function mount(parent: HTMLElement = root): Promise<void> {
@@ -102,6 +108,7 @@ describe('RouterRefController under a @lit/context ContextProvider', () => {
     attachRoot(root);
     const outer = root.appendChild(document.createElement('div'));
     await mount(outer);
+    await collect();
 
     const provider = provide(outer, await routerAt('a'));
     announce(provider);
@@ -140,6 +147,7 @@ describe('RouterRefController under a @lit/context ContextProvider', () => {
     attachRoot(elsewhere);
     const late = elsewhere.appendChild(document.createElement('div'));
     await mount(late);
+    await collect();
     announce(provide(late, router));
 
     await routerGo(router, 'b', { id: '2' });
