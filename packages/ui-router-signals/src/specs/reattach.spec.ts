@@ -76,4 +76,23 @@ describe('RouterSignals attached again', () => {
     await tick();
     expect(mirror.pending.get()).toBeUndefined();
   });
+
+  it('keeps the last failure when attached again', async () => {
+    const router = createTestRouter(testStates);
+    router.stateService.defaultErrorHandler(() => {});
+    const mirror = new RouterSignals();
+    const detach = mirror.attach(router);
+    router.transitionService.onEnter({ entering: 'a' }, () => {
+      throw new Error('refused');
+    });
+    await router.stateService.go('a').catch(() => {});
+    await tick();
+    const failure = mirror.error.get();
+    expect(failure).toBeDefined();
+
+    detach();
+    mirror.attach(router);
+
+    expect(mirror.error.get()).toBe(failure);
+  });
 });
