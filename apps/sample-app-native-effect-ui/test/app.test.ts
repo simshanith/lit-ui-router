@@ -370,7 +370,74 @@ it('a malformed warm link changes nothing', () =>
     }),
   ));
 
-for (const path of ['galaxy', 'galaxy/stars', 'galaxy/stars/', 'galaxy?utm=1'])
+const LIST_PATHS = [
+  'galaxy',
+  'galaxy/',
+  'galaxy/stars',
+  'galaxy/stars/',
+  'galaxy/stars/?utm=1',
+  'galaxy?utm=1',
+];
+
+const savedSession = (index: number, launchUrl: string | null) =>
+  JSON.stringify({
+    history: {
+      entries: [{ url: START_URL }, { url: '/galaxy/astronaut' }],
+      index,
+    },
+    launchUrl,
+  });
+
+for (const path of LIST_PATHS) {
+  it(`a cold link to ${path} wins over a saved session`, () => {
+    const storage = makeStorage();
+    storage.write(savedSession(1, null));
+
+    return launch(
+      { link: `hellogalaxy://${path}`, storage },
+      ({ play, history }) =>
+        Effect.gen(function* () {
+          yield* play.expect(title).toHaveText(LIST);
+          assert.equal(history(), `[${START_URL}]`);
+        }),
+    );
+  });
+
+  it(`a warm link to ${path} opens the list as a new entry`, () =>
+    launch({ link: VEGA }, (app) =>
+      Effect.gen(function* () {
+        yield* openLink(app, `hellogalaxy://${path}`);
+        yield* app.play.expect(title).toHaveText(LIST);
+        assert.equal(
+          app.history(),
+          '/galaxy/stars /galaxy/stars/vega [/galaxy/stars]',
+        );
+      }),
+    ));
+}
+
+it('a link to a star takes a trailing slash', () =>
+  launch({ link: `${VEGA}/` }, ({ play, history }) =>
+    Effect.gen(function* () {
+      yield* play.expect(title).toHaveText('Vega');
+      assert.equal(history(), '/galaxy/stars [/galaxy/stars/vega]');
+    }),
+  ));
+
+for (const index of [9, 2, -1])
+  it(`a save at entry ${index} of two counts as none, so its link opens again`, () => {
+    const storage = makeStorage();
+    storage.write(savedSession(index, VEGA));
+
+    return launch({ link: VEGA, storage }, ({ play, history }) =>
+      Effect.gen(function* () {
+        yield* play.expect(title).toHaveText('Vega');
+        assert.equal(history(), '/galaxy/stars [/galaxy/stars/vega]');
+      }),
+    );
+  });
+
+for (const path of LIST_PATHS)
   it(`a cold link to ${path} opens the list with nothing behind it`, () =>
     launch({ link: `hellogalaxy://${path}` }, (app) =>
       Effect.gen(function* () {

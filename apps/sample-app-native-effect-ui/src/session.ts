@@ -9,7 +9,7 @@ const SavedSession = Schema.Struct({
   history: Schema.Struct({
     entries: Schema.Array(Schema.Struct({ url: Schema.String })),
     index: Schema.Int,
-  }),
+  }).check(Schema.makeFilter(({ entries, index }) => index in entries)),
   /** The link that launched the saved session: the system reports it again when it recreates the app. */
   launchUrl: Schema.NullOr(Schema.String),
 });
@@ -53,7 +53,8 @@ export const linkedUrl = (router: AppRouter, link: string): string | null => {
   if (!link.startsWith(`${SCHEME}/`)) return null;
 
   const [path] = link.slice(SCHEME.length).split(/[?#]/);
-  const found = match(router, path);
+  // The states' urls end without a slash.
+  const found = match(router, path.replace(/\/$/, ''));
 
   // `otherwise` matches every url, so ask for a state's own rule.
   if (found?.rule.type !== 'STATE') return null;

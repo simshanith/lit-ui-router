@@ -33,12 +33,13 @@ mise exec -- turbo run test --filter=sample-app-native-effect-ui
   the process.
 - **A refused Back** leaves the history and the screen as they were.
 - **A link that launches the app** opens over the list, so Back leads there. A
-  link to the list itself, in any spelling, has nothing behind it.
+  link to the list itself, with or without a trailing slash or a query, or to
+  the parent that redirects there, has nothing behind it.
 - **A link no state has**, or a malformed one, opens the list at launch and does
   nothing later.
 - **A link that arrives while the app runs** is a new entry.
 - **If the system ends the app**, the next launch restores the saved history.
-  A damaged save counts as none.
+  A damaged save, or one whose index is outside its entries, counts as none.
 - **The launch link is read once.** Android keeps reporting it while the app
   runs, and may report it again when it recreates the app. A launch link equal
   to the saved session's is therefore taken as old, and the session is restored.
