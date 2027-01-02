@@ -23,6 +23,7 @@ class RouterProvider extends ContextProvider<typeof routerContext> {
 customElements.define('mobx-context-provider-host', ContextProviderHost);
 
 describe('RouterReactionController under a @lit/context ContextProvider', () => {
+  const held: Event[] = [];
   let root: HTMLElement;
   let host: ContextProviderHost;
   let onChange: ReturnType<typeof vi.fn<(name?: string) => void>>;
@@ -43,6 +44,7 @@ describe('RouterReactionController under a @lit/context ContextProvider', () => 
   afterEach(() => {
     root.remove();
     vi.restoreAllMocks();
+    held.length = 0;
   });
 
   async function routerAt(name: string): Promise<UIRouterLit> {
@@ -58,6 +60,12 @@ describe('RouterReactionController under a @lit/context ContextProvider', () => 
   /** What `hostConnected` does for a provider on a plain element: announces it to outer providers and roots. */
   const announce = (provider: { hostConnected(): void }) =>
     provider.hostConnected();
+
+  /** A `ContextRoot` on `element`. It keeps a request only weakly, so the requests are held here. */
+  const attachRoot = (element: HTMLElement): void => {
+    element.addEventListener('context-request', (event) => held.push(event));
+    new ContextRoot().attach(element);
+  };
 
   async function mount(parent: HTMLElement = root): Promise<void> {
     parent.appendChild(host);
@@ -93,8 +101,7 @@ describe('RouterReactionController under a @lit/context ContextProvider', () => 
 
   it('unsubscribes from a provider that mounted after it', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const contextRoot = new ContextRoot();
-    contextRoot.attach(root);
+    attachRoot(root);
     const outer = root.appendChild(document.createElement('div'));
     await mount(outer);
 
@@ -109,8 +116,7 @@ describe('RouterReactionController under a @lit/context ContextProvider', () => 
 
   it('drops a subscription a provider opens after it disconnected', async () => {
     vi.spyOn(console, 'warn').mockImplementation(() => {});
-    const contextRoot = new ContextRoot();
-    contextRoot.attach(root);
+    attachRoot(root);
     const outer = root.appendChild(document.createElement('div'));
     await mount(outer);
     host.remove();
@@ -133,8 +139,7 @@ describe('RouterReactionController under a @lit/context ContextProvider', () => 
     host.remove();
 
     const elsewhere = document.body.appendChild(document.createElement('div'));
-    const contextRoot = new ContextRoot();
-    contextRoot.attach(elsewhere);
+    attachRoot(elsewhere);
     const late = elsewhere.appendChild(document.createElement('div'));
     await mount(late);
     announce(provide(late, router));
