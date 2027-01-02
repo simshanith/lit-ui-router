@@ -10,14 +10,18 @@ import { App, Navigate } from './app.ts';
 import { Ledger } from './ledger.ts';
 import { Router } from './router.ts';
 
-/** The path the command line names, the package list without one, or `undefined` for more than one. */
+/** The path the command line names, the package list without one, or `undefined` for any flag or a second path. */
 export const startPath = (argv: readonly string[]): string | undefined => {
-  const { positionals } = parseArgs({
+  // Not strict: an unknown flag gets the usage line, not a thrown error.
+  const { values, positionals } = parseArgs({
     args: [...argv],
     allowPositionals: true,
+    strict: false,
   });
 
-  return positionals.length > 1 ? undefined : (positionals[0] ?? '/');
+  return positionals.length > 1 || Object.keys(values).length > 0
+    ? undefined
+    : (positionals[0] ?? '/');
 };
 
 const main = async (argv: readonly string[]): Promise<void> => {
