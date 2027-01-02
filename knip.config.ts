@@ -152,6 +152,7 @@ const workspaces = {
       'registry-data/**/*.ts',
       'registry-emit/**/*.ts',
       'registry-loose/*.ts',
+      'registry-transition/**/*.ts',
       'effect-emit/*.ts',
       'route-transition/*/*.ts',
       'registry-runtime/*.ts',

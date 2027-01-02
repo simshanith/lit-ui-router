@@ -129,6 +129,15 @@ The [registry-data consumers](./registry-data) each declare the global
 route snapshot reads a state's `data` as. Each also runs with
 `exactOptionalPropertyTypes` on and with `strictNullChecks` off.
 
+The [registry-transition consumers](./registry-transition) check the `transition`
+of the registry's snapshots, narrowed or not. All but `effectless` add a
+`transition` member to `ui-router-effect`'s `RouteTypes` beside
+`ui-router-registry/effect`: `runtime` declares the runtime's `Transition` with
+core installed, `coreless` is the same consumer without core, `core` declares
+core's, `structural` declares `ResolveTransition`, and `unregistered` registers no
+states. `effectless` has no `ui-router-effect` to declare it in, and must read
+core's type. Each sets `declaration`.
+
 The [registry-loose consumer](./registry-loose) loads every `ui-router-registry`
 entry with `strict` off.
 
@@ -140,7 +149,8 @@ the types it infers from our packages can be named.
 [`emit-text.ts`](./emit-text.ts) covers what no diagnostic reports. It emits the
 [spread consumers](./emit-text) with each version's `tsc` and reads the text: with
 nothing declared, a state's `data` must print as `unknown`, not as an import of a
-package's `dist/shared` file. It emits the coreless registry consumers too, whose
+package's `dist/shared` file. It emits the coreless registry consumers and the `runtime` and
+`coreless` registry-transition ones too, whose
 text must name no file in a package's `dist`.
 
 The fixture compiles with `skipLibCheck: false`, so the packages' built

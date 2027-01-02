@@ -81,7 +81,7 @@ stateService.go('contacts.contact', { contactId: 'c1' });
 
 ### On ui-router-runtime
 
-The root's `TypedStateService` describes `@uirouter/core`'s `StateService`. For a `ui-router-runtime` router, import from `ui-router-registry/runtime` instead. It exports the root's types under the same names, with a `TypedStateService` of its own, so moving a file to the runtime changes one specifier. Two types stay on the root alone: `TypedRouteSnapshot` and `RegisteredRouteTypes`, whose transition is core's `Transition`, or [`FallbackTransition`](#without-core) without core. So do the structural types an app without core needs.
+The root's `TypedStateService` describes `@uirouter/core`'s `StateService`. For a `ui-router-runtime` router, import from `ui-router-registry/runtime` instead. It exports the root's types under the same names, with a `TypedStateService` of its own, so moving a file to the runtime changes one specifier. Two types stay on the root alone: `TypedRouteSnapshot` and `RegisteredRouteTypes`, whose transition is core's `Transition`, or [`FallbackTransition`](#without-core) without core, until the app [declares its own](#the-type-of-the-transition). So do the structural types an app without core needs.
 
 On `@uirouter/core`:
 
@@ -190,6 +190,42 @@ That holds on `ui-router-runtime` too, where a snapshot's `current.data` is `unk
 
 One type covers every state, so make its fields optional. Only an app declares it, never a library, and nothing checks it at run time.
 
+### The type of the transition
+
+A snapshot's `transition` is core's `Transition` where core is installed, even on a `ui-router-runtime` router, whose own class lacks some of core's members. Without `ui-router-runtime/compat`, which adds them (`views()` needs its `viewsPlugin` too), calling `entering()`, `exiting()`, `retained()`, `dynamic()`, `is()`, `paramsChanged()`, `views()` or `originalTransition()` on it compiles there, and throws.
+
+An app that imports `ui-router-registry/effect` can declare its router's type once, in `ui-router-effect`'s `RouteTypes`, in a file its `tsconfig.json` includes:
+
+```typescript
+import type {} from 'ui-router-registry/effect';
+import type { Transition } from 'ui-router-runtime';
+// Adds `injector()` to the runtime's Transition.
+import type {} from 'ui-router-runtime/resolves';
+
+declare module 'ui-router-effect' {
+  interface RouteTypes {
+    transition: Transition;
+  }
+}
+```
+
+Every snapshot then has that type, before and after `includes(name)` narrows it, with core installed or not:
+
+```typescript
+if (route.includes('contacts.contact')) {
+  route.transition?.injector().get('contact');
+  route.transition?.entering(); // error, without `ui-router-runtime/compat`
+}
+```
+
+- **It covers the whole program.** `TypedRouteSnapshot` and the snapshot `ui-router-registry/signals` fills in have the declared type too, so declare one that fits every router in the app. `RouterStore`'s own `transition`, the one in flight, keeps its router's type. Only an app declares it, never a library.
+- **Write the member without `?`.** An optional one is ignored.
+- **Nothing checks it against the router.** A declaration that names `injector()` compiles without `resolvesPlugin` installed.
+- **It types `transition` alone.** With core installed, `current` is still core's `StateDeclaration`, and `includes` takes core's state objects, so passing it the runtime's `transition.to()` is an error. Pass the state's name.
+- **It is read through `/effect`.** An app that uses only `/signals` has no such declaration.
+
+With nothing declared, `transition` is as before. On a core router there is nothing to add.
+
 ### Relative refs and unchecked targets
 
 A relative ref (`.child`, `^`, `^.sibling`, or `.` for the base state itself) resolves against the `uiSref`'s context or `options.relative`, which types can't see. Its tail is checked against the registered names, so `.contcat` fails, and its params stay loose. A relative ref also lets a link reuse the current params instead of restating them: `uiSref('.edit')` from `contacts.contact` inherits `contactId`.
@@ -277,7 +313,7 @@ Because of those gaps, most of these types don't pass to code typed with the run
 | `go(t.$to())`, or options held in a `FallbackTransitionOptions` variable                                       | An error |
 | A `FallbackTargetState` or `FallbackTransitionPromise` where the runtime's type is expected                    | An error |
 
-In each case, and to read a member left out, take the object from the adapter or the router, which have the runtime's own types. For the transition that produced the current snapshot:
+For a snapshot's transition, an app on `/effect` can [declare the runtime's type](#the-type-of-the-transition). Otherwise, in each case and to read a member left out, take the object from the adapter or the router, which have the runtime's own types. For the transition that produced the current snapshot:
 
 - **In a render or other tracked code**, read `RouterSignals.for(router).transition.get()` or `RouterStore.for(router).transition`, which are tracked.
 - **Elsewhere**, `router.globals.successfulTransitions.peekTail()` returns the same transition, but no signal or MobX observer tracks it. It belongs to the current snapshot, not to one kept from an earlier navigation, and is `undefined` after `router.dispose()`. `router.globals.transition` is the one in flight.

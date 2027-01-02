@@ -407,6 +407,23 @@ const REGISTRY_DATA_PROGRAMS = [
 // Without `strict`, and with skipLibCheck off: every registry entry's declarations must check there too.
 const REGISTRY_LOOSE_DIRS = [...REGISTERED_DIRS, distDir('ui-router-runtime')];
 
+// RouteTypes' `transition` is program-wide too: the runtime's with core and without, core's, neither's, no ui-router-effect, and no states.
+const REGISTRY_TRANSITION_PROGRAMS = Object.entries({
+  runtime: CORELESS_REGISTRY_DIRS,
+  coreless: CORELESS_REGISTRY_DIRS,
+  core: ['ui-router-effect', 'ui-router-registry'].map(distDir),
+  structural: ['ui-router-effect', 'ui-router-registry'].map(distDir),
+  effectless: ['ui-router-registry', 'ui-router-signals'].map(distDir),
+  unregistered: [
+    'ui-router-effect',
+    'ui-router-registry',
+    'ui-router-runtime',
+  ].map(distDir),
+}).flatMap(([dir, dirs]): [string, string[]][] => [
+  [`registry-transition/${dir}/tsconfig.fixture.json`, dirs],
+  [`registry-transition/${dir}/tsconfig.fixture.nodenext.json`, dirs],
+]);
+
 // The routed consumers register states whose components read the registry.
 const ROUTED_DIRS = ['lit-ui-router', 'ui-router-registry'].map(distDir);
 
@@ -502,6 +519,7 @@ const CONFIGS = new Map([
   ]),
   ['registry-loose/tsconfig.fixture.json', REGISTRY_LOOSE_DIRS],
   ['registry-loose/tsconfig.fixture.nodenext.json', REGISTRY_LOOSE_DIRS],
+  ...REGISTRY_TRANSITION_PROGRAMS,
 ]);
 
 // Programs that must fail, by the codes they must report and where: the legacy
