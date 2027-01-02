@@ -182,10 +182,7 @@ describe('the size tiers', () => {
         router: makeRouter(),
       });
 
-      const tabs = getAllByRole<HTMLElement>(
-        getByRole(shadow(element), 'tablist'),
-        'tab',
-      );
+      const tabs = getAllByRole(getByRole(shadow(element), 'tablist'), 'tab');
 
       const press = async (key: string, init: KeyboardEventInit = {}) => {
         const event = new KeyboardEvent('keydown', {
