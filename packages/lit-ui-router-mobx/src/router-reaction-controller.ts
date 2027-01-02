@@ -78,6 +78,9 @@ export class RouterReactionController<T> implements ReactiveController {
   /** The observed store; set while connected to a router context. */
   store?: RouterStore<ProgramTransition, RejectionOf<ProgramTransition>>;
 
+  /** The router whose store the running reaction reads. */
+  private followed?: ProgramRouter | undefined;
+
   private dispose?: IReactionDisposer;
 
   private unsubscribe?: () => void;
@@ -115,6 +118,7 @@ export class RouterReactionController<T> implements ReactiveController {
     this.unsubscribe = undefined;
     this.dispose?.();
     this.dispose = undefined;
+    this.followed = undefined;
   }
 
   private seekRouter(): ProgramRouter | undefined {
@@ -127,7 +131,7 @@ export class RouterReactionController<T> implements ReactiveController {
       callback: (next, unsubscribe) => {
         if (seeking) {
           offered ??= unsubscribe;
-        } else if (live) {
+        } else if (live && next !== this.followed) {
           this.dispose?.();
           this.react(next);
         }
@@ -145,6 +149,7 @@ export class RouterReactionController<T> implements ReactiveController {
   }
 
   private react(router: ProgramRouter): void {
+    this.followed = router;
     const store = (this.store = RouterStore.for(router));
     this.dispose = reaction(
       () => this.selector(store),
