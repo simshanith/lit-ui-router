@@ -537,11 +537,12 @@ export const styles: CSSResult = css`
 
   .strip-switch,
   .pane-switch {
-    gap: 24px;
+    column-gap: 24px;
   }
 
   .pane-switch {
     display: flex;
+    flex-wrap: wrap;
     grid-column: 2;
     justify-content: end;
     align-items: center;
@@ -643,6 +644,11 @@ export const styles: CSSResult = css`
     border-block-end: 1px solid var(--uird-rule);
   }
 
+  .pane-switch {
+    block-size: auto;
+    min-block-size: var(--uird-band);
+  }
+
   .section .num {
     min-inline-size: 24px;
     color: var(--uird-muted);
@@ -675,8 +681,25 @@ export const styles: CSSResult = css`
     block-size: var(--uird-row);
   }
 
+  /* The switches take what the title leaves, and wrap to more rows when that is not enough. */
   .tree-pane {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: 1fr minmax(0, auto);
+  }
+
+  .tree-pane > .section {
+    align-items: start;
+    block-size: auto;
+    min-block-size: var(--uird-band);
+    padding-block-start: 6px;
+  }
+
+  .pane-switch > .switch {
+    align-items: center;
+    min-block-size: calc(var(--uird-band) - 1px);
+  }
+
+  .pane-switch button {
+    white-space: nowrap;
   }
 
   .tree-pane > .scroll {
@@ -858,6 +881,11 @@ export const styles: CSSResult = css`
 
     .tree-pane {
       grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    /* No title shares the row here. */
+    .pane-switch {
+      grid-column: 1 / -1;
     }
 
     .body {
