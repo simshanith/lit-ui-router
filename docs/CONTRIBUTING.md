@@ -150,6 +150,27 @@ config keys its Vite cache directory by it; pick a port no script uses so the
 run can't collide with a turbo task. Install the browsers with
 `mise run '//tools/build_and_test:playwright'` if they are missing.
 
+### Choosing a test level
+
+Pick the lowest level that can prove the change, and try a faster level before
+writing a slow e2e spec. Roughly from fastest to slowest:
+
+| Level       | What it proves                                                                  | What the repo has                                                                                                                                                                              |
+| ----------- | ------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Static      | A mistake the source alone shows                                                | oxlint and the `//#lint:*` lanes, including `lint:templates`, `lint:doc-examples` and `lint:md-examples` ([TURBO: Umbrella and Leaf Tasks](TURBO.md#umbrella-and-leaf-tasks)); `typecheck:tsc` |
+| Types       | What a public type accepts, rejects or infers                                   | `*.test-d.ts` files, checked by `tsc`; `typecheck:peer-floor` for the published peer floors; [`tools/dts-backtest`](../tools/dts-backtest/README.md) for older TypeScript versions             |
+| Unit        | One module's behavior, with no browser                                          | Each package's `test` script: vitest in node or happy-dom, or `node --test`                                                                                                                    |
+| Property    | A rule that holds over generated inputs                                         | fast-check inside a unit test, with a fixed seed: [`url-pattern.generated.test.ts`](../packages/ui-router-server/test/url-pattern.generated.test.ts)                                           |
+| Model       | An ordering or race no single test can cover                                    | `test:model` in `packages/navigation-location-plugin`, a TLA+ model run by hand; no turbo task or CI job runs it ([model README](../packages/navigation-location-plugin/model/README.md))      |
+| Integration | Packages working together, or with a real browser or another dependency version | Browser specs, such as a package's `browserOnlySpecs`, and the `test:*-compat` and `test:published-runtime` tasks                                                                              |
+| E2e         | A built app or the docs site, served                                            | The suites of `mise run test_e2e` ([suite README](../apps/sample-app-lit-e2e/README.md))                                                                                                       |
+| Acceptance  | Accessibility, timings, external links and release diffs                        | The advisory `acceptance (<suite>)` jobs ([RELEASE: Acceptance](RELEASE.md#6-acceptance-acceptanceyml))                                                                                        |
+
+Property tests and models are chosen by the shape of the problem rather than by
+speed: use one when hand-written cases can't cover the inputs or the
+interleavings. A model checks the design, so pair it with a spec that runs the
+code.
+
 ### Testing HTML output
 
 A test of rendered HTML parses it before asserting. Pick the parser by what
