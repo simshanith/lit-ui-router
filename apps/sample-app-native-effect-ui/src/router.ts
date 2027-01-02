@@ -58,14 +58,18 @@ const starResolves = [
 const states = [
   { name: 'galaxy', url: '/galaxy', redirectTo: 'galaxy.stars' },
   { name: 'galaxy.stars', url: '/stars', resolve: starsResolves },
-  { name: 'galaxy.stars.star', url: '/:starId', resolve: starResolves },
+  // Not `/:starId`, which takes `/stars/` for a star with no id.
+  { name: 'galaxy.stars.star', url: '/{starId:[^/]+}', resolve: starResolves },
   { name: 'galaxy.astronaut', url: '/astronaut' },
 ] as const;
 
 /** The services the states' resolves ask for. */
 export type StateRequirements = ResolveRequirementsOf<typeof states>;
 
-/** The url of the app's first screen. */
+/** The app's first screen. */
+export const START_STATE = 'galaxy.stars';
+
+/** Its url. */
 export const START_URL = '/galaxy/stars';
 
 /** A router with the app's states and no location yet. */
@@ -74,8 +78,8 @@ export const createRouter = () => {
 
   states.forEach((state) => router.stateRegistry.register(state));
 
-  router.urlService.rules.initial({ state: 'galaxy.stars' });
-  router.urlService.rules.otherwise({ state: 'galaxy.stars' });
+  router.urlService.rules.initial({ state: START_STATE });
+  router.urlService.rules.otherwise({ state: START_STATE });
   // The page shows failures from errorRef.
   router.stateService.defaultErrorHandler(() => undefined);
 

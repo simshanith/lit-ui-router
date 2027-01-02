@@ -11,7 +11,12 @@ import {
   createRouter,
   type StateRequirements,
 } from './router.ts';
-import { launchHistory, type SavedSession, SessionStorage } from './session.ts';
+import {
+  launchHistory,
+  readSession,
+  type SavedSession,
+  SessionStorage,
+} from './session.ts';
 
 /** The router and its location, as a service the page's Commands and Subscriptions ask for. */
 export class Routing extends Context.Service<
@@ -40,10 +45,7 @@ export class Routing extends Context.Service<
         Effect.orElseSucceed(() => null),
       );
 
-      const text = storage.read();
-
-      // SAFETY: only the onSuccess hook below writes it.
-      const saved = text === null ? null : (JSON.parse(text) as SavedSession);
+      const saved = readSession(storage.read());
 
       const { service: location } = router.plugin(memoryHistoryLocationPlugin, {
         html5Mode: true,

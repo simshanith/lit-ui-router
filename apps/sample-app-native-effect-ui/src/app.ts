@@ -57,7 +57,7 @@ const screenOf = ({
 class GoBack extends Command.Service<GoBack>()('hellogalaxy/GoBack') {
   static readonly layer = this.toLayer(
     Effect.gen(function* () {
-      const { location } = yield* Routing;
+      const { location, router } = yield* Routing;
       const storage = yield* SessionStorage;
       const device = yield* Native.Device;
 
@@ -65,7 +65,8 @@ class GoBack extends Command.Service<GoBack>()('hellogalaxy/GoBack') {
         Effect.suspend(() => {
           if (location.back()) return Effect.void;
 
-          // Leaving with Back ends the session, so the next launch starts fresh.
+          // Leaving with Back ends the session, so the next launch starts fresh. Android keeps the process, where a navigation still loading would save it again.
+          router.globals.transition?.abort();
           storage.clear();
 
           return BackHandler.exit;

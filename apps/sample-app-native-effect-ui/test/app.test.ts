@@ -317,3 +317,84 @@ it('starts fresh after Back closed the app', async () => {
     }),
   );
 });
+
+it('stays fresh when a screen was still loading as Back closed the app', async () => {
+  const storage = makeStorage();
+
+  await launch({ storage }, (app) =>
+    Effect.gen(function* () {
+      const { play, routing } = app;
+      let load: () => void = () => undefined;
+
+      routing.router.transitionService.onStart(
+        { to: 'galaxy.stars.star' },
+        () =>
+          new Promise<void>((resolve) => {
+            load = resolve;
+          }),
+      );
+
+      yield* play.fire(star('vega'), 'press');
+      yield* pressBack(app);
+      assert.equal(exits(app), 1);
+
+      load();
+      yield* TestHost.settle;
+      yield* play.expect(title).toHaveText(LIST);
+      assert.equal(storage.read(), null);
+    }),
+  );
+});
+
+const MALFORMED = 'hellogalaxy://galaxy/stars/%E0%A4%A';
+
+it('a malformed cold link opens the list', () =>
+  launch({ link: MALFORMED }, ({ play, history }) =>
+    Effect.gen(function* () {
+      yield* play.expect(title).toHaveText(LIST);
+      assert.equal(history(), `[${START_URL}]`);
+    }),
+  ));
+
+it('a malformed warm link changes nothing', () =>
+  launch({ link: VEGA }, (app) =>
+    Effect.gen(function* () {
+      yield* openLink(app, MALFORMED);
+      yield* app.play.expect(title).toHaveText('Vega');
+      assert.equal(app.history(), '/galaxy/stars [/galaxy/stars/vega]');
+
+      yield* openLink(app, ASTRONAUT);
+      yield* app.play
+        .expect(title)
+        .toHaveText('Someone is exploring out here too');
+    }),
+  ));
+
+for (const path of ['galaxy', 'galaxy/stars', 'galaxy/stars/', 'galaxy?utm=1'])
+  it(`a cold link to ${path} opens the list with nothing behind it`, () =>
+    launch({ link: `hellogalaxy://${path}` }, (app) =>
+      Effect.gen(function* () {
+        yield* app.play.expect(title).toHaveText(LIST);
+        assert.equal(app.history(), `[${START_URL}]`);
+        yield* pressBack(app);
+        assert.equal(exits(app), 1);
+      }),
+    ));
+
+for (const save of [
+  '{',
+  'null',
+  '{"launchUrl":null}',
+  '{"history":{"entries":[null],"index":0},"launchUrl":null}',
+])
+  it(`a damaged save starts at the list: ${save}`, () => {
+    const storage = makeStorage();
+    storage.write(save);
+
+    return launch({ storage }, ({ play, history }) =>
+      Effect.gen(function* () {
+        yield* play.expect(title).toHaveText(LIST);
+        assert.equal(history(), `[${START_URL}]`);
+      }),
+    );
+  });

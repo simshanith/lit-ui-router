@@ -28,11 +28,17 @@ mise exec -- turbo run test --filter=sample-app-native-effect-ui
 
 - **Back** goes to the previous entry. With none left it closes the app and
   clears the saved session, so the next launch starts at the list: pressing Back
-  on the first screen is how a user ends the session.
+  on the first screen is how a user ends the session. It also cancels a screen
+  still loading, which would otherwise save the session again, as Android keeps
+  the process.
 - **A refused Back** leaves the history and the screen as they were.
-- **A link that launches the app** opens over the list, so Back leads there.
+- **A link that launches the app** opens over the list, so Back leads there. A
+  link to the list itself, in any spelling, has nothing behind it.
+- **A link no state has**, or a malformed one, opens the list at launch and does
+  nothing later.
 - **A link that arrives while the app runs** is a new entry.
 - **If the system ends the app**, the next launch restores the saved history.
+  A damaged save counts as none.
 - **The launch link is read once.** Android keeps reporting it while the app
   runs, and may report it again when it recreates the app. A launch link equal
   to the saved session's is therefore taken as old, and the session is restored.
