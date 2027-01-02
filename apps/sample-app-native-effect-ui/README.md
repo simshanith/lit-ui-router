@@ -35,11 +35,13 @@ mise exec -- turbo run test --filter=sample-app-native-effect-ui
 - **A link that launches the app** opens over the list, so Back leads there. A
   link to the list itself, with or without a trailing slash or a query, or to
   the parent that redirects there, has nothing behind it.
-- **A link no state has**, or a malformed one, opens the list at launch and does
-  nothing later.
+- **A link no state has**, or a malformed one, counts as no link. At launch the
+  app restores the saved session, or opens the list when there is none; later
+  the link does nothing.
 - **A link that arrives while the app runs** is a new entry.
 - **If the system ends the app**, the next launch restores the saved history.
-  A damaged save, or one whose index is outside its entries, counts as none.
+  A damaged save counts as none, as does one whose index is outside its entries
+  or whose urls are malformed.
 - **The launch link is read once.** Android keeps reporting it while the app
   runs, and may report it again when it recreates the app. A launch link equal
   to the saved session's is therefore taken as old, and the session is restored.

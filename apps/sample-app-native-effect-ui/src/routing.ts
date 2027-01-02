@@ -45,7 +45,7 @@ export class Routing extends Context.Service<
         Effect.orElseSucceed(() => null),
       );
 
-      const saved = readSession(storage.read());
+      const saved = readSession(router, storage.read());
 
       const { service: location } = router.plugin(memoryHistoryLocationPlugin, {
         html5Mode: true,

@@ -388,6 +388,40 @@ const savedSession = (index: number, launchUrl: string | null) =>
     launchUrl,
   });
 
+for (const link of ['hellogalaxy://nowhere', MALFORMED])
+  it(`a cold link no state has restores a saved session: ${link}`, () => {
+    const storage = makeStorage();
+    storage.write(savedSession(1, null));
+
+    return launch({ link, storage }, ({ history }) =>
+      Effect.sync(() => {
+        assert.equal(history(), '/galaxy/stars [/galaxy/astronaut]');
+      }),
+    );
+  });
+
+for (const index of [0, 1])
+  it(`a save with a malformed url counts as none, at entry ${index} of two`, () => {
+    const storage = makeStorage();
+
+    storage.write(
+      JSON.stringify({
+        history: {
+          entries: [{ url: '/galaxy/stars/%E0%A4%A' }, { url: START_URL }],
+          index,
+        },
+        launchUrl: VEGA,
+      }),
+    );
+
+    return launch({ link: VEGA, storage }, ({ play, history }) =>
+      Effect.gen(function* () {
+        yield* play.expect(title).toHaveText('Vega');
+        assert.equal(history(), '/galaxy/stars [/galaxy/stars/vega]');
+      }),
+    );
+  });
+
 for (const path of LIST_PATHS) {
   it(`a cold link to ${path} wins over a saved session`, () => {
     const storage = makeStorage();

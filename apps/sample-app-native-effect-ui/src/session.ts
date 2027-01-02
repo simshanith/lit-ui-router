@@ -16,12 +16,6 @@ const SavedSession = Schema.Struct({
 
 export type SavedSession = typeof SavedSession.Type;
 
-/** The saved session, or `null` when there is none or the text isn't one: a damaged save must not stop the launch. */
-export const readSession = (text: string | null): SavedSession | null =>
-  Option.getOrNull(
-    Schema.decodeUnknownOption(Schema.fromJsonString(SavedSession))(text),
-  );
-
 /** Where the app keeps its session; a device app backs it with its own storage. */
 export class SessionStorage extends Context.Service<
   SessionStorage,
@@ -34,14 +28,29 @@ export class SessionStorage extends Context.Service<
 
 const SCHEME = 'hellogalaxy:/';
 
-// `match()` throws for a malformed escape, such as `%E0%A4%A`.
-const match = (router: AppRouter, path: string) => {
+// `null` only for a malformed escape, such as `%E0%A4%A`, which `match()` throws for: `otherwise` matches the rest.
+const match = (router: AppRouter, url: string) => {
+  const [path] = url.split(/[?#]/);
+
   try {
-    return router.urlService.match({ path });
+    // The states' urls end without a slash.
+    return router.urlService.match({ path: path.replace(/\/$/, '') });
   } catch {
     return null;
   }
 };
+
+/** The saved session, or `null` when there is none or the router can't read it: a damaged save must not stop the launch. */
+export const readSession = (
+  router: AppRouter,
+  text: string | null,
+): SavedSession | null =>
+  Schema.decodeUnknownOption(Schema.fromJsonString(SavedSession))(text).pipe(
+    Option.filter(({ history }) =>
+      history.entries.every(({ url }) => match(router, url) !== null),
+    ),
+    Option.getOrNull,
+  );
 
 /**
  * The router url of a deep link such as `hellogalaxy://galaxy/stars/vega`, or
@@ -52,9 +61,7 @@ const match = (router: AppRouter, path: string) => {
 export const linkedUrl = (router: AppRouter, link: string): string | null => {
   if (!link.startsWith(`${SCHEME}/`)) return null;
 
-  const [path] = link.slice(SCHEME.length).split(/[?#]/);
-  // The states' urls end without a slash.
-  const found = match(router, path.replace(/\/$/, ''));
+  const found = match(router, link.slice(SCHEME.length));
 
   // `otherwise` matches every url, so ask for a state's own rule.
   if (found?.rule.type !== 'STATE') return null;
