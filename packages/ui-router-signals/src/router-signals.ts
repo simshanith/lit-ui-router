@@ -189,14 +189,18 @@ export class RouterSignals<
       this.status.set(status),
     );
 
-    this.deregister = () => {
+    const detach = () => {
+      // A second call must not clear a later attachment, whose hooks would run on.
+      if (this.deregister !== detach) return;
       deregister();
       untrack();
       this.deregister = undefined;
       this.router = undefined;
     };
 
-    return this.deregister;
+    this.deregister = detach;
+
+    return detach;
   }
 
   /**
