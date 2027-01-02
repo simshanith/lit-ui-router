@@ -788,6 +788,38 @@ describe('memoryHistoryLocationPlugin: several navigations held at once', () => 
     router.dispose();
   });
 
+  it('restores every entry when a second Back joins a started one that is refused', async () => {
+    const { router, service } = await started(2, '/a', '/a?', '/b');
+    const { hook, answer } = held();
+    router.transitionService.onStart({ from: 'b' }, hook);
+    service.back();
+    await setImmediate();
+    service.back();
+    await setImmediate();
+    answer(false);
+    await setImmediate();
+
+    assert.equal(at(router), 'b');
+    assert.equal(shown(service), '/a /a? [/b]');
+    router.dispose();
+  });
+
+  it('forgets one refused before it started', async () => {
+    const { router, service } = await started(1, '/a', '/b');
+    router.transitionService.onBefore({ to: 'c' }, () => false);
+    await router.stateService.go('c').catch(() => undefined);
+    router.transitionService.onStart({ to: 'a' }, () => {
+      throw new Error('failed');
+    });
+    service.back();
+    await setImmediate();
+
+    assert.equal(shown(service), '[/a] /b');
+    assert.equal(service.canGoBack, false);
+    assert.equal(service.back(), false);
+    router.dispose();
+  });
+
   it('is not held up by a superseded one whose hook never ends', async () => {
     const { router, service } = await started(0, '/a');
     router.transitionService.onStart({ to: 'c' }, held().hook);
