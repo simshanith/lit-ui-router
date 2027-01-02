@@ -1,0 +1,21 @@
+{
+  // The same program with @uirouter/core, ui-router-effect and ui-router-runtime mapped onto their floor aliases.
+  "extends": "./tsconfig.json",
+  "compilerOptions": {
+    "paths": {
+      "ui-router-registry": ["../../src/index.ts"],
+      "@uirouter/core": [
+        "../../node_modules/@uirouter/core-floor/lib/index.d.ts"
+      ],
+      "ui-router-effect": [
+        "../../node_modules/ui-router-effect-floor/dist/index.d.ts"
+      ],
+      "ui-router-runtime": [
+        "../../node_modules/ui-router-runtime-floor/dist/index.d.ts"
+      ],
+      "ui-router-runtime/resolves": [
+        "../../node_modules/ui-router-runtime-floor/dist/resolves.d.ts"
+      ]
+    }
+  }
+}

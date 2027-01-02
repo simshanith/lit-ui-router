@@ -329,7 +329,11 @@ describe('the criteria a hook is matched by', () => {
       }
     });
 
-    it(`a criterion of another type: ${create === createOnCore ? 'matches nothing' : 'throws on 0.10.0, and on a later one throws or matches nothing'} (${name})`, async () => {
+    // test:published-runtime resolves the runtime to the 0.10.0 floor, which throws; the workspace runtime matches nothing, as core does.
+    const throws =
+      create !== createOnCore && Object.is(RuntimeRouter, FloorRouter);
+
+    it(`a criterion of another type: ${throws ? 'throws on 0.10.0' : 'matches nothing'} (${name})`, async () => {
       const given: string[][] = [];
 
       for (const to of [0, {}, new Set(['b']), /b/])
@@ -339,11 +343,6 @@ describe('the criteria a hook is matched by', () => {
             registers(() => ({ to })),
           ),
         );
-
-      // test:published-runtime resolves the runtime to the 0.10.0 floor, which must throw; the workspace runtime gives one answer for every type.
-      const throws =
-        create !== createOnCore &&
-        (Object.is(RuntimeRouter, FloorRouter) || given[0]?.[0] !== 'b');
 
       const ends = throws ? [SOME, SOME, SOME] : ['b', 'home', 'b'];
       assert.deepEqual(given, [ends, ends, ends, ends]);

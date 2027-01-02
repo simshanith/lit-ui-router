@@ -2,6 +2,40 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/ui-router-registry/).
 
+## 0.14.0 (2027-01-02)
+
+<!-- notes-through: 6169e121348ee7f988877b15941506b58ab26c74 -->
+
+### ⚠ BREAKING CHANGES
+
+* **ui-router-registry:** the ui-router-effect peer narrows from ^0.7.0 to ^0.9.0.
+* **ui-router-registry:** `@uirouter/core` is now an optional peer. An app that had core
+  only through this package must list it. An app without core that compiled with
+  skipLibCheck had these types as any; they are now checked, so it can see type
+  errors on members the stand-ins leave out, on undeclared data and on skipped
+  null checks.
+
+### Features
+
+* **ui-router-registry:** make the `@uirouter/core` peer optional ([#3349](https://github.com/simshanith/lit-ui-router/issues/3349)) ([4556378](https://github.com/simshanith/lit-ui-router/commit/455637829d388cc0c8b0d08bb026e0b26b416a4c))
+* **ui-router-registry:** read a declared transition type in route snapshots ([#3372](https://github.com/simshanith/lit-ui-router/issues/3372)) ([de64957](https://github.com/simshanith/lit-ui-router/commit/de64957ba2a69499e5e4f00e5f99f08ccaf8baf1)), references [#3359](https://github.com/simshanith/lit-ui-router/issues/3359)
+
+### Bug Fixes
+
+* **ui-router-registry:** fix a declaration error for apps without `strictNullChecks` ([#3363](https://github.com/simshanith/lit-ui-router/issues/3363)) ([f0b3d73](https://github.com/simshanith/lit-ui-router/commit/f0b3d73d1224951159a0a4fdc80fe76938ebd4c9))
+
+### Build System
+
+* **lit-ui-router-effect:** narrow the ui-router-effect peer to ^0.9.0 ([#3373](https://github.com/simshanith/lit-ui-router/issues/3373)) ([1845806](https://github.com/simshanith/lit-ui-router/commit/18458067d8c34fabb64b0ea367d97a3839251621))
+* resolve floor aliases to the published packages ([#3297](https://github.com/simshanith/lit-ui-router/issues/3297)) ([9511a03](https://github.com/simshanith/lit-ui-router/commit/9511a039b26d4ebd2d7ffd3c3bae4ab61686e4fe))
+* **ui-router-registry:** narrow the ui-router-effect peer to ^0.9.0 ([#3374](https://github.com/simshanith/lit-ui-router/issues/3374)) ([6169e12](https://github.com/simshanith/lit-ui-router/commit/6169e121348ee7f988877b15941506b58ab26c74))
+
+### Peer Dependencies
+
+* **ui-router-registry:** the `@uirouter/core` peer is now optional (^6.0.8).
+
+[Release page](https://lit-ui-router.dev/releases/ui-router-registry/0.14.0/) · [Diff from 0.13.0](https://lit-ui-router.dev/releases/ui-router-registry/diff/0.13.0...0.14.0/)
+
 ## 0.13.0 (2026-12-31)
 
 <!-- notes-through: a8a1775f6a2838b933775138f450998d066e168b -->

@@ -35,6 +35,7 @@
     "LiteralName",
     "NameKey",
     "ParentName",
+    "RawParams",
     "RelativeTail",
     "RequiredKeys",
     "RuntimeEngine",

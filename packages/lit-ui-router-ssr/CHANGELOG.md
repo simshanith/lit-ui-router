@@ -2,6 +2,30 @@
 
 Prereleases and canaries are not listed here; see [all releases](https://lit-ui-router.dev/releases/lit-ui-router-ssr/).
 
+## 0.19.0 (2027-01-02)
+
+<!-- notes-through: a536d4d2526c69cc583233b00a1830503868ea63 -->
+
+### ⚠ BREAKING CHANGES
+
+* **lit-ui-router-ssr:** the ui-router-server peer narrows from ^0.17.0 to ^0.18.0.
+
+### Features
+
+* **lit-ui-router-ssr:** make the `@uirouter/core` peer optional ([#3318](https://github.com/simshanith/lit-ui-router/issues/3318)) ([83c7dbc](https://github.com/simshanith/lit-ui-router/commit/83c7dbc354ae4e58f5055fc1bd98e32be2b917cf)), references [#3316](https://github.com/simshanith/lit-ui-router/issues/3316) [#2907](https://github.com/simshanith/lit-ui-router/issues/2907)
+* **lit-ui-router-ssr:** narrow the ui-router-server peer to ^0.18.0 ([#3360](https://github.com/simshanith/lit-ui-router/issues/3360)) ([40e1680](https://github.com/simshanith/lit-ui-router/commit/40e1680ee2865f3fc1e1487b6a65747d75b5c4b3))
+* **ui-router-server:** default SeedOptions to the structural transition type ([#3314](https://github.com/simshanith/lit-ui-router/issues/3314)) ([95d56ff](https://github.com/simshanith/lit-ui-router/commit/95d56fff0d115ab7556ed21e2434fa4abcfc8685)), references [#2916](https://github.com/simshanith/lit-ui-router/issues/2916)
+
+### Build System
+
+* **lit-ui-router-ssr:** build types before docs:api ([#3379](https://github.com/simshanith/lit-ui-router/issues/3379)) ([3428ecd](https://github.com/simshanith/lit-ui-router/commit/3428ecd63d124d02a2f33603e30e72968baed819))
+
+### Peer Dependencies
+
+* **lit-ui-router-ssr:** the `@uirouter/core` peer is now optional (^6.0.8).
+
+[Release page](https://lit-ui-router.dev/releases/lit-ui-router-ssr/0.19.0/) · [Diff from 0.18.0](https://lit-ui-router.dev/releases/lit-ui-router-ssr/diff/0.18.0...0.19.0/)
+
 ## 0.18.0 (2026-12-28)
 
 <!-- notes-through: 5b81e83c32ee6c0501ed27f71c58a7af31d7287d -->

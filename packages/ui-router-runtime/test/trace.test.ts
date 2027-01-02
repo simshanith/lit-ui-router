@@ -1,12 +1,16 @@
 import assert from 'node:assert/strict';
 import { describe, it } from 'node:test';
+import { setFlagsFromString } from 'node:v8';
+import { runInNewContext } from 'node:vm';
 
 import { Resolvable, resolvesPlugin } from '../src/resolve-context.ts';
 import { UIRouter } from '../src/router.ts';
 import type { StateDeclaration } from '../src/state-tree.ts';
 import { Category, Trace, tracePlugin } from '../src/trace.ts';
+import type { Transition } from '../src/transition.ts';
 import { type ActiveUIView, viewsPlugin } from '../src/view-service.ts';
 
+import { settle } from './engine-router.ts';
 import { captureConsole, runtimeTrace } from './trace-cases.ts';
 
 // What the plugin adds to core's trace, and how it installs; trace.differential.test.ts holds the lines it shares with core.
@@ -81,6 +85,43 @@ describe('tracePlugin', () => {
       }),
       [],
     );
+  });
+
+  it("leaves the order and the arguments of an app's onCreate hooks as they are", async () => {
+    const calls = async (traced: boolean) => {
+      const router = routerWith({ name: 'home' });
+      const seen: unknown[] = [];
+
+      const watch = (name: string, priority?: number) => {
+        router.transitionService.onCreate(
+          {},
+          (...args) => {
+            seen.push([name, args.length, args[0].$id, args[0].to().name]);
+          },
+          { priority },
+        );
+      };
+
+      watch('before');
+      watch('before, low', -10);
+
+      if (traced) router.plugin(tracePlugin).trace.enable();
+
+      watch('after');
+      watch('after, high', 10);
+      await router.stateService.go('home');
+
+      return seen;
+    };
+
+    let traced: unknown[] = [];
+
+    await captureConsole(async () => {
+      traced = await calls(true);
+    });
+
+    assert.equal(traced.length, 4);
+    assert.deepEqual(traced, await calls(false));
   });
 
   it('gives each router its own switches', async () => {
@@ -314,6 +355,35 @@ describe('tracePlugin', () => {
     );
   });
 
+  for (const proceeds of [true, false])
+    it(`logs a value the last hook fetches before it ${proceeds ? 'lets the transition succeed' : 'aborts it'}`, async () => {
+      const router = routerWith({ name: 'home' });
+
+      router.plugin(resolvesPlugin);
+      const { trace } = router.plugin(tracePlugin);
+
+      trace.enable('RESOLVE');
+      router.transitionService.onFinish({}, async (transition) => {
+        transition.addResolvable({
+          token: 'added',
+          deps: [],
+          resolveFn: () => 'A',
+        });
+        await transition.injector().getAsync('added');
+
+        return proceeds;
+      });
+
+      const lines = await captureConsole(async () => {
+        await router.stateService.go('home').catch(() => undefined);
+      });
+
+      assert.equal(
+        lines.at(-1),
+        'Transition #0-R:               <- Resolved  Resolvable(token: "added", requires: []) to: "A"',
+      );
+    });
+
   it('logs a value still loading when its transition ends, once it resolves', async () => {
     let finish = (_value: string): void => undefined;
 
@@ -355,6 +425,160 @@ describe('tracePlugin', () => {
         'Transition #0-R:               <- Resolved  Resolvable(token: "slow", requires: []) to: "S"',
       ],
     );
+  });
+});
+
+describe('tracePlugin, for an aborted transition', () => {
+  const ABORTED_LINES = [
+    `Transition #0-R: Started  -> "Transition#0( ''{} -> 'home'{} )"`,
+    `Transition #0-R: <- Rejected "Transition#0( ''{} -> 'home'{} )", reason: Transition Rejection($id: N type: 3, message: The transition has been aborted, detail: undefined)`,
+  ];
+
+  /** A traced router whose transitions wait for `release` or `fail`. */
+  const held = () => {
+    let release!: () => void;
+    let fail!: (reason: { toString(): string }) => void;
+
+    const gate = new Promise<void>((resolve, reject) => {
+      release = resolve;
+      fail = reject;
+    });
+
+    const router = routerWith({ name: 'home' });
+    const plugin = router.plugin(tracePlugin);
+
+    plugin.trace.enable('TRANSITION');
+    router.transitionService.onStart({}, () => gate);
+
+    return { router, plugin, release, fail };
+  };
+
+  for (const priority of [0, 10])
+    it(`logs the end of one an onCreate hook registered before the plugin aborts, at priority ${priority}`, async () => {
+      const router = routerWith({ name: 'home' });
+
+      router.transitionService.onCreate(
+        {},
+        (transition) => {
+          transition.abort();
+        },
+        { priority },
+      );
+      router.plugin(tracePlugin).trace.enable('TRANSITION');
+
+      assert.deepEqual(
+        await captureConsole(() => {
+          router.stateService.go('home').catch(() => undefined);
+        }),
+        // As core's, it never started.
+        [ABORTED_LINES[1]],
+      );
+    });
+
+  it('leaves no unhandled rejection, and calls no error handler', async () => {
+    const { router, release } = held();
+    const unhandled: unknown[] = [];
+    const handled: unknown[] = [];
+    const listener = (reason: Error) => unhandled.push(reason);
+
+    router.stateService.defaultErrorHandler((error) => {
+      handled.push(error);
+    });
+    process.on('unhandledRejection', listener);
+
+    try {
+      assert.deepEqual(
+        await captureConsole(async () => {
+          const { transition } = router.stateService.go('home');
+
+          await settle();
+          transition!.abort();
+          release();
+        }),
+        ABORTED_LINES,
+      );
+      // Node reports one once the microtasks drain.
+      await new Promise((resolve) => {
+        setTimeout(resolve, 0);
+      });
+      assert.deepEqual(unhandled, []);
+      assert.deepEqual(handled, []);
+    } finally {
+      process.off('unhandledRejection', listener);
+    }
+  });
+
+  it('logs the end of one still running when the plugin is disposed', async () => {
+    const { router, plugin, release } = held();
+
+    assert.deepEqual(
+      await captureConsole(async () => {
+        const { transition } = router.stateService.go('home');
+
+        await settle();
+        router.dispose(plugin);
+        transition!.abort();
+        release();
+      }),
+      ABORTED_LINES,
+    );
+  });
+
+  it('holds no aborted transition once it has ended', async () => {
+    const { router, release } = held();
+    const refs: WeakRef<Transition>[] = [];
+
+    router.transitionService.onCreate({}, (transition) => {
+      refs.push(new WeakRef(transition));
+    });
+
+    await captureConsole(async () => {
+      for (let run = 0; run < 3; run++) {
+        router.stateService.go('home').transition!.abort();
+        await settle();
+      }
+
+      release();
+    });
+    setFlagsFromString('--expose-gc');
+    // SAFETY: the flag defines gc() in a new context.
+    (runInNewContext('gc') as () => void)();
+
+    // The router's own globals keep the last one.
+    assert.deepEqual(
+      refs.map((ref) => ref.deref() === undefined),
+      [true, true, false],
+    );
+  });
+
+  it("hands the default error handler a throw from the reason's own toString()", async () => {
+    const { router, fail } = held();
+    const handled: unknown[] = [];
+
+    router.stateService.defaultErrorHandler((error) => {
+      // SAFETY: the handler gets a Rejection here.
+      handled.push((error as { detail: unknown }).detail);
+    });
+
+    const unprintable = new Error('no');
+
+    const reason = {
+      toString(): string {
+        throw unprintable;
+      },
+    };
+
+    assert.deepEqual(
+      await captureConsole(async () => {
+        const { transition } = router.stateService.go('home');
+
+        await settle();
+        transition!.abort();
+        fail(reason);
+      }),
+      [ABORTED_LINES[0]],
+    );
+    assert.deepEqual(handled, [unprintable, reason]);
   });
 });
 

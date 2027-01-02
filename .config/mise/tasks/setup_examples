@@ -1,0 +1,27 @@
+#!/usr/bin/env bash
+#MISE description="Install the examples whose npm install is missing or not newer than their manifest and lock"
+#MISE hide=true
+# pnpm skips the examples postinstall while the workspace's own manifests are unchanged.
+set -euo pipefail
+
+cd "${MISE_CONFIG_ROOT}/examples"
+
+names=()
+installs=()
+for lock in */package-lock.json; do
+  example="${lock%/*}"
+  # An install killed before npm finishes has no stamp; one killed during `prepare` does, and is missed.
+  stamp="$example/node_modules/.package-lock.json"
+  # A tie counts as stale: macOS's bash 3.2 compares whole seconds.
+  if ! [ "$stamp" -nt "$lock" ] || ! [ "$stamp" -nt "$example/package.json" ]; then
+    names+=("$example")
+    # npm stamps before `prepare`, so a failure drops its own stamp for the next setup to retry.
+    installs+=("npm run example:install:$example || { rm -f $stamp; exit 1; }")
+  fi
+done
+
+[ "${#names[@]}" -gt 0 ] || exit 0
+
+echo "setup_examples: installing ${names[*]}" >&2
+names_csv="$(IFS=,; echo "${names[*]}")"
+exec pnpm exec concurrently --restart-tries 1 --names "$names_csv" "${installs[@]}"

@@ -3,8 +3,10 @@
  * `TypedStateService` over the runtime's `StateService`. Register states with
  * `declare module 'ui-router-registry'`, never on this entry: a program that
  * augments both can lose the states registered here.
- * The root's `TypedRouteSnapshot` and `RegisteredRouteTypes` name core's
- * `Transition`, so they aren't here. It emits nothing.
+ * The root's `TypedRouteSnapshot` and `RegisteredRouteTypes` aren't here:
+ * their transition is core's `Transition` where core is installed, and
+ * `FallbackTransition` where it isn't, unless the app declares another for
+ * `ui-router-registry/effect`. It emits nothing.
  *
  * @experimental
  * @module

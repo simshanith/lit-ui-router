@@ -931,6 +931,123 @@ const checked: EffectResolveLiteral<Messages | Session>[] = [];
 const unchecked: ResolveLiteral[] = [];
 ```
 
+### Resolves under a service key
+
+**Experimental:** a minor release can change `provideResolve`, `readResolve`
+and their types, and its release note names them.
+
+[`provideResolve(key, load, options?)`](/reference/ui-router-effect/functions/provideResolve)
+declares a resolve with an Effect service key in place of a token string, and
+[`readResolve(injector, key)`](/reference/ui-router-effect/functions/readResolve)
+reads it back with the type the key has. `declaredResolves` runs it and
+`ResolveRequirementsOf` reads what it needs, as with `effectResolve`. With
+`{ parent: key }`, `load` can ask for a service that the same state or an
+ancestor resolves, and the runtime is not asked to provide it.
+
+```ts check
+import { Context, Effect, Layer } from 'effect';
+import type { UIRouter } from '@uirouter/core';
+import {
+  declaredResolves,
+  provideResolve,
+  readResolve,
+  type ResolveInjector,
+  type ResolveRequirementsOf,
+} from 'ui-router-effect';
+
+interface Star {
+  readonly id: string;
+}
+
+class StarsApi extends Context.Service<
+  StarsApi,
+  { readonly fetchAll: Effect.Effect<readonly Star[]> }
+>()('app/StarsApi') {}
+
+class Catalog extends Context.Service<Catalog, readonly Star[]>()(
+  'app/Catalog',
+) {}
+
+class OpenStar extends Context.Service<OpenStar, Star | undefined>()(
+  'app/OpenStar',
+) {}
+
+const stars = {
+  name: 'stars',
+  url: '/stars',
+  resolve: [
+    provideResolve(Catalog, () =>
+      Effect.flatMap(StarsApi, (api) => api.fetchAll),
+    ),
+  ],
+};
+
+const star = {
+  name: 'stars.star',
+  url: '/:starId',
+  resolve: [
+    provideResolve(
+      OpenStar,
+      (transition) =>
+        Effect.map(Catalog, (catalog) =>
+          catalog.find(({ id }) => id === transition.params().starId),
+        ),
+      { parent: Catalog },
+    ),
+  ],
+};
+
+export const states = [stars, star] as const;
+
+// Requires StarsApi, and not Catalog: the parent state resolves that.
+export const resolvesLayer = (router: UIRouter) =>
+  Layer.effectDiscard(
+    declaredResolves<ResolveRequirementsOf<typeof states>>(router),
+  );
+
+// `Star | undefined`, from the key.
+export const openStar = (injector: ResolveInjector) =>
+  readResolve(injector, OpenStar);
+```
+
+The key is Effect 4's `Context.Key` or Effect 3's `Context.Tag`. On Effect 3,
+declare it as
+`class Catalog extends Context.Tag('app/Catalog')<Catalog, readonly Star[]>() {}`.
+
+- **Value**: `load` must return the key's service; a wider value is a type
+  error.
+- **Undeclared keys**: nothing checks that the state or an ancestor declares the
+  `parent`. When none does, the navigation fails with a `TransitionError`
+  naming the key. `readResolve` of a key that no active state declares returns what the
+  router returns for an unknown token, usually `undefined`.
+- **More than one dependency**: `parent` is one key, other than the key being
+  declared. Pass it unconditionally: with a union of keys, `load` still
+  requires both services, and the types do not see that it may be
+  `undefined`. Read a second resolve from `load`'s `injector` argument, and list
+  its `key` in `deps`.
+- **`NOWAIT`**: the router's injector returns a promise for a `NOWAIT`
+  resolve, which `readResolve`'s type does not show. Read one with
+  `injector.getAsync(key.key)`.
+- **Route snapshots**: to read from one,
+  [declare the type of its `transition`](#the-type-of-the-transition):
+  `snapshot.transition && readResolve(snapshot.transition.injector(), OpenStar)`
+  then compiles. Undeclared, the type has no `injector()`, unless
+  `ui-router-registry/effect` fills it in with `@uirouter/core` installed, and
+  the transition needs a cast:
+  `(snapshot.transition as Transition).injector()`.
+- **Lazy-loaded states**: `ResolveRequirementsOf`
+  [cannot see into them](#what-the-check-sees). The resolve still runs, but a
+  service it needs that nothing provides fails the navigation instead of the
+  build. Name the lazy module's states beside the rest to have them checked;
+  the type import loads nothing:
+
+  ```ts
+  declaredResolves<
+    | ResolveRequirementsOf<typeof states>
+    | ResolveRequirementsOf<(typeof import('./admin.states.js'))['states']>
+  >(router);
+  ```
+
 ### Tracing with `Effect.withSpan`
 
 Hooks and resolves add no spans of their own and strip any parent span active at
@@ -963,9 +1080,9 @@ returns `undefined`.
 `current`, `params` and `transition` are the structural
 `RouterStateDeclaration` (with `data` typed `unknown` unless the app declares its
 type in the global `UIRouterAppTypes` interface), `RouterParams` and
-`RouterTransition` for every router. Cast to reach a member of core's types:
-`(route.current as StateDeclaration | undefined)?.url`, or
-`route.transition as Transition | undefined`.
+`RouterTransition` for every router. To reach your router's own members,
+[declare the transition's type](#the-type-of-the-transition), and cast `current`:
+`(route.current as StateDeclaration | undefined)?.url`.
 
 ## Typed snapshots
 
@@ -983,6 +1100,34 @@ declare module 'ui-router-effect' {
   }
 }
 ```
+
+### The type of the transition
+
+A snapshot's `transition` is a `RouterTransition`, the members every router's transition has. Declare your router's own class once, in a file your `tsconfig.json` includes, and every snapshot `routeRef` and `go` yield has it:
+
+```ts
+import type { Transition } from 'ui-router-runtime';
+// Adds `injector()` to the runtime's Transition.
+import type {} from 'ui-router-runtime/resolves';
+
+declare module 'ui-router-effect' {
+  interface RouteTypes {
+    transition: Transition;
+  }
+}
+```
+
+`route.transition?.injector().get('messages')` then needs no cast. A `@uirouter/core` app imports `Transition` from there; `ResolveTransition` from this package fits either router. Write the member without `?`: an optional one is ignored. Nothing checks the type against the router you pass, or that it is a transition at all, so a wrong one is an error only where the snapshot is used.
+
+Annotate a ref you store as `SubscriptionRef.SubscriptionRef<TypedRouteSnapshot>`: once `transition` is declared, `routeRef(router)` no longer assigns to `SubscriptionRef.SubscriptionRef<RouteSnapshot>`. `snapshotRoute` still returns a `RouteSnapshot`, so a helper that takes its result takes `RouteSnapshot`, not `TypedRouteSnapshot`.
+
+`ui-router-registry/effect` fills in `snapshot`, whose `transition` takes the type you declare. On a core router there is nothing to add: undeclared, it is core's class. On `ui-router-runtime`, declare `transition` beside it:
+
+- With `@uirouter/core` installed too, the undeclared type is still core's, with members the runtime lacks unless the app imports `ui-router-runtime/compat`, such as `entering()`. Once you declare the runtime's, reading one is an error, before and after `includes(name)` narrows the snapshot.
+- Without core, the undeclared type has only what the two routers share, so no `injector()`. The declared one has it.
+- Either way, the snapshot fits a helper that takes `ui-router-registry`'s own `TypedRouteSnapshot`, such as one shared with `ui-router-signals` code.
+
+That takes `ui-router-registry` 0.14. With 0.13, a narrowed snapshot has core's members as well as the declared ones, and a snapshot with the runtime's type declared doesn't fit that helper.
 
 ## Releases
 

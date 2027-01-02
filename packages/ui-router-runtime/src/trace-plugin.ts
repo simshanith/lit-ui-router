@@ -8,11 +8,11 @@
  * @module
  */
 
-import type { HookResult } from './hook-registry.ts';
+import type { HookMatchCriteria, HookResult } from './hook-registry.ts';
 import { isString } from './params.ts';
 import { paramValues } from './path.ts';
 import type { Path } from './path.ts';
-import { stringify } from './rejection.ts';
+import { Rejection, stringify } from './rejection.ts';
 import type { Resolvable } from './resolve-context.ts';
 import type { UIRouter, UIRouterPlugin } from './router.ts';
 import type { StateDeclaration } from './state-tree.ts';
@@ -293,8 +293,6 @@ export function tracePlugin(
   const trace = options.trace ?? new Trace();
   const { transitionService } = router;
   const seen = new WeakSet<Resolvable>();
-  // TRANSITION-traced transitions still running: a disposed router runs no ERROR hook for them.
-  const running = new Set<Transition>();
   const registered = new Set<ActiveUIView>();
   let offSync: (() => void) | undefined;
 
@@ -381,17 +379,7 @@ export function tracePlugin(
     return undefined;
   };
 
-  const rejected = (trans: Transition): void => {
-    if (running.delete(trans))
-      put(
-        'TRANSITION',
-        `${label(trans)}: <- Rejected ${quoted(trans)}, reason: ${String(trans.error())}`,
-      );
-  };
-
   const traceTransition = (trans: Transition): void => {
-    running.add(trans);
-
     // Ahead of core's ignored and invalid checks, which end BEFORE: where core logs the start.
     trans.onBefore(
       {},
@@ -404,16 +392,6 @@ export function tracePlugin(
         return undefined;
       },
       { priority: IGNORED_PRIORITY + 1 },
-    );
-
-    trans.onError(
-      {},
-      (): HookResult => {
-        rejected(trans);
-
-        return undefined;
-      },
-      { priority: FIRST },
     );
   };
 
@@ -444,9 +422,21 @@ export function tracePlugin(
       );
       trans[event]({}, traceResolved, { priority: RESOLVE_PRIORITY - 1 });
     }
-
-    trans.onError({}, traceResolved);
   };
+
+  // Logs an end as its hooks are matched, where core does: an aborted transition, or a disposed router's, runs none of them.
+  const atEnd = (report: () => void): HookMatchCriteria => ({
+    to: () => {
+      try {
+        report();
+      } catch (error) {
+        // As a hook's own throw.
+        router.stateService.defaultErrorHandler()(Rejection.normalize(error));
+      }
+
+      return true;
+    },
+  });
 
   // Each transition gets hooks for the categories on as it is created, so one that is off adds no step to it.
   const created = (trans: Transition): undefined => {
@@ -459,18 +449,32 @@ export function tracePlugin(
 
     if (fetches) traceResolves(trans);
 
+    if (transition || fetches)
+      trans.onError(
+        atEnd(() => {
+          if (fetches) traceResolved(trans);
+
+          if (transition)
+            put(
+              'TRANSITION',
+              `${label(trans)}: <- Rejected ${quoted(trans)}, reason: ${String(trans.error())}`,
+            );
+        }),
+        noop,
+      );
+
     if (transition || fetches || trace.enabled('VIEWCONFIG'))
       trans.onSuccess(
-        {},
-        (): HookResult => {
+        atEnd(() => {
           traceResolved(trans);
 
-          if (running.delete(trans))
+          if (transition)
             put(
               'TRANSITION',
               `${label(trans)}: <- Success  ${quoted(trans)}, final state: ${trans.$to().name}`,
             );
-
+        }),
+        (): HookResult => {
           if (trace.enabled('VIEWCONFIG') && router.viewService) {
             for (const config of trans.views('exiting'))
               log(`VIEWCONFIG: <- Removing ${viewConfigString(config)}`);
@@ -487,7 +491,10 @@ export function tracePlugin(
     return undefined;
   };
 
-  const deregister = transitionService.onCreate({}, created);
+  // First too: an onCreate hook that aborts the transition keeps the later ones from running.
+  const deregister = transitionService.onCreate({}, created, {
+    priority: FIRST,
+  });
 
   const plugin: TracePlugin = {
     name: TRACE_PLUGIN,
@@ -499,13 +506,6 @@ export function tracePlugin(
       disposed.add(plugin);
       deregister();
       offSync?.();
-
-      // The transitions the router's dispose aborts: their ERROR hooks no longer run.
-      if (router._disposed)
-        for (const trans of running)
-          trans.promise.then(undefined, () => {
-            rejected(trans);
-          });
     },
   };
 

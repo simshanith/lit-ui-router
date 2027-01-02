@@ -270,8 +270,8 @@ fails if `sitemap-pages.xml`, `llms.txt` or `llms-full.txt` lists a `/v1/` URL.
 one list of docs versions, and its schema is `VersionManifest` in `.vitepress/versions.ts`. `others`
 holds the site-wide snapshots, each with the `tag` it is built from, and `packages` holds each
 package's lines by npm name: a line's id (`v0`, `v1`), the tag it was baked from and whether it is
-`current` or `frozen`. The one package line is `lit-ui-router-mobx`'s frozen `v1`. The version menu
-reads it through `.vitepress/lines.ts`: a package's page and reference list that package's lines,
+`current` or `frozen`. The package lines are `lit-ui-router-mobx`'s frozen
+`v1` and `ui-router-server`'s current `v0`. The version menu reads it through `.vitepress/lines.ts`: a package's page and reference list that package's lines,
 the guides list the site-wide versions, which `lit-ui-router`'s pages list too until it has a line
 of that major, and the menu is hidden where one entry or none is left: a package with no line, the
 reactivity hubs and the package and reference indexes, the site page and the release stubs. A
@@ -540,9 +540,6 @@ and leaves every other variable on the trigger untouched.
   `cloudflare-build.ts`, per [Build & Deploy Commands](#build--deploy-commands). Without it, Cloudflare
   runs its own corepack-provisioned `pnpm install` first and the build fails there;
   deleting it in the dashboard breaks every deploy.
-- `CYPRESS_INSTALL_BINARY=0` — skips the Cypress binary download during the install. No
-  workspace package depends on Cypress now that the e2e suite runs on Playwright, so the
-  variable has no effect on a current checkout.
 - `HUSKY=0` — the root `prepare` script installs git hooks, which mean nothing in a build
   container. Matches the `env: HUSKY: 0` every CI workflow sets.
 

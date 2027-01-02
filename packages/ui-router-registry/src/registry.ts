@@ -1,5 +1,6 @@
 /**
- * A typed state registry for `@uirouter/core`.
+ * A typed state registry for a UI-Router router: `@uirouter/core`'s, or
+ * `ui-router-runtime`'s without core.
  *
  * An app fills in {@link RegisteredStates} by module augmentation, one module
  * at a time, with its `as const` state declarations; every type here derives
@@ -7,17 +8,58 @@
  * instead. Until an app registers, each type falls back to core's loose
  * `string` and `RawParams`. Nothing here emits JavaScript.
  */
+import type { RouterParams } from '@repo/router-types';
+
 import type {
-  HrefOptions,
-  RawParams,
-  StateDeclaration,
-  StateObject,
-  TargetState,
-  Transition,
-  TransitionOptions,
-  TransitionPromise,
-  StateService,
-} from '@uirouter/core';
+  FallbackHrefOptions,
+  FallbackStateDeclaration,
+  FallbackStateObject,
+  FallbackStateService,
+  FallbackTargetState,
+  FallbackTransition,
+  FallbackTransitionOptions,
+  FallbackTransitionPromise,
+} from './core-fallbacks.js';
+
+// One JSDoc line over a one-line import: the emitted declarations keep both, and an app without core needs them there.
+// oxlint-disable-next-line typescript/ban-ts-comment -- core is an optional peer, and @ts-expect-error fails where it is installed
+/** @ts-ignore -- `@uirouter/core` is an optional peer */
+import type * as Core from '@uirouter/core';
+
+// An unresolved import is `any`, the only type here keyed by every symbol. Without `strictNullChecks`,
+// `[unknown] extends [T]` would hold for core's all-optional types too.
+type Installed<T, Fallback> = [symbol] extends [keyof T] ? Fallback : T;
+
+// Core's own types where it is installed. Unexported, as an app's emitted declarations would otherwise name this file.
+type HrefOptions = Installed<Core.HrefOptions, FallbackHrefOptions>;
+
+type RawParams = Installed<Core.RawParams, RouterParams>;
+
+type StateDeclaration = Installed<
+  Core.StateDeclaration,
+  FallbackStateDeclaration
+>;
+
+type StateObject = Installed<Core.StateObject, FallbackStateObject>;
+
+// What a reload resolves to: the runtime's is the declaration, not the registered state.
+type Reloaded = Installed<Core.StateObject, FallbackStateDeclaration>;
+
+type StateService = Installed<Core.StateService, FallbackStateService>;
+
+type TargetState = Installed<Core.TargetState, FallbackTargetState>;
+
+type Transition = Installed<Core.Transition, FallbackTransition>;
+
+type TransitionOptions = Installed<
+  Core.TransitionOptions,
+  FallbackTransitionOptions
+>;
+
+type TransitionPromise = Installed<
+  Core.TransitionPromise,
+  FallbackTransitionPromise
+>;
 
 // A class-declared state (`static __uiRouterState`) contributes its instance.
 type Declaration<D> = D extends abstract new (...args: never) => infer I
@@ -918,6 +960,9 @@ type Held<N, K, Go = unknown, Path = never, Root = unknown> = [
 
 type Mutable<V> = V extends readonly (infer E)[] ? E[] : V;
 
+// Without `strictNullChecks`, `[number]` on an `Extract` fails to check, and a distributed `undefined` reads as `unknown`.
+type ElementOf<V> = [V] extends [readonly unknown[]] ? V[number] : never;
+
 // An array param reads a scalar back unwrapped once an `any` param took it; an absent query value reads `undefined`.
 type Taken<D, K> =
   | KeyType<D, K, 'output'>
@@ -925,7 +970,7 @@ type Taken<D, K> =
       K extends keyof ParamsBlock<D> ? ParamsBlock<D>[K] : unknown,
       K
     > extends true
-      ? Extract<KeyType<D, K, 'output'>, readonly unknown[]>[number]
+      ? ElementOf<Extract<KeyType<D, K, 'output'>, readonly unknown[]>>
       : never)
   | (IsQuery<D, K> extends true ? undefined : never);
 
@@ -996,7 +1041,7 @@ export type TargetArgs<T, Options> = T extends StateName
   : [params?: RawParams, options?: Options];
 
 /**
- * A typed view of core's `StateService`. It is assignable both ways: core's
+ * A typed view of core's {@link "@uirouter/core"!StateService | StateService}. It is assignable both ways: core's
  * class fills a typed getter or field with no cast and emits nothing, and the
  * view passes wherever a `StateService` is expected.
  */
@@ -1028,7 +1073,7 @@ export interface TypedStateService extends StateService {
   /** `StateService.reload`: a registered name, or an object target or {@link UncheckedRef}. */
   reload(
     reloadState?: StateName | UncheckedRef | StateDeclaration | StateObject,
-  ): Promise<StateObject>;
+  ): Promise<Reloaded>;
 
   /** `StateService.is`, over registered names and their params. */
   is<N extends StateName>(
@@ -1079,6 +1124,17 @@ type SnapshotDeclaration = 'data' extends keyof UIRouterAppTypes
     : never
   : StateDeclaration;
 
+// What the app declares for its router's transition. Only ./effect.ts fills it in, so the root doesn't export it.
+// oxlint-disable-next-line typescript/no-empty-object-type -- filled in by module augmentation
+export interface DeclaredTransitions {}
+
+type DeclaredTransition = DeclaredTransitions[keyof DeclaredTransitions];
+
+// Unexported, as an app's emitted declarations would otherwise name this file.
+type SnapshotTransition = [DeclaredTransition] extends [never]
+  ? Transition
+  : DeclaredTransition;
+
 /**
  * A typed view of the route snapshot the reactive packages share. Unnarrowed
  * it is one type, not a union per state; `includes(name)` narrows it to that
@@ -1100,8 +1156,12 @@ export interface TypedRouteSnapshot {
   readonly params: IsRegistered extends true
     ? Readonly<Record<never, never>>
     : RawParams;
-  /** The transition that produced this snapshot. */
-  readonly transition: Transition | undefined;
+  /**
+   * The transition that produced this snapshot: core's `Transition`, or the
+   * type the app declares in `ui-router-effect`'s `RouteTypes`, which
+   * `ui-router-registry/effect` reads.
+   */
+  readonly transition: SnapshotTransition | undefined;
 
   /** Narrows the snapshot to the states at or below `state`. */
   includes<N extends StateName>(state: N): this is ActiveSnapshot<N>;

@@ -2,7 +2,7 @@
 
 <!-- #region intro -->
 
-A types-only registry for typed routes — state names and params — on a [UI-Router](https://ui-router.github.io) (`@uirouter/core`) router, inferred from the app's own `as const` state declarations. It emits no JavaScript.
+A types-only registry for typed routes — state names and params — on a [UI-Router](https://ui-router.github.io) router, whether `@uirouter/core`'s or [`ui-router-runtime`](https://lit-ui-router.dev/packages/ui-router-runtime)'s, inferred from the app's own `as const` state declarations. It emits no JavaScript.
 
 <!-- #endregion intro -->
 
@@ -13,6 +13,8 @@ A types-only registry for typed routes — state names and params — on a [UI-R
 ```bash
 npm install --save-dev ui-router-registry
 ```
+
+It types the router the app already has. `@uirouter/core` is an optional peer: an app that runs on [`ui-router-runtime`](https://lit-ui-router.dev/packages/ui-router-runtime) alone installs that and this package, and no core. See [Dependencies](#dependencies).
 
 <!-- #endregion installation -->
 
@@ -27,7 +29,7 @@ npm install --save-dev ui-router-registry
 - **`urlPattern()` urls**: a state whose `url` is a [`ui-router-server`](https://lit-ui-router.dev/packages/ui-router-server#urlpattern-urls) `urlPattern()` gets its params from the pattern's literal, as from a string url: each `:name` or `:name(regexp)` group as a `:name` placeholder, each declared query name as a `?name` one, and a `params` declaration overrides them the same way. The registry reads the type's phantom `~urlPattern` key and takes no dependency on `ui-router-server`. The inference works with `ui-router-server` 0.12.0, the first release with `urlPattern()`, and later. A pathname widened to `string` gives no path params, and a query list widened to `readonly string[]` gives no query params; the other part still types.
 - **`TypedStateService`**: a view of core's `StateService` whose `go`, `transitionTo`, `target`, `href`, `is`, `includes` and `reload` take registered names and their params. Relative refs are checked by their tail with loose params; object targets and `UncheckedRef` stay loose. It extends `StateService`, so the two are assignable both ways: a typed getter needs no cast, and the view, or a `UIRouter` whose `stateService` is typed with it, passes wherever core's type is expected.
 - **`ui-router-registry/runtime`** (experimental): the root's types for a [`ui-router-runtime`](https://lit-ui-router.dev/packages/ui-router-runtime) router, with `TypedStateService` over the runtime's `StateService`. See [below](#on-ui-router-runtime).
-- **`TypedRouteSnapshot`**: a view of the route snapshot the reactive packages share. `includes(name)` is a type predicate that narrows `current` and `params` to that state's subtree. `current.data` has the type the app [declares](#the-type-of-data), or core's `any`. In a project that emits declarations and has registered states, a function that returns `includes` copied out of a snapshot needs a return type. `{ ...snapshot }`, `const { current, ...others } = snapshot` and `({ includes }) => includes` all copy it, and the inferred type is too long to emit: TypeScript 7 reports TS7056, and 5.x and 6.0 run out of memory or time. `TypedRouteSnapshot & { extra: number }` types a spread, and `RegisteredRouteTypes['snapshots']['item'] & { extra: number }` keeps its narrowing to `item`.
+- **`TypedRouteSnapshot`**: a view of the route snapshot the reactive packages share. `includes(name)` is a type predicate that narrows `current` and `params` to that state's subtree. `current.data` has the type the app [declares](#the-type-of-data), or core's `any` (`unknown` without core). In a project that emits declarations and has registered states, a function that returns `includes` copied out of a snapshot needs a return type. `{ ...snapshot }`, `const { current, ...others } = snapshot` and `({ includes }) => includes` all copy it, and the inferred type is too long to emit: TypeScript 7 reports TS7056, and 5.x and 6.0 run out of memory or time. `TypedRouteSnapshot & { extra: number }` types a spread, and `RegisteredRouteTypes['snapshots']['item'] & { extra: number }` keeps its narrowing to `item`.
 - **`ui-router-registry/signals`, `/effect` and `/mobx`**: type-only entry points that fill the `RouteTypes` interface of `ui-router-signals`, `ui-router-effect` and `ui-router-mobx` from the registry, so their route snapshots are `TypedRouteSnapshot`s. `RegisteredRouteTypes` holds the members they fill in.
 
 <!-- #endregion features -->
@@ -79,7 +81,7 @@ stateService.go('contacts.contact', { contactId: 'c1' });
 
 ### On ui-router-runtime
 
-The root's `TypedStateService` describes `@uirouter/core`'s `StateService`. For a `ui-router-runtime` router, import from `ui-router-registry/runtime` instead. It exports the root's types under the same names, with a `TypedStateService` of its own, so moving a file to the runtime changes one specifier. Two types stay on the root alone: `TypedRouteSnapshot` and `RegisteredRouteTypes`, whose snapshot names core's `Transition`.
+The root's `TypedStateService` describes `@uirouter/core`'s `StateService`. For a `ui-router-runtime` router, import from `ui-router-registry/runtime` instead. It exports the root's types under the same names, with a `TypedStateService` of its own, so moving a file to the runtime changes one specifier. Two types stay on the root alone: `TypedRouteSnapshot` and `RegisteredRouteTypes`, whose transition is core's `Transition`, or [`FallbackTransition`](#without-core) without core, until the app [declares its own](#the-type-of-the-transition). So do the structural types an app without core needs.
 
 On `@uirouter/core`:
 
@@ -128,7 +130,7 @@ Its seven typed members are properties rather than methods, which rules out two 
 
 Code that serves both routers can't take a union of the two `TypedStateService`s: calling any of the seven except `reload` on it is a TS2349 error.
 
-The entry is experimental: its surface may change in a minor release. Its types name none of `@uirouter/core`'s, but it loads the root, whose declarations import them. Keep core installed, as a dev dependency if you like, even when your app runs on the runtime alone; without it, `tsc` needs `skipLibCheck`.
+The entry is experimental: its surface may change in a minor release. It needs no `@uirouter/core`, with `skipLibCheck` on or off, and neither do the adapter entry points.
 
 ### Collisions across modules
 
@@ -182,11 +184,47 @@ interface UIRouterAppTypes {
 }
 ```
 
-A snapshot's `current.data` then has that type, or `undefined`, through the reactive adapters too. In a file with an `import` or `export`, wrap the interface in `declare global { }` and export the type it names, or declaration emit may fail with TS4023. `data:` and `data?:` mean the same, and `data: any`, or no declaration, keeps core's `any`.
+A snapshot's `current.data` then has that type, or `undefined`, through the reactive adapters too. In a file with an `import` or `export`, wrap the interface in `declare global { }` and export the type it names, or declaration emit may fail with TS4023. `data:` and `data?:` mean the same, and `data: any`, or no declaration, keeps core's `any`. Without core installed, no declaration reads as `unknown`.
 
-That holds on `ui-router-runtime` too, where a snapshot's `current.data` is `unknown` without the registry's adapter entry and `any` with it. Declare the type on a runtime app to have it checked.
+That holds on `ui-router-runtime` too, where a snapshot's `current.data` is `unknown`, unless core is installed and the registry's adapter entry makes it `any`. Declare the type on a runtime app to have it checked.
 
 One type covers every state, so make its fields optional. Only an app declares it, never a library, and nothing checks it at run time.
+
+### The type of the transition
+
+A snapshot's `transition` is core's `Transition` where core is installed, even on a `ui-router-runtime` router, whose own class lacks some of core's members. Without `ui-router-runtime/compat`, which adds them (`views()` needs its `viewsPlugin` too), calling `entering()`, `exiting()`, `retained()`, `dynamic()`, `is()`, `paramsChanged()`, `views()` or `originalTransition()` on it compiles there, and throws.
+
+An app that imports `ui-router-registry/effect` can declare its router's type once, in `ui-router-effect`'s `RouteTypes`, in a file its `tsconfig.json` includes:
+
+```typescript
+import type {} from 'ui-router-registry/effect';
+import type { Transition } from 'ui-router-runtime';
+// Adds `injector()` to the runtime's Transition.
+import type {} from 'ui-router-runtime/resolves';
+
+declare module 'ui-router-effect' {
+  interface RouteTypes {
+    transition: Transition;
+  }
+}
+```
+
+Every snapshot then has that type, before and after `includes(name)` narrows it, with core installed or not:
+
+```typescript
+if (route.includes('contacts.contact')) {
+  route.transition?.injector().get('contact');
+  route.transition?.entering(); // error, without `ui-router-runtime/compat`
+}
+```
+
+- **It covers the whole program.** `TypedRouteSnapshot` and the snapshot `ui-router-registry/signals` fills in have the declared type too, so declare one that fits every router in the app. `RouterStore`'s own `transition`, the one in flight, keeps its router's type. Only an app declares it, never a library.
+- **Write the member without `?`.** An optional one is ignored.
+- **Nothing checks it against the router.** A declaration that names `injector()` compiles without `resolvesPlugin` installed.
+- **It types `transition` alone.** With core installed, `current` is still core's `StateDeclaration`, and `includes` takes core's state objects, so passing it the runtime's `transition.to()` is an error. Pass the state's name.
+- **It is read through `/effect`.** An app that uses only `/signals` has no such declaration.
+
+With nothing declared, `transition` is as before. On a core router there is nothing to add.
 
 ### Relative refs and unchecked targets
 
@@ -239,6 +277,49 @@ A template written inline on the state declaration is inferred the same way, so 
 
 ## Dependencies
 
-`@uirouter/core` is a peer dependency, for its types only. `ui-router-signals`, `ui-router-effect`, `ui-router-mobx` and `ui-router-runtime` are optional peers, each needed only by its entry point. Install one copy of this package per app: two copies mean two registries, and the augmentations type only one.
+Every peer is optional. `@uirouter/core` is one for its types only; `ui-router-signals`, `ui-router-effect`, `ui-router-mobx` and `ui-router-runtime` are each needed only by their entry point.
+
+- An app on `ui-router-runtime` alone installs the runtime and this package. See [Without core](#without-core).
+- An app on `@uirouter/core` lists core in its own `package.json`. Package managers don't install an optional peer that nothing else asks for, so an app that never listed core, and had it only through this package, must add it.
+- A `lit-ui-router` app still gets core, which `lit-ui-router` requires.
+
+Install one copy of this package per app: two copies mean two registries, and the augmentations type only one.
+
+### Without core
+
+Where core is installed, the types are core's own. Where it isn't:
+
+- **`ui-router-registry/runtime`** has the runtime's own types. Import the [state service](#on-ui-router-runtime) from it.
+- **The root, `/signals`, `/effect` and `/mobx`** check names and params as they do with core, and describe the router's objects with structural types, which the root exports: `FallbackStateDeclaration`, `FallbackStateObject`, `FallbackTransition` and the other `Fallback*` names. Your emitted declarations name those.
+
+The structural types hold what core's and the runtime's objects share, so `route.current?.url` and `route.transition?.isActive()` compile. They leave out members the runtime has:
+
+| Type                                         | Left out                                                                                                                                                                  |
+| -------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| State declaration, such as `route.current`   | `redirectTo`, `resolve`, `resolvePolicy`, `onEnter`, `onExit`, `onRetain`, `lazyLoad`, `$$state`                                                                          |
+| Registered state, such as `transition.$to()` | `url` and `urlPattern`; its declaration's pattern is `self.url`                                                                                                           |
+| Transition                                   | `router`, `treeChanges`, `redirect`, `run`, the hook methods such as `onSuccess`, and `injector`, `getResolveTokens` and `addResolvable`, which `resolvesPlugin` installs |
+| Transition options                           | `redirectedFrom`, `reloadState`, `current`, which the router sets                                                                                                         |
+| State service                                | `getCurrentPath`, `dispose`, and `lazyLoad`, which a plugin adds                                                                                                          |
+
+They also leave out what other runtime entries add, such as `ui-router-runtime/compat`.
+
+Because of those gaps, most of these types don't pass to code typed with the runtime's own. Given `const t = route.transition!`:
+
+| On the runtime's `stateService`, or your own helper                                                            | Result   |
+| -------------------------------------------------------------------------------------------------------------- | -------- |
+| `go(t.to(), t.params())`, `href(t.to())`, `go(route.current!)`, `go('home', {}, { relative: route.current! })` | Compiles |
+| A helper that takes the runtime's `Transition`, called with `t`                                                | TS2345   |
+| `go(t.$to())`, or options held in a `FallbackTransitionOptions` variable                                       | An error |
+| A `FallbackTargetState` or `FallbackTransitionPromise` where the runtime's type is expected                    | An error |
+
+For a snapshot's transition, an app on `/effect` can [declare the runtime's type](#the-type-of-the-transition). Otherwise, in each case and to read a member left out, take the object from the adapter or the router, which have the runtime's own types. For the transition that produced the current snapshot:
+
+- **In a render or other tracked code**, read `RouterSignals.for(router).transition.get()` or `RouterStore.for(router).transition`, which are tracked.
+- **Elsewhere**, `router.globals.successfulTransitions.peekTail()` returns the same transition, but no signal or MobX observer tracks it. It belongs to the current snapshot, not to one kept from an earlier navigation, and is `undefined` after `router.dispose()`. `router.globals.transition` is the one in flight.
+
+Likewise, `router.globals.current` is the current snapshot's declaration, untracked. For the state service, and what its `go` and `target` return, import `TypedStateService` from `ui-router-registry/runtime`.
+
+`current.data` is `unknown` until the app [declares its type](#the-type-of-data), as it is on the runtime. The root's `TypedStateService` also keeps core's return types, where the runtime's `href` can be `null` and its `is` and `includes` can be `undefined`; the one from `/runtime` has both.
 
 <!-- #endregion dependencies -->

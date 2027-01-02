@@ -11,7 +11,7 @@ import { cardResolves, cardState, INITIAL_CARD, type Card } from './tour.ts';
 
 export interface MountTourOptions extends Pick<
   ReplaceAwareHashLocationOptions,
-  'prefix'
+  'prefix' | 'page'
 > {
   /** The card heading's level in the host page's outline, such as 4 under an <h3>. */
   headingLevel?: number;
@@ -28,13 +28,14 @@ export interface MountTourOptions extends Pick<
  */
 export function mountTour(
   container: HTMLElement,
-  { prefix, headingLevel, onCard }: MountTourOptions = {},
+  { prefix, page, headingLevel, onCard }: MountTourOptions = {},
 ): () => void {
   const router = new UIRouterLit();
 
   // The default replace strategy keeps the host page's history.state on the entry.
   router.plugin(replaceAwareHashLocationPlugin, {
     prefix,
+    page,
   } satisfies ReplaceAwareHashLocationOptions);
 
   // Compiles state urls and syncs them with the location.
