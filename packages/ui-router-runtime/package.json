@@ -107,6 +107,14 @@
       "node": "./dist/development/location-memory.js",
       "default": "./dist/location-memory.js"
     },
+    "./location/memory-history": {
+      "types": "./dist/location-memory-history.d.ts",
+      "development": "./dist/development/location-memory-history.js",
+      "production": "./dist/location-memory-history.js",
+      "deno": "./dist/location-memory-history.js",
+      "node": "./dist/development/location-memory-history.js",
+      "default": "./dist/location-memory-history.js"
+    },
     "./location/navigation": {
       "types": "./dist/location-navigation.d.ts",
       "development": "./dist/development/location-navigation.js",
@@ -285,6 +293,11 @@
       ]
     },
     "./location/memory": {
+      "free": [
+        "@uirouter/core"
+      ]
+    },
+    "./location/memory-history": {
       "free": [
         "@uirouter/core"
       ]

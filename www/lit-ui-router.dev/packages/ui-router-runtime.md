@@ -36,6 +36,7 @@ It has no dependencies and no peers.
 | `ui-router-runtime/location/hash-history`         | `hashHistoryLocationPlugin`, `HashHistoryLocationService`, and `BrowserLocationConfig`                                                                                                                                                                                                           |
 | `ui-router-runtime/location/hash-navigation`      | `hashNavigationLocationPlugin` and `BrowserLocationConfig`                                                                                                                                                                                                                                       |
 | `ui-router-runtime/location/memory`               | `memoryLocationPlugin`                                                                                                                                                                                                                                                                           |
+| `ui-router-runtime/location/memory-history`       | Experimental: `memoryHistoryLocationPlugin` and `MemoryHistoryLocationService`, a memory location with a history                                                                                                                                                                                 |
 | `ui-router-runtime/location/navigation`           | `navigationLocationPlugin`, `NavigationLocationService`, `isUIRouterNavigateEvent`, and `BrowserLocationConfig`                                                                                                                                                                                  |
 | `ui-router-runtime/location/navigation-precommit` | `navigationPrecommit`                                                                                                                                                                                                                                                                            |
 | `ui-router-runtime/location/push-state`           | `pushStateLocationPlugin`, `PushStateLocationService`, and `BrowserLocationConfig`                                                                                                                                                                                                               |
@@ -164,7 +165,7 @@ A plugin of your own joins in the same way: declare its member as optional on `U
 
 `hashLocationPlugin` is core's hash location: the url lives in the fragment (`#/path`), so an app runs on any static host without server rewrites. Like the other locations, it installs only the location; install `urlRulesPlugin` with it. It takes the push-state plugin's options, with `service` a subclass of `HashLocationService` or a service you built yourself, and its `window` needs a writable `location.hash`, `location.href`, `location.replace()`, and `hashchange` in place of `history` and `popstate`. As in core, a url write notifies no listener itself; the browser's `hashchange` does. As in core, `urlService.config.hashPrefix('!')` gives `#!/path` hrefs.
 
-A location service can roll back a rejected url itself through the optional `LocationServices.rollback(url, transition)` hook, in place of core's replace. The browser location plugins install the call, and it reaches instances of the runtime's browser location classes and their subclasses, however they are installed; any other service, even one handed to a plugin, keeps core's replace. `urlRulesPlugin` makes the call where it would replace, so without url rules a rejected transition leaves the url as it is, as with any location. It is asked even when the url already equals the last good one, as a rollback in flight may still be about to change it. The hash service rolls back as core's does, by setting `location.hash`, so a rejected Back keeps history `[A, B]`, with a new entry for `B` in place of the old one, and swallows the `hashchange` that causes. The push-state service implements none, so a rejected Back still turns history `[A, B]` into `[B, B]`, as core's push-state location does.
+A location service can roll back a rejected url itself through the optional `LocationServices.rollback(url, transition)` hook, in place of core's replace. The browser location plugins and the [memory-history one](#memory-location-with-a-history) install the call, and it reaches instances of their location classes and subclasses, however they are installed; any other service, even one handed to a plugin, keeps core's replace. `urlRulesPlugin` makes the call where it would replace, so without url rules a rejected transition leaves the url as it is, as with any location. It is asked even when the url already equals the last good one, as a rollback in flight may still be about to change it. The hash service rolls back as core's does, by setting `location.hash`, so a rejected Back keeps history `[A, B]`, with a new entry for `B` in place of the old one, and swallows the `hashchange` that causes. The push-state service implements none, so a rejected Back still turns history `[A, B]` into `[B, B]`, as core's push-state location does.
 
 `navigationLocationPlugin` is the runtime's counterpart to `ui-router-navigation-location-plugin` (the Navigation API location plugin for `@uirouter/core` 6). Like the other locations, it installs only the location; install `urlRulesPlugin` with it. It takes the push-state plugin's options, plus `navigation`, `intercept`, and `interceptTraverse`, and its service rolls back: when a guard aborts a transition the url started, it traverses back to the entry of the last successful transition, so history stays `[A, B]`. An ignored transition keeps core's replace. If a newer navigation overtakes that traversal and the browser lands it anyway, as Chromium does, the service traverses back to where the user went. If the router writes the rejected url itself before the traversal lands, such as a `go()` to that url's state, the entry stays and a landing traverses back to it. When the browser refuses a rollback traversal for any other reason, the error goes to `router.stateService.defaultErrorHandler()` and core's replace puts the last good url back, without syncing, so a URL-less state opened meanwhile stays. A rejected move between two entries with the same url, such as from a URL-less child state or after a `location: false` transition, isn't rolled back: the router state and url stay right, and only the history position stays on the new entry.
 
@@ -221,6 +222,46 @@ Core has neither location, so `hashLocationPlugin` stays the core-compatible cho
 The hash location reports each hash change (`hashchange`) to its `onChange` listeners; the push-state and hash-history locations report Back, Forward, and in-page `#` links (`popstate`); the navigation location reports link navigations only with `intercept`; and the hash-navigation location reports `#` links too, as they stay in the page. `urlService.listen()` registers the one that syncs each change, as core's does, and returns its stop function; `listen(false)` stops it, and `dispose()` does too. `urlService.sync()` applies the url the page loaded with. `lit-ui-router/runtime`'s `UIRouterLit.start()` calls both.
 
 `NavigationLocationService` keeps its state private, and types the router, transition, and navigate `info` it reads structurally, so an adapter for `@uirouter/core` 6 wraps it with core's router without a cast.
+
+## Memory location with a history
+
+**Experimental:** a minor release can change this entry, and its release note names it.
+
+`memoryHistoryLocationPlugin`, from `ui-router-runtime/location/memory-history`, is a memory location that keeps its history: a list of entries and the index of the current one. It's for an app whose host has no session history, such as a native one. Install `urlRulesPlugin` with it, and connect the host's Back to `service.back()`. It takes `memoryLocationPlugin`'s `html5Mode` and `baseHref`, plus `history`.
+
+```ts check
+import { UIRouter } from 'ui-router-runtime';
+import {
+  memoryHistoryLocationPlugin,
+  type MemoryHistory,
+} from 'ui-router-runtime/location/memory-history';
+import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
+
+export function createRouter(history?: MemoryHistory) {
+  const router = new UIRouter();
+  const { service } = router.plugin(memoryHistoryLocationPlugin, { history });
+  const { urlService } = router.plugin(urlRulesPlugin);
+
+  // Register states here, before the first sync.
+  urlService.listen();
+  urlService.sync();
+
+  return {
+    router,
+    // false: nothing to go back to, so the host closes the app.
+    onBack: () => service.back(),
+    onLink: (url: string) => urlService.url(url, false),
+    save: () => JSON.stringify(service.history),
+  };
+}
+```
+
+- **Writes.** `go()` pushes an entry, and `location: 'replace'` replaces the current one. A push drops the entries after it. `urlService.url(url)` replaces, as it does on the browser locations; pass `false` to push, as for a link that arrives while the app runs. The `state` argument isn't kept.
+- **Back.** `back()` goes to the previous entry, never to the parent state. It returns `false` when there is none, which leaves the press to the host. `canGoBack` says the same ahead of a press. While a guard on a Back to the first entry is still deciding, both stay `true`, so a double press doesn't close the app. `forward()` goes the other way.
+- **Refused navigation.** When a guard aborts a transition, the whole history goes back to what it was, so a refused Back leaves `[A, B]` at `B`, and a refused push leaves the entries it would have dropped. Listeners aren't called.
+- **Failed navigation.** When a Back's transition fails with an error, such as a resolve that can't load, the history stays on the target entry, as core leaves the url, while the router stays on the old state.
+- **Save and restore.** `service.history` is plain data, `{ entries: [{ url }], index }`. Pass it back as `history`, then `urlService.sync()` enters the current entry. An index outside the entries becomes the nearest one. The list has no maximum length.
+- **Deep links.** An app opened on a nested state has no previous entry, so list the ones Back should go through: `{ entries: [{ url: '/stars' }, { url: '/stars/sol' }], index: 1 }`. Leave out a parent that redirects to the state you open: Back onto it lands on the same screen.
 
 ## Location services and core
 
