@@ -5,6 +5,7 @@ import type { StateInfo } from '../schema.ts';
 import { segment } from '../notation.ts';
 import { depthClass, stateMarks, type Role } from './glyphs.ts';
 import { facts, GLYPH_R, label, rails, RANK, words } from './tree.ts';
+import { inlineStyle } from './inline-style.ts';
 
 const MAP_ROW = 36;
 
@@ -97,7 +98,7 @@ export const renderMap = (host: DevtoolsPanel): TemplateResult => {
     class="map"
     role="group"
     aria-label="State map"
-    style="inline-size:${width}px;block-size:${height}px"
+    .style=${inlineStyle(`inline-size:${width}px;block-size:${height}px`)}
   >
     <svg class="edges" aria-hidden="true" width=${width} height=${height}>
       ${rails(links)}
@@ -109,7 +110,7 @@ export const renderMap = (host: DevtoolsPanel): TemplateResult => {
       if (!state)
         return html`<span
           class="map-root"
-          style="inset-inline-start:${x - 4}px;inset-block-start:${y - 4}px"
+          .style=${inlineStyle(`inset-inline-start:${x - 4}px;inset-block-start:${y - 4}px`)}
           aria-hidden="true"
         ></span>`;
       const role = host._role(state);
@@ -121,7 +122,7 @@ export const renderMap = (host: DevtoolsPanel): TemplateResult => {
       return html`<button
         class="map-node role-${role} ${depthClass(node.depth)} ${facts(state, current)} ${selected ? 'selected' : ''} ${state.name === host._anchorState ? 'anchor' : ''} ${tie ? 'linked' : ''}"
         data-name=${state.name}
-        style="inset-inline-start:${x - 6}px;inset-block-start:${y - 12}px"
+        .style=${inlineStyle(`inset-inline-start:${x - 6}px;inset-block-start:${y - 12}px`)}
         aria-pressed=${selected}
         aria-description=${[state.name, words(state, role, isPivot, marks), ...(tie ? [tie] : [])].join(', ')}
         @click=${(e: MouseEvent) => host._selectState(state.name, e.detail > 1)}

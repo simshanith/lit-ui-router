@@ -14,6 +14,7 @@ import {
   type Waterfall,
   type WaterfallRow,
 } from './waterfall.ts';
+import { inlineStyle } from './inline-style.ts';
 
 export { timelineStyles } from './timeline-styles.ts';
 
@@ -182,7 +183,7 @@ const renderAxis = (axis: Waterfall) =>
           (tick, index) =>
             html`<span
               class="num tl-tick ${index % 2 ? 'odd' : ''}"
-              style="--s:${tick / axis.length}"
+              .style=${inlineStyle(`--s:${tick / axis.length}`)}
               >${duration(tick)}</span
             >`,
         )}
@@ -243,7 +244,7 @@ const renderRow = (
     aria-posinset=${row.posinset}
     aria-expanded=${row.expanded === null ? nothing : row.expanded ? 'true' : 'false'}
     aria-selected=${selected}
-    style="--level:${row.level - 1}"
+    .style=${inlineStyle(`--level:${row.level - 1}`)}
     @click=${() => select(host, bar.key)}
     @focus=${() => (host._timelineFocus = bar.key)}
   >
@@ -252,7 +253,7 @@ const renderRow = (
         time
           ? html`<span
               class="tl-bar ${barClass(bar)}"
-              style=${place(time, axis)}
+              .style=${inlineStyle(place(time, axis))}
             ></span>`
           : nothing
       }</span
@@ -375,7 +376,7 @@ export const renderTimeline = (host: DevtoolsPanel): TemplateResult => {
   return html`<div
     class="timeline"
     ?data-detail=${Boolean(selected)}
-    style="--tick:${tick / axis.length}"
+    .style=${inlineStyle(`--tick:${tick / axis.length}`)}
   >
     <div class="tl-main">
       ${renderAxis(axis)}

@@ -25,6 +25,8 @@ npm install --save-dev ui-router-devtools
 
 The panel needs Chrome 123, Edge 123, Firefox 125 or Safari 17.5, or later, for Popover and `light-dark()`. In a browser without Popover, the pill and the fixed panel aren't drawn and one console warning names those versions. The recorder, the reporters and an [inline panel](#embedding) still run.
 
+The panel works on a page whose Content Security Policy is `style-src 'self'`.
+
 ## The panel
 
 The [Hello Galaxy](/tutorial/hellogalaxy) tutorial's app runs below with the panel mounted: select the pill in its corner to open the panel, and Expand to give it the width to dock under the app.
@@ -128,7 +130,7 @@ const svg = renderMapSvg(
 console.log(svg);
 ```
 
-A state needs only its `name` and `parent`; a recorded `StateInfo` fits as it is, and `future`, `abstract`, `redirectTo`, `dsr` and `sticky` add the marks the Outline shows. Labels are measured with `measure(text, font)`, which defaults to `monoWidth`, an estimate for a monospace face; pass a real measure, such as a canvas's, for exact widths, and pass the same one to `renderMapSvg`. `folds` opens or closes compounds by hand, and `rtl` mirrors the layout. An edge to a state inside a closed compound is drawn to the compound. The figure is `role="img"` with a `<title>`, its accessible name, and a `<desc>` that states the tree and its edges in words; the `title` and `description` options replace them. It sets its colours in `style` attributes, with no `<style>` element, so it can sit in a Vue template.
+A state needs only its `name` and `parent`; a recorded `StateInfo` fits as it is, and `future`, `abstract`, `redirectTo`, `dsr` and `sticky` add the marks the Outline shows. Labels are measured with `measure(text, font)`, which defaults to `monoWidth`, an estimate for a monospace face; pass a real measure, such as a canvas's, for exact widths, and pass the same one to `renderMapSvg`. `folds` opens or closes compounds by hand, and `rtl` mirrors the layout. An edge to a state inside a closed compound is drawn to the compound. The figure is `role="img"` with a `<title>`, its accessible name, and a `<desc>` that states the tree and its edges in words; the `title` and `description` options replace them. It sets its colours in `style` attributes, with no `<style>` element, so it can sit in a Vue template. A page whose Content Security Policy is `style-src 'self'` refuses those attributes; allow them with `style-src-attr 'unsafe-inline'`.
 
 The entry also exports the edge router, for a page that draws its own boxes: `route(boxes, edges)` returns each edge's path, and `mapBoxes(layout)` turns a layout into the boxes it takes. `observedEdges(session)`, from the package root, turns a recorded session into edges `renderMapSvg` can draw.
 
