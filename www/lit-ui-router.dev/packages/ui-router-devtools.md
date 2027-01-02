@@ -132,13 +132,15 @@ The entry also exports the edge router, for a page that draws its own boxes: `ro
 
 ## Colour tokens
 
-The panel's colours are `--uird-*` custom properties: `surface`, `surface-raised`, `ink`, `muted`, `rule`, `rule-strong`, `red`, `on-red`, `active`, `exit`, `active-wash`, `depth-1` to `depth-4` and `select`. `ui-router-devtools/tokens.css` declares them on `:root`, with the panel's system colours for the identity and selection tokens under `forced-colors: active`, so a page can draw in the panel's colours:
+The panel's colours are `--uird-*` custom properties: `surface`, `surface-raised`, `ink`, `muted`, `rule`, `rule-strong`, `red`, `on-red`, `active`, `exit`, `active-wash`, `depth-1` to `depth-4` and `select`. `ui-router-devtools/tokens.css` declares them on `:root`, and as system colours under `forced-colors: active`, so a page can draw in the panel's colours:
 
 ```css
 @import 'ui-router-devtools/tokens.css';
 ```
 
 Each pair is a `light-dark()` value, so it follows the `color-scheme` of the element that uses it. A site that switches schemes with a class sets `color-scheme` with it, as VitePress does on `html.dark`. `ui-router-devtools/tokens` exports the same values as data, `TOKENS`, with `tokenValue(name)` and `tokensCss()`; the element's own `:host` block is generated from it too. `renderMapSvg` falls back to these values where a page sets none.
+
+A figure from `renderMapSvg` needs the sheet to follow forced colours. Browsers don't force SVG colours, and the figure's own fallbacks can't read the media query. With the sheet, `forced-colors: active` draws the figure in `Canvas` and `CanvasText` even where the page sets its own `--uird-*` colours, and so does the panel, which needs no sheet. A `fault` edge is then told from an `ok` one by the figure's `<desc>` alone.
 
 ## Entry points
 

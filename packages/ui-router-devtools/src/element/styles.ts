@@ -2132,6 +2132,10 @@ export const styles: CSSResult = css`
       ${unsafeCSS(forcedTokenDeclarations())}
     }
 
+    .switch button:disabled {
+      color: GrayText;
+    }
+
     .nedge :is(.line, .cap),
     .nedge.edge-redirect .head {
       stroke: CanvasText;
