@@ -104,7 +104,7 @@ This file is an index. The details live in [docs/CONTRIBUTING.md](docs/CONTRIBUT
 ## PRs, commits, releases
 
 - Squash-only: the PR title is the commit subject, so one PR is one changelog entry. Split changes of different types ([CONTRIBUTING: Commit conventions](docs/CONTRIBUTING.md#commit-conventions)).
-- Once the local gate passes, ask for one Pullfrog review on the draft, wait for the `pullfrog` check, then address or answer each finding. Ask again only after a content change, never after a mechanical merge of `main`. An "out of credit" or deferred run reruns itself; don't request another ([CONTRIBUTING: Automated review](docs/CONTRIBUTING.md#automated-review)).
+- Once the local gate passes, ask for one Pullfrog review on the draft, wait for its PR review (no check appears), then address or answer each finding. Ask again only after a content change, never a mechanical merge of `main`. An "out of credit" or deferred run reruns itself; don't ask again ([CONTRIBUTING: Automated review](docs/CONTRIBUTING.md#automated-review)).
 - Release and Dependabot PRs get no Pullfrog review.
 - After a stack's base squash-merges, check siblings for silent reverts before merging.
 - The `release` label belongs to bump-version PRs only.

@@ -456,23 +456,33 @@ It reviews on request only: automatic reviews and re-reviews are off in the
 Pullfrog console, because the free model's allowance is small. What it looks for is in
 [`.github/pullfrog/review.md`](../.github/pullfrog/review.md). Comment
 `@pullfrog` on a PR to ask for a run; only collaborators can. It cannot push. It
-approves a PR when it finds no issues, but no approval is required to merge, so
+approves a PR when it finds no blocking issues, but no approval is required to merge, so
 like CodeRabbit it is advisory.
 
 Ask for one review per PR, with an `@pullfrog review this PR` comment on the
 draft once the local gate passes. Ask again only after a content change, such
 as a round of fixes, and not after a mechanical merge of `main`. Marking the PR
 ready or pushing to it starts nothing. PRs labelled `release` and Dependabot's
-PRs are not reviewed; `pullfrog.yml` skips a run for one. Each run shows on
-the PR as the `pullfrog` check: a first review typically takes 10–20 minutes,
-a re-review 2–5. `gh pr checks <n>` shows its state without waiting. To wait,
+PRs are not reviewed; `pullfrog.yml` skips a run for one.
+
+Wait for the PR review from the Pullfrog bot, not for a `pullfrog` check: only an
+automatic review creates that check. While a requested run works, a Pullfrog
+comment on the PR shows its progress as a task list. When the review is
+submitted, that comment is deleted and the review names the commit it covers;
+read its body even when it approves, since smaller findings are listed there. A
+first review typically takes 10–20 minutes, a re-review 2–5.
+`gh pr view <n> --json reviews,comments` shows both without waiting. To wait,
 call the `pr_wait` tool of Pullfrog's MCP server (`npx pullfrog mcp`) or
 `npx pullfrog watch --pr <n> --once` in a loop: each returns on new activity or
 after under a minute with nothing, so call again until the review arrives.
-`gh pr checks <n> --watch` waits for every check, not just this one.
 
-A `pullfrog` check that fails with Pullfrog's "out of credit" comment means OpenCode
-refused the run with its free-model limit (`FreeUsageLimitError`). Until the
+If no review arrives, look at the run instead of asking again.
+`gh run list --workflow pullfrog.yml` lists the runs, each named after its PR. A
+refused or deferred run ends red and is rerun, as described next. A run that was
+cancelled or failed for any other reason is not.
+
+A run that fails with Pullfrog's "out of credit" comment means OpenCode
+refused it with its free-model limit (`FreeUsageLimitError`). Until the
 model serves a run again or the limit's daily reset, assumed to be 00:00 UTC,
 runs back off: a new run is deferred, failing in its `backoff` job before it
 reaches the model, and
@@ -483,7 +493,8 @@ request only joins the queue, and starts a second review alongside the rerun.
 The wait can last until the reset; note in the PR that the review is pending
 and carry on. The delays and limits are the constants in
 [`tools/pullfrog`](../tools/pullfrog/README.md), which also prints the current state.
-Only a run it has given up on, by age or attempts, needs `gh run rerun <id> --failed`.
+Only a run it has given up on, by age or attempts, or one it does not retry needs
+`gh run rerun <id> --failed`.
 
 Judge each finding on its merits. Fix the sound ones in new commits; for one
 you reject, reply in its thread with the reason and leave the thread open for
