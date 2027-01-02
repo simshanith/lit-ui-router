@@ -7,8 +7,8 @@ import { defaultCapture, type Exec } from '@tools/shared/exec.ts';
 import * as v from 'valibot';
 
 import {
-  lastReset,
   LOOKBACK_MS,
+  servedCountsSince,
   type Attempt,
   type Outcome,
   type PullfrogRun,
@@ -211,7 +211,11 @@ const outcomeOf = (
   if (job.name === GATE_JOB) {
     if (job.conclusion === 'CANCELLED') return 'other';
 
-    return errors.some((message) => message.startsWith(DEFERRED_PREFIX))
+    if (job.conclusion !== 'FAILURE') return undefined;
+
+    // No annotation yet reads as a deferral: a broken gate's run goes on to an agent job
+    return errors.length === 0 ||
+      errors.some((message) => message.startsWith(DEFERRED_PREFIX))
       ? 'deferred'
       : undefined;
   }
@@ -238,12 +242,57 @@ const readAttempt = (
     : [{ startedAt, endedAt: completedAt, outcome }];
 };
 
-/** Every attempt of each run, oldest first, by run id. */
-async function readAttempts(
+/** The run's agent jobs that ran or are running, without the skipped ones of deferred attempts. */
+const agentJobs = (jobs: readonly Job[]): Job[] =>
+  jobs.filter(
+    ({ name, conclusion }) => name === AGENT_JOB && conclusion !== 'SKIPPED',
+  );
+
+/** The latest attempt's claim on the model. A rerun keeps the gate job of an attempt that passed it. */
+const claimOf = (
+  run: ListedRun,
+  jobs: readonly Job[],
+  errors: ReadonlyMap<string, readonly string[]>,
+): PullfrogRun['claim'] => {
+  if (run.status === 'completed') return 'none';
+
+  const isCurrent = ({ startedAt }: Job): boolean =>
+    startedAt === null || startedAt >= run.run_started_at;
+
+  const agents = agentJobs(jobs).filter(isCurrent);
+
+  if (agents.length > 0)
+    return agents.some(({ conclusion }) => conclusion === null)
+      ? 'admitted'
+      : 'none';
+
+  const gate = jobs
+    .filter(({ name }) => name === GATE_JOB)
+    .toSorted((a, b) => (a.startedAt ?? Infinity) - (b.startedAt ?? Infinity))
+    .at(-1);
+
+  if (gate?.conclusion == null) return 'undecided';
+
+  // The run is a skipped one, or is being cancelled
+  if (gate.conclusion === 'SKIPPED' || gate.conclusion === 'CANCELLED')
+    return 'none';
+
+  if (outcomeOf(gate, errors.get(gate.id) ?? []) !== 'deferred')
+    return 'admitted';
+
+  // The rerun of a deferred run goes through the gate again
+  return isCurrent(gate) ? 'none' : 'undecided';
+};
+
+/** What a run's jobs say about it. */
+type RunJobs = Pick<PullfrogRun, 'attempts' | 'agentStarts' | 'claim'>;
+
+/** What the jobs of every attempt say about each run, by run id. */
+async function readJobs(
   runs: readonly ListedRun[],
   now: number,
   exec: Exec,
-): Promise<Map<number, Attempt[]>> {
+): Promise<Map<number, RunJobs>> {
   const nodes = await readNodes(
     JOBS_QUERY,
     runs.map((run) => run.node_id),
@@ -276,14 +325,23 @@ async function readAttempts(
     ]),
   );
 
-  for (const job of failed) requireAnnotated(job, errors.get(job.id), now);
+  for (const job of failed)
+    if (job.name === AGENT_JOB) requireAnnotated(job, errors.get(job.id), now);
+
+  const listed = new Map(runs.map((run) => [run.id, run]));
 
   return new Map(
     jobsByRun.map(({ databaseId, jobs }) => [
       databaseId,
-      jobs
-        .flatMap((job) => readAttempt(job, errors))
-        .toSorted((a, b) => a.startedAt - b.startedAt),
+      {
+        attempts: jobs
+          .flatMap((job) => readAttempt(job, errors))
+          .toSorted((a, b) => a.startedAt - b.startedAt),
+        agentStarts: agentJobs(jobs).flatMap(({ startedAt }) =>
+          startedAt === null ? [] : [startedAt],
+        ),
+        claim: claimOf(listed.get(databaseId)!, jobs, errors),
+      },
     ]),
   );
 }
@@ -294,14 +352,13 @@ const stateOf = (run: ListedRun): PullfrogRun['state'] => {
   return run.conclusion === 'failure' ? 'failed' : 'done';
 };
 
-/**
- * Whether a run's jobs are worth a query. A run served before the reset can't clear a
- * refusal that still counts, so the listing's own times will do for it.
- */
+/** Whether a run's jobs are worth a query: an old served run's own times will do. */
 const needsJobs = (run: ListedRun, now: number): boolean => {
   if (run.conclusion === 'skipped') return false;
 
-  return run.conclusion !== 'success' || run.updated_at >= lastReset(now);
+  return (
+    run.conclusion !== 'success' || run.updated_at >= servedCountsSince(now)
+  );
 };
 
 /** The recent runs, oldest first. */
@@ -312,7 +369,7 @@ export async function readRuns(
   const { stdout } = await exec('gh', runListArgs(now - LOOKBACK_MS));
   const listed = parseLines(RunSchema, stdout).toSorted((a, b) => a.id - b.id);
 
-  const attempts = await readAttempts(
+  const jobs = await readJobs(
     listed.filter((run) => needsJobs(run, now)),
     now,
     exec,
@@ -334,9 +391,14 @@ export async function readRuns(
       id: run.id,
       title: run.display_title,
       createdAt: run.created_at,
+      startedAt: run.run_started_at,
       attempt: run.run_attempt,
       state: stateOf(run),
-      attempts: attempts.get(run.id) ?? served,
+      ...(jobs.get(run.id) ?? {
+        attempts: served,
+        agentStarts: [],
+        claim: 'none',
+      }),
     };
   });
 }

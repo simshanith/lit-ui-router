@@ -1,19 +1,21 @@
 # @tools/pullfrog
 
-Backs [Pullfrog](../../docs/CONTRIBUTING.md#automated-review) runs off the daily
-limit of OpenCode's free models. Nothing runs pre-emptively: until the model
-refuses a run with `FreeUsageLimitError`, every run goes ahead.
+Keeps [Pullfrog](../../docs/CONTRIBUTING.md#automated-review) runs within the
+limits of OpenCode's free models. A cap holds how many reviews run at once and start
+in an hour, and a back-off holds runs once the model refuses one with
+`FreeUsageLimitError`.
 
 ```bash
 tools/pullfrog/src/pullfrog-backoff.ts drain --dry-run [--json]
 ```
 
-That prints the current state and what a drain would rerun. Run it inside a
-checkout, or set `GH_REPO`, so `gh` knows the repository.
+That prints the back-off, the room under the cap and what a drain would rerun. Run
+it inside a checkout, or set `GH_REPO`, so `gh` knows the repository.
 
 - `gate` runs in the `backoff` job of
-  [`pullfrog.yml`](../../.github/workflows/pullfrog.yml). During a back-off it sets
-  the `deferred` output, which holds the agent job back, and fails the run.
+  [`pullfrog.yml`](../../.github/workflows/pullfrog.yml). During a back-off, or
+  without room under the cap, it sets the `deferred` output, which holds the agent job
+  back, and fails the run.
 - `drain` runs in [`pullfrog-retry.yml`](../../.github/workflows/pullfrog-retry.yml)
   and reruns the refused and deferred runs that are due. It logs each run it has
   given up on, by age or attempts, until that run leaves the lookback.
@@ -21,12 +23,32 @@ checkout, or set `GH_REPO`, so `gh` knows the repository.
 ## State
 
 Both derive the state from the recent runs of `pullfrog.yml`; nothing is stored.
-A run the model served clears the back-off, and so does the daily reset. Refusals
-of runs that were in flight together count as one.
+A run the model served clears the back-off if its agent job started after the
+refusal, and so does the daily reset. Refusals of runs that were in flight together
+count as one.
 
 During a back-off, a drain reruns one run once the delay is over, and only when no
-other is in flight. New requests have no such limit: after the delay, every new run
-goes ahead until one is refused.
+other is in flight. New requests are held by the cap alone: after the delay, every new
+run with room goes ahead until one is refused.
+
+## The cap
+
+- **At once** counts the runs whose gate let them through and whose agent job has not
+  ended. Gates that decide together also count the undecided runs that started before
+  them, so a burst fills the cap once.
+- **An hour** counts agent jobs by when they started, reruns included. A deferred
+  attempt starts none, so it costs nothing.
+
+Without a back-off a drain reruns the oldest waiting runs, as many as there is room
+for and at most three. It runs after every Pullfrog run and every half hour. A new
+request doesn't queue behind the waiting runs: it takes any room it finds.
+
+There is no lock, so the cap can be exceeded:
+
+- by one for each gate that reads GitHub's list before the other runs show in it;
+- by up to three when a drain reruns refused runs, which skip the gate, while new
+  requests are deciding;
+- by any number of runs whose gate fails open.
 
 ## When a check breaks
 
@@ -36,8 +58,9 @@ then ends red even when the review succeeds. A cancelled run, and a `backoff` jo
 that GitHub never starts, do not reach the agent. A run GitHub marks `cancelled`,
 which a job timeout can cause, is never retried. If the drain can't read everything
 it needs, it fails and reruns nothing, since a missing refusal would look like a clear
-back-off. A failed job with no error annotation counts as unreadable for five minutes,
-and after that as a failure that says nothing about the limit.
+back-off. A failed agent job with no error annotation counts as unreadable for five
+minutes, and after that as a failure that says nothing about the limit. A failed
+`backoff` job with none counts as a deferral.
 
 ## What counts as a refusal
 
@@ -58,13 +81,13 @@ Two limits come from how the runner makes annotations:
 ## API use
 
 A check costs one REST request for each 100 runs in the lookback, one GraphQL request
-for each 100 of those that weren't served, and one for each 100 failed jobs, each
-worth one or two points. That came to four on the real runs of 20 December. A rerun costs one
-more REST request. `GITHUB_TOKEN` gets 1,000 REST requests and 1,000 GraphQL points an
+for each 100 of those that weren't served, or that ended since the reset or in the
+last hour, and one for each 100 failed jobs, each worth one or two points. That came
+to four on the real runs of 20 December. A rerun costs one more REST request. `GITHUB_TOKEN` gets 1,000 REST requests and 1,000 GraphQL points an
 hour per repository. Simulating that day's 68 requests with the model refusing from 03:36
 until midnight, the busiest hour, after the reset, took 94 REST requests and 78 points.
 
 ## Constants
 
-The reset time, the delays and the limits are the constants at the top of
+The reset time, the delays, the cap and the limits are the constants at the top of
 [`src/backoff.ts`](src/backoff.ts).

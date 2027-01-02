@@ -8,8 +8,9 @@
 # It reaches the action as the `PULLFROG_MODEL` env var, which beats the console's
 # repo model and `--model=` flags and turns off Pullfrog's hosted trial proxy.
 #
-# `backoff` defers a run while the free model is refusing (tools/pullfrog); a deferred
-# run fails before the agent starts, and pullfrog-retry.yml reruns it when it is due.
+# `backoff` defers a run while the free model is refusing, or too many reviews run at once
+# or started in the last hour (tools/pullfrog); a deferred run fails before the agent
+# starts, and pullfrog-retry.yml reruns it when it is due.
 # Only its `deferred` output or its being skipped holds the agent back: a `backoff` job
 # that breaks in any other way lets the agent run.
 name: Pullfrog
@@ -57,7 +58,7 @@ jobs:
           auto_update: true
       - name: Install dependencies
         run: mise run setup --filter '@tools/pullfrog...'
-      - name: Check the back-off
+      - name: Check the back-off and the cap
         id: gate
         run: mise run //tools/pullfrog:gate
         env:

@@ -43,6 +43,7 @@ type FakeRun = {
   attempt?: number;
   status?: string;
   conclusion?: string | null;
+  startedAt?: string;
   updatedAt?: string;
   jobs?: readonly FakeJob[];
 };
@@ -58,7 +59,7 @@ const listing = (run: FakeRun): string =>
     status: run.status ?? 'completed',
     conclusion: run.conclusion === undefined ? 'failure' : run.conclusion,
     created_at: minute(0),
-    run_started_at: minute(0),
+    run_started_at: run.startedAt ?? minute(0),
     updated_at: run.updatedAt ?? minute(2),
     // The API returns more than the schema reads
     head_branch: 'main',
@@ -236,7 +237,7 @@ describe('an attempt', () => {
 });
 
 describe('readRuns', () => {
-  it('reads one listing when every run was skipped, or served before the reset', async () => {
+  it('reads one listing when every run was skipped, or served before the reset and the last hour', async () => {
     const { exec, calls } = fakeGh([
       { id: 1, conclusion: 'success', updatedAt: '2026-12-19T23:59:59Z' },
       { id: 2, conclusion: 'skipped' },
@@ -355,6 +356,106 @@ describe('readRuns', () => {
   });
 });
 
+describe('the claim of a run in flight', () => {
+  const claim = async (
+    jobs: readonly FakeJob[],
+    overrides: Partial<FakeRun> = {},
+  ): Promise<string | undefined> => {
+    const inFlight = { status: 'in_progress', conclusion: null };
+
+    const [run] = await readRuns(
+      NOW,
+      fakeGh([{ id: 1, ...inFlight, jobs, ...overrides }]).exec,
+    );
+
+    return run?.claim;
+  };
+
+  const passed: FakeJob = { name: GATE_JOB, conclusion: 'SUCCESS' };
+
+  it('is undecided until the gate has answered', async () => {
+    assert.equal(await claim([]), 'undecided');
+
+    assert.equal(
+      await claim([{ name: GATE_JOB, conclusion: null }]),
+      'undecided',
+    );
+  });
+
+  it('is admitted from the gate to the end of the agent job, by a broken gate too', async () => {
+    const broken = gateFailed('Process completed with exit code 1.');
+    const running = { name: AGENT_JOB, conclusion: null, at: 1 };
+    const ended = { name: AGENT_JOB, conclusion: 'SUCCESS', at: 1 };
+
+    assert.equal(await claim([passed]), 'admitted');
+    assert.equal(await claim([broken]), 'admitted');
+    assert.equal(await claim([passed, running]), 'admitted');
+    assert.equal(await claim([passed, ended]), 'none');
+  });
+
+  it('is none for a deferred, skipped or finished run', async () => {
+    assert.equal(await claim([gateFailed(DEFERRED)]), 'none');
+    assert.equal(await claim([gateFailed(DEFERRED), AGENT_SKIPPED]), 'none');
+    assert.equal(
+      await claim([{ name: GATE_JOB, conclusion: 'SKIPPED' }]),
+      'none',
+    );
+
+    assert.equal(
+      await claim([passed], { status: 'completed', conclusion: 'failure' }),
+      'none',
+    );
+  });
+
+  it('goes by the latest attempt: through the gate again after a deferral, past it after a refusal', async () => {
+    const rerun = { attempt: 2, startedAt: minute(5) };
+
+    assert.equal(
+      await claim([gateFailed(DEFERRED), AGENT_SKIPPED], rerun),
+      'undecided',
+    );
+
+    assert.equal(
+      await claim([passed, agentFailed(REFUSED, 1)], rerun),
+      'admitted',
+    );
+  });
+});
+
+describe('a deferral', () => {
+  it('starts no agent job, and its rerun starts one', async () => {
+    const jobs = [gateFailed(DEFERRED), AGENT_SKIPPED];
+    const [deferred] = await readRuns(NOW, fakeGh([{ id: 1, jobs }]).exec);
+
+    assert.deepEqual(deferred?.agentStarts, []);
+
+    const [served] = await readRuns(
+      NOW,
+      fakeGh([
+        {
+          id: 1,
+          attempt: 2,
+          conclusion: 'success',
+          jobs: [...jobs, { name: AGENT_JOB, conclusion: 'SUCCESS', at: 3 }],
+        },
+      ]).exec,
+    );
+
+    assert.deepEqual(served?.agentStarts, [Date.parse(minute(3))]);
+  });
+
+  it('is read before its annotation shows, so a burst does not open the gate', async () => {
+    const unannotated = { name: GATE_JOB, conclusion: 'FAILURE' };
+
+    const [run] = await readRuns(
+      Date.parse(minute(1)),
+      fakeGh([{ id: 1, jobs: [unannotated, AGENT_SKIPPED] }]).exec,
+    );
+
+    assert.equal(run?.attempts.at(-1)?.outcome, 'deferred');
+  });
+});
+
 describe('pullfrog.yml', () => {
   type Workflow = {
     jobs: Record<
@@ -364,6 +465,7 @@ describe('pullfrog.yml', () => {
         needs?: string;
         if?: string;
         outputs?: Record<string, string>;
+        steps?: readonly { uses?: string; env?: Record<string, string> }[];
       }
     >;
   };
@@ -379,6 +481,14 @@ describe('pullfrog.yml', () => {
       // An unnamed job reports under its id
       assert.equal(jobs[job]?.name, undefined);
     }
+  });
+
+  it('runs the CLI release the pinned action ships', () => {
+    const agent = jobs[AGENT_JOB]?.steps?.find(({ uses }) =>
+      uses?.startsWith('pullfrog/pullfrog@'),
+    );
+
+    assert.equal(agent?.env?.PULLFROG_EXACT_VERSION, '1');
   });
 
   it('holds the agent back only for a deferral, a skip or a cancelled run', () => {

@@ -8,13 +8,17 @@ import {
   lastReset,
   MAX_ATTEMPTS,
   MAX_DELAY_MS,
+  MAX_IN_FLIGHT,
+  MAX_PER_HOUR,
   MAX_RERUNS_PER_DRAIN,
   mayRun,
   planDrain,
   QUEUE_MS,
+  roomAt,
   verdictFor,
   type Outcome,
   type PullfrogRun,
+  type Room,
 } from './backoff.ts';
 
 const MINUTE = 60_000;
@@ -37,6 +41,11 @@ const run = (
   createdAt: attempts[0]?.[0] ?? at('00:00:00'),
   attempt: attempts.length,
   state: 'failed',
+  startedAt: attempts.at(-1)?.[0] ?? at('00:00:00'),
+  claim: 'none',
+  agentStarts: attempts.flatMap(([startedAt, outcome]) =>
+    outcome === 'deferred' ? [] : [startedAt],
+  ),
   attempts: attempts.map(([startedAt, outcome]) => ({
     startedAt,
     endedAt: startedAt + MINUTE,
@@ -44,6 +53,23 @@ const run = (
   })),
   ...overrides,
 });
+
+const EMPTY: Room = { inFlight: 0, lastHour: 0, free: MAX_IN_FLIGHT };
+
+/** A run requested at `startedAt` whose gate let it through or has yet to decide. */
+const claiming = (
+  startedAt: number,
+  claim: 'undecided' | 'admitted',
+  overrides: Partial<PullfrogRun> = {},
+): PullfrogRun =>
+  run([], {
+    attempt: 1,
+    state: 'in-flight',
+    createdAt: startedAt,
+    startedAt,
+    claim,
+    ...overrides,
+  });
 
 describe('lastReset', () => {
   it('is the current day start, and now itself exactly at the reset', () => {
@@ -72,7 +98,7 @@ describe('backoffAt', () => {
     const backoff = backoffAt(served, at('05:00:00'));
 
     assert.deepEqual(backoff, { kind: 'clear' });
-    assert.deepEqual(mayRun(backoff, at('05:00:00')), { kind: 'run' });
+    assert.deepEqual(mayRun(backoff, EMPTY, at('05:00:00')), { kind: 'run' });
     assert.deepEqual(backoffAt([], at('05:00:00')), { kind: 'clear' });
   });
 
@@ -85,8 +111,11 @@ describe('backoffAt', () => {
     const until = at('03:48:00');
 
     assert.deepEqual(backoff, { kind: 'backoff', refusals: 1, until });
-    assert.deepEqual(mayRun(backoff, until - 1), { kind: 'wait', until });
-    assert.deepEqual(mayRun(backoff, until), { kind: 'run' });
+    assert.deepEqual(mayRun(backoff, EMPTY, until - 1), {
+      kind: 'wait',
+      until,
+    });
+    assert.deepEqual(mayRun(backoff, EMPTY, until), { kind: 'run' });
   });
 
   it('doubles the delay with each refusal, across runs and attempts', () => {
@@ -226,6 +255,127 @@ describe('backoffAt', () => {
   });
 });
 
+describe('the cap', () => {
+  const now = at('12:00:00');
+
+  it('is pinned to the measured numbers', () => {
+    assert.equal(MAX_IN_FLIGHT, 5);
+    assert.equal(MAX_PER_HOUR, 15);
+  });
+
+  it('lets a burst of gates deciding together fill it once, in start order', () => {
+    // The 12 requests of 2 January came within seconds and their gates overlapped
+    const burst = Array.from({ length: 12 }, (_, i) =>
+      claiming(now + Math.floor(i / 2) * 1000, 'undecided'),
+    );
+
+    const verdicts = burst.map(
+      ({ id }) =>
+        mayRun({ kind: 'clear' }, roomAt(burst, now, id), now + MINUTE).kind,
+    );
+
+    assert.deepEqual(verdicts, [
+      ...Array.from({ length: MAX_IN_FLIGHT }, () => 'run'),
+      ...Array.from({ length: 12 - MAX_IN_FLIGHT }, () => 'full'),
+    ]);
+  });
+
+  it('lets one run more through for each gate that read the list too early to see another', () => {
+    const before = Array.from({ length: MAX_IN_FLIGHT - 1 }, () =>
+      claiming(now - MINUTE, 'admitted'),
+    );
+
+    const racing = [claiming(now, 'undecided'), claiming(now, 'undecided')];
+
+    const admitted = racing.filter(
+      (self) => roomAt([...before, self], now, self.id).free > 0,
+    );
+
+    assert.equal(before.length + admitted.length, MAX_IN_FLIGHT + 1);
+  });
+
+  it('counts a younger run already let through, and not one still deciding', () => {
+    const self = claiming(now - MINUTE, 'undecided');
+    const others = [claiming(now, 'undecided'), claiming(now, 'admitted')];
+
+    assert.equal(roomAt([self, ...others], now, self.id).inFlight, 1);
+  });
+
+  it('counts everything in flight without a run of its own, as in a drain', () => {
+    const runs = [claiming(now, 'undecided'), claiming(now, 'admitted')];
+
+    assert.equal(roomAt(runs, now).inFlight, 2);
+    // A run GitHub does not list yet takes itself for the newest
+    assert.equal(roomAt(runs, now, -1).inFlight, 2);
+  });
+
+  it('leaves the run itself out, and counts what its earlier attempts started', () => {
+    const self = claiming(now, 'undecided', {
+      attempt: 3,
+      agentStarts: [now - 30 * MINUTE],
+    });
+
+    assert.deepEqual(roomAt([self], now, self.id), {
+      inFlight: 0,
+      lastHour: 1,
+      free: MAX_IN_FLIGHT,
+    });
+  });
+
+  it('counts an agent job once, whether it has started or is about to', () => {
+    const runs = [
+      claiming(now - MINUTE, 'admitted'),
+      claiming(now - MINUTE, 'admitted', { agentStarts: [now] }),
+      claiming(now - MINUTE, 'admitted', {
+        attempt: 2,
+        agentStarts: [now - 20 * MINUTE],
+      }),
+    ];
+
+    // The third run's first attempt and its rerun are two starts
+    assert.deepEqual(roomAt(runs, now), {
+      inFlight: 3,
+      lastHour: 4,
+      free: MAX_IN_FLIGHT - 3,
+    });
+  });
+
+  it('spends the hour on agent jobs only, until they are an hour old', () => {
+    const hourOld = now - HOUR;
+
+    const runs = [
+      ...Array.from({ length: MAX_PER_HOUR - 1 }, () =>
+        run([[hourOld + 1, 'served']]),
+      ),
+      run([[hourOld, 'served']]),
+      ...Array.from({ length: 20 }, () => run([[now - MINUTE, 'deferred']])),
+    ];
+
+    assert.deepEqual(roomAt(runs, now), {
+      inFlight: 0,
+      lastHour: MAX_PER_HOUR - 1,
+      free: 1,
+    });
+
+    runs.push(run([[now - MINUTE, 'served']]));
+
+    const room = roomAt(runs, now);
+
+    assert.equal(room.free, 0);
+    assert.deepEqual(mayRun({ kind: 'clear' }, room, now), { kind: 'full' });
+    assert.equal(roomAt(runs, now + 1).free, MAX_IN_FLIGHT);
+  });
+
+  it('gives a back-off the last word on when to run', () => {
+    const until = now + MINUTE;
+    const backoff = { kind: 'backoff', refusals: 1, until } as const;
+    const full = { ...EMPTY, free: 0 };
+
+    assert.deepEqual(mayRun(backoff, full, now), { kind: 'wait', until });
+    assert.deepEqual(mayRun(backoff, full, until), { kind: 'full' });
+  });
+});
+
 describe('verdictFor', () => {
   const clear = { kind: 'clear' } as const;
   const waiting = run([[at('03:37:00'), 'refused']]);
@@ -233,8 +383,8 @@ describe('verdictFor', () => {
   it('gives up by age, past the limit and not at it', () => {
     const limit = waiting.createdAt + QUEUE_MS;
 
-    assert.deepEqual(verdictFor(waiting, clear, limit), { kind: 'run' });
-    assert.deepEqual(verdictFor(waiting, clear, limit + 1), {
+    assert.deepEqual(verdictFor(waiting, clear, EMPTY, limit), { kind: 'run' });
+    assert.deepEqual(verdictFor(waiting, clear, EMPTY, limit + 1), {
       kind: 'give-up',
       reason: 'age',
     });
@@ -243,7 +393,7 @@ describe('verdictFor', () => {
   it('gives up once the attempts are spent', () => {
     const spent = { ...waiting, attempt: MAX_ATTEMPTS };
 
-    assert.deepEqual(verdictFor(spent, clear, at('04:00:00')), {
+    assert.deepEqual(verdictFor(spent, clear, EMPTY, at('04:00:00')), {
       kind: 'give-up',
       reason: 'attempts',
     });
@@ -311,6 +461,45 @@ describe('planDrain', () => {
 
     assert.equal(plan.waiting.length, 6);
     assert.deepEqual(ids(plan.rerun), ids(runs).slice(0, MAX_RERUNS_PER_DRAIN));
+  });
+
+  it('reruns the oldest deferred run first, however often it was tried', () => {
+    const old = run([
+      [at('03:00:00'), 'deferred'],
+      [at('03:30:00'), 'deferred'],
+    ]);
+
+    const young = run([[at('03:10:00'), 'deferred']]);
+    const plan = planDrain([young, old], at('04:30:00'));
+
+    assert.deepEqual(ids(plan.rerun), [old.id, young.id]);
+  });
+
+  it('reruns no more than there is room for', () => {
+    const waiting = [1, 2, 3].map((hour) =>
+      run([[at('00:00:00') + hour * HOUR, 'deferred']]),
+    );
+
+    const busy = (count: number): PullfrogRun[] =>
+      Array.from({ length: count }, () => claiming(at('04:29:00'), 'admitted'));
+
+    const plan = (count: number) =>
+      planDrain([...waiting, ...busy(count)], at('04:30:00'));
+
+    assert.deepEqual(ids(plan(0).rerun), ids(waiting));
+
+    assert.deepEqual(
+      ids(plan(MAX_IN_FLIGHT - 1).rerun),
+      ids(waiting).slice(0, 1),
+    );
+
+    const full = plan(MAX_IN_FLIGHT);
+
+    assert.deepEqual(full.rerun, []);
+    assert.deepEqual(
+      full.waiting.map(({ verdict }) => verdict.kind),
+      ['full', 'full', 'full'],
+    );
   });
 
   it('leaves out runs that were served, failed otherwise, or rerun already', () => {
