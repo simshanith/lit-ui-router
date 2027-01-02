@@ -23,6 +23,8 @@ Performance panel and console.
 npm install --save-dev ui-router-devtools
 ```
 
+The panel needs Chrome 123, Edge 123, Firefox 125 or Safari 17.5, or later, for Popover and `light-dark()`. In a browser without Popover, the pill and the fixed panel aren't drawn and one console warning names those versions. The recorder, the reporters and an [inline panel](#embedding) still run.
+
 ## The panel
 
 The [Hello Galaxy](/tutorial/hellogalaxy) tutorial's app runs below with the panel mounted: select the pill in its corner to open the panel, and Expand to give it the width to dock under the app.

@@ -14,6 +14,8 @@ Devtools for any [UI-Router](https://ui-router.github.io) `@uirouter/core` or `u
 npm install --save-dev ui-router-devtools
 ```
 
+The panel needs Chrome 123, Edge 123, Firefox 125 or Safari 17.5, or later, for Popover and `light-dark()`. In a browser without Popover, the pill and the fixed panel aren't drawn and one console warning names those versions. The recorder, the reporters and an [inline panel](#embedding) still run.
+
 ## The panel
 
 The outline marks what a declaration says about a state: a box in place of the ring for `abstract`, a dot and arrow for `redirectTo` (drawn on the rail into a default child), a circled H for `dsr` or `deepStateRedirect` from `@uirouter/dsr`, and a box split by a dashed line for `sticky` from `@uirouter/sticky-states`. The inspector names each in words.
