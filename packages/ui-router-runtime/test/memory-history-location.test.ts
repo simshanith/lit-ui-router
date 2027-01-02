@@ -11,6 +11,7 @@ import type { MemoryHistory } from '../src/location-memory-history.ts';
 import { MemoryHistoryLocationService } from '../src/memory-history-location.ts';
 import { UIRouter } from '../src/router.ts';
 import { urlRulesPlugin } from '../src/url-rules.ts';
+import type { UrlServiceWithRules } from '../src/url-rules.ts';
 
 const shown = ({ history }: MemoryHistoryLocationService): string =>
   history.entries
@@ -86,6 +87,27 @@ describe('memoryHistoryLocationPlugin', () => {
     assert.equal(at(router), 'a');
     assert.equal(shown(service), '[/a] /b');
     router.dispose();
+  });
+
+  it('goes Back to the state a url rule returns', async () => {
+    for (const result of ['state', 'target']) {
+      const { router, service } = setup(historyOf(1, '/old', '/b'));
+      const { stateService } = router;
+      // SAFETY: setup() installs the url rules.
+      const urlService = router.urlService as UrlServiceWithRules;
+      urlService.rules.when('/old', () =>
+        result === 'state' ? { state: 'a' } : stateService.target('a'),
+      );
+      urlService.sync();
+      await setImmediate();
+
+      assert.equal(service.back(), true);
+      await setImmediate();
+      assert.equal(at(router), 'a');
+      // As on push-state: such a rule's navigation writes its own entry.
+      assert.equal(shown(service), '/old [/a]');
+      router.dispose();
+    }
   });
 
   it("would turn [A, B] into [B, B] on core's replace", async () => {
@@ -785,6 +807,38 @@ describe('memoryHistoryLocationPlugin: several navigations held at once', () => 
 
     assert.equal(at(router), 'b');
     assert.equal(shown(service), '/a /a? [/b]');
+    router.dispose();
+  });
+
+  it('restores every entry when a second Back joins a started one that is refused', async () => {
+    const { router, service } = await started(2, '/a', '/a?', '/b');
+    const { hook, answer } = held();
+    router.transitionService.onStart({ from: 'b' }, hook);
+    service.back();
+    await setImmediate();
+    service.back();
+    await setImmediate();
+    answer(false);
+    await setImmediate();
+
+    assert.equal(at(router), 'b');
+    assert.equal(shown(service), '/a /a? [/b]');
+    router.dispose();
+  });
+
+  it('forgets one refused before it started', async () => {
+    const { router, service } = await started(1, '/a', '/b');
+    router.transitionService.onBefore({ to: 'c' }, () => false);
+    await router.stateService.go('c').catch(() => undefined);
+    router.transitionService.onStart({ to: 'a' }, () => {
+      throw new Error('failed');
+    });
+    service.back();
+    await setImmediate();
+
+    assert.equal(shown(service), '[/a] /b');
+    assert.equal(service.canGoBack, false);
+    assert.equal(service.back(), false);
     router.dispose();
   });
 
