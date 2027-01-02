@@ -112,8 +112,8 @@ export class MemoryHistoryLocationService implements LocationServices {
   #history: MemoryHistory;
   // The history as of the last successful transition.
   #settled: MemoryHistory;
-  // The newest transition still running; not globals.transition, which waits for onBefore hooks.
-  #running: Transition | undefined;
+  // The transitions still running since the last successful one, those in onBefore hooks included, which globals.transition isn't yet.
+  #running: Transition[] = [];
   // Each transition a url change led to, redirects included, with the history it goes to.
   readonly #targets = new WeakMap<
     Transition,
@@ -137,25 +137,26 @@ export class MemoryHistoryLocationService implements LocationServices {
           const isUrl = transition.options().source === 'url';
           this.#idle = false;
 
+          // The one already going there carries on, to the entry of the newest move.
+          if (isUrl && transition._ignoredReason() === 'SameAsPending')
+            // SAFETY: that reason means there is one.
+            this.#targets.set(router.globals.transition!, this.#history);
+
           this.#targets.set(
             transition,
             isUrl ? this.#history : from && this.#targets.get(from),
           );
 
-          // The one already going there carries on, to the entry of the newest move.
-          if (transition._ignoredReason() === 'SameAsPending') {
-            // SAFETY: that reason means there is one.
-            if (isUrl)
-              this.#targets.set(router.globals.transition!, this.#history);
-
-            return;
-          }
-
+          // A success ends the earlier ones too: a superseded one's hook may never settle.
           const clear = () => {
-            if (this.#running === transition) this.#running = undefined;
+            this.#running = this.#running.filter(({ $id }) =>
+              transition.success
+                ? $id > transition.$id
+                : $id !== transition.$id,
+            );
           };
 
-          this.#running = transition;
+          this.#running.push(transition);
           transition.promise.then(clear, clear);
         },
         { priority: 1e5 },
@@ -192,7 +193,7 @@ export class MemoryHistoryLocationService implements LocationServices {
   get canGoBack(): boolean {
     return (
       this.#history.index > 0 ||
-      (this.#settled.index > 0 && this.#running !== undefined)
+      (this.#settled.index > 0 && this.#running.length > 0)
     );
   }
 
@@ -208,7 +209,8 @@ export class MemoryHistoryLocationService implements LocationServices {
       this.#history = written(this.#history, newUrl, replace);
 
       // One that started no transition stands; otherwise the running one settles it.
-      if (this.#notify(newUrl) && !this.#running) this.#settled = this.#history;
+      if (this.#notify(newUrl) && !this.#running.length)
+        this.#settled = this.#history;
     }
 
     return buildUrl(this);
@@ -217,8 +219,7 @@ export class MemoryHistoryLocationService implements LocationServices {
   /**
    * Moves to the previous entry, as Back does, and syncs it. Returns `false`
    * when there is none, which leaves the press to the host. A move to an
-   * entry of the current state aborts the newest transition in flight, as `go()` to
-   * the current state does.
+   * entry of the current state aborts every transition in flight.
    */
   back(): boolean {
     const taken = this.canGoBack;
@@ -237,13 +238,13 @@ export class MemoryHistoryLocationService implements LocationServices {
    * index, so a refused Back leaves `[A, B]` at `B`. A move or a pushed url
    * that redirects to the current state counts as done, as on push-state: it
    * keeps its entry, with the router's url, so repeated Backs still run out. Notifies no
-   * listener. While a newer transition runs, or one already going to the same
-   * state, it does nothing: that one settles the history.
+   * listener. While a newer transition runs, it does nothing: that one
+   * settles the history.
    */
   rollback(url: string, transition: Transition): true {
     if (
-      (this.#running && this.#running !== transition) ||
-      transition._ignoredReason() === 'SameAsPending'
+      transition._ignoredReason() === 'SameAsPending' ||
+      this.#running.some(({ $id }) => $id > transition.$id)
     )
       return true;
 
@@ -296,11 +297,10 @@ export class MemoryHistoryLocationService implements LocationServices {
 
     if (!entry) return false;
 
-    const running = this.#running;
     this.#history = { entries, index };
 
     if (this.#notify(entry.url)) {
-      running?.abort();
+      this.#running.forEach((transition) => transition.abort());
       this.#settled = this.#history;
     }
 

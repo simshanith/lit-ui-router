@@ -635,6 +635,23 @@ describe('memoryHistoryLocationPlugin: several navigations held at once', () => 
     };
   };
 
+  it('cancels every one when Back returns to the current state', async () => {
+    const { router, service } = await started(0, '/a');
+    const answer = holding(router, 'onBefore');
+    router.urlService!.url('/b', false);
+    router.urlService!.url('/c', false);
+    assert.equal(service.back(), true);
+    assert.equal(service.back(), true);
+
+    // The two links, then the first Back, to `/b`.
+    for (const index of [0, 1, 2]) await answer(index, true);
+
+    assert.equal(at(router), 'a');
+    assert.equal(shown(service), '[/a] /b /c');
+    assert.equal(service.back(), false);
+    router.dispose();
+  });
+
   it('moves with a second Back allowed after the first was refused', async () => {
     const { router, service } = await started(2, '/a', '/a?', '/b');
     const start = held();
