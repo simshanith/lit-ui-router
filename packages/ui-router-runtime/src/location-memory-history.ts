@@ -7,16 +7,14 @@
  * @module location/memory-history
  */
 
-export {
-  memoryHistoryLocationPlugin,
-  MemoryHistoryLocationService,
-} from './memory-history-location.ts';
+export { memoryHistoryLocationPlugin } from './memory-history-location.ts';
 
 export type {
   MemoryHistory,
   MemoryHistoryEntry,
   MemoryHistoryLocation,
   MemoryHistoryLocationOptions,
+  MemoryHistoryLocationService,
 } from './memory-history-location.ts';
 
 export type { MemoryLocationOptions } from './memory-location.ts';

@@ -16,6 +16,7 @@ import {
 import { addListener } from './globals.ts';
 import { MemoryLocationConfig, searchValues } from './memory-location.ts';
 import type { MemoryLocationOptions } from './memory-location.ts';
+import { isString } from './params.ts';
 import { RejectType } from './rejection.ts';
 import type { UIRouter } from './router.ts';
 import type { RawParams } from './target-state.ts';
@@ -58,18 +59,45 @@ export interface MemoryHistory {
 export interface MemoryHistoryLocationOptions extends MemoryLocationOptions {
   /**
    * The history to start with: a saved one, or for a deep link the entries
-   * Back should go through. Empty by default. An index outside the entries
-   * becomes the nearest one.
+   * Back should go through. Empty by default, and when it isn't a valid
+   * history, such as a damaged save.
    */
   history?: MemoryHistory | undefined;
 }
 
-// Whether a url sync started the transition, or the one it redirects from.
-const fromUrl = (transition: Transition): boolean => {
-  const from = transition.redirectedFrom();
+const EMPTY: MemoryHistory = { entries: [], index: -1 };
 
-  return from ? fromUrl(from) : transition.options().source === 'url';
+const copy = ({ entries, index }: MemoryHistory): MemoryHistory => ({
+  entries: entries.map(({ url }) => ({ url })),
+  index,
+});
+
+// Immutable, so putting a refused navigation back is one assignment.
+const written = (
+  { entries, index }: MemoryHistory,
+  url: string,
+  replace: boolean,
+): MemoryHistory => {
+  const at = replace ? Math.max(index, 0) : index + 1;
+
+  return {
+    entries: [
+      ...entries.slice(0, at),
+      { url },
+      ...(replace ? entries.slice(at + 1) : []),
+    ],
+    index: at,
+  };
 };
+
+// A save is the app's JSON, whatever its type says; one bad part drops it all.
+const isValid = (history?: Partial<MemoryHistory> | null): boolean =>
+  Array.isArray(history?.entries) &&
+  // SAFETY: each is still unchecked, so any part of it may be missing.
+  (history.entries as (Partial<MemoryHistoryEntry> | null)[]).every((entry) =>
+    isString(entry?.url),
+  ) &&
+  history.entries[history.index!] !== undefined;
 
 /**
  * A memory location with a history: writes push or replace an entry, and
@@ -78,62 +106,74 @@ const fromUrl = (transition: Transition): boolean => {
  * @experimental
  */
 export class MemoryHistoryLocationService implements LocationServices {
-  readonly #router: UIRouter;
   readonly #listeners: ((event: UrlChangeEvent) => void)[] = [];
-  readonly #stopTracking: () => void;
-  // Never mutated, so putting a refused navigation back is one assignment.
+  readonly #stopTracking: readonly (() => void)[];
   #history: MemoryHistory;
   // The history as of the last successful transition.
   #settled: MemoryHistory;
   // The newest transition still running; not globals.transition, which waits for onBefore hooks.
   #running: Transition | undefined;
+  // Each transition a url change led to, redirects included, with the history it goes to.
+  readonly #targets = new WeakMap<Transition, MemoryHistory | undefined>();
+  // Whether no transition was created since the last url change.
+  #idle = true;
 
   constructor(router: UIRouter, history?: MemoryHistory) {
-    const entries = (history?.entries ?? []).map(({ url }) => ({ url }));
-
-    this.#router = router;
-    this.#history = this.#settled = {
-      entries,
-      // Clamped, so a damaged save can't stop every launch.
-      index: Math.min(
-        Math.max(Math.trunc(history?.index || 0), 0),
-        entries.length - 1,
-      ),
-    };
+    this.#history = this.#settled = isValid(history) ? copy(history!) : EMPTY;
     brandLocation(this);
 
     const { transitionService } = router;
 
-    const stopCreate = transitionService.onCreate({}, (transition) => {
-      // The one already going there carries on.
-      if (transition._ignoredReason() === 'SameAsPending') return;
+    this.#stopTracking = [
+      transitionService.onCreate({}, (transition) => {
+        const from = transition.redirectedFrom();
+        const isUrl = transition.options().source === 'url';
+        this.#idle = false;
 
-      const clear = () => {
-        if (this.#running === transition) this.#running = undefined;
-      };
+        // The one already going there carries on, to the entry of the newest move.
+        if (transition._ignoredReason() === 'SameAsPending') {
+          // SAFETY: that reason means there is one.
+          if (isUrl)
+            this.#targets.set(router.globals.transition!, this.#history);
 
-      this.#running = transition;
-      transition.promise.then(clear, clear);
-    });
+          return;
+        }
 
-    const stopSuccess = transitionService.onSuccess(
-      {},
-      () => {
-        this.#settled = this.#history;
-      },
-      // Right after the url-writing hook (9999).
-      { priority: 9998 },
-    );
+        this.#targets.set(
+          transition,
+          from ? this.#targets.get(from) : isUrl ? this.#history : undefined,
+        );
 
-    this.#stopTracking = () => {
-      stopCreate();
-      stopSuccess();
-    };
+        const clear = () => {
+          if (this.#running === transition) this.#running = undefined;
+        };
+
+        this.#running = transition;
+        transition.promise.then(clear, clear);
+      }),
+
+      // Ahead of the url-writing hook (9999): a newer refused navigation may have put the history back.
+      transitionService.onSuccess(
+        {},
+        (transition) => {
+          this.#history = this.#targets.get(transition) ?? this.#history;
+        },
+        { priority: 10001 },
+      ),
+      transitionService.onSuccess(
+        {},
+        () => {
+          this.#settled = this.#history;
+        },
+        // Right after it.
+        { priority: 9998 },
+      ),
+    ];
   }
 
-  /** The entries and the current index, as plain data to save. */
+  /** A copy of the entries and the current index, as plain data to save. */
   get history(): MemoryHistory {
-    return this.#history;
+    return copy(this.#history);
   }
 
   /**
@@ -143,7 +183,7 @@ export class MemoryHistoryLocationService implements LocationServices {
   get canGoBack(): boolean {
     return (
       this.#history.index > 0 ||
-      (this.#history !== this.#settled && this.#running !== undefined)
+      (this.#settled.index > 0 && this.#running !== undefined)
     );
   }
 
@@ -156,8 +196,10 @@ export class MemoryHistoryLocationService implements LocationServices {
     const { entries, index } = this.#history;
 
     if (newUrl !== undefined && newUrl !== entries[index]?.url) {
-      this.#write(newUrl, replace);
-      this.#notify(newUrl);
+      this.#history = written(this.#history, newUrl, replace);
+
+      // One that started no transition stands; otherwise the running one settles it.
+      if (this.#notify(newUrl) && !this.#running) this.#settled = this.#history;
     }
 
     return buildUrl(this);
@@ -165,7 +207,9 @@ export class MemoryHistoryLocationService implements LocationServices {
 
   /**
    * Moves to the previous entry, as Back does, and syncs it. Returns `false`
-   * when there is none, which leaves the press to the host.
+   * when there is none, which leaves the press to the host. A move to an
+   * entry of the current state aborts the transition in flight, as `go()` to
+   * the current state does.
    */
   back(): boolean {
     const taken = this.canGoBack;
@@ -181,22 +225,21 @@ export class MemoryHistoryLocationService implements LocationServices {
 
   /**
    * Puts the whole history back after an aborted transition, entries and
-   * index, so a refused Back leaves `[A, B]` at `B`. A move whose transition
-   * is ignored, as one a parent redirects to the current state, keeps its
-   * entry with the router's url, so repeated Backs still run out. Notifies no
+   * index, so a refused Back leaves `[A, B]` at `B`. A move or a pushed url
+   * that redirects to the current state counts as done, as on push-state: it
+   * keeps its entry, with the router's url, so repeated Backs still run out. Notifies no
    * listener. While a newer transition runs, it does nothing: that one
    * settles the history.
    */
   rollback(url: string, transition: Transition): true {
     if (this.#running && this.#running !== transition) return true;
 
-    if (
-      transition.error()?.type === RejectType.IGNORED &&
-      fromUrl(transition)
-    ) {
-      this.#write(url, true);
-      this.#settled = this.#history;
-    } else this.#history = this.#settled;
+    const target = this.#targets.get(transition);
+
+    if (target && transition.error()?.type === RejectType.IGNORED)
+      this.#settled = written(target, url, true);
+
+    this.#history = this.#settled;
 
     return true;
   }
@@ -225,25 +268,12 @@ export class MemoryHistoryLocationService implements LocationServices {
   dispose(): void {
     // Emptied in place, so a notify in progress stops.
     this.#listeners.length = 0;
-    this.#stopTracking();
+
+    for (const stop of this.#stopTracking) stop();
   }
 
   #get(): string {
     return this.#history.entries[this.#history.index]?.url ?? '';
-  }
-
-  #write(url: string, replace: boolean): void {
-    const { entries, index } = this.#history;
-    const at = replace ? Math.max(index, 0) : index + 1;
-
-    this.#history = {
-      entries: [
-        ...entries.slice(0, at),
-        { url },
-        ...(replace ? entries.slice(at + 1) : []),
-      ],
-      index: at,
-    };
   }
 
   #move(delta: number): boolean {
@@ -253,21 +283,24 @@ export class MemoryHistoryLocationService implements LocationServices {
 
     if (!entry) return false;
 
+    const running = this.#running;
     this.#history = { entries, index };
-    this.#notify(entry.url);
 
-    const { urlService } = this.#router;
-
-    // A move between entries of the current state starts no transition.
-    if (!this.#running && urlService?.match(urlService.parts()))
+    if (this.#notify(entry.url)) {
+      running?.abort();
       this.#settled = this.#history;
+    }
 
     return true;
   }
 
-  #notify(url: string): void {
+  // Returns whether the change started no transition: the current state's url, or no state's.
+  #notify(url: string): boolean {
+    this.#idle = true;
     // As core: a listener removed mid-notify isn't called, and one added waits for the next change.
     this.#listeners.forEach((listener) => listener({ url }));
+
+    return this.#idle;
   }
 }
 
