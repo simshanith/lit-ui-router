@@ -127,6 +127,8 @@ jobs:
           push: disabled
           timeout: 30m
         env:
+          # Runs the CLI release this action commit ships, not npm's newest 0.1.x
+          PULLFROG_EXACT_VERSION: '1'
           PULLFROG_MODEL: ${{ vars.PULLFROG_MODEL || 'opencode/deepseek-v4.1-flash-free' }}
           # The only provider credential; the OpenCode workspace decides what it can run
           OPENCODE_API_KEY: ${{ steps.opencode.outputs.token }}
