@@ -341,6 +341,11 @@ export const requestContext: <T extends UnknownContext>(
  * The target is any `EventTarget`, not only an element. Returns `undefined`
  * when nobody answered.
  *
+ * An unanswered `subscribe` request stays with its target for as long as the
+ * target lives. Each repeated call on one target adds its own, so on a target
+ * that outlives its callers, such as `document.body`, they add up, and a
+ * provider that mounts late under a `ContextRoot` calls all of them.
+ *
  * @param target - the event target to dispatch the request from
  * @param options - subscription and callback options
  *

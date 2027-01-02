@@ -6,6 +6,8 @@ import { ContextProvider, ContextRoot, createContext } from '@lit/context';
 
 import { requestContext, requestRouter, routerContext } from '../context.js';
 import type { UIRouterLit } from '../core.js';
+import { uiRouterContextEventName } from '../events.js';
+import type { UiRouterContextEvent } from '../events.js';
 import type { LitStateDeclaration } from '../interface.js';
 import { subscribeRouter } from '../router-subscription.js';
 import { srefActiveClass } from '../sref-active.js';
@@ -280,6 +282,60 @@ describe('a request nobody waits for', () => {
     expect(await collected([ref])).toBe(true);
     provideLate();
     expect(replaced).not.toHaveBeenCalled();
+  });
+
+  it('is collected once the house event answered, while its element stays', async () => {
+    const element = shell.appendChild(document.createElement('div'));
+    // eslint-disable-next-line typescript/no-deprecated -- the house ui-router-context path under test (#874)
+    shell.addEventListener(uiRouterContextEventName, (event) => {
+      // SAFETY: only `UiRouterContextEvent`s are dispatched under this name
+      // eslint-disable-next-line typescript/no-deprecated -- the house ui-router-context path under test (#874)
+      (event as UiRouterContextEvent).detail.uiRouter = router;
+    });
+
+    const ref = (() => {
+      const own = (): void => {};
+
+      expect(subscribeRouter(element, own).router).toBe(router);
+
+      return new WeakRef(own);
+    })();
+
+    expect(await collected([ref])).toBe(true);
+  });
+
+  it('is collected when it did not subscribe, while its element stays', async () => {
+    const element = shell.appendChild(document.createElement('div'));
+
+    const ref = (() => {
+      const own = (): void => {};
+
+      requestRouter(element, { callback: own });
+
+      return new WeakRef(own);
+    })();
+
+    expect(await collected([ref])).toBe(true);
+  });
+
+  it('leaves no entry behind for each time its element reconnected', () => {
+    // outside the root, whose own WeakMaps would be seen too
+    const element = document.createElement('div');
+    // nothing but the map itself shows an entry that holds no callback
+    const set = vi.spyOn(WeakMap.prototype, 'set');
+
+    try {
+      for (let visit = 0; visit < 5; visit++) {
+        subscribeRouter(element, () => {}).unsubscribe!();
+      }
+
+      const kept = set.mock.calls.filter(([target]) => target === element);
+
+      expect(kept).toHaveLength(5);
+      expect(kept.at(-1)![1]).toHaveLength(1);
+    } finally {
+      set.mockRestore();
+    }
   });
 
   it('is collected once a provider that answered lets go of it', async () => {
