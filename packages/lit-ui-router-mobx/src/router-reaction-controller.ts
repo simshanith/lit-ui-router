@@ -131,10 +131,27 @@ export class RouterReactionController<T> implements ReactiveController {
       callback: (next, unsubscribe) => {
         if (seeking) {
           offered ??= unsubscribe;
-        } else if (live && next !== this.followed) {
-          this.dispose?.();
-          this.react(next);
+
+          return;
         }
+
+        if (!live) {
+          unsubscribe?.();
+
+          return;
+        }
+
+        // Another provider took this request over: the one before it would keep calling.
+        if (unsubscribe && unsubscribe !== offered) {
+          const previous = offered;
+          offered = unsubscribe;
+          previous?.();
+        }
+
+        // A `@lit/context` provider with no value calls back with undefined.
+        if (!next || next === this.followed) return;
+        this.dispose?.();
+        this.react(next);
       },
     });
 
