@@ -1,5 +1,6 @@
 import assert from 'node:assert/strict';
 import { it } from 'node:test';
+import { setImmediate } from 'node:timers/promises';
 
 import * as Linking from '@effect/ui-native/kit/Linking';
 import * as Native from '@effect/ui-native/Native';
@@ -108,6 +109,36 @@ const openLink = ({ device }: Session, link: string) =>
 
 const exits = ({ device }: Session) =>
   device.log().filter(({ _tag }) => _tag === 'Exit').length;
+
+it('Back still closes the app after a url no state has opened the list', () =>
+  launch({}, (app) =>
+    Effect.gen(function* () {
+      const { play, routing, history } = app;
+      yield* play.fire(star('vega'), 'press');
+      yield* play.expect(title).toHaveText('Vega');
+      routing.router.urlService.url('/nowhere', false);
+      // Started outside the page, so `settle` alone doesn't wait for it.
+      yield* Effect.promise(() => setImmediate());
+      yield* TestHost.settle;
+      yield* play.expect(title).toHaveText(LIST);
+      assert.equal(
+        history(),
+        '/galaxy/stars /galaxy/stars/vega /nowhere [/galaxy/stars]',
+      );
+
+      // Onto `/nowhere`, which opens the list again.
+      yield* pressBack(app);
+      yield* play.expect(title).toHaveText(LIST);
+      yield* pressBack(app);
+      yield* play.expect(title).toHaveText('Vega');
+      yield* pressBack(app);
+      yield* play.expect(title).toHaveText(LIST);
+      assert.equal(exits(app), 0);
+
+      yield* pressBack(app);
+      assert.equal(exits(app), 1);
+    }),
+  ));
 
 it('Back goes to the previous star, then the list, then closes the app', () =>
   launch({}, (app) =>
