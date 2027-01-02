@@ -99,7 +99,7 @@
   },
   "peerDependencies": {
     "@uirouter/core": "catalog:publishedPeer",
-    "ui-router-effect": "catalog:publishedPeerEffect",
+    "ui-router-effect": "catalog:publishedPeerRegistry",
     "ui-router-mobx": "catalog:publishedPeerMobx",
     "ui-router-runtime": "catalog:publishedPeer",
     "ui-router-signals": "catalog:publishedPeerSignals"
