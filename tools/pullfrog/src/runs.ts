@@ -1,7 +1,8 @@
 // Reads recent Pullfrog runs through gh, as argv arrays tests assert through an
 // injectable Exec, and says how each attempt ended. One listing and two GraphQL
 // queries cover up to 100 runs. Anything unreadable throws: a refusal that went
-// missing would read as a clear back-off.
+// missing would read as a clear back-off. The gate alone carries on past a job GitHub
+// can't show yet, so the cap still holds.
 
 import { defaultCapture, type Exec } from '@tools/shared/exec.ts';
 import * as v from 'valibot';
@@ -76,8 +77,9 @@ const wholeList = <const TSchema extends v.GenericSchema>(item: TSchema) =>
 const JobsSchema = v.object({
   databaseId: v.number(),
   checkSuite: v.object({
-    agent: wholeList(JobSchema),
-    gate: wholeList(JobSchema),
+    // GitHub lists a job it is still creating as null
+    agent: wholeList(v.nullable(JobSchema)),
+    gate: wholeList(v.nullable(JobSchema)),
   }),
 });
 
@@ -189,19 +191,23 @@ async function readNodes<const TSchema extends v.GenericSchema>(
   return nodes;
 }
 
-/** Throws for a job that failed just now and shows no annotation yet. */
-const requireAnnotated = (
+/** Told of each job GitHub can't show in full yet; what it hides may be a refusal. */
+export type OnUnready = (message: string) => void;
+
+const refuseUnready: OnUnready = (message) => {
+  throw new Error(message);
+};
+
+/** Whether an agent job failed just now and shows no annotation yet. */
+const isUnannotated = (
   job: Job,
   errors: readonly string[] | undefined,
   now: number,
-): void => {
-  if (
-    errors?.length === 0 &&
-    job.completedAt !== null &&
-    now - job.completedAt < ANNOTATION_GRACE_MS
-  )
-    throw new Error(`the failed job ${job.id} has no error annotation yet`);
-};
+): boolean =>
+  job.name === AGENT_JOB &&
+  errors?.length === 0 &&
+  job.completedAt !== null &&
+  now - job.completedAt < ANNOTATION_GRACE_MS;
 
 /** What a finished job says about the limit; `undefined` when it says nothing and its run went on. */
 const outcomeOf = (
@@ -292,6 +298,7 @@ async function readJobs(
   runs: readonly ListedRun[],
   now: number,
   exec: Exec,
+  onUnready: OnUnready,
 ): Promise<Map<number, RunJobs>> {
   const nodes = await readNodes(
     JOBS_QUERY,
@@ -300,10 +307,15 @@ async function readJobs(
     exec,
   );
 
-  const jobsByRun = nodes.map(({ databaseId, checkSuite }) => ({
-    databaseId,
-    jobs: [...checkSuite.agent.nodes, ...checkSuite.gate.nodes],
-  }));
+  const jobsByRun = nodes.map(({ databaseId, checkSuite }) => {
+    const listed = [...checkSuite.agent.nodes, ...checkSuite.gate.nodes];
+    const jobs = listed.filter((job) => job !== null);
+
+    if (jobs.length < listed.length)
+      onUnready(`run ${databaseId} has a job GitHub can't show yet`);
+
+    return { databaseId, jobs };
+  });
 
   const failed = jobsByRun
     .flatMap((run) => run.jobs)
@@ -326,7 +338,8 @@ async function readJobs(
   );
 
   for (const job of failed)
-    if (job.name === AGENT_JOB) requireAnnotated(job, errors.get(job.id), now);
+    if (isUnannotated(job, errors.get(job.id), now))
+      onUnready(`the failed job ${job.id} has no error annotation yet`);
 
   const listed = new Map(runs.map((run) => [run.id, run]));
 
@@ -361,10 +374,11 @@ const needsJobs = (run: ListedRun, now: number): boolean => {
   );
 };
 
-/** The recent runs, oldest first. */
+/** The recent runs, oldest first. Rejects on an unready job, unless `onUnready` lets it pass. */
 export async function readRuns(
   now: number,
   exec: Exec = defaultCapture,
+  onUnready: OnUnready = refuseUnready,
 ): Promise<PullfrogRun[]> {
   const { stdout } = await exec('gh', runListArgs(now - LOOKBACK_MS));
   const listed = parseLines(RunSchema, stdout).toSorted((a, b) => a.id - b.id);
@@ -373,6 +387,7 @@ export async function readRuns(
     listed.filter((run) => needsJobs(run, now)),
     now,
     exec,
+    onUnready,
   );
 
   return listed.map((run) => {

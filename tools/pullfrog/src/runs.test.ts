@@ -7,7 +7,7 @@ import { workspaceRoot } from '@tools/bootstrap/root.ts';
 import type { Exec } from '@tools/shared/exec.ts';
 import { parse } from 'yaml';
 
-import { planDrain } from './backoff.ts';
+import { MAX_IN_FLIGHT, planDrain, roomAt } from './backoff.ts';
 import {
   AGENT_JOB,
   ANNOTATION_GRACE_MS,
@@ -36,6 +36,8 @@ type FakeJob = {
   errors?: readonly string[];
   /** Minutes after 05:00. */
   at?: number;
+  /** GitHub lists a job it is still creating as null. */
+  hidden?: boolean;
 };
 
 type FakeRun = {
@@ -66,17 +68,24 @@ const listing = (run: FakeRun): string =>
   });
 
 const jobsNode = (run: FakeRun): string => {
-  const jobs = (run.jobs ?? []).map(({ name, conclusion, at = 0 }, index) => ({
-    id: `job-${run.id}-${index}`,
-    name,
-    conclusion,
-    startedAt: minute(at),
-    completedAt: conclusion === null ? null : minute(at + 1),
-  }));
+  const jobs = (run.jobs ?? []).map(
+    ({ name, conclusion, at = 0, hidden = false }, index) => ({
+      name,
+      node: hidden
+        ? null
+        : {
+            id: `job-${run.id}-${index}`,
+            name,
+            conclusion,
+            startedAt: minute(at),
+            completedAt: conclusion === null ? null : minute(at + 1),
+          },
+    }),
+  );
 
   const named = (name: string) => ({
     pageInfo: { hasNextPage: false },
-    nodes: jobs.filter((job) => job.name === name),
+    nodes: jobs.filter((job) => job.name === name).map(({ node }) => node),
   });
 
   return JSON.stringify({
@@ -348,6 +357,71 @@ describe('readRuns', () => {
       plan.waiting.map(({ run, verdict }) => [run.id, verdict.kind]),
       [[1, 'wait']],
     );
+  });
+
+  it('counts a run served before midnight in the hour after it', async () => {
+    const { exec } = fakeGh([
+      {
+        id: 1,
+        conclusion: 'success',
+        updatedAt: '2026-12-19T23:50:00Z',
+        jobs: [{ name: AGENT_JOB, conclusion: 'SUCCESS' }],
+      },
+    ]);
+
+    const [run] = await readRuns(Date.parse('2026-12-20T00:10:00Z'), exec);
+
+    assert.equal(run?.agentStarts.length, 1);
+  });
+
+  it('holds a burst to the cap while a fresh refusal has no annotation yet', async () => {
+    const now = Date.parse(minute(2));
+
+    const burst = Array.from({ length: 12 }, (_, i) => ({
+      id: 10 + i,
+      status: 'in_progress',
+      conclusion: null,
+      startedAt: `2026-12-20T05:01:${String(i + 10)}Z`,
+    }));
+
+    const { exec } = fakeGh([
+      { id: 1, jobs: [{ name: AGENT_JOB, conclusion: 'FAILURE' }] },
+      ...burst,
+    ]);
+
+    const notes: string[] = [];
+
+    const runs = await readRuns(now, exec, (message) => {
+      notes.push(message);
+    });
+
+    assert.match(notes.join(), /job-1-0 has no error annotation yet/);
+
+    assert.equal(
+      burst.filter(({ id }) => roomAt(runs, now, id).free > 0).length,
+      MAX_IN_FLIGHT,
+    );
+
+    await assert.rejects(readRuns(now, exec), /no error annotation yet/);
+  });
+
+  it('still counts a run with a job GitHub is creating, and stops a drain on it', async () => {
+    const { exec } = fakeGh([
+      {
+        id: 1,
+        status: 'in_progress',
+        conclusion: null,
+        jobs: [
+          { name: GATE_JOB, conclusion: 'SUCCESS' },
+          { name: AGENT_JOB, conclusion: null, hidden: true },
+        ],
+      },
+    ]);
+
+    const [run] = await readRuns(NOW, exec, () => {});
+
+    assert.equal(run?.claim, 'admitted');
+    await assert.rejects(readRuns(NOW, exec), /run 1 has a job GitHub/);
   });
 
   it("asks for its own jobs by name, past other workflows' check runs", () => {

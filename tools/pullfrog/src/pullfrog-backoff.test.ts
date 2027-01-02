@@ -17,7 +17,8 @@ after(() => {
 
 /**
  * A gh with one run refused two minutes ago, or with GH_BUSY runs in flight and run 99
- * deferred; GH_BROKEN fails the annotations.
+ * deferred, and with GH_FRESH run 98 failed just now without an annotation; GH_BROKEN
+ * fails the annotations.
  */
 const FAKE_GH = `#!/usr/bin/env node
 const args = process.argv.slice(2).join(' ');
@@ -32,9 +33,14 @@ else if (process.env.GH_BUSY) {
   if (args.includes('/workflows/')) {
     for (const id of busy) run(id);
     run(99, { status: 'completed', conclusion: 'failure' });
+    if (process.env.GH_FRESH) run(98, { status: 'completed', conclusion: 'failure' });
   } else if (args.includes('on WorkflowRun')) {
     for (const id of busy) print({ databaseId: id, checkSuite: { gate: job('backoff', 'SUCCESS'), agent: job('pullfrog', null) } });
     print({ databaseId: 99, checkSuite: { gate: job('backoff', 'FAILURE'), agent: job('pullfrog', 'SKIPPED') } });
+    if (process.env.GH_FRESH) print({ databaseId: 98, checkSuite: { gate: job('backoff', 'SUCCESS'), agent: job('pullfrog', 'FAILURE') } });
+  } else if (process.env.GH_FRESH) {
+    for (const id of ['backoff', 'pullfrog'])
+      print({ id, annotations: { pageInfo, nodes: [] } });
   } else print({ id: 'backoff', annotations: { pageInfo, nodes: [{ annotationLevel: 'FAILURE', message: 'Deferred: too many reviews' }] } });
 }
 else if (args.includes('/workflows/')) print({ id: 1, node_id: 'r', display_title: 'Review #1', run_attempt: 1, status: 'completed', conclusion: 'failure', created_at: ago(Number(process.env.GH_AGE ?? 2) + 1), run_started_at: ago(3), updated_at: ago(2) });
@@ -89,6 +95,17 @@ describe('gate', () => {
     assert.match(log, /^::error::Deferred: too many reviews \(5 of 5 /m);
 
     assert.equal(run('gate', { ...busy, GITHUB_RUN_ID: '1' }).status, 0);
+  });
+
+  it('still holds the cap while a fresh failure has no annotation', () => {
+    const fresh = { GH_BUSY: String(MAX_IN_FLIGHT), GH_FRESH: '1' };
+    const { status, log, output } = run('gate', fresh);
+
+    assert.equal(status, 1);
+    assert.equal(output, 'deferred=true\n');
+    assert.match(log, /^::warning::.*no error annotation yet/m);
+
+    assert.equal(run('drain', fresh).status, 1);
   });
 
   it('lets the run through when it cannot read the annotations', () => {

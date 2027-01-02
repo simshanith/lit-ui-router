@@ -67,7 +67,10 @@ async function gate(now: number, output: JsonOutput): Promise<void> {
   try {
     await ensureGh();
 
-    const runs = await readRuns(now);
+    const runs = await readRuns(now, undefined, (message) => {
+      logWarning(`${message}; a refusal may be missing`);
+    });
+
     const backoff = backoffAt(runs, now);
     const room = roomAt(runs, now, Number(process.env.GITHUB_RUN_ID));
     const verdict = mayRun(backoff, room, now);

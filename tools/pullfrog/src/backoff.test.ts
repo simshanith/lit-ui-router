@@ -261,6 +261,7 @@ describe('the cap', () => {
   it('is pinned to the measured numbers', () => {
     assert.equal(MAX_IN_FLIGHT, 5);
     assert.equal(MAX_PER_HOUR, 15);
+    assert.equal(MAX_RERUNS_PER_DRAIN, 3);
   });
 
   it('lets a burst of gates deciding together fill it once, in start order', () => {
