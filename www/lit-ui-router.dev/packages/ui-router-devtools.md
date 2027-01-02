@@ -96,15 +96,15 @@ router.plugin(DevtoolsPlugin, {
 
 ## Pause and seek
 
-`Pause` in the panel header holds the panel at the newest transition while the app runs on, and the header and the pill say `Paused`. A row under the header then steps through the recorded transitions, with a button either way and a slider with one stop for each. The Outline, the Map, the Timeline, the Views, the log and the inspector all show the router as that transition left it, just before the next one started, so one that the next cut short is still running at its stop. `Resume`, the same button, goes back to the live router.
+`Pause` in the panel header holds the panel at the newest transition while the app runs on, and the header and the pill say `Paused`. A row under the header then steps through the recorded transitions, with a button either way and a slider with one stop for each. The Outline, the Map, the Timeline, the Views, the log and the inspector all show the router as that transition left it, just before the next one started, so one that the next cut short is still running at its stop. At an ignored transition's stop the views show the last transition that ran, as the live panel does. `Resume`, the same button, goes back to the live router.
 
 Seeking is a view of the recording. It never calls the router: nothing navigates, resolves or loads, the URL stays, and the Go button and double-click are off until the panel is live again.
 
-Recording goes on while the panel is paused. The row counts the transitions recorded since, as in `3 new`, and `Resume` shows them; `Export` writes them too. The slider's stops are the transitions the log held when it was paused, at most `history` of them.
+Recording goes on while the panel is paused. The row counts the transitions recorded since, as in `3 new`, and `Resume` shows them; `Export` writes them too. The slider's stops are the transitions in the log whose events the recorder still held when the panel was paused: at most `history`, and fewer once the recorder's ring buffer has dropped the oldest or `clear()` has emptied it. The log goes on listing the ones without a stop.
 
 An imported session has the same row, and opens at its last transition. A [replay](#playback) has both the button and the row.
 
-The slider is a native range input: the arrow keys, Page Up, Page Down, Home and End move it, and it names each stop's transition, outcome and target. The step buttons keep focus at either end. Pausing, stepping and resuming are announced through the panel's live region, and a transition recorded while paused is not. The row's code and styles load when a panel is first paused.
+The slider is a native range input: the arrow keys, Page Up, Page Down, Home and End move it, and it names each stop's transition, outcome and target. The step buttons keep focus at either end. Pausing, stepping and resuming are announced through the panel's live region, and a transition recorded while paused is not. A panel too small for the row keeps `Resume` while it is paused. The row's code and styles load when a panel is first paused.
 
 ## Drawing a Map outside the panel
 
@@ -314,12 +314,12 @@ void player?.play(session, { loop: true });
 
 The panel's own controls for holding it and stepping through it have methods too, which work on a live panel as well as a replay, and under `hide="controls"`:
 
-| Member     | Effect                                                                                                                                                       |
-| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------ |
-| `pause()`  | Holds a live panel at its newest transition, or a replay at its playhead. The promise from `play()` stays pending                                            |
-| `resume()` | Takes a live panel back to the router, or a replay on from its playhead, and from its start once it has ended. An imported session stays as it is            |
-| `seek(tx)` | Shows the router as transition `tx` left it, pausing first. `tx` is its number in the log, as in `selection`; one the log doesn't hold throws a `RangeError` |
-| `paused`   | Read-only: whether the panel is held, by `pause()` or `seek()`, at a replay's end or on an imported session                                                  |
+| Member     | Effect                                                                                                                                                             |
+| ---------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| `pause()`  | Holds a live panel at its newest transition, or a replay at its playhead. The promise from `play()` stays pending                                                  |
+| `resume()` | Takes a live panel back to the router, or a replay on from its playhead, and from its start once it has ended. An imported session stays as it is                  |
+| `seek(tx)` | Shows the router as transition `tx` left it, pausing first. `tx` is its number in the log, as in `selection`; one the slider has no stop for throws a `RangeError` |
+| `paused`   | Read-only: whether the panel is held, by `pause()` or `seek()`, at a replay's end or on an imported session                                                        |
 
 ```ts check
 import 'ui-router-devtools/define';

@@ -16,6 +16,7 @@ import {
 } from '@uirouter/core';
 
 import '../define.ts';
+import { record, type Recorder } from '../recorder.ts';
 import type { DevtoolsPanel } from '../element/panel.ts';
 import type { Session } from '../schema.ts';
 import type { UIRouterDevtools } from '../ui-router-devtools.ts';
@@ -327,7 +328,9 @@ describe('a live panel', () => {
       getByRole(shadow(element), 'group', { name: 'Step through transitions' }),
     );
 
-    expect(within(row).getByText('No transitions yet.')).toBeTruthy();
+    expect(
+      within(row).getByText('No transitions to step through.'),
+    ).toBeTruthy();
     expect(within(row).queryByRole('slider')).toBeNull();
   });
 
@@ -402,6 +405,303 @@ describe('a live panel', () => {
     await press(element, 'Pause');
     await waitInShadow(element, () =>
       getByRole(shadow(element), 'group', { name: 'Step through transitions' }),
+    );
+  });
+});
+
+// Visits `count` states in turn, home first.
+const visit = async (router: UIRouter, count: number) => {
+  for (let i = 0; i < count; i++)
+    await (i % 2
+      ? router.stateService.go('card', { cardId: `c${i}` })
+      : router.stateService.go('home'));
+};
+
+const logged = (element: UIRouterDevtools) =>
+  panelOf(element)._model.txs.map(({ id }) => id);
+
+describe('a recorder that dropped events the log still lists', () => {
+  it('stops only at the transitions it holds, and keeps the older ones in the log', async () => {
+    const router = makeRouter();
+    const recorder = record(router, { limit: 60 });
+    const element = await mount();
+
+    element.recorder = recorder;
+    element.router = router;
+    await element.updateComplete;
+    await visit(router, 12);
+    await element.updateComplete;
+
+    const held = recorder.events.flatMap((event) =>
+      event.type === 'transition' ? [event.id] : [],
+    );
+
+    const all = Array.from({ length: 12 }, (_, id) => id);
+
+    expect(held.length).toBeGreaterThan(1);
+    expect(held.length).toBeLessThan(12);
+    expect(logged(element)).toEqual(all);
+    expect(() => element.seek(0)).toThrow(RangeError);
+    expect(element.paused).toBe(false);
+
+    for (const [stop, id] of held.entries()) {
+      element.seek(id);
+      await element.updateComplete;
+      expect(logged(element)).toEqual(all.slice(0, id + 1));
+      expect(current(element)).toBe(id % 2 ? 'card' : 'home');
+      expect(said(element)).toBe(
+        `Transition ${id} succeeded: ${id % 2 ? 'card' : 'home'}, ${stop + 1} of ${held.length}.`,
+      );
+    }
+
+    expect((await slider(element)).max).toBe(String(held.length));
+    recorder.stop();
+  });
+
+  it('has no stop for a transition from before clear()', async () => {
+    const router = makeRouter();
+    const element = await mount(router);
+
+    await visit(router, 3);
+    element.recorder?.clear();
+    await press(element, 'Pause');
+    expect(said(element)).toBe(
+      'Paused. No transitions to step through. Recording continues.',
+    );
+    expect(logged(element)).toEqual([0, 1, 2]);
+    await waitInShadow(element, () =>
+      getByText(shadow(element), 'No transitions to step through.'),
+    );
+    expect(() => element.seek(0)).toThrow(RangeError);
+
+    element.resume();
+    await router.stateService.go('card', { cardId: 'c9' });
+    expect(() => element.seek(0)).toThrow(RangeError);
+    element.seek(3);
+    expect(logged(element)).toEqual([0, 1, 2, 3]);
+  });
+
+  it('shows the latest snapshots with a recorder of another make', async () => {
+    const router = makeRouter();
+    const made = record(router);
+    const element = await mount();
+
+    // SAFETY: every Recorder member is reached through the prototype.
+    element.recorder = Object.create(made) as Recorder;
+    element.router = router;
+    await element.updateComplete;
+    await router.stateService.go('home');
+    await router.stateService.go('reports');
+    element.seek(0);
+
+    const names = panelOf(element)._model.states.map(({ name }) => name);
+
+    expect(current(element)).toBe('home');
+    expect(names).toContain('reports');
+    made.stop();
+  });
+});
+
+describe('review fixes', () => {
+  it('clears the selection on Escape from the slider, which keeps focus', async () => {
+    const router = makeRouter();
+    const element = await mount(router);
+
+    await visit(router, 2);
+    await press(element, 'Pause');
+
+    const range = await slider(element);
+
+    element.selection = { state: 'home' };
+    await element.updateComplete;
+    range.focus();
+    await userEvent.keyboard('{Escape}');
+    expect(element.selection).toBeNull();
+    expect(element.paused).toBe(true);
+  });
+
+  it('counts every transition recorded since, past what the log keeps', async () => {
+    const router = makeRouter();
+    const element = await mount(router);
+
+    element.history = 3;
+    await element.updateComplete;
+    await visit(router, 3);
+    await press(element, 'Pause');
+    await slider(element);
+    await visit(router, 10);
+    await element.updateComplete;
+    expect(getByText(shadow(element), /new/).textContent).toBe('10 new');
+
+    await press(element, 'Resume');
+    expect(said(element)).toBe('Showing the live router. 10 new transitions.');
+
+    await press(element, 'Pause');
+    await router.stateService.go('card', { cardId: 'last' });
+    await press(element, 'Resume');
+    expect(said(element)).toBe('Showing the live router. 1 new transition.');
+  });
+
+  it('does not announce a transition recorded while paused', async () => {
+    const router = makeRouter();
+    const element = await mount(router);
+
+    await router.stateService.go('home');
+    await press(element, 'Pause');
+
+    const before = said(element);
+
+    expect(before).toMatch(/^Paused\./);
+    await router.stateService.go('card', { cardId: 'c1' });
+    await element.updateComplete;
+    expect(said(element)).toBe(before);
+
+    await press(element, 'Resume');
+    await router.stateService.go('home');
+    await element.updateComplete;
+    expect(said(element)).toMatch(/^Transition 2 succeeded: home/);
+  });
+
+  it('pauses and seeks on a router set just before the call', async () => {
+    const paused = await mount();
+
+    paused.router = makeRouter();
+    paused.pause();
+    expect(paused.paused).toBe(true);
+
+    const router = makeRouter();
+    const recorder = record(router);
+    const sought = await mount();
+
+    await visit(router, 2);
+    sought.recorder = recorder;
+    sought.router = router;
+    sought.seek(0);
+    expect(current(sought)).toBe('home');
+    recorder.stop();
+  });
+
+  it('stays as it is when there is nothing to pause or to resume', async () => {
+    const alone = await mount();
+
+    alone.pause();
+    expect(alone.paused).toBe(false);
+
+    const detached = document.createElement('ui-router-devtools');
+
+    detached.router = makeRouter();
+    detached.pause();
+    expect(detached.paused).toBe(false);
+    expect(() => detached.seek(0)).toThrow(RangeError);
+
+    const router = makeRouter();
+    const element = await mount(router);
+
+    await router.stateService.go('home');
+    element.resume();
+    await element.updateComplete;
+    expect(element.paused).toBe(false);
+    expect(said(element)).toMatch(/^Transition 0 succeeded: home/);
+  });
+
+  it('names an invalid target at its stop', async () => {
+    const router = makeRouter();
+    const element = await mount(router);
+
+    await router.stateService.go('home');
+    await router.stateService.go('typo').catch(() => {});
+    await press(element, 'Pause');
+    expect(said(element)).toBe(
+      'Paused. Invalid target: typo, 2 of 2. Recording continues.',
+    );
+  });
+
+  it('keeps a failed load’s notice while it seeks, and does not load again', async () => {
+    const router = makeRouter();
+    const element = await mount(router);
+    const load = vi.fn(() => Promise.reject(new Error('offline')));
+
+    panelOf(element)._importSeek = load;
+    await visit(router, 2);
+    await press(element, 'Pause');
+    await waitInShadow(element, () =>
+      getByText(shadow(element), /did not load/, { selector: '.notice' }),
+    );
+    element.seek(0);
+    await element.updateComplete;
+    expect(
+      getByText(shadow(element), /did not load/, { selector: '.notice' }),
+    ).toBeTruthy();
+    expect(load).toHaveBeenCalledTimes(1);
+  });
+
+  it('reads the position in order on a right-to-left page', async () => {
+    const router = makeRouter();
+    const element = await mount(router);
+
+    element.dir = 'rtl';
+    await visit(router, 2);
+    await press(element, 'Pause');
+    await slider(element);
+
+    const words = document.createTreeWalker(
+      getByText(shadow(element), '2 of 2'),
+      NodeFilter.SHOW_TEXT,
+    );
+
+    const edges: number[] = [];
+
+    while (words.nextNode()) {
+      const range = document.createRange();
+
+      range.selectNodeContents(words.currentNode);
+
+      if (words.currentNode.textContent?.trim())
+        edges.push(range.getBoundingClientRect().left);
+    }
+
+    expect(edges.length).toBeGreaterThan(1);
+    expect(edges).toEqual(edges.toSorted((a, b) => a - b));
+  });
+
+  it('keeps Resume in a paused panel too small for the row', async () => {
+    const router = makeRouter();
+    const element = await mount(router);
+
+    await router.stateService.go('home');
+    await press(element, 'Pause');
+    await slider(element);
+
+    for (const height of ['200px', '30px']) {
+      element.parentElement!.style.blockSize = height;
+      await laidOut(element);
+
+      const resume = button(element, 'Resume');
+
+      expect(resume.checkVisibility()).toBe(true);
+      expect(resume.getBoundingClientRect().right).toBeLessThanOrEqual(
+        element.getBoundingClientRect().right,
+      );
+    }
+
+    await press(element, 'Resume');
+    expect(
+      queryByRole(shadow(element), 'button', {
+        name: 'Pause',
+      })?.checkVisibility() ?? false,
+    ).toBe(false);
+  });
+
+  it('moves focus from the row to Pause when the page resumes', async () => {
+    const router = makeRouter();
+    const element = await mount(router);
+
+    await router.stateService.go('home');
+    await press(element, 'Pause');
+    (await slider(element)).focus();
+    element.resume();
+    await waitInShadow(element, () =>
+      expect(element.shadowRoot?.activeElement).toBe(button(element, 'Pause')),
     );
   });
 });

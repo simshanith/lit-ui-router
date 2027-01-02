@@ -82,7 +82,7 @@ export interface UIRouterDevtools extends LitElement {
   pause(): void;
   /** Goes on from `pause()`: a live panel back to the router, a replay from its playhead, or from its start once it has ended. An imported session stays as it is. */
   resume(): void;
-  /** Shows the router as transition `tx` left it, pausing first; `tx` is its number in the log, and one the log does not hold throws a `RangeError`. */
+  /** Shows the router as transition `tx` left it, pausing first; `tx` is its number in the log, and one whose events the recorder no longer holds, or that the log does not list, throws a `RangeError`. */
   seek(tx: number): void;
   /** Whether the panel is held, by `pause()` or `seek()`, at a replay's end or on an imported session. */
   readonly paused: boolean;

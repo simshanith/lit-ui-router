@@ -85,6 +85,13 @@ export const sessionAt = (
   return { ...session, events, t: at, ...(spans && { spans }) };
 };
 
+/** The log entry an event opens; an invalid target has no id of its own, so its entry goes by its event's negated `seq`. */
+export const startedBy = (event: RouterEvent): number | undefined => {
+  if (event.type === 'transition') return event.id;
+
+  return event.type === 'invalid' ? -event.seq : undefined;
+};
+
 /** The session at a stop, as the transition at `stop` in `txs` left it: everything before the next one started. */
 export const stopAt = (
   session: Session,
@@ -93,10 +100,10 @@ export const stopAt = (
 ): Session => {
   const next = txs[stop + 1]?.id;
 
-  // An invalid target has no id of its own, so its entry goes by its event's negated `seq`.
-  const start = session.events.find((event) =>
-    event.type === 'transition' ? event.id === next : -event.seq === next,
-  );
+  const start =
+    next === undefined
+      ? undefined
+      : session.events.find((event) => startedBy(event) === next);
 
   return start ? sessionAt(session, start.t, start.seq - 1) : session;
 };

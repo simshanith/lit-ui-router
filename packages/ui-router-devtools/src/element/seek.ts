@@ -34,7 +34,7 @@ export const renderSeek = (host: DevtoolsPanel): TemplateResult => {
   const shown = host._imported!;
   const { stop, txs } = shown;
   const tx = host._stopTx;
-  const fresh = host._fresh();
+  const fresh = host._fresh;
 
   return html`<div
     class="seek"
@@ -61,9 +61,9 @@ export const renderSeek = (host: DevtoolsPanel): TemplateResult => {
             <span class="seek-tx"
               ><span class="seq">${seq(tx.id)}</span
               >${statusGlyph(tx.result?.outcome ?? 'running')}</span
-            ><span class="num">${stop + 1} of ${txs.length}</span>`
-        : html`<span class="muted">No transitions yet.</span>`
-    }${fresh ? html`<span class="tag"><span class="num">${fresh}</span> new</span>` : nothing}
+            ><span class="num" dir="ltr">${stop + 1} of ${txs.length}</span>`
+        : html`<span class="muted">No transitions to step through.</span>`
+    }${fresh ? html`<span class="tag" dir="ltr"><span class="num">${fresh}</span> new</span>` : nothing}
   </div>`;
 };
 

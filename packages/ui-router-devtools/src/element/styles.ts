@@ -2130,7 +2130,7 @@ export const styles: CSSResult = css`
   /* A strip says where the router is and how the latest transition went. */
   @container uird (height < 72px) {
     .body,
-    .titlestrip > :not(.summary, .imported, .spacer, .counts, .close) {
+    .titlestrip > :not(.summary, .imported, .spacer, .counts, .held, .close) {
       display: none;
     }
 
@@ -2145,7 +2145,7 @@ export const styles: CSSResult = css`
 
   /* A small box shows the one view it opens on, under the strip. */
   @container uird (height >= 72px) and ((height < 240px) or ((width < 640px) and (height < 400px))) {
-    .titlestrip > :not(.summary, .imported, .spacer, .counts, .close) {
+    .titlestrip > :not(.summary, .imported, .spacer, .counts, .held, .close) {
       display: none;
     }
 

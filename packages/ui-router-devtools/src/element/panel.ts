@@ -71,7 +71,13 @@ import {
   type StateView,
   type Tier,
 } from './embed.ts';
-import { replaySpan, sessionAt, stopAt, type ReplaySpan } from './playback.ts';
+import {
+  replaySpan,
+  sessionAt,
+  startedBy,
+  stopAt,
+  type ReplaySpan,
+} from './playback.ts';
 import type * as SeekChunk from './seek.ts';
 import type { DevtoolsSelection, PlayOptions } from '../ui-router-devtools.ts';
 import type { Rect } from './route.ts';
@@ -107,10 +113,12 @@ type SessionReader = typeof SessionSchema;
 interface Shown {
   /** An imported file, a replay from `play()`, or the live recording as it stood when it was paused. */
   kind: 'imported' | 'replay' | 'paused';
-  /** The whole recording, its transitions, and which of them it is shown at. */
+  /** The whole recording, the transitions it can be shown at, and which of them it is shown at. */
   source: Session;
   txs: readonly Tx[];
   stop: number;
+  /** What the log lists from before the first stop, its events dropped by the recorder. */
+  older: readonly Tx[];
   /** The recording as it stood there. */
   session: Session;
   model: Model;
@@ -376,6 +384,7 @@ export class DevtoolsPanel extends LitElement {
   // The last selection set from outside, which a replay keeps.
   #chosen: DevtoolsSelection | null = null;
   #replay: Replay | undefined;
+  #fresh = 0;
   #panelResize: ResizeObserver | undefined;
   #panelObserved: Element | null = null;
   declare _live: Model;
@@ -444,6 +453,7 @@ export class DevtoolsPanel extends LitElement {
   // Loads the seek row's chunk; a spec swaps it to fail the load.
   _importSeek = (): Promise<SeekModule> => import('./seek.ts');
   #seekRow: SeekModule | undefined;
+  #wasHeld = false;
   // The chunks on their way.
   readonly #loading = new Set<Chunk>();
   // The state whose view path a view was selected from, which the path keeps drawing while the view is selected.
@@ -752,10 +762,14 @@ export class DevtoolsPanel extends LitElement {
       },
     );
 
+    const held = this._heldWithControls();
+    const again = held && !this.#wasHeld;
+
+    this.#wasHeld = held;
     this.#load(
-      !this.#seekRow && this._heldWithControls(),
+      held && !this.#seekRow,
       '_seekFailed',
-      changed.has('_imported'),
+      again,
       this._importSeek,
       (seek) => {
         this.#seekRow = seek;
@@ -1276,6 +1290,8 @@ export class DevtoolsPanel extends LitElement {
     this.#unsubscribe = recorder.subscribe((event) => {
       this._live = this.#kept(apply(this._live, event));
 
+      if (startedBy(event) !== undefined) this.#fresh += 1;
+
       if (event.type === 'result' || event.type === 'invalid')
         this.#announce(event.type === 'result' ? event.id : -event.seq);
     });
@@ -1571,7 +1587,9 @@ export class DevtoolsPanel extends LitElement {
       event.key !== 'Escape' ||
       event.defaultPrevented ||
       this._inspect === 'none' ||
-      target.closest('input, textarea, select, [contenteditable]')
+      target.closest(
+        'input:not([type="range"]), textarea, select, [contenteditable]',
+      )
     )
       return;
 
@@ -1800,14 +1818,19 @@ export class DevtoolsPanel extends LitElement {
   }
 
   // Shows `source` at its last transition.
-  #hold(kind: Shown['kind'], source: Session, model: Model) {
-    const { txs } = model;
-
+  #hold(
+    kind: Shown['kind'],
+    source: Session,
+    model: Model,
+    txs: readonly Tx[] = model.txs,
+  ) {
     this._imported = {
       kind,
       source,
       txs,
       stop: txs.length - 1,
+      // The recorder drops its oldest transitions, so those without a stop come first.
+      older: model.txs.slice(0, model.txs.length - txs.length),
       session: source,
       model,
     };
@@ -1849,10 +1872,8 @@ export class DevtoolsPanel extends LitElement {
   }
 
   #frame(replay: Replay) {
-    const shown = this._imported;
-
-    if (!shown) return;
-
+    // SAFETY: a replay's clock runs only while the panel shows it
+    const shown = this._imported!;
     const { start, end, speed, loop, began, folded } = replay;
     const at = Math.min(end, start + (performance.now() - began) * speed);
     const session = sessionAt(shown.source, at);
@@ -1902,6 +1923,8 @@ export class DevtoolsPanel extends LitElement {
 
   /** Holds a live panel at its newest transition, or a replay at its playhead. */
   pause(): void {
+    this.#flush();
+
     if (this.paused) return;
 
     if (this.#halt()) {
@@ -1910,11 +1933,12 @@ export class DevtoolsPanel extends LitElement {
       return;
     }
 
+    const recorder = this.#recorder;
     const session = this.#liveSession();
 
-    if (!session || !this.#recorder) return;
+    if (!recorder || !session) return;
 
-    const history = historyOf(this.#recorder);
+    const history = historyOf(recorder);
 
     // The snapshots the recorder kept include the latest of each, which are the ones the session holds.
     const events = history.length
@@ -1926,9 +1950,22 @@ export class DevtoolsPanel extends LitElement {
         ]
       : session.events;
 
-    this.#hold('paused', { ...session, events }, this._live);
+    this.#hold('paused', { ...session, events }, this._live, this.#stops());
+    this.#fresh = 0;
     this._notice = null;
     this._announcement = `Paused. ${this._stopText()} Recording continues.`;
+  }
+
+  // A router or recorder set just before a call attaches in the update that is still to come.
+  #flush() {
+    if (this.isConnected) this.performUpdate();
+  }
+
+  // The transitions of the log whose events the recorder still holds, the only ones a stop can be rebuilt from.
+  #stops(): Tx[] {
+    const held = new Set(this.#recorder?.events.map(startedBy));
+
+    return this._live.txs.filter(({ id }) => held.has(id));
   }
 
   /** Goes back to the live router, or on with a replay: from its start when it had reached its end. */
@@ -1936,6 +1973,12 @@ export class DevtoolsPanel extends LitElement {
     if (!this.paused) return;
 
     const replay = this.#replay;
+
+    // The row goes with the pause, so focus in it moves to the button that stays.
+    if (this.shadowRoot?.activeElement?.closest('.seek'))
+      void this.updateComplete.then(() =>
+        this.renderRoot.querySelector<HTMLElement>('.pause')?.focus(),
+      );
 
     if (replay) {
       if (replay.at >= replay.end) {
@@ -1947,7 +1990,7 @@ export class DevtoolsPanel extends LitElement {
       this.#dropGoneTx();
       this._announcement = 'Replay resumed.';
     } else if (this._imported?.kind === 'paused') {
-      const fresh = this._fresh();
+      const fresh = this._fresh;
 
       this._imported = null;
       this._notice = null;
@@ -1958,11 +2001,13 @@ export class DevtoolsPanel extends LitElement {
 
   /** Shows the router as transition `tx` left it, pausing first. */
   seek(tx: number): void {
-    const stop = (this._imported?.txs ?? this._live.txs).findIndex(
+    this.#flush();
+
+    const stop = (this._imported?.txs ?? this.#stops()).findIndex(
       ({ id }) => id === tx,
     );
 
-    if (stop < 0) throw new RangeError(`no transition ${tx} in the log`);
+    if (stop < 0) throw new RangeError(`no transition ${tx} to show`);
 
     this.pause();
     this._seekTo(stop);
@@ -1970,15 +2015,13 @@ export class DevtoolsPanel extends LitElement {
   }
 
   _seekTo(stop: number): void {
-    const shown = this._imported;
-
-    if (!shown) return;
-
+    // SAFETY: only `seek()` and the row call this, and both hold the panel first
+    const shown = this._imported!;
     const session = stopAt(shown.source, shown.txs, stop);
     const model = fold(session.events);
 
     // The source can hold older transitions than the log does.
-    const txs = model.txs.slice(-stop - 1);
+    const txs = [...shown.older, ...model.txs.slice(-stop - 1)];
 
     this._imported = { ...shown, stop, session, model: { ...model, txs } };
     this.#dropGoneTx();
@@ -1997,14 +2040,16 @@ export class DevtoolsPanel extends LitElement {
 
   /** The transition a held panel is shown at. */
   get _stopTx(): Tx | undefined {
-    return this.paused ? this._model.txs.at(-1) : undefined;
+    return this.paused && this._imported?.txs.length
+      ? this._model.txs.at(-1)
+      : undefined;
   }
 
   _stopText(): string {
     const shown = this._imported;
     const tx = this._stopTx;
 
-    if (!shown || !tx) return 'No transitions yet.';
+    if (!shown || !tx) return 'No transitions to step through.';
 
     const what =
       tx.id < 0
@@ -2014,16 +2059,9 @@ export class DevtoolsPanel extends LitElement {
     return `${what}: ${tx.to}, ${shown.stop + 1} of ${shown.txs.length}.`;
   }
 
-  // How many transitions the recorder has added since the panel was paused.
-  _fresh(): number {
-    const shown = this._imported;
-
-    if (shown?.kind !== 'paused') return 0;
-
-    const last = shown.txs.at(-1)?.id;
-    const { txs } = this._live;
-
-    return txs.length - 1 - txs.findIndex(({ id }) => id === last);
+  /** How many transitions the recorder has added since the panel was paused. */
+  get _fresh(): number {
+    return this._imported?.kind === 'paused' ? this.#fresh : 0;
   }
 
   _heldWithControls(): boolean {
@@ -2821,7 +2859,7 @@ export class DevtoolsPanel extends LitElement {
     const label = this.paused ? 'Resume' : 'Pause';
 
     return html`<button
-      class="icon pause"
+      class="icon pause ${this._imported?.kind === 'paused' ? 'held' : ''}"
       aria-label=${label}
       title=${label}
       @click=${() => (this.paused ? this.resume() : this.pause())}
