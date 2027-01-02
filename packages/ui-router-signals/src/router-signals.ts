@@ -19,6 +19,7 @@ import {
   type TransitionStatus,
   type TransitionStatusRouter,
 } from '@repo/transition-status';
+import * as RejectType from '@repo/transition-status/transition-reject-type';
 
 import type { TypedRouteSnapshot } from './route-types.js';
 
@@ -36,6 +37,16 @@ export interface RouterSignalsRouter
       callback: (transition: RouterTransition) => void,
     ): RouterDeregisterFn;
   };
+}
+
+/** The failure of a transition that has settled, if it errored. */
+function failureOf(
+  transition: RouterTransition | undefined,
+): RouterRejection | undefined {
+  // Before it settles, `error()` can answer for an invalid target.
+  const error = transition?.success === false ? transition.error() : undefined;
+
+  return error?.type === RejectType.ERROR ? error : undefined;
 }
 
 const detached: RouteSnapshot = {
@@ -126,6 +137,9 @@ export class RouterSignals<
 
   private deregister?: () => void = undefined;
 
+  /** Counts attachments, so a transition from an earlier one can tell. */
+  private attachment = 0;
+
   private static readonly instances = new WeakMap<
     RouterSignalsRouter,
     RouterSignals
@@ -185,9 +199,17 @@ export class RouterSignals<
       this.state.set(snapshotRoute(router, transition)),
     ) as () => void;
 
-    const untrack = trackTransitionStatus(router, (status) =>
-      this.status.set(status),
-    );
+    const attachment = ++this.attachment;
+    const held = Signal.subtle.untrack(() => this.status.get());
+    // The transition an earlier attachment held pending no longer clears it, nor reports its failure.
+    this.status.set({
+      pending: undefined,
+      error: failureOf(held.pending) ?? held.error,
+    });
+
+    const untrack = trackTransitionStatus(router, (status) => {
+      if (attachment === this.attachment) this.status.set(status);
+    });
 
     const detach = () => {
       // A second call must not clear a later attachment, whose hooks would run on.
