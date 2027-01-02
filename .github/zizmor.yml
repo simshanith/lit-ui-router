@@ -2,7 +2,7 @@
 rules:
   dangerous-triggers:
     ignore:
-      # workflow_run on Pullfrog: checks out nothing and runs no code from the triggering run
+      # workflow_run on Pullfrog: checks out main's tools only and runs no code from the triggering run
       - pullfrog-retry.yml
   artipacked:
     ignore:

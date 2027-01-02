@@ -7,6 +7,9 @@
 # repository variable, or the free OpenCode Zen model below when that is unset.
 # It reaches the action as the `PULLFROG_MODEL` env var, which beats the console's
 # repo model and `--model=` flags and turns off Pullfrog's hosted trial proxy.
+#
+# `backoff` defers a run while the free model is refusing (tools/pullfrog); a deferred
+# run fails before the agent starts, and pullfrog-retry.yml reruns it when it is due.
 name: Pullfrog
 run-name: ${{ inputs.name || github.workflow }}
 
@@ -23,7 +26,39 @@ on:
 permissions: {}
 
 jobs:
+  backoff:
+    # Release and Dependabot PRs get no review. The prompt is Pullfrog's JSON payload,
+    # which names them: `labels` on a PR event, `issue_labels` on a comment.
+    if: >-
+      !startsWith(inputs.prompt, '{')
+      || !(contains(fromJSON(inputs.prompt).event.context.labels, 'release')
+      || contains(fromJSON(inputs.prompt).event.context.issue_labels, 'release')
+      || fromJSON(inputs.prompt).event.context.author == 'dependabot[bot]')
+    runs-on: ubuntu-26.04
+    timeout-minutes: 10
+    permissions:
+      contents: read
+      # List recent runs and read their logs; a job of its own, so the agent never holds this token
+      actions: read
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v7
+        with:
+          persist-credentials: false
+      - name: Setup mise
+        uses: jdx/mise-action@v5
+        with:
+          auto_update: true
+      - name: Install dependencies
+        run: mise run setup --filter '@tools/pullfrog...'
+      - name: Check the back-off
+        run: mise run //tools/pullfrog:gate
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+
   pullfrog:
+    needs: backoff
     runs-on: ubuntu-26.04
     timeout-minutes: 40
     permissions:

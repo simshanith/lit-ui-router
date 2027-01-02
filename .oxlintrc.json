@@ -531,6 +531,7 @@
         "tools/md-content-mapper/**/*.test.ts",
         "tools/oxc-emit/**/*.test.ts",
         "tools/pnpm/**/*.test.ts",
+        "tools/pullfrog/**/*.test.ts",
         "tools/release/**/*.test.ts",
         "tools/release-config/**/*.test.ts",
         "tools/release-ledger/**/*.test.ts",

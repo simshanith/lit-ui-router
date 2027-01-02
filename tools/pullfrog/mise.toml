@@ -1,0 +1,11 @@
+# Pullfrog workflow tasks, addressed as //tools/pullfrog:<step>. Tasks assume
+# node_modules exists; run `mise run setup` first when invoking one standalone.
+# env: GH_TOKEN, and GH_REPO outside a checkout.
+
+[tasks.gate]
+description = "Fail while OpenCode's free model is refusing Pullfrog runs, so a new run waits its turn"
+run = "./src/pullfrog-backoff.ts gate"
+
+[tasks.drain]
+description = "Rerun the refused and deferred Pullfrog runs that are due"
+run = "./src/pullfrog-backoff.ts drain"
