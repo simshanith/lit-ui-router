@@ -2718,6 +2718,9 @@ importers:
       ui-router-effect:
         specifier: catalog:workspace
         version: link:../ui-router-effect
+      ui-router-effect-floor:
+        specifier: catalog:peerFloorEffect
+        version: ui-router-effect@0.9.0(@uirouter/core@6.1.2)(effect@4.2.2)
       ui-router-mobx:
         specifier: catalog:workspace
         version: link:../ui-router-mobx
