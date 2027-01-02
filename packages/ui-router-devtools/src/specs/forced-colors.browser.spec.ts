@@ -11,6 +11,7 @@ import { memoryLocationPlugin, servicesPlugin, UIRouter } from '@uirouter/core';
 import '../define.ts';
 import { TOKENS, tokensCss } from '../element/tokens.ts';
 import { layoutNested, renderMapSvg } from '../map.ts';
+import type { UIRouterDevtools } from '../ui-router-devtools.ts';
 import { laidOut } from './laid-out.ts';
 
 declare module 'vitest/browser' {
@@ -29,6 +30,11 @@ configure({
       container instanceof ShadowRoot ? container.host : container,
     ),
 });
+
+// SAFETY: testing-library types its container as HTMLElement and only calls querySelectorAll on it
+const shadow = (element: UIRouterDevtools): HTMLElement =>
+  // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- a ShadowRoot is a DocumentFragment, never an HTMLElement
+  element.renderRoot as unknown as HTMLElement;
 
 // A page's own colour for every token, as a themed site sets them.
 const PAGE_PALETTE = Object.keys(TOKENS)
@@ -158,12 +164,9 @@ describe('under forced colours', () => {
     expect(tokens.getPropertyValue('--uird-red')).toBe('CanvasText');
     expect(tokens.getPropertyValue('--uird-on-red')).toBe('Canvas');
 
-    const fit = await findByRole<HTMLButtonElement>(
-      // oxlint-disable-next-line anti-slop/no-chained-type-assertions -- a ShadowRoot is a DocumentFragment, never an HTMLElement
-      element.renderRoot as unknown as HTMLElement,
-      'button',
-      { name: 'Fit' },
-    );
+    const fit = await findByRole<HTMLButtonElement>(shadow(element), 'button', {
+      name: 'Fit',
+    });
 
     expect(fit.disabled).toBe(true);
     expect(getComputedStyle(fit).color).toBe(systemColour('GrayText'));
