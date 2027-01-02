@@ -182,9 +182,13 @@ export function provideResolve<
  * The key gives the type and nothing checks the rest: where no state on the
  * injector's path declares the key, it returns what the router returns for an
  * unknown token, which is usually `undefined`. For a `NOWAIT` resolve the
- * router returns a promise; read one with `injector.getAsync(key.key)`. A
- * route snapshot's `transition` has no `injector()` in its type: cast it to
- * your router's `Transition` to read from one.
+ * router returns a promise; read one with `injector.getAsync(key.key)`.
+ *
+ * To read from a route snapshot, declare the type of its `transition` in
+ * {@link "ui-router-effect"!RouteTypes | RouteTypes}, and pass
+ * `snapshot.transition.injector()`. Undeclared, the type has no `injector()`,
+ * unless `ui-router-registry/effect` fills it in with `@uirouter/core`
+ * installed, and the transition needs a cast to your router's `Transition`.
  *
  * @experimental
  *

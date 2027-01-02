@@ -16,6 +16,7 @@
     "@types/dom-navigation": "catalog:",
     "@uirouter/core": "catalog:",
     "effect": "catalog:",
+    "effect-3": "catalog:effect3-compat",
     "hono": "catalog:",
     "lit": "catalog:",
     "lit-2": "catalog:lit2-compat",

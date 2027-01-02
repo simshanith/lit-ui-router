@@ -901,8 +901,8 @@ function defineResolveSuite<TRouter extends ResolveRouter & GoRouter>(
     it('rejects cancelled NOWAIT resolve promises across state exit, reload, scope close, router.dispose(), abort, and redirect-away without unhandled rejections', async () => {
       const unhandled: unknown[] = [];
 
-      const onUnhandled: NodeJS.UnhandledRejectionListener = (reason) => {
-        unhandled.push(reason);
+      const onUnhandled = (cause: unknown): void => {
+        unhandled.push(cause);
       };
 
       process.on('unhandledRejection', onUnhandled);
