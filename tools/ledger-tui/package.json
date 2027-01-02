@@ -17,6 +17,8 @@
   "dependencies": {
     "@effect/ui-opentui": "catalog:",
     "@opentui/core": "catalog:",
+    "@tools/bootstrap": "catalog:workspace",
+    "@tools/pnpm": "catalog:workspace",
     "@tools/release-ledger": "catalog:workspace",
     "effect": "catalog:",
     "ui-router-effect": "catalog:workspace",

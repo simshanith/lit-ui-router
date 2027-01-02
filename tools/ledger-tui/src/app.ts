@@ -3,14 +3,14 @@ import {
   OpenTuiCommand,
   OpenTuiSubscription,
 } from '@effect/ui-opentui';
-import type { LedgerVersion } from '@tools/release-ledger';
 import { Effect, Schema, Stream, SubscriptionRef } from 'effect';
 import { Command, Subscription, UiSchema } from 'effect/ui';
 import { errorRef, go, pendingRef, routeRef } from 'ui-router-effect';
 
-import { releasedAt } from './ledger.ts';
+import type { Release } from './ledger.ts';
 import { Page, settledPage } from './page.ts';
-import { NotInLedger, Router } from './router.ts';
+import { NotFound, Router } from './router.ts';
+import { SourceError } from './sources.ts';
 
 const Message = UiSchema.TaggedEnum({
   MovedCursor: { index: Schema.Number },
@@ -63,7 +63,7 @@ const pendingChanges = Subscription.make(
   ),
 );
 
-const isNotInLedger = Schema.is(NotInLedger);
+const isWorded = Schema.is(Schema.Union([NotFound, SourceError]));
 
 const errorChanges = Subscription.make(
   'error',
@@ -76,68 +76,85 @@ const errorChanges = Subscription.make(
       const detail: unknown = rejection.detail;
 
       return Message.ChangedError({
-        error: isNotInLedger(detail) ? detail.message : 'Could not load this',
+        error: isWorded(detail) ? detail.message : 'Could not load this',
       });
     }),
   ),
 );
 
-/** The rows the cursor moves over. */
-const rowsOf = (page: Page | null): readonly LedgerVersion[] => {
-  if (page?._tag === 'Packages') return page.latest;
+/** A row of a list, and the params of what Enter opens from it. */
+interface Row {
+  readonly key: string;
+  readonly label: string;
+  readonly release: Release;
+}
 
-  return page?._tag === 'Package' ? page.releases : [];
+/** The rows the cursor moves over. */
+const rowsOf = (page: Page | null): readonly Row[] => {
+  if (page?._tag === 'Packages') {
+    return page.packages.map(({ name, latest }) => ({
+      key: name,
+      label: `${name}  ${latest.version}`,
+      release: latest,
+    }));
+  }
+
+  if (page?._tag === 'Package') {
+    return page.entry.releases.map((release) => ({
+      key: release.version,
+      label: release.version,
+      release,
+    }));
+  }
+
+  return [];
+};
+
+/** The row that opens `page`. */
+const keyOf = (page: Page | null): string | undefined => {
+  if (page?._tag === 'Package') return page.entry.name;
+
+  return page?._tag === 'Release' ? page.release.version : undefined;
 };
 
 /** Where the cursor lands on `page`: on the row `left` was opened from, else the top. */
-const cursorOn = (page: Page | null, left: Page | null): number => {
-  const rows = rowsOf(page);
-
-  if (left?._tag === 'Package') {
-    return Math.max(
-      rows.findIndex(({ name }) => name === left.name),
-      0,
-    );
-  }
-
-  if (left?._tag === 'Release') {
-    return Math.max(
-      rows.findIndex(({ version }) => version === left.release.version),
-      0,
-    );
-  }
-
-  return 0;
-};
+const cursorOn = (page: Page | null, left: Page | null): number =>
+  Math.max(
+    rowsOf(page).findIndex(({ key }) => key === keyOf(left)),
+    0,
+  );
 
 /** What Enter opens from `page`. */
 const openTarget = (
   page: Page | null,
-  row: LedgerVersion,
+  { key }: Row,
 ): { to: string; params: Record<string, string> } =>
   page?._tag === 'Packages'
-    ? { to: 'packages.package', params: { name: row.name } }
-    : { to: '.release', params: { version: row.version } };
+    ? { to: 'packages.package', params: { name: key } }
+    : { to: '.release', params: { version: key } };
 
-const day = (row: LedgerVersion) => releasedAt(row).slice(0, 10);
-
-const option = (page: Page, row: LedgerVersion) => ({
-  name: page._tag === 'Packages' ? `${row.name}  ${row.version}` : row.version,
-  description: `${row.status} ${day(row)}`,
+const option = ({ label, release }: Row) => ({
+  name: label,
+  description: `${release.deprecated ? 'deprecated, ' : ''}on npm ${release.publishedAt.slice(0, 10)}`,
 });
 
 /** One release's facts, a label and a value each. */
-const facts = ({ release, distTags }: Extract<Page, { _tag: 'Release' }>) => [
-  ['status', release.status],
-  ['npm', `${release.npm_state} ${release.npm_published_at ?? ''}`],
-  ['dist-tags', distTags.join(', ') || 'none'],
-  ['github', `${release.gh_state} ${release.gh_published_at ?? ''}`],
-  ['commit', release.git_sha ?? 'untagged'],
-  ['deprecated', release.npm_deprecated ?? 'no'],
+const facts = ({
+  release: { status, conflicts, npm, github, tag },
+}: Extract<Page, { _tag: 'Release' }>) => [
+  ['status', [status, ...conflicts].join(' ')],
+  ['npm', npm ? `${npm.state} ${npm.publishedAt}` : 'absent'],
+  [
+    'dist-tags',
+    npm?.distTags === null ? 'not read' : npm?.distTags.join(', ') || 'none',
+  ],
+  ['github', github ? `${github.state} ${github.publishedAt}` : 'none'],
+  ['commit', tag?.sha ?? 'untagged'],
+  ['deprecated', npm?.deprecated ?? 'no'],
 ];
 
 const titleOf = (page: Page | null): string => {
-  if (page?._tag === 'Package') return page.name;
+  if (page?._tag === 'Package') return page.entry.name;
 
   if (page?._tag === 'Release') {
     return `${page.release.name}@${page.release.version}`;
@@ -147,12 +164,16 @@ const titleOf = (page: Page | null): string => {
 };
 
 const statusLine = (model: {
+  readonly page: Page | null;
   readonly pending: string | null;
   readonly error: string | null;
 }): string => {
   if (model.pending !== null) return `Loading ${model.pending}…`;
 
-  return model.error ?? 'enter open  esc back  q quit';
+  if (model.error === null) return 'enter open  esc back  q quit';
+
+  // With no page behind the error, Esc asks for the list again.
+  return model.page ? model.error : `${model.error}  (esc for the list)`;
 };
 
 export const App = OpenTui.component({
@@ -229,7 +250,7 @@ export const App = OpenTui.component({
               // A new list is a new element, so its scroll offset starts over.
               .key(titleOf(page))
               .style({ flexGrow: 1 })
-              .options(page ? rowsOf(page).map((row) => option(page, row)) : [])
+              .options(rowsOf(page).map(option))
               .selectedIndex(model.cursor)
               .focused(true)
               .on('selectionChanged', ({ index }) =>

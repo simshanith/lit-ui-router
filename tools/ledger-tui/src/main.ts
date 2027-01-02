@@ -4,7 +4,10 @@ import { getBuiltinModule } from 'node:process';
 import { parseArgs } from 'node:util';
 
 import { OpenTuiHost } from '@effect/ui-opentui';
+import { workspaceRoot } from '@tools/bootstrap/root.ts';
+import { isPublishable, loadWorkspace } from '@tools/pnpm/workspace.ts';
 import { Effect, Layer } from 'effect';
+import { FetchHttpClient } from 'effect/http';
 
 import { App, Navigate } from './app.ts';
 import { Ledger } from './ledger.ts';
@@ -47,11 +50,15 @@ const main = async (argv: readonly string[]): Promise<void> => {
     return;
   }
 
+  const { members } = await loadWorkspace(workspaceRoot);
+  const names = members.filter(isPublishable).map(({ name }) => name);
+
   await OpenTuiHost.run(App, {}).pipe(
     Effect.provide(
       Navigate.layer.pipe(
         Layer.provideMerge(Router.layer(path)),
-        Layer.provide(Ledger.fixture),
+        Layer.provide(Ledger.layer(names)),
+        Layer.provide(FetchHttpClient.layer),
       ),
     ),
     Effect.runPromise,

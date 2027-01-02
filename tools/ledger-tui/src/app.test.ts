@@ -6,14 +6,16 @@ import { Effect, Layer } from 'effect';
 import { Locator, TestHost } from 'effect/ui/testing';
 
 import { App, Navigate } from './app.ts';
-import { Ledger, latestReleases, releasesOf } from './ledger.ts';
+import { fakeHttp, fixtureNames, type Answer } from './fixture-http.ts';
+import { Ledger } from './ledger.ts';
 import { Router } from './router.ts';
 
 // OpenTuiPlay draws to an element tree, without OpenTUI's native library: text and focus, not layout.
-const layerAt = (path: string) =>
+const layerAt = (path: string, answers?: ReadonlyMap<string, Answer>) =>
   Navigate.layer.pipe(
     Layer.provideMerge(Router.layer(path)),
-    Layer.provideMerge(Ledger.fixture),
+    Layer.provideMerge(Ledger.layer(fixtureNames)),
+    Layer.provide(fakeHttp(answers).layer),
     Layer.provideMerge(TestHost.layer()),
   );
 
@@ -26,12 +28,8 @@ const pathOf = Effect.map(Router, (router) => router.urlService.path());
 
 it('opens a package, then a release, and goes back up with the cursor on each', () =>
   Effect.gen(function* () {
-    const { snapshot } = yield* Ledger;
-    const ledger = yield* snapshot;
-    const names = latestReleases(ledger).map(({ name }) => name);
-    const at = names.indexOf('ui-router-effect');
-    const releases = releasesOf(ledger, 'ui-router-effect');
-    const release = releases[1];
+    const packages = yield* (yield* Ledger).packages;
+    const at = packages.findIndex(({ name }) => name === 'ui-router-effect');
     const play = yield* OpenTuiPlay.make(App, {});
 
     yield* play.expect(list).toBeFocused();
@@ -41,9 +39,11 @@ it('opens a package, then a release, and goes back up with the cursor on each', 
 
     yield* play.select(list, 1);
     yield* play.pressKey('return');
-    assert.equal(yield* pathOf, `/ui-router-effect/${release.version}`);
+    assert.equal(yield* pathOf, '/ui-router-effect/0.7.0');
     yield* play.expect(list).toBeAbsent();
-    yield* play.expect(line(`commit     ${release.git_sha}`)).toExist();
+    yield* play
+      .expect(line('commit     181f3e864a489e13aade7437396ee670892a05f2'))
+      .toExist();
     yield* play.expect(line('status     released')).toExist();
 
     yield* play.pressKey('escape');
@@ -68,12 +68,59 @@ it('starts at a deep link, and goes up from it with no history', () =>
     Effect.runPromise,
   ));
 
-it('names a package the ledger lacks, and goes back to the list', () =>
+it('names a package the list lacks, and goes back to the list', () =>
   Effect.gen(function* () {
     const play = yield* OpenTuiPlay.make(App, {});
 
-    yield* play.expect(line('nope is not in the ledger')).toExist();
+    yield* play.expect(line('no package nope  (esc for the list)')).toExist();
     yield* play.pressKey('escape');
     yield* play.expect(line(/^enter open/)).toExist();
     assert.equal(yield* pathOf, '/');
   }).pipe(Effect.scoped, Effect.provide(layerAt('/nope')), Effect.runPromise));
+
+it('stays on the package when a version has no ledger row', () =>
+  Effect.gen(function* () {
+    const play = yield* OpenTuiPlay.make(App, {});
+
+    yield* play.pressKey('return');
+    yield* play
+      .expect(line('no ledger row for ui-router-effect@0.7.1'))
+      .toExist();
+    yield* play.expect(list).toBeFocused();
+    assert.equal(yield* pathOf, '/ui-router-effect');
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(
+      layerAt(
+        '/ui-router-effect',
+        new Map([
+          [
+            'https://lit-ui-router.dev/releases/ui-router-effect/0.7.1/',
+            () => new Response('{}', { status: 404 }),
+          ],
+        ]),
+      ),
+    ),
+    Effect.runPromise,
+  ));
+
+it('says npm is unreachable, and asks it again on Esc', () => {
+  const url = 'https://registry.npmjs.org/ui-router-effect';
+  const answers = new Map<string, Answer>([[url, 'offline']]);
+
+  return Effect.gen(function* () {
+    const play = yield* OpenTuiPlay.make(App, {});
+
+    yield* play
+      .expect(line('registry.npmjs.org: no connection  (esc for the list)'))
+      .toExist();
+
+    answers.delete(url);
+    yield* play.pressKey('escape');
+    yield* play.expect(line(/^enter open/)).toExist();
+  }).pipe(
+    Effect.scoped,
+    Effect.provide(layerAt('/', answers)),
+    Effect.runPromise,
+  );
+});

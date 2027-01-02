@@ -18,13 +18,28 @@ Enter or → opens the selected row, Esc, Backspace or ← goes up, `q` quits.
   The warning comes before the app takes over the screen and is still there
   after it quits. It stays visible: hiding it would hide every other warning of
   its kind.
-- **The data is a recording.** `src/ledger.fixture.json` holds a few versions of
-  four packages, rebuilt on 2027-01-01 from the public
-  `lit-ui-router.dev/releases/<pkg>/<version>/` JSON and decoded with
-  `LedgerSnapshotSchema`. Those documents carry no release notes, so `gh_body`
-  is `null`, and each dist-tag's `updated_at` is its version's publish time. The
-  live `GET /ledger` takes a GitHub Actions OIDC token.
-- **Two kinds of test.** `src/app.test.ts` drives keys against an element tree,
+- **The data is public and live, read with no token.** The package names are the
+  workspace's published packages. Their versions, dates and `latest` come from
+  the npm registry. One version's page comes from
+  `lit-ui-router.dev/releases/<pkg>/<version>/`, which answers
+  `Accept: application/json` with what the ledger recorded; the index and the
+  package pages serve HTML only ([www/DEPLOY.md](../../www/DEPLOY.md)). The full
+  list, `GET /ledger`, takes a GitHub Actions OIDC token, so the app never calls
+  it.
+- **npm decides what is listed.** A version the ledger has and npm lacks, such as
+  one tagged whose publish failed, is not in the list; its page still opens from
+  the command line. A version npm has and the ledger lacks is listed, and opening
+  it says there is no ledger row: placeholders from before a package's first
+  release, and a release still being recorded.
+- **Each document is read once a run.** Restart to see a new release. A failed
+  read names the host and the reason on the bottom line, and is tried again when
+  you next open the page.
+- **There is no `--json`.** Output for scripts belongs to the command-line tool
+  planned in [#1431](https://github.com/simshanith/lit-ui-router/issues/1431).
+- **The tests never reach the network.** `src/fixture-http.ts` answers the HTTP
+  client from `src/ledger.fixture.json`, a few versions of four packages recorded
+  on 2027-01-01, through the site's own version-document mapper.
+- **Two kinds of screen test.** `src/app.test.ts` drives keys against an element tree,
   for the route, focus and cursor. `src/frames.test.ts` compares whole frames the
   native library draws into memory, so an `@opentui/core` bump that changes how a
   list or border looks fails there.

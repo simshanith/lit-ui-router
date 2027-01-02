@@ -1,4 +1,3 @@
-import type { LedgerSnapshot, LedgerVersion } from '@tools/release-ledger';
 import { Context, Effect, Layer, Schema } from 'effect';
 import {
   declaredResolves,
@@ -11,7 +10,8 @@ import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
 import { resolvesPlugin } from 'ui-router-runtime/resolves';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 
-import { Ledger, releasesOf } from './ledger.ts';
+import { Ledger, type Package } from './ledger.ts';
+import type { RecordedVersion } from './sources.ts';
 
 declare module 'ui-router-effect' {
   interface RouteTypes {
@@ -19,20 +19,20 @@ declare module 'ui-router-effect' {
   }
 }
 
-export class NotInLedger extends Schema.TaggedError<NotInLedger>()(
-  'NotInLedger',
-  { what: Schema.String },
-) {
+/** A path that names nothing, worded for the status line. */
+export class NotFound extends Schema.TaggedError<NotFound>()('NotFound', {
+  what: Schema.String,
+}) {
   override get message() {
-    return `${this.what} is not in the ledger`;
+    return this.what;
   }
 }
 
 /** What each resolve token holds. WORKAROUND: ui-router-effect types an injector read by the caller's cast alone. */
 interface Resolved {
-  snapshot: LedgerSnapshot;
-  releases: LedgerVersion[];
-  release: LedgerVersion;
+  packages: readonly Package[];
+  package: Package;
+  release: RecordedVersion;
 }
 
 export const read = <K extends keyof Resolved>(
@@ -45,8 +45,8 @@ const states = [
     name: 'packages',
     url: '/',
     resolve: [
-      effectResolve('snapshot', () =>
-        Effect.flatMap(Ledger, ({ snapshot }) => snapshot),
+      effectResolve('packages', () =>
+        Effect.flatMap(Ledger, ({ packages }) => packages),
       ),
     ],
   },
@@ -55,16 +55,19 @@ const states = [
     url: ':name',
     resolve: [
       effectResolve(
-        'releases',
+        'package',
         (transition, injector) => {
           const name = String(transition.params().name);
-          const releases = releasesOf(read(injector, 'snapshot'), name);
 
-          return releases.length > 0
-            ? Effect.succeed(releases)
-            : Effect.fail(new NotInLedger({ what: name }));
+          const entry = read(injector, 'packages').find(
+            (candidate) => candidate.name === name,
+          );
+
+          return entry
+            ? Effect.succeed(entry)
+            : Effect.fail(new NotFound({ what: `no package ${name}` }));
         },
-        { deps: ['snapshot'] },
+        { deps: ['packages'] },
       ),
     ],
   },
@@ -74,20 +77,21 @@ const states = [
     resolve: [
       effectResolve(
         'release',
-        (transition, injector) => {
-          const { name, version } = transition.params();
+        (transition, injector) =>
+          Effect.gen(function* () {
+            const ledger = yield* Ledger;
+            const { name } = read(injector, 'package');
+            const version = String(transition.params().version);
+            const release = yield* ledger.version(name, version);
 
-          const release = read(injector, 'releases').find(
-            (row) => row.version === version,
-          );
+            if (release) return release;
 
-          return release
-            ? Effect.succeed(release)
-            : Effect.fail(
-                new NotInLedger({ what: `${String(name)}@${String(version)}` }),
-              );
-        },
-        { deps: ['releases'] },
+            // npm has versions from before the ledger, and one just published has no row yet.
+            return yield* new NotFound({
+              what: `no ledger row for ${name}@${version}`,
+            });
+          }),
+        { deps: ['package'] },
       ),
     ],
   },
