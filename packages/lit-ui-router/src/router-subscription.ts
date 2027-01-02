@@ -2,8 +2,8 @@
 import {
   isContextRequest,
   requestContext,
-  requestRouter,
   routerContext,
+  RouterContextRequestEvent,
 } from './context.js';
 import type {
   ContextCallback,
@@ -16,6 +16,7 @@ import { contextRequester, uiRouterContextEventName } from './events.js';
 import type { UiRouterContextEvent } from './events.js';
 import { noUnsubscribe } from './no-unsubscribe.js';
 import { isFunction } from './predicates.js';
+import { sendRequest } from './waiting-request.js';
 
 export { noUnsubscribe };
 
@@ -279,6 +280,7 @@ export const subscribeRouter = (
 
   const unsubscribe = (): void => {
     live = false;
+    release();
     offered?.();
     offered = undefined;
   };
@@ -309,7 +311,11 @@ export const subscribeRouter = (
     onReplaced(value, !live);
   };
 
-  const router = requestRouter(target, { subscribe: true, callback });
+  const { answer: router, release } = sendRequest<UIRouterLit>(
+    target,
+    { subscribe: true, callback },
+    (request) => new RouterContextRequestEvent(request, true),
+  );
 
   seeking = false;
 
@@ -333,6 +339,10 @@ export const subscribeRouter = (
 
   // The house answer is final unless a context provider also holds this request.
   live = !uiRouter || !!offered;
+
+  if (!live) {
+    release();
+  }
 
   return { router: uiRouter, unsubscribe: live ? unsubscribe : undefined };
 };
