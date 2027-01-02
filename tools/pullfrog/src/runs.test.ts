@@ -7,12 +7,13 @@ import { workspaceRoot } from '@tools/bootstrap/root.ts';
 import type { Exec } from '@tools/shared/exec.ts';
 import { parse } from 'yaml';
 
-import { MAX_IN_FLIGHT, planDrain, roomAt } from './backoff.ts';
+import { backoffAt, MAX_IN_FLIGHT, planDrain, roomAt } from './backoff.ts';
 import {
   AGENT_JOB,
   ANNOTATION_GRACE_MS,
   ANNOTATIONS_QUERY,
   GATE_JOB,
+  HIDDEN_JOB_GRACE_MS,
   JOBS_QUERY,
   nodesArgs,
   readRuns,
@@ -422,6 +423,64 @@ describe('readRuns', () => {
 
     assert.equal(run?.claim, 'admitted');
     await assert.rejects(readRuns(NOW, exec), /run 1 has a job GitHub/);
+  });
+
+  it('gives up on a job GitHub never shows once its run is over for a while', async () => {
+    assert.equal(HIDDEN_JOB_GRACE_MS, 5 * 60_000);
+
+    const { exec } = fakeGh([
+      {
+        id: 1,
+        jobs: [
+          { name: GATE_JOB, conclusion: 'SUCCESS' },
+          { name: AGENT_JOB, conclusion: 'FAILURE', hidden: true },
+        ],
+      },
+      { id: 2, jobs: [gateFailed(DEFERRED), AGENT_SKIPPED] },
+    ]);
+
+    const endedAt = Date.parse(minute(2));
+
+    await assert.rejects(
+      readRuns(endedAt + HIDDEN_JOB_GRACE_MS - 1, exec),
+      /run 1 has a job GitHub/,
+    );
+
+    for (const age of [HIDDEN_JOB_GRACE_MS, 29 * 60 * 60_000]) {
+      const now = endedAt + age;
+      const plan = planDrain(await readRuns(now, exec), now);
+
+      assert.deepEqual(
+        plan.rerun.map(({ id }) => id),
+        [2],
+      );
+    }
+  });
+
+  it('lets a run with a job GitHub never shows neither start nor clear a back-off', async () => {
+    const now = Date.parse(minute(2)) + HIDDEN_JOB_GRACE_MS;
+    const refused = { id: 1, jobs: [agentFailed(REFUSED)] };
+
+    for (const conclusion of ['failure', 'success', 'cancelled']) {
+      const hidden = {
+        id: 2,
+        conclusion,
+        jobs: [
+          { name: GATE_JOB, conclusion: 'SUCCESS' },
+          { name: AGENT_JOB, conclusion: 'SUCCESS', at: 1, hidden: true },
+        ],
+      };
+
+      const alone = await readRuns(now, fakeGh([hidden]).exec);
+
+      assert.deepEqual(alone[0]?.attempts, []);
+      assert.equal(backoffAt(alone, now).kind, 'clear');
+      assert.deepEqual(planDrain(alone, now).waiting, []);
+
+      const both = await readRuns(now, fakeGh([refused, hidden]).exec);
+
+      assert.equal(backoffAt(both, now).kind, 'backoff');
+    }
   });
 
   it("asks for its own jobs by name, past other workflows' check runs", () => {

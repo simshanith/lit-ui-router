@@ -38,6 +38,12 @@ const REFUSED = /^action failed: .*FreeUsageLimitError/s;
  */
 export const ANNOTATION_GRACE_MS = 5 * 60_000;
 
+/**
+ * How long after its run ended a job GitHub lists as null counts as unreadable. After
+ * that it is left out: one stuck null must not stop the drains for the whole lookback.
+ */
+export const HIDDEN_JOB_GRACE_MS = 5 * 60_000;
+
 /** The most ids GraphQL's `nodes` takes. */
 const BATCH = 100;
 
@@ -209,6 +215,10 @@ const isUnannotated = (
   job.completedAt !== null &&
   now - job.completedAt < ANNOTATION_GRACE_MS;
 
+/** Whether a job GitHub lists as null may still turn up. */
+const mayStillShow = (run: ListedRun, now: number): boolean =>
+  run.status !== 'completed' || now - run.updated_at < HIDDEN_JOB_GRACE_MS;
+
 /** What a finished job says about the limit; `undefined` when it says nothing and its run went on. */
 const outcomeOf = (
   job: Job,
@@ -307,11 +317,13 @@ async function readJobs(
     exec,
   );
 
-  const jobsByRun = nodes.map(({ databaseId, checkSuite }) => {
-    const listed = [...checkSuite.agent.nodes, ...checkSuite.gate.nodes];
-    const jobs = listed.filter((job) => job !== null);
+  const listed = new Map(runs.map((run) => [run.id, run]));
 
-    if (jobs.length < listed.length)
+  const jobsByRun = nodes.map(({ databaseId, checkSuite }) => {
+    const all = [...checkSuite.agent.nodes, ...checkSuite.gate.nodes];
+    const jobs = all.filter((job) => job !== null);
+
+    if (jobs.length < all.length && mayStillShow(listed.get(databaseId)!, now))
       onUnready(`run ${databaseId} has a job GitHub can't show yet`);
 
     return { databaseId, jobs };
@@ -340,8 +352,6 @@ async function readJobs(
   for (const job of failed)
     if (isUnannotated(job, errors.get(job.id), now))
       onUnready(`the failed job ${job.id} has no error annotation yet`);
-
-  const listed = new Map(runs.map((run) => [run.id, run]));
 
   return new Map(
     jobsByRun.map(({ databaseId, jobs }) => [
