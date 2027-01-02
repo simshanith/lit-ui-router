@@ -69,6 +69,21 @@ const markdownOf = async (
     : null;
 };
 
+/** The Markdown copy, or null when the binding fails on it: logged, and left to the HTML answer. */
+const markdownOrHtml = async (
+  request: Request,
+  assets: Assets,
+  copy: string,
+): Promise<Response | null> => {
+  try {
+    return await markdownOf(request, assets, copy);
+  } catch (error) {
+    console.error(`no Markdown from ${copy}`, error);
+
+    return null;
+  }
+};
+
 /** Serves a docs page as the `Accept` header asks; anything but a page is the assets binding's own answer. */
 export const serveDocsPage = async (
   request: Request,
@@ -83,7 +98,7 @@ export const serveDocsPage = async (
     return assets.fetch(request);
 
   const asked = prefersMarkdown(request.headers.get('Accept'));
-  const markdown = asked ? await markdownOf(request, assets, copy) : null;
+  const markdown = asked ? await markdownOrHtml(request, assets, copy) : null;
 
   if (markdown) return markdown;
 
@@ -93,7 +108,7 @@ export const serveDocsPage = async (
     ? withHeaders(response, (headers) => {
         headers.append('Vary', 'Accept');
 
-        // A page that reached here with Markdown asked for has no copy to name.
+        // A page that reached here with Markdown asked for has no copy it could serve.
         if (!asked)
           headers.append(
             'Link',

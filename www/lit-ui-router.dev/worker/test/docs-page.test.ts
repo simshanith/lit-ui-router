@@ -223,6 +223,32 @@ describe('serveDocsPage', () => {
     await assertHtml(await ask('/guides/no-copy', MARKDOWN), 'No copy');
   });
 
+  it('falls back to HTML, and logs it, when the binding throws on the page check or on the copy', async (t) => {
+    for (const failing of ['HEAD /introduction', 'GET /introduction.md']) {
+      const logged = t.mock.method(console, 'error', () => {});
+      const failure = new Error(failing);
+
+      const res = await serveDocsPage(
+        new Request(`${ORIGIN}/introduction`, {
+          headers: { Accept: MARKDOWN },
+        }),
+        {
+          fetch: (request) =>
+            `${request.method} ${new URL(request.url).pathname}` === failing
+              ? Promise.reject(failure)
+              : assets.fetch(request),
+        },
+      );
+
+      await assertHtml(res, 'Introduction');
+      assert.deepEqual(
+        logged.mock.calls.map((call) => call.arguments),
+        [['no Markdown from /introduction.md', failure]],
+      );
+      logged.mock.restore();
+    }
+  });
+
   it("keeps a miss the binding's own 404 page", async () => {
     for (const accept of [MARKDOWN, CHROME]) {
       const res = await ask('/guides/nope', accept);

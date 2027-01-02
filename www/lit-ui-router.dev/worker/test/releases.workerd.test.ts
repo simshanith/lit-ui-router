@@ -355,6 +355,7 @@ describe('the docs pages in workerd', { timeout: 120_000 }, () => {
     assert.equal(fallback.status, 200);
     assert.equal(parseHtml(await fallback.text()).title, 'No copy');
 
+    // Passes without the `!/packages/server*` entry too, since the local binding applies _redirects; redirects.test.ts guards the entry.
     for (const accept of ['text/markdown', '*/*']) {
       const moved = await ask('/packages/server', accept);
 
