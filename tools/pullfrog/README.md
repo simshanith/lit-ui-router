@@ -77,8 +77,8 @@ A job GitHub lists without any data, as it does while creating one, is unreadabl
 five minutes after its run ended. After that it is left out: it starts and clears no
 back-off, and its run is judged by the jobs that do show. A failed run that hides its
 `backoff` job but shows a skipped agent job was deferred, and is rerun. One that hides
-both is not, unless an earlier attempt shows a refusal or a deferral. The gate carries on past an unreadable job
-and applies the cap.
+both is not, unless an earlier attempt shows a refusal or a deferral. The gate
+carries on past an unreadable job and applies the cap.
 
 ## What counts as a refusal
 

@@ -258,7 +258,7 @@ describe('backoffAt', () => {
 describe('the cap', () => {
   const now = at('12:00:00');
 
-  it('is pinned to the measured numbers', () => {
+  it('is pinned to the chosen numbers', () => {
     assert.equal(MAX_IN_FLIGHT, 5);
     assert.equal(MAX_PER_HOUR, 30);
     assert.equal(MAX_RERUNS_PER_DRAIN, 3);
