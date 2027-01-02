@@ -183,7 +183,11 @@ export class AppRoot extends LitElement {
     this.router.trace.enable('TRANSITION');
 
     this.router.stateRegistry.register(folderState);
-    this.router.urlService.rules.initial({ state: 'folder' });
+    // The function form keeps the query on the first load: the object form would open Inbox at `?folder=archive`.
+    this.router.urlService.rules.initial((_match, url) => ({
+      state: 'folder',
+      params: url?.search ?? {},
+    }));
   }
 
   connectedCallback(): void {
