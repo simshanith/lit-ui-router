@@ -255,15 +255,38 @@ describe('the size tiers', () => {
       expect(current()).toBe(0);
     });
 
-    it('move the tab stop with a click, and point at no panel by id', async () => {
+    it('move the tab stop with a click', async () => {
       const { element, tabs } = await narrow();
 
       tabs[1].click();
       await element.updateComplete;
 
       expect(tabs.map((tab) => tab.tabIndex)).toEqual([-1, 0, -1]);
-      expect(tabs.some((tab) => tab.hasAttribute('aria-controls'))).toBe(false);
     });
+
+    it.for([
+      ['nothing', '', ['pane-tree', 'pane-log', 'pane-router']],
+      ['the log', 'log', ['pane-tree', 'pane-router']],
+      ['the inspector', 'inspector', ['pane-tree', 'pane-log']],
+    ] as const)(
+      'each control the panel they show, with %s hidden',
+      async ([, hide, panels]) => {
+        const { element, tabs } = await narrow({ hide });
+        const shown: string[] = [];
+
+        for (const tab of tabs) {
+          tab.click();
+          await element.updateComplete;
+          // Only the selected tab's panel is displayed, so the role finds that one.
+          shown.push(getByRole(shadow(element), 'tabpanel').id);
+        }
+
+        expect(shown).toEqual(panels);
+        expect(tabs.map((tab) => tab.getAttribute('aria-controls'))).toEqual(
+          panels,
+        );
+      },
+    );
   });
 
   it('stacks the states over the log when narrow and tall', async () => {

@@ -2244,6 +2244,7 @@ export class DevtoolsPanel extends LitElement {
         <div class="body">
           <section
             class="pane tree-pane"
+            id="pane-tree"
             role="tabpanel"
             aria-labelledby="h-states"
           >
@@ -2277,6 +2278,7 @@ export class DevtoolsPanel extends LitElement {
   #renderLogPane() {
     return html`<section
       class="pane log-pane"
+      id="pane-log"
       role="tabpanel"
       aria-labelledby="h-log"
     >
@@ -2305,6 +2307,7 @@ export class DevtoolsPanel extends LitElement {
       </section>
       <section
         class="pane router-pane"
+        id="pane-router"
         role="tabpanel"
         aria-labelledby="h-router"
       >
@@ -2642,6 +2645,7 @@ export class DevtoolsPanel extends LitElement {
           html`<button
             role="tab"
             aria-selected=${selected}
+            aria-controls="pane-${tab}"
             tabindex=${selected ? 0 : -1}
             @click=${() => this.#showTab(tab)}
           >
