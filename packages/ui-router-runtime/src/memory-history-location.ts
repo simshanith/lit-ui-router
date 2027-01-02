@@ -98,7 +98,7 @@ const isValid = (history?: Partial<MemoryHistory> | null): boolean =>
     isString(entry?.url),
   ) &&
   Number.isInteger(history.index) &&
-  history.entries[history.index!] !== undefined;
+  !!history.entries[history.index!];
 
 /**
  * A memory location with a history: writes push or replace an entry, and
@@ -112,8 +112,8 @@ export class MemoryHistoryLocationService implements LocationServices {
   #history: MemoryHistory;
   // The history as of the last successful transition.
   #settled: MemoryHistory;
-  // The transitions still running since the last successful one, those in onBefore hooks included, which globals.transition isn't yet.
-  #running: Transition[] = [];
+  // The transitions that can still succeed: those in onBefore hooks, and the router's current one.
+  readonly #live: () => Transition[];
   // Each transition a url change led to, redirects included, with the history it goes to.
   readonly #targets = new WeakMap<
     Transition,
@@ -126,7 +126,11 @@ export class MemoryHistoryLocationService implements LocationServices {
     this.#history = this.#settled = isValid(history) ? copy(history!) : EMPTY;
     brandLocation(this);
 
-    const { transitionService } = router;
+    const { globals, transitionService } = router;
+    const waiting = new Set<Transition>();
+
+    this.#live = () =>
+      globals.transition ? [...waiting, globals.transition] : [...waiting];
 
     this.#stopTracking = [
       // Not onCreate: `lazyLoad()` creates a transition it never runs. Ahead of every other hook, so in the same turn.
@@ -140,24 +144,20 @@ export class MemoryHistoryLocationService implements LocationServices {
           // The one already going there carries on, to the entry of the newest move.
           if (isUrl && transition._ignoredReason() === 'SameAsPending')
             // SAFETY: that reason means there is one.
-            this.#targets.set(router.globals.transition!, this.#history);
+            this.#targets.set(globals.transition!, this.#history);
 
           this.#targets.set(
             transition,
             isUrl ? this.#history : from && this.#targets.get(from),
           );
 
-          // A success ends the earlier ones too: a superseded one's hook may never settle.
-          const clear = () => {
-            this.#running = this.#running.filter(({ $id }) =>
-              transition.success
-                ? $id > transition.$id
-                : $id !== transition.$id,
-            );
+          const started = () => {
+            waiting.delete(transition);
           };
 
-          this.#running.push(transition);
-          transition.promise.then(clear, clear);
+          waiting.add(transition);
+          transition.onStart({}, started, { priority: 1e5 });
+          transition.promise.then(started, started);
         },
         { priority: 1e5 },
       ),
@@ -193,7 +193,7 @@ export class MemoryHistoryLocationService implements LocationServices {
   get canGoBack(): boolean {
     return (
       this.#history.index > 0 ||
-      (this.#settled.index > 0 && this.#running.length > 0)
+      (this.#settled.index > 0 && this.#live().length > 0)
     );
   }
 
@@ -209,7 +209,7 @@ export class MemoryHistoryLocationService implements LocationServices {
       this.#history = written(this.#history, newUrl, replace);
 
       // One that started no transition stands; otherwise the running one settles it.
-      if (this.#notify(newUrl) && !this.#running.length)
+      if (this.#notify(newUrl) && !this.#live().length)
         this.#settled = this.#history;
     }
 
@@ -243,17 +243,16 @@ export class MemoryHistoryLocationService implements LocationServices {
    */
   rollback(url: string, transition: Transition): true {
     if (
-      transition._ignoredReason() === 'SameAsPending' ||
-      this.#running.some(({ $id }) => $id > transition.$id)
-    )
-      return true;
+      transition._ignoredReason() !== 'SameAsPending' &&
+      !this.#live().some(({ $id }) => $id > transition.$id)
+    ) {
+      const target = this.#targets.get(transition);
 
-    const target = this.#targets.get(transition);
+      if (target && transition.error()?.type === RejectType.IGNORED)
+        this.#settled = written(target, url, true);
 
-    if (target && transition.error()?.type === RejectType.IGNORED)
-      this.#settled = written(target, url, true);
-
-    this.#history = this.#settled;
+      this.#history = this.#settled;
+    }
 
     return true;
   }
@@ -299,10 +298,13 @@ export class MemoryHistoryLocationService implements LocationServices {
 
     this.#history = { entries, index };
 
-    if (this.#notify(entry.url)) {
-      this.#running.forEach((transition) => transition.abort());
-      this.#settled = this.#history;
-    }
+    const isIdle = this.#notify(entry.url);
+
+    // Back wins over every other navigation, and over the one it started when that goes elsewhere.
+    for (const transition of this.#live())
+      if (this.#targets.get(transition) !== this.#history) transition.abort();
+
+    if (isIdle) this.#settled = this.#history;
 
     return true;
   }

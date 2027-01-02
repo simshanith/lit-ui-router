@@ -652,6 +652,105 @@ describe('memoryHistoryLocationPlugin: several navigations held at once', () => 
     router.dispose();
   });
 
+  it('cancels one created before the last success', async () => {
+    const { router, service } = await started(0, '/a');
+    const c = held();
+    const d = held();
+    router.stateRegistry.register({ name: 'd', url: '/d' });
+    router.transitionService.onBefore({ to: 'c' }, c.hook);
+    router.transitionService.onBefore({ to: 'd' }, d.hook);
+    const gone = router.stateService.go('c').catch(() => undefined);
+    await router.stateService.go('b');
+    router.urlService!.url('/d', false);
+
+    assert.equal(service.back(), true);
+    c.answer(true);
+    d.answer(true);
+    await gone;
+    await setImmediate();
+    assert.equal(at(router), 'b');
+    assert.equal(shown(service), '/a [/b] /d');
+    router.dispose();
+  });
+
+  it('cancels one that goes elsewhere when Back goes to another state', async () => {
+    const { router, service } = await started(1, '/a', '/b');
+    const { hook, answer } = held();
+    router.transitionService.onBefore({ to: 'c' }, hook);
+    const gone = router.stateService.go('c').catch(() => undefined);
+
+    service.back();
+    await setImmediate();
+    assert.equal(at(router), 'a');
+    answer(true);
+    await gone;
+    await setImmediate();
+    assert.equal(at(router), 'a');
+    assert.equal(shown(service), '[/a] /b');
+    router.dispose();
+  });
+
+  it('counts a second Back after the first cancelled a navigation', async () => {
+    const { router, service } = await started(2, '/a', '/b', '/c');
+    const p = held();
+    const b = held();
+    router.transitionService.onBefore({ to: 'p' }, p.hook);
+    router.transitionService.onBefore({ to: 'b' }, b.hook);
+    void router.stateService.go('p').catch(() => undefined);
+
+    service.back();
+    p.answer(true);
+    await setImmediate();
+    service.back();
+    await setImmediate();
+    b.answer(true);
+    await setImmediate();
+    assert.equal(at(router), 'a');
+    assert.equal(shown(service), '[/a] /b /c');
+    router.dispose();
+  });
+
+  it('lands on the second of two Backs when the first starts last', async () => {
+    const { router, service } = await started(2, '/a', '/b', '/c');
+    const first = held();
+    const second = held();
+    router.transitionService.onBefore({ to: 'b' }, first.hook);
+    router.transitionService.onStart({ to: 'a' }, second.hook);
+    router.transitionService.onStart({ to: 'b' }, () => false);
+    service.back();
+    service.back();
+    await setImmediate();
+
+    first.answer(true);
+    await setImmediate();
+    second.answer(true);
+    await setImmediate();
+    assert.equal(at(router), 'a');
+    assert.equal(shown(service), '[/a] /b /c');
+    router.dispose();
+  });
+
+  it('puts the history back when a link that starts last is refused', async () => {
+    const { router, service } = await started(0, '/c');
+    const first = held();
+    const second = held();
+    router.transitionService.onBefore({ to: 'b' }, first.hook);
+    router.transitionService.onStart({ to: 'a' }, second.hook);
+    router.transitionService.onStart({ to: 'b' }, () => false);
+    router.urlService!.url('/b', false);
+    router.urlService!.url('/a', false);
+    await setImmediate();
+
+    // `/b` supersedes `/a`, which was created after it, and then is refused.
+    first.answer(true);
+    await setImmediate();
+    second.answer(true);
+    await setImmediate();
+    assert.equal(at(router), 'c');
+    assert.equal(shown(service), '[/c]');
+    router.dispose();
+  });
+
   it('moves with a second Back allowed after the first was refused', async () => {
     const { router, service } = await started(2, '/a', '/a?', '/b');
     const start = held();
