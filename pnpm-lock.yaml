@@ -58,6 +58,9 @@ catalogs:
     '@effect/sql-d1':
       specifier: ~4.2.2
       version: 4.2.2
+    '@effect/ui-native':
+      specifier: 4.2.2
+      version: 4.2.2
     '@effect/ui-opentui':
       specifier: 4.2.2
       version: 4.2.2
@@ -773,7 +776,7 @@ overrides:
   miniflare>ws: ^8.23.4
   miniflare>zod: ^4.6.7
 
-packageExtensionsChecksum: sha256-ctxSB3VGJoNbxuCrcgOUHgPXFV8hlUBqG/8XcmRiBcE=
+packageExtensionsChecksum: sha256-Xb5OSrk0oE8vvJX/wcMN89o9Xh60qaGjtEkjbBR9V1o=
 
 patchedDependencies:
   '@api-viewer/docs': c6c7a1ebb74597e0dd7dc19971feaf6f3db19f2f05b57efc350682d93a412098
@@ -1194,6 +1197,37 @@ importers:
       vite:
         specifier: 'catalog:'
         version: 8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
+
+  apps/sample-app-native-effect-ui:
+    dependencies:
+      '@effect/ui-native':
+        specifier: 'catalog:'
+        version: 4.2.2(effect@4.2.2)(vite@8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))
+      effect:
+        specifier: 'catalog:'
+        version: 4.2.2
+      ui-router-effect:
+        specifier: catalog:workspace
+        version: link:../../packages/ui-router-effect
+      ui-router-runtime:
+        specifier: catalog:workspace
+        version: link:../../packages/ui-router-runtime
+    devDependencies:
+      '@tools/shared':
+        specifier: catalog:workspace
+        version: link:../../tools/shared
+      '@types/node':
+        specifier: 'catalog:'
+        version: 26.6.12
+      oxfmt:
+        specifier: 'catalog:'
+        version: 0.85.0
+      oxlint:
+        specifier: 'catalog:'
+        version: 1.100.0(oxlint-tsgolint@7.1.2000)
+      typescript:
+        specifier: 'catalog:'
+        version: 7.1.2
 
   apps/sample-app-routes:
     dependencies:
@@ -4884,6 +4918,27 @@ packages:
     resolution: {integrity: sha512-nRo5pXxwL0GOIvKDbfX8v49ke2hLHSGP5UJESNXx87E4P0ykzSSzHu2n4fiUNJjgqEB7KubkKVfKgcMiL3GuOw==}
     peerDependencies:
       effect: ^4.2.2
+
+  '@effect/ui-native@4.2.2':
+    resolution: {integrity: sha512-dA5P00AwrpyxGBXu6KrGfQtVwPEfceyyqoq5mScp6ZfXcAQKDpVkl4mV0DFlm32YS86tv+dDoMyDi3VYDRwlgw==}
+    peerDependencies:
+      effect: ^4.2.2
+      flow-remove-types: ^2.343.0
+      react-native: '>=0.83.0'
+      react-native-macos: '>=0.83.0'
+      sucrase: ^3.35.1
+      vite: ^8.0.0
+    peerDependenciesMeta:
+      flow-remove-types:
+        optional: true
+      react-native:
+        optional: true
+      react-native-macos:
+        optional: true
+      sucrase:
+        optional: true
+      vite:
+        optional: true
 
   '@effect/ui-opentui@4.2.2':
     resolution: {integrity: sha512-kYAiZuyRk/RWsRFnTOPdKTB3dXcX6aPR9i5vPfxua5dlKzV8jerZaO6QG1aFS1SI1Lyd1N+RvmxkNwqMhMcqng==}
@@ -11869,6 +11924,12 @@ snapshots:
     dependencies:
       '@cloudflare/workers-types': 5.20261217.1
       effect: 4.2.2
+
+  '@effect/ui-native@4.2.2(effect@4.2.2)(vite@8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1))':
+    dependencies:
+      effect: 4.2.2
+    optionalDependencies:
+      vite: 8.4.1(@types/node@26.6.12)(esbuild@0.28.2)(jiti@2.7.0)(yaml@2.9.1)
 
   '@effect/ui-opentui@4.2.2(@opentui/core@0.9.19(typescript@7.1.2)(web-tree-sitter@0.25.10))(effect@4.2.2)':
     dependencies:

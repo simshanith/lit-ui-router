@@ -55,6 +55,8 @@ updates:
         update-types: ['version-update:semver-minor']
       - dependency-name: '@effect/sql-d1'
         update-types: ['version-update:semver-minor']
+      # exact pin: experimental, and it peers the same effect version, so it moves by hand with effect
+      - dependency-name: '@effect/ui-native'
     commit-message:
       prefix: 'chore'
       include: 'scope'
