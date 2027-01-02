@@ -1,6 +1,6 @@
 {
   "name": "ui-router-registry",
-  "version": "0.13.0",
+  "version": "0.14.0",
   "description": "Typed state names and params for UI-Router: a types-only registry for @uirouter/core and ui-router-runtime",
   "homepage": "https://lit-ui-router.dev/packages/ui-router-registry",
   "bugs": {
@@ -89,6 +89,7 @@
     "typescript-5.9": "catalog:",
     "typescript-7": "catalog:",
     "ui-router-effect": "catalog:workspace",
+    "ui-router-effect-floor": "catalog:peerFloorEffect",
     "ui-router-mobx": "catalog:workspace",
     "ui-router-mobx-floor": "catalog:peerFloorMobx",
     "ui-router-runtime": "catalog:workspace",
