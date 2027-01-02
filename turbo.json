@@ -151,6 +151,11 @@
       "inputs": ["$TURBO_DEFAULT$", "$TURBO_ROOT$/pnpm-workspace.yaml"],
       "passThroughEnv": ["CI", "GITHUB_ACTIONS"]
     },
+    // TLA+ model checks; the models import only everystate, so no build edge
+    "test:model": {
+      "inputs": ["$TURBO_DEFAULT$"],
+      "passThroughEnv": ["CI", "GITHUB_ACTIONS"]
+    },
     // Umbrellas (no script) fan out via dependsOn to the leaves that carry the
     // scripts and cache keys; `with` is only for persistent sidecars. A package
     // override replaces dependsOn wholesale, so it restates these lists.
@@ -547,6 +552,7 @@
         "test:mobx6-compat",
         "test:effect3-compat",
         "test:vite7-compat",
+        "test:model",
         "lint",
         "typecheck",
         "format:check",

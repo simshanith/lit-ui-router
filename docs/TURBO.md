@@ -42,6 +42,7 @@ ci:pull_request
 ├── test:mobx6-compat
 ├── test:effect3-compat
 ├── test:vite7-compat
+├── test:model
 ├── lint                                  (umbrella)
 │   ├── lint:oxlint
 │   │   └── ^build:types
@@ -320,6 +321,7 @@ TURBO_REMOTE_CACHE_SIGNATURE_KEY: ${{ secrets.TURBO_REMOTE_CACHE_SIGNATURE_KEY }
 | `test:mobx6-compat`, `typecheck:mobx6`               | `ci:pull_request` — same split against the mobx-6 alias (lit-ui-router-mobx and ui-router-mobx); `typecheck:mobx6` is likewise a leaf of `typecheck`                                                          |
 | `test:effect3-compat`, `typecheck:effect3`           | `ci:pull_request` — same split against the effect-3 alias (lit-ui-router-effect only); `typecheck:effect3` is likewise a leaf of `typecheck`                                                                  |
 | `test:vite7-compat`, `typecheck:vite7`               | `ci:pull_request` — the Vite-touching node suites and the vite seam types against the vite-7 alias (ui-router-server only), redirected by a resolve hook; `typecheck:vite7` is likewise a leaf of `typecheck` |
+| `test:model`                                         | `ci:pull_request` — the TLA+ models in a package's `model/` folder, checked exhaustively with everystate (ui-router-navigation-location-plugin only)                                                          |
 | `format:check`                                       | `ci:pull_request`                                                                                                                                                                                             |
 | `check:bundle`, `codecov:bundle`                     | `ci:pull_request`                                                                                                                                                                                             |
 | `test:engines`                                       | `ci:main` only — Firefox + WebKit vitest pass (every package with a vitest browser project)                                                                                                                   |
