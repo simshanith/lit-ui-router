@@ -41,6 +41,11 @@ import {
 } from 'ui-router-runtime/lazy-load';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
 import {
+  memoryHistoryLocationPlugin,
+  type MemoryHistory,
+  type MemoryHistoryLocationService,
+} from 'ui-router-runtime/location/memory-history';
+import {
   navigationPrecommit,
   type NavigationPrecommit,
 } from 'ui-router-runtime/location/navigation-precommit';
@@ -453,6 +458,16 @@ export const hashHistoryPlugin: UIRouterPlugin = new UIRouter().plugin(
   hashHistoryLocationPlugin,
   hashHistoryOptions,
 );
+
+const savedHistory: MemoryHistory = { entries: [{ url: '/a' }], index: 0 };
+
+export const memoryHistory: MemoryHistoryLocationService =
+  new UIRouter().plugin(memoryHistoryLocationPlugin, {
+    html5Mode: true,
+    history: savedHistory,
+  }).service;
+
+export const tookBack: boolean = memoryHistory.back();
 
 const hashNavigationOptions: HashNavigationLocationOptions = {
   window,

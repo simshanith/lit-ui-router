@@ -21,6 +21,7 @@ import type { RouterWith } from '../src/installed.ts';
 import { lazyLoadPlugin } from '../src/lazy-load.ts';
 import { hashLocationPlugin } from '../src/location-hash.ts';
 import { hashHistoryLocationPlugin } from '../src/location-hash-history.ts';
+import { memoryHistoryLocationPlugin } from '../src/location-memory-history.ts';
 import { hashNavigationLocationPlugin } from '../src/location-hash-navigation.ts';
 import { memoryLocationPlugin } from '../src/location-memory.ts';
 import type { LocationPlugin } from '../src/location-memory.ts';
@@ -71,6 +72,7 @@ plain.plugin(viewsPlugin).viewService.active();
 
 for (const location of [
   plain.plugin(memoryLocationPlugin),
+  plain.plugin(memoryHistoryLocationPlugin),
   plain.plugin(hashLocationPlugin),
   plain.plugin(hashHistoryLocationPlugin),
   plain.plugin(hashNavigationLocationPlugin),

@@ -50,10 +50,10 @@ export interface LocationServices {
    *   may still be about to change it. The service decides which of those it
    *   rolls back, by `transition.error()` and the transition's source.
    * - Only the runtime's own location services are asked, by brand: the
-   *   browser location plugins install the call, and it reaches instances of
-   *   the runtime's browser location classes and their subclasses, however
-   *   they are installed. Any other service, even one handed to a plugin,
-   *   keeps core's replace, as the memory location does.
+   *   browser location plugins and the memory-history one install the call,
+   *   and it reaches instances of their location classes and subclasses,
+   *   however they are installed. Any other service, even one handed to a
+   *   plugin, keeps core's replace, as the memory location does.
    * - A rollback may be asynchronous, such as a history traversal. Until it
    *   lands, the url stays the rejected one.
    * - The service swallows the url change its own rollback causes: the router

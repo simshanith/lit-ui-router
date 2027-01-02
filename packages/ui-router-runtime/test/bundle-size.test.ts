@@ -43,6 +43,16 @@ const MEMORY_LOCATION = [
   'url-service.js',
 ];
 
+// The browser locations' rollback dispatch, and the memory location's config and query parser.
+const MEMORY_HISTORY_LOCATION = [
+  'location-memory-history.js',
+  'memory-history-location.js',
+  'browser-location.js',
+  'memory-location.js',
+  'url-parts.js',
+  'url-service.js',
+];
+
 const URL_RULES = [
   'url-rules.js',
   'rules.js',
@@ -211,6 +221,25 @@ const COMBINATIONS: readonly Combination[] = [
     modules: [...HEADLESS, ...MEMORY_LOCATION],
     // 25673 bytes, over the 25 KiB target #2636 sets for a headless router with a location since the #3086 fix.
     ceiling: { min: 25.25, gzip: 9.25 },
+  },
+  {
+    label: 'headless + memory-history location',
+    imports: [
+      ['UIRouter', 'index'],
+      ['memoryHistoryLocationPlugin', 'location-memory-history'],
+    ],
+    modules: [...HEADLESS, ...MEMORY_HISTORY_LOCATION],
+    ceiling: { min: 27.25, gzip: 10 },
+  },
+  {
+    label: 'headless + memory-history location + url rules',
+    imports: [
+      ['UIRouter', 'index'],
+      ['memoryHistoryLocationPlugin', 'location-memory-history'],
+      ['urlRulesPlugin', 'url-rules'],
+    ],
+    modules: [...HEADLESS, ...MEMORY_HISTORY_LOCATION, ...URL_RULES],
+    ceiling: { min: 41.25, gzip: 15.5 },
   },
   {
     label: 'headless + url rules',
