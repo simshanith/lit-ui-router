@@ -1,4 +1,3 @@
-import type { Transition as CoreTransition } from '@uirouter/core';
 import { Effect, SubscriptionRef } from 'effect';
 import { routeRef, type TypedRouteSnapshot } from 'ui-router-effect';
 import type { StatesOf } from 'ui-router-registry';
@@ -16,7 +15,7 @@ declare module 'ui-router-registry' {
   interface RegisteredStates extends StatesOf<typeof states> {}
 }
 
-// Beside the registry's `snapshot`, which names core's Transition.
+// Beside the registry's `snapshot`, whose transition follows this one.
 declare module 'ui-router-effect' {
   interface RouteTypes {
     transition: Transition;
@@ -58,10 +57,10 @@ export const star = (snapshot: TypedRouteSnapshot) => {
   const starId: string = snapshot.params.starId;
   const active: 'stars.star' = snapshot.current.name;
 
-  // The registry's `includes` narrows to core's Transition, so the two meet.
+  // Core's members don't come back once `includes` narrows.
   const declared: Equal<
     (typeof snapshot)['transition'],
-    (Transition & CoreTransition) | undefined
+    Transition | undefined
   > = true;
 
   // @ts-expect-error -- a param is a string, not a number
