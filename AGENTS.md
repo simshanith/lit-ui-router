@@ -56,7 +56,7 @@ This file is an index. The details live in [docs/CONTRIBUTING.md](docs/CONTRIBUT
 - Add workspace packages to `catalogs.workspace` in `pnpm-workspace.yaml` and depend on them as `catalog:workspace`.
 - Bump by editing the catalog entry, then `mise run setup`. Don't run `pnpm update` for routine bumps; it rewrites catalog ranges.
 - `tools/repo-checks/pnpm-workspace.test.ts` holds `pnpm-workspace.yaml` bare and its overrides to `parent>child`. Rationale goes in the commit or PR. Exact override pins can turn from floors into vulnerable ceilings; test one by deleting it.
-- Peer floors live in the `peerFloor*` and `publishedPeer*` catalogs. A released package's peer ranges admit no prerelease line.
+- Peer floors live in the `peerFloor*` and `publishedPeer*` catalogs. `pnpm-workspace.test.ts` fails a released package's peer range that admits a prerelease.
 - A peer range on a 0.x workspace package narrows to the dep's new minor alone, in a minor of the dependent released the same round; `floor-guard` warns on an older leg ([RELEASE](docs/RELEASE.md)).
 - Dependabot edits to reject (a narrowed `@oxc-project/runtime` floor, `oxlint` without `eslint-plugin-oxlint`) fail `pnpm-workspace.test.ts`. Pins that must move together are in the `ignore` list in `.github/dependabot.yml`.
 - Accepted audit advisories go under `audit:` ([CONTRIBUTING: Dependency audit](docs/CONTRIBUTING.md#dependency-audit)).
@@ -104,7 +104,7 @@ This file is an index. The details live in [docs/CONTRIBUTING.md](docs/CONTRIBUT
 ## PRs, commits, releases
 
 - Squash-only: the PR title is the commit subject, so one PR is one changelog entry. Split changes of different types ([CONTRIBUTING: Commit conventions](docs/CONTRIBUTING.md#commit-conventions)).
-- Once the local gate passes, ask for one Pullfrog review on the draft, wait for the `pullfrog` check, then address or answer each finding. Ask again only after a content change, never after a mechanical merge of `main`. An "out of credit" or deferred run reruns itself; don't request another ([CONTRIBUTING: Automated review](docs/CONTRIBUTING.md#automated-review)).
+- Once the local gate passes, ask for one Pullfrog review on the draft, wait for its PR review (no check appears), then address or answer each finding. Ask again only after a content change, never a mechanical merge of `main`. An "out of credit" or deferred run reruns itself; don't ask again ([CONTRIBUTING: Automated review](docs/CONTRIBUTING.md#automated-review)).
 - Release and Dependabot PRs get no Pullfrog review.
 - After a stack's base squash-merges, check siblings for silent reverts before merging.
 - The `release` label belongs to bump-version PRs only.
