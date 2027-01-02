@@ -26,7 +26,7 @@ import type {
   LocationServices,
   UrlChangeEvent,
 } from './url-service.ts';
-import { splitUrl } from '@repo/router-url/url-parts';
+import { splitUrl, type UrlParts } from '@repo/router-url/url-parts';
 
 /**
  * One entry of a {@link MemoryHistory}.
@@ -66,6 +66,9 @@ export interface MemoryHistoryLocationOptions extends MemoryLocationOptions {
 }
 
 const EMPTY: MemoryHistory = { entries: [], index: -1 };
+
+// Ahead of every other hook.
+const FIRST = { priority: 1e5 };
 
 const copy = ({ entries, index }: MemoryHistory): MemoryHistory => ({
   entries: entries.map(({ url }) => ({ url })),
@@ -119,8 +122,8 @@ export class MemoryHistoryLocationService implements LocationServices {
     Transition,
     MemoryHistory | null | undefined
   >();
-  // Whether no transition was created since the last url change.
-  #idle = true;
+  // While listeners are told of a url change: whether none of them started a transition yet.
+  #idle?: boolean | undefined;
 
   constructor(router: UIRouter, history?: MemoryHistory) {
     this.#history = this.#settled = isValid(history) ? copy(history!) : EMPTY;
@@ -130,7 +133,7 @@ export class MemoryHistoryLocationService implements LocationServices {
     const waiting = new Set<Transition>();
 
     this.#live = () =>
-      globals.transition ? [...waiting, globals.transition] : [...waiting];
+      [...waiting, globals.transition].filter((transition) => !!transition);
 
     this.#stopTracking = [
       // Not onCreate: `lazyLoad()` creates a transition it never runs. Ahead of every other hook, so in the same turn.
@@ -138,8 +141,12 @@ export class MemoryHistoryLocationService implements LocationServices {
         {},
         (transition): undefined => {
           const from = transition.redirectedFrom();
-          const isUrl = transition.options().source === 'url';
-          this.#idle = false;
+
+          // A url rule that returns a state starts one without the source.
+          const isUrl =
+            transition.options().source === 'url' || this.#idle !== undefined;
+
+          this.#idle &&= false;
 
           // The one already going there carries on, to the entry of the newest move.
           if (isUrl && transition._ignoredReason() === 'SameAsPending')
@@ -156,10 +163,10 @@ export class MemoryHistoryLocationService implements LocationServices {
           };
 
           waiting.add(transition);
-          transition.onStart({}, started, { priority: 1e5 });
+          transition.onStart({}, started, FIRST);
           transition.promise.then(started, started);
         },
-        { priority: 1e5 },
+        FIRST,
       ),
 
       // Ahead of the url-writing hook (9999): a newer refused navigation may have put the history back.
@@ -259,17 +266,17 @@ export class MemoryHistoryLocationService implements LocationServices {
 
   /** The url's path, without the query or hash. */
   path(): string {
-    return splitUrl(this.#get()).path;
+    return this.#parts().path;
   }
 
   /** The url's query parameters, values left encoded. */
   search(): RawParams {
-    return searchValues(splitUrl(this.#get()).search.slice(1));
+    return searchValues(this.#parts().search.slice(1));
   }
 
   /** The url's hash, without `#`. */
   hash(): string {
-    return splitUrl(this.#get()).hash.slice(1);
+    return this.#parts().hash.slice(1);
   }
 
   /** Listens for url changes; returns the deregister function. */
@@ -285,18 +292,17 @@ export class MemoryHistoryLocationService implements LocationServices {
     for (const stop of this.#stopTracking) stop();
   }
 
-  #get(): string {
-    return this.#history.entries[this.#history.index]?.url ?? '';
+  #parts(): UrlParts {
+    return splitUrl(this.#history.entries[this.#history.index]?.url ?? '');
   }
 
   #move(delta: number): boolean {
-    const { entries } = this.#history;
-    const index = this.#history.index + delta;
-    const entry = entries[index];
+    const { entries, index } = this.#history;
+    const entry = entries[index + delta];
 
     if (!entry) return false;
 
-    this.#history = { entries, index };
+    this.#history = { entries, index: index + delta };
 
     const older = this.#live();
     const isIdle = this.#notify(entry.url);
@@ -312,11 +318,18 @@ export class MemoryHistoryLocationService implements LocationServices {
 
   // Returns whether the change started no transition: the current state's url, or no state's.
   #notify(url: string): boolean {
+    const outer = this.#idle;
     this.#idle = true;
-    // As core: a listener removed mid-notify isn't called, and one added waits for the next change.
-    this.#listeners.forEach((listener) => listener({ url }));
 
-    return this.#idle;
+    try {
+      // As core: a listener removed mid-notify isn't called, and one added waits for the next change.
+      this.#listeners.forEach((listener) => listener({ url }));
+
+      return this.#idle;
+    } finally {
+      // Also after a listener throws. A rule's own url change counts for the one it answers.
+      this.#idle = outer && this.#idle;
+    }
   }
 }
 
