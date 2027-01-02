@@ -67,6 +67,11 @@ it('asks for each document once, as JSON, with a generic user agent and no trace
 const failures: [string, Answer, string][] = [
   ['a dead connection', 'offline', 'no connection'],
   ['an outage', () => new Response('', { status: 503 }), 'HTTP 503'],
+  [
+    'an outage that says when to come back',
+    () => new Response('', { status: 503, headers: { 'retry-after': '60' } }),
+    'HTTP 503',
+  ],
   ['a page', () => new Response('<!doctype html>'), 'the answer is not JSON'],
   ['another shape', () => Response.json({ name: 1 }), 'unexpected JSON'],
 ];

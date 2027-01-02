@@ -107,7 +107,9 @@ export const read = Effect.fnUntraced(function* <A, I>(
     });
   }
 
+  // Errors only: retrying a response waits out its Retry-After, and the timeout would hide its status.
   const client = HttpClient.retryTransient(yield* HttpClient.HttpClient, {
+    retryOn: 'errors-only',
     times: 1,
   });
 
