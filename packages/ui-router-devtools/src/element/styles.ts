@@ -363,6 +363,8 @@ export const styles: CSSResult = css`
   .panel {
     /* The size tiers below query the panel's own box, fixed or in page flow; embed.ts holds the same bounds. */
     container: uird / size;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     position: fixed;
     inset: auto;
     margin: 0;
@@ -383,6 +385,7 @@ export const styles: CSSResult = css`
   }
 
   :host([inline]) .panel {
+    display: grid;
     position: relative;
     inset: auto;
     inline-size: 100%;
@@ -400,11 +403,9 @@ export const styles: CSSResult = css`
     display: none;
   }
 
-  .panel:popover-open,
-  :host([inline]) .panel {
+  /* Alone in its rule: a browser without Popover drops the whole selector list. */
+  .panel:popover-open {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
   }
 
   @media (width < 480px) {

@@ -131,6 +131,22 @@ const HEADINGS: Record<StateView, string> = {
   views: 'Views',
 };
 
+let warned = false;
+
+// The fixed pill and panel open through Popover; a page without it gets one warning and neither of them.
+const hasPopover = (): boolean => {
+  const has = 'popover' in HTMLElement.prototype;
+
+  if (!has && !warned) {
+    warned = true;
+    console.warn(
+      'ui-router-devtools: the panel is not shown, because this browser has no Popover support. It needs Chrome 123, Edge 123, Firefox 125 or Safari 17.5, or later.',
+    );
+  }
+
+  return has;
+};
+
 /** Below this inline size the nested layout is the Outline with borders, so it is not offered. */
 const NESTED_MIN_WIDTH = 560;
 
@@ -2216,7 +2232,9 @@ export class DevtoolsPanel extends LitElement {
 
   // Render
 
-  render(): TemplateResult {
+  render(): TemplateResult | typeof nothing {
+    if (!this.inline && !hasPopover()) return nothing;
+
     const inspected =
       this._inspect === 'tx' ? this._tx(this._selectedTx) : undefined;
 
