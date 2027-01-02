@@ -451,17 +451,19 @@ OpenCode over OIDC, so no provider key is stored, and no other credential
 reaches it: the OpenCode workspace decides which models can run, so a metered
 model runs only if the workspace allows it. The model reaches the action as an
 environment variable, so a model picked in the Pullfrog console or a `--model=`
-flag on a comment does not apply, and Pullfrog's hosted trial models stay off. Which PRs it reviews is set in
-the Pullfrog console, and what it looks for in
+flag on a comment does not apply, and Pullfrog's hosted trial models stay off.
+It reviews on request only: automatic reviews and re-reviews are off in the
+Pullfrog console, because the free model's allowance is small. What it looks for is in
 [`.github/pullfrog/review.md`](../.github/pullfrog/review.md). Comment
 `@pullfrog` on a PR to ask for a run; only collaborators can. It cannot push. It
 approves a PR when it finds no issues, but no approval is required to merge, so
 like CodeRabbit it is advisory.
 
-Drafts get no automatic review, so on a draft ask for one with an
-`@pullfrog review this PR` comment once the local gate passes, and again after
-each round of fixes. Marking the PR ready triggers a review of its own, and
-every push after that gets a re-review of the new commits. Each run shows on
+Ask for one review per PR, with an `@pullfrog review this PR` comment on the
+draft once the local gate passes. Ask again only after a content change, such
+as a round of fixes, and not after a mechanical merge of `main`. Marking the PR
+ready or pushing to it starts nothing. PRs labelled `release` and Dependabot's
+PRs are not reviewed; `pullfrog.yml` skips a run for one. Each run shows on
 the PR as the `pullfrog` check: a first review typically takes 10–20 minutes,
 a re-review 2–5. `gh pr checks <n>` shows its state without waiting. To wait,
 call the `pr_wait` tool of Pullfrog's MCP server (`npx pullfrog mcp`) or
@@ -470,13 +472,18 @@ after under a minute with nothing, so call again until the review arrives.
 `gh pr checks <n> --watch` waits for every check, not just this one.
 
 A `pullfrog` check that fails with Pullfrog's "out of credit" comment means OpenCode
-refused the run with its free-model limit (`FreeUsageLimitError`).
-[`pullfrog-retry.yml`](../.github/workflows/pullfrog-retry.yml) reruns it once right away
-and once more about an hour later, within three hours of the run's start, so keep waiting
-rather than asking again:
-a new request starts a second review alongside the rerun. Only a run still red after
-that needs `gh run rerun <id> --failed`; `gh run view <id> --json attempt` shows the
-attempts used.
+refused the run with its free-model limit (`FreeUsageLimitError`). Until the
+model serves a run again or the limit's daily reset, assumed to be 00:00 UTC,
+runs back off: a new run is deferred, failing in its `backoff` job before it
+reaches the model, and
+[`pullfrog-retry.yml`](../.github/workflows/pullfrog-retry.yml) reruns one
+waiting run at a time, with a growing delay after each refusal. Once the
+back-off clears, it reruns every run still waiting. So don't ask again: a new
+request only joins the queue, and starts a second review alongside the rerun.
+The wait can last until the reset; note in the PR that the review is pending
+and carry on. The delays and limits are the constants in
+[`tools/pullfrog`](../tools/pullfrog/README.md), which also prints the current state.
+Only a run it has given up on, by age or attempts, needs `gh run rerun <id> --failed`.
 
 Judge each finding on its merits. Fix the sound ones in new commits; for one
 you reject, reply in its thread with the reason and leave the thread open for

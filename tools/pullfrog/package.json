@@ -1,0 +1,27 @@
+{
+  "name": "@tools/pullfrog",
+  "version": "0.0.1",
+  "private": true,
+  "description": "Backs Pullfrog runs off OpenCode's free-model limit: defers new runs while the model refuses, and reruns the refused and deferred ones",
+  "type": "module",
+  "scripts": {
+    "format:check:oxfmt": "oxfmt --check \"**/*.{ts,json,md}\"",
+    "format:oxfmt": "oxfmt \"**/*.{ts,json,md}\"",
+    "lint:oxlint": "oxlint .",
+    "test": "node --test --test-reporter=@tools/shared/test-reporter.ts \"src/**/*.test.ts\"",
+    "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@tools/cli": "catalog:workspace",
+    "@tools/shared": "catalog:workspace",
+    "valibot": "catalog:"
+  },
+  "devDependencies": {
+    "@tools/bootstrap": "catalog:workspace",
+    "@types/node": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:",
+    "yaml": "catalog:"
+  }
+}
