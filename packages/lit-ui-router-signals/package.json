@@ -52,6 +52,7 @@
     "typecheck:tsc": "tsc -p tsconfig.json --noEmit && tsc -p test-d/tsconfig.json --noEmit && tsc -p src/specs/runtime-router/tsconfig.json --noEmit"
   },
   "devDependencies": {
+    "@lit/context": "catalog:",
     "@release-it/conventional-changelog": "catalog:",
     "@tools/bundle-probe": "catalog:workspace",
     "@tools/compat-guards": "catalog:workspace",

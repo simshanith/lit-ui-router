@@ -148,6 +148,8 @@ export class RouterSignalController<T> implements ReactiveController {
     const router = this.pinned ?? this.seekRouter();
 
     if (!router) {
+      // So a provider that mounts late is followed, even with the same router.
+      this.followed = undefined;
       warnMissingRouter(
         this.host,
         'RouterSignalController',
@@ -177,10 +179,27 @@ export class RouterSignalController<T> implements ReactiveController {
       callback: (next, unsubscribe) => {
         if (seeking) {
           offered ??= unsubscribe;
-        } else if (live && next !== this.followed) {
-          this.unwatch?.();
-          this.watch(next);
+
+          return;
         }
+
+        if (!live) {
+          unsubscribe?.();
+
+          return;
+        }
+
+        // Another provider took this request over: the one before it would keep calling.
+        if (unsubscribe && unsubscribe !== offered) {
+          const previous = offered;
+          offered = unsubscribe;
+          previous?.();
+        }
+
+        // A `@lit/context` provider with no value calls back with undefined.
+        if (!next || next === this.followed) return;
+        this.unwatch?.();
+        this.watch(next);
       },
     });
 
