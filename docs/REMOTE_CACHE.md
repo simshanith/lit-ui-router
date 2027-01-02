@@ -121,7 +121,7 @@ The workflow that pairs with it:
 - CI writes every pushed branch, not just main: no workflow sets `TURBO_CACHE`,
   so turbo's default `remote:rw,local:rw` applies on branch pushes and on
   pull-request merge-head runs alike. Once a branch's CI has finished, its
-  build, lint, typecheck and test artifacts are in the remote cache.
+  build, lint, typecheck and unit-test artifacts are in the remote cache.
 - From any worktree, `mise run turbo_backfill` makes one deliberate
   `remote:r,local:rw` pass — about one request per task hash — that lands those
   artifacts in the shared `<owner>/.turbo/cache`. The task never touches the
@@ -130,8 +130,8 @@ The workflow that pairs with it:
   after pulling `main` into the branch.
 - Owning checkout: after pulling `main`, `mise run ci` still does the job, since
   that checkout is already `remote:r`; `turbo_backfill` from there is
-  equivalent. Either way every cacheable task hits, the test tasks
-  included.
+  equivalent. Either way the turbo graph is all hits; the e2e suites
+  that `mise run ci` runs after it are not.
 
 `turbo_backfill` inspects the tree before it spends that pass. Turbo hashes the
 working tree exactly as it stands, so a tree CI never saw — uncommitted edits, an
@@ -154,9 +154,11 @@ into the local cache without saying so:
   `HEAD`, and _CI may still be running_ otherwise. Any other status, or a curl
   failure, propagates instead as a failure naming the status code.
 
-The test tasks list `CI` and `GITHUB_ACTIONS` under `passThroughEnv` in
-`turbo.json`, which turbo leaves out of the cache key: the variables only pick
-reporters, so a laptop and CI share those artifacts too.
+The unit-test tasks in the `ci` graph take `CI` and `GITHUB_ACTIONS` only
+through `passThroughEnv`, which turbo leaves out of the cache key: the variables
+only pick reporters, so a laptop and CI share those artifacts too. The
+`test:e2e:*` suites list `CI` under `env`, so CI's artifacts never match a
+laptop's key and those suites run locally.
 
 Without the backfill, a worktree computes everything its branch changed and
 hits the shared cache for the rest, never re-probing the remote.
