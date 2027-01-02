@@ -229,7 +229,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['memoryHistoryLocationPlugin', 'location-memory-history'],
     ],
     modules: [...HEADLESS, ...MEMORY_HISTORY_LOCATION],
-    ceiling: { min: 26.75, gzip: 9.75 },
+    ceiling: { min: 27, gzip: 10 },
   },
   {
     label: 'headless + memory-history location + url rules',
@@ -239,7 +239,7 @@ const COMBINATIONS: readonly Combination[] = [
       ['urlRulesPlugin', 'url-rules'],
     ],
     modules: [...HEADLESS, ...MEMORY_HISTORY_LOCATION, ...URL_RULES],
-    ceiling: { min: 40.75, gzip: 15.25 },
+    ceiling: { min: 41.25, gzip: 15.25 },
   },
   {
     label: 'headless + url rules',

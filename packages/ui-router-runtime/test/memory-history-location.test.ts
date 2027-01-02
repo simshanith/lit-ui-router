@@ -5,11 +5,9 @@ import { setImmediate } from 'node:timers/promises';
 import { installLocation } from '../src/url-service.ts';
 import type { InstalledLocation } from '../src/url-service.ts';
 import { MemoryLocationConfig } from '../src/memory-location.ts';
-import {
-  memoryHistoryLocationPlugin,
-  MemoryHistoryLocationService,
-} from '../src/location-memory-history.ts';
+import { memoryHistoryLocationPlugin } from '../src/location-memory-history.ts';
 import type { MemoryHistory } from '../src/location-memory-history.ts';
+import { MemoryHistoryLocationService } from '../src/memory-history-location.ts';
 import { UIRouter } from '../src/router.ts';
 import { urlRulesPlugin } from '../src/url-rules.ts';
 
@@ -279,15 +277,39 @@ describe('memoryHistoryLocationPlugin', () => {
     router.dispose();
   });
 
-  it('moves a saved index outside the entries to the nearest one', () => {
-    const indexOf = (index: number, ...urls: string[]) =>
-      setup(historyOf(index, ...urls)).service.history.index;
+  it('starts empty from anything that is not a valid history', () => {
+    const urls = [{ url: '/a' }, { url: '/b' }];
 
-    assert.equal(indexOf(9, '/a', '/b'), 1);
-    assert.equal(indexOf(-4, '/a', '/b'), 0);
-    assert.equal(indexOf(0.5, '/a', '/b'), 0);
-    assert.equal(indexOf(Number.NaN, '/a', '/b'), 0);
-    assert.equal(indexOf(3), -1);
+    const damaged: unknown[] = [
+      null,
+      {},
+      { entries: 'ab', index: 0 },
+      { entries: [null], index: 0 },
+      { entries: [{}], index: 0 },
+      { entries: ['/a'], index: 0 },
+      { entries: [{ url: '/a' }, { url: 5 }], index: 0 },
+      { entries: urls },
+      ...[9, -1, 0.5, Number.NaN].map((index) => ({ entries: urls, index })),
+    ];
+
+    for (const save of damaged) {
+      // SAFETY: a damaged save, which an app's cast lets through.
+      const { router, service } = setup(save as MemoryHistory);
+      router.urlService!.sync();
+      assert.deepEqual(service.history, { entries: [], index: -1 });
+      router.dispose();
+    }
+  });
+
+  it('hands out a copy of its history, and keeps none of the one it got', () => {
+    const given = { entries: [{ url: '/a' }], index: 0 };
+    const { router, service } = setup(given);
+    given.entries[0].url = '/given';
+
+    // SAFETY: what an app that ignores `readonly` could do.
+    (service.history.entries as { url: string }[])[0].url = '/read';
+    assert.equal(shown(service), '[/a]');
+    router.dispose();
   });
 
   it('goes back through the entries a deep link was seeded with, never up', async () => {
@@ -376,6 +398,156 @@ describe('memoryHistoryLocationPlugin', () => {
     await router.stateService.go('c', {}, { location: false });
     assert.deepEqual(seen, []);
     assert.equal(service.canGoBack, false);
+    router.dispose();
+  });
+});
+
+// A hook result the test gives later.
+const held = () => {
+  let answer!: (value: boolean) => void;
+
+  const hook = () =>
+    new Promise<boolean>((resolve) => {
+      answer = resolve;
+    });
+
+  return { hook, answer: (value: boolean) => answer(value) };
+};
+
+const started = async (index: number, ...urls: string[]) => {
+  const app = setup(historyOf(index, ...urls));
+  const { stateRegistry, urlService } = app.router;
+  stateRegistry.register({ name: 'p', url: '/p', redirectTo: 'p.k' });
+  stateRegistry.register({ name: 'p.k', url: '/k' });
+  urlService!.sync();
+  await setImmediate();
+
+  return app;
+};
+
+describe('memoryHistoryLocationPlugin: a redirect to the current state', () => {
+  it('counts as a completed Back, so the entry is used up', async () => {
+    const { router, service } = await started(2, '/a', '/p', '/p/k');
+    service.back();
+    await setImmediate();
+    assert.equal(at(router), 'p.k');
+    assert.equal(shown(service), '/a [/p/k] /p/k');
+
+    service.back();
+    await setImmediate();
+    assert.equal(at(router), 'a');
+    assert.equal(shown(service), '[/a] /p/k /p/k');
+    router.dispose();
+  });
+
+  it('does not refuse Back when a guard redirects, unlike returning false', async () => {
+    const { router, service } = await started(1, '/a', '/b');
+    const { stateService, transitionService } = router;
+    transitionService.onStart({ from: 'b' }, () => stateService.target('b'));
+
+    service.back();
+    await setImmediate();
+    assert.equal(at(router), 'b');
+    assert.equal(shown(service), '[/b] /b');
+    assert.equal(service.back(), false);
+    router.dispose();
+  });
+
+  it('adds an entry for a pushed url that redirects, and none for the current url', async () => {
+    const { router, service } = await started(0, '/p/k');
+    router.urlService!.url('/p/k', false);
+    await setImmediate();
+    assert.equal(shown(service), '[/p/k]');
+
+    router.urlService!.url('/p', false);
+    await setImmediate();
+    assert.equal(at(router), 'p.k');
+    assert.equal(shown(service), '/p/k [/p/k]');
+    router.dispose();
+  });
+});
+
+describe('memoryHistoryLocationPlugin: overlapping navigations', () => {
+  for (const event of ['onBefore', 'onStart'] as const)
+    it(`cancels a link still held in ${event} when Back returns to the current state`, async () => {
+      const { router, service } = await started(0, '/a');
+      const { hook, answer } = held();
+      router.transitionService[event]({ to: 'c' }, hook);
+      router.urlService!.url('/c', false);
+      await setImmediate();
+
+      assert.equal(service.back(), true);
+      answer(true);
+      await setImmediate();
+      assert.equal(at(router), 'a');
+      assert.equal(shown(service), '[/a] /c');
+      assert.equal(service.canGoBack, false);
+      router.dispose();
+    });
+
+  // The newer navigation puts the history back; the Back, still allowed, has to move it again.
+  for (const [event, newer, refusedIn] of [
+    ['onBefore', 'b', undefined],
+    ['onBefore', 'c', 'onBefore'],
+    ['onBefore', 'c', 'onStart'],
+    ['onStart', 'c', 'onBefore'],
+  ] as const)
+    it(`finishes a Back held in ${event} after go('${newer}') ends${refusedIn ? ` in ${refusedIn}` : ' ignored'}`, async () => {
+      const { router, service } = await started(1, '/a', '/b');
+      const { hook, answer } = held();
+      router.transitionService[event]({ from: 'b', to: 'a' }, hook);
+
+      if (refusedIn)
+        router.transitionService[refusedIn]({ to: 'c' }, () => false);
+
+      service.back();
+      await setImmediate();
+      await router.stateService.go(newer).catch(() => undefined);
+      assert.equal(shown(service), '/a [/b]');
+
+      answer(true);
+      await setImmediate();
+      assert.equal(at(router), 'a');
+      assert.equal(shown(service), '[/a] /b');
+      assert.equal(router.urlService!.url(), '/a');
+      router.dispose();
+    });
+
+  it('goes as far as two Backs to one pending state moved', async () => {
+    const { router, service } = await started(2, '/a', '/a?', '/b');
+    const { hook, answer } = held();
+    router.transitionService.onStart({ from: 'b' }, hook);
+    service.back();
+    await setImmediate();
+    service.back();
+    await setImmediate();
+
+    answer(true);
+    await setImmediate();
+    assert.equal(at(router), 'a');
+    assert.equal(service.history.index, 0);
+    router.dispose();
+  });
+
+  it('keeps pushed urls that start no transition past a refused navigation', async () => {
+    const { router, service } = await started(0, '/a');
+    router.urlService!.url('/a?utm=1', false);
+    router.urlService!.url('/nowhere', false);
+    router.transitionService.onStart({ to: 'c' }, () => false);
+    await router.stateService.go('c').catch(() => undefined);
+
+    assert.equal(shown(service), '/a /a?utm=1 [/nowhere]');
+    router.dispose();
+  });
+
+  it('leaves Back to the host while the first url loads', async () => {
+    const { router, service } = setup();
+    router.transitionService.onStart({}, held().hook);
+    router.urlService!.url('/a');
+    await setImmediate();
+
+    assert.equal(service.canGoBack, false);
+    assert.equal(service.back(), false);
     router.dispose();
   });
 });
