@@ -42,6 +42,8 @@ const browserOnlySpecs = [
   'src/specs/detached-relative-sref.browser.spec.ts',
   // a forced collection in real engines, whose DOM decides what a removed page still holds
   'src/specs/removed-link-retention.browser.spec.ts',
+  // the same, for a request that waits under a `ContextRoot`
+  'src/specs/waiting-request.browser.spec.ts',
   // elements in the page before the entry defines them, upgraded in place
   'src/specs/late-router.browser.spec.ts',
   'src/specs/late-router-register.browser.spec.ts',

@@ -7,6 +7,7 @@ import type { UIRouter } from '@uirouter/core';
 
 import type { UIRouterLit } from './core.js';
 import { noUnsubscribe } from './no-unsubscribe.js';
+import { sendRequest } from './waiting-request.js';
 
 /**
  * The router this entry's types carry, filled in by module augmentation. Empty,
@@ -271,6 +272,10 @@ export interface RequestContextOptions<T extends UnknownContext> {
    * Ask the provider to keep calling back as the value changes; pair it with
    * {@link RequestContextOptions.callback | callback}. A provider that holds
    * one value answers once and hands back a no-op unsubscribe.
+   *
+   * A request nobody answered stays with its target for as long as the target
+   * lives, so a `ContextRoot` from `@lit/context` can replay it to a provider
+   * that mounts later.
    */
   subscribe?: boolean;
   /**
@@ -321,26 +326,12 @@ export const requestContext: <T extends UnknownContext>(
   target: EventTarget,
   key: T,
   options: RequestContextOptions<T> = {},
-): ContextType<T> | undefined => {
-  let answer: ContextType<T> | undefined;
-  let answered = false;
-  target.dispatchEvent(
-    new ContextRequestEvent<T>(
-      key,
-      (value, unsubscribe) => {
-        if (!answered) {
-          answered = true;
-          answer = value;
-        }
-
-        options.callback?.(value, unsubscribe);
-      },
-      options.subscribe,
-    ),
-  );
-
-  return answer;
-};
+): ContextType<T> | undefined =>
+  sendRequest<ContextType<T>>(
+    target,
+    options,
+    (callback) => new ContextRequestEvent<T>(key, callback, options.subscribe),
+  ).answer;
 
 /**
  * Requests the router from whichever provider answers on `target`, and returns
@@ -349,6 +340,11 @@ export const requestContext: <T extends UnknownContext>(
  *
  * The target is any `EventTarget`, not only an element. Returns `undefined`
  * when nobody answered.
+ *
+ * An unanswered `subscribe` request stays with its target for as long as the
+ * target lives. Each repeated call on one target adds its own, so on a target
+ * that outlives its callers, such as `document.body`, they add up, and a
+ * provider that mounts late under a `ContextRoot` calls all of them.
  *
  * @param target - the event target to dispatch the request from
  * @param options - subscription and callback options

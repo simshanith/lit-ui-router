@@ -1,7 +1,7 @@
 // The enclosing view's state as an sref's relative base, and the push for one that met its view before the view knew it.
 import type { UIRouter } from '@uirouter/core';
 
-import { requestContext } from './context.js';
+import { ContextRequestEvent } from './context.js';
 import type { Context } from './context.js';
 import type { ParentView } from './events.js';
 import { noUnsubscribe } from './no-unsubscribe.js';
@@ -58,16 +58,20 @@ export const awaitViewState = (
   let answered = false;
   let unsubscribe = noUnsubscribe;
 
-  requestContext(target, viewStateContext, {
-    subscribe: true,
-    callback: (_view, offered) => {
-      // SAFETY: a `<ui-view>` answers a subscribe request with its unsubscribe
-      unsubscribe = offered!;
+  // dispatched here, not through `requestContext`, which would keep an unanswered request: no view answers this key late
+  target.dispatchEvent(
+    new ContextRequestEvent(
+      viewStateContext,
+      (_view, offered) => {
+        // SAFETY: a `<ui-view>` answers a subscribe request with its unsubscribe
+        unsubscribe = offered!;
 
-      if (answered) onKnown();
-      answered = true;
-    },
-  });
+        if (answered) onKnown();
+        answered = true;
+      },
+      true,
+    ),
+  );
 
   // unanswered, or answered for good: nothing to drop, and `ViewBase.wait` sees no open wait
   return unsubscribe === noUnsubscribe ? noUnsubscribe : () => unsubscribe();
