@@ -2859,7 +2859,7 @@ export class DevtoolsPanel extends LitElement {
     const label = this.paused ? 'Resume' : 'Pause';
 
     return html`<button
-      class="icon pause ${this._imported?.kind === 'paused' ? 'held' : ''}"
+      class="icon pause ${this.paused ? 'held' : ''}"
       aria-label=${label}
       title=${label}
       @click=${() => (this.paused ? this.resume() : this.pause())}

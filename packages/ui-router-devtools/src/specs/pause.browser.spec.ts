@@ -692,6 +692,55 @@ describe('review fixes', () => {
     ).toBe(false);
   });
 
+  it.each([
+    ['box', 300],
+    ['strip', 30],
+  ])(
+    'keeps focus on the button when Resume is pressed in a small %s',
+    async (_size, height) => {
+      const router = makeRouter();
+      const element = await mount(router, { width: 320, height });
+
+      await router.stateService.go('home');
+      element.pause();
+      await element.updateComplete;
+      button(element, 'Resume').focus();
+      await userEvent.keyboard('{Enter}');
+      await laidOut(element);
+
+      const pause = button(element, 'Pause');
+
+      expect(element.paused).toBe(false);
+      expect(pause.checkVisibility()).toBe(true);
+      expect(element.shadowRoot?.activeElement).toBe(pause);
+
+      // Once focus is elsewhere, a small live panel has no controls again.
+      pause.blur();
+      expect(pause.checkVisibility()).toBe(false);
+    },
+  );
+
+  it('keeps the router’s card open when a seek lets go of a transition selected before it', async () => {
+    const router = makeRouter();
+    const element = await mount(router, { width: 360, height: 520 });
+
+    await visit(router, 2);
+    element.selection = { tx: 1 };
+    await element.updateComplete;
+
+    const tab = () => getByRole(shadow(element), 'tab', { name: /Router/ });
+
+    tab().click();
+    element.seek(0);
+    await element.updateComplete;
+    expect(tab().getAttribute('aria-selected')).toBe('true');
+
+    // Its stop shows it again, and it is not selected.
+    element.seek(1);
+    await element.updateComplete;
+    expect(element.selection).toBeNull();
+  });
+
   it('moves focus from the row to Pause when the page resumes', async () => {
     const router = makeRouter();
     const element = await mount(router);
@@ -707,6 +756,41 @@ describe('review fixes', () => {
 });
 
 describe('a replay', () => {
+  it('keeps Resume in a small panel while it is paused', async () => {
+    const session = await recordVisits();
+
+    const element = await mount(undefined, { width: 320, height: 300 });
+
+    void element.play(session, { speed: 0.001 });
+    element.pause();
+    await laidOut(element);
+
+    const resume = button(element, 'Resume');
+
+    expect(resume.checkVisibility()).toBe(true);
+    expect(resume.getBoundingClientRect().right).toBeLessThanOrEqual(
+      element.getBoundingClientRect().right,
+    );
+    element.stop();
+  });
+
+  it('gives a session that ends at its playhead', async () => {
+    const session = await recordVisits();
+    const element = await mount();
+
+    void element.play(session, { speed: 0.001 });
+    element.seek(1);
+
+    const ids = element
+      .session()
+      ?.events.flatMap((event) =>
+        event.type === 'transition' ? [event.id] : [],
+      );
+
+    expect(ids).toEqual([0, 1]);
+    element.stop();
+  });
+
   it('pauses at its playhead, goes on from the slider, and settles once', async () => {
     const session = await recordVisits();
     const element = await mount();

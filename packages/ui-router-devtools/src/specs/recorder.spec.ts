@@ -183,6 +183,17 @@ it('keeps the states snapshots between transitions, outside the session', async 
   router.dispose();
 });
 
+it('keeps no views snapshot when views are not recorded', async () => {
+  const router = makeRouter();
+  const recorder = record(router, { views: false });
+
+  await router.stateService.go('a');
+  recorder.clear();
+  expect(historyOf(recorder).map(({ type }) => type)).toEqual(['states']);
+  recorder.stop();
+  router.dispose();
+});
+
 it('has no earlier snapshots for a recorder of another make', () => {
   const router = makeRouter();
   const recorder = record(router);

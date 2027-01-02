@@ -38,12 +38,13 @@ const rescale = (
 
 // Whether two outlines have the same proportions, within a tenth.
 const alike = (a: DOMRect, b: DOMRect): boolean =>
-  Math.abs(Math.log((a.width * b.height) / (a.height * b.width || 1))) < 0.1;
+  Math.abs(Math.log((a.width * b.height) / (a.height * b.width))) < 0.1;
 
 // While a box changes size its header keeps its final width, so no name is elided mid-flight, and what the box does not hold yet stays out of sight.
 const holdInside = (box: HTMLElement, rtl: boolean): (() => void) => {
-  const head = box.querySelector<HTMLElement>(':scope > .head');
-  const width = `${head?.offsetWidth ?? 0}px`;
+  // SAFETY: `renderBox` draws a header in every box
+  const head = box.querySelector<HTMLElement>(':scope > .head')!;
+  const width = `${head.offsetWidth}px`;
   const timing = { id: FLIP, duration: SETTLE };
 
   // The clip leaves room for the selection outline, and at the inline start for the default-child marker.
@@ -53,7 +54,7 @@ const holdInside = (box: HTMLElement, rtl: boolean): (() => void) => {
 
   // The header is measured at rest, before the box's own animation narrows or widens it.
   return () => {
-    head?.animate([{ minWidth: width }, { minWidth: width }], timing);
+    head.animate([{ minWidth: width }, { minWidth: width }], timing);
     box.animate([{ clipPath }, { clipPath }], timing);
   };
 };

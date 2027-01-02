@@ -1439,6 +1439,50 @@ describe('the nested Map', () => {
       expect(getByRole(map, 'treeitem', { name: 'edit' })).toBeTruthy();
     }));
 
+  it('moves boxes from their right edges on a right-to-left page', () =>
+    withMotion(async () => {
+      const element = await openMap(1280);
+
+      element.dir = 'rtl';
+      await element.updateComplete;
+
+      const map = await tree(element);
+
+      await finish(element);
+
+      const box = element.renderRoot.querySelector(
+        '.box[data-name="app.contacts"]',
+      )!;
+
+      const before = box.getBoundingClientRect();
+
+      getByRole(map, 'button', { name: 'Collapse contacts' }).click();
+      await element.updateComplete;
+
+      for (const animation of element.shadowRoot!.getAnimations()) {
+        animation.pause();
+        animation.currentTime = 0;
+      }
+
+      // Its move starts where it was drawn, though it ends narrower.
+      const start = box.getBoundingClientRect();
+
+      expect(start.right).toBeCloseTo(before.right, 0);
+      expect(start.width).toBeCloseTo(before.width, 0);
+
+      const frames = box
+        .getAnimations()
+        .flatMap(({ effect }) =>
+          effect instanceof KeyframeEffect ? effect.getKeyframes() : [],
+        );
+
+      // The default-child marker hangs off that edge, so the clip leaves room there.
+      expect(frames.map(({ clipPath }) => clipPath)).toContain(
+        'inset(-4px -24px -4px -4px)',
+      );
+      await finish(element);
+    }));
+
   it('goes to a box on a double-click and leaves it selected, but not from its fold button', async () => {
     const element = await openMap(1280);
     const map = await tree(element);

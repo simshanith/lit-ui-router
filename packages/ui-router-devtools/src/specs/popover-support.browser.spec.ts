@@ -7,6 +7,7 @@ import {
   it,
   vi,
 } from 'vitest';
+import { commands } from 'vitest/browser';
 import { memoryLocationPlugin, servicesPlugin, UIRouter } from '@uirouter/core';
 
 import { LazyDevtoolsPlugin } from '../lazy.ts';
@@ -99,5 +100,37 @@ describe('without Popover support', () => {
     element.inline = false;
     await element.updateComplete;
     expect(element.shadowRoot?.childElementCount).toBe(0);
+  });
+
+  it('takes a Map away while its layout changes, and draws it again', async () => {
+    vi.spyOn(console, 'warn').mockImplementation(() => {});
+    await commands.reduceMotion(false);
+
+    try {
+      const element = document.createElement('ui-router-devtools');
+      const map = () => element.shadowRoot!.querySelector('.map-scroll > *');
+
+      element.inline = true;
+      element.view = 'map';
+      element.style.cssText = 'inline-size: 960px; block-size: 680px';
+      element.router = makeRouter();
+      document.body.append(element);
+      await laidOut(element);
+      await vi.waitFor(() => expect(map()).toBeTruthy());
+      await laidOut(element);
+
+      // The boxes have places to move from, and then none to move to.
+      element.inline = false;
+      element.layout = 'tree';
+      await element.updateComplete;
+      expect(element.shadowRoot?.childElementCount).toBe(0);
+
+      element.inline = true;
+      element.layout = 'nested';
+      await element.updateComplete;
+      expect(map()).toBeTruthy();
+    } finally {
+      await commands.reduceMotion(true);
+    }
   });
 });
