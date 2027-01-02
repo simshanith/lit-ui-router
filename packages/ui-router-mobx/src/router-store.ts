@@ -13,6 +13,7 @@ import {
   type TransitionOf,
   type TransitionStatusRouter,
 } from '@repo/transition-status';
+import * as RejectType from '@repo/transition-status/transition-reject-type';
 
 import type {
   TypedStoreName,
@@ -58,6 +59,16 @@ export interface RouterStoreRouter extends TransitionStatusRouter {
       params?: RouterParams,
     ): boolean | undefined;
   };
+}
+
+/** The failure of a transition that has settled, if it errored. */
+function failureOf(
+  transition: RouterTransition | undefined,
+): RouterRejection | undefined {
+  // Before it settles, `error()` can answer for an invalid target.
+  const error = transition?.success === false ? transition.error() : undefined;
+
+  return error?.type === RejectType.ERROR ? error : undefined;
 }
 
 /**
@@ -192,8 +203,11 @@ export class RouterStore<
     ) as () => void;
 
     const attachment = ++this.attachment;
-    // The transition an earlier attachment held pending no longer clears it.
-    this.pending = undefined;
+    // The transition an earlier attachment held pending no longer clears it, nor reports its failure.
+    this.setStatus({
+      pending: undefined,
+      error: failureOf(this.pending) ?? this.error,
+    });
 
     const untrack = trackTransitionStatus(router, (status) => {
       if (attachment === this.attachment) this.setStatus(status);
