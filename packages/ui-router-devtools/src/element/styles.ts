@@ -2163,6 +2163,7 @@ export const styles: CSSResult = css`
 
     .switch button:disabled {
       color: GrayText;
+      opacity: 1;
     }
 
     .nedge :is(.line, .cap),
