@@ -17,6 +17,7 @@ import {
   type Role,
   type StateMark,
 } from './glyphs.ts';
+import { inlineStyle } from './inline-style.ts';
 
 const INDENT = 24;
 
@@ -101,7 +102,7 @@ const MIRRORED: ReadonlyMap<string, string> = new Map([
 ]);
 
 // Left and right arrows follow the reading direction.
-const logicalKey = (host: HTMLElement, key: string): string =>
+export const logicalKey = (host: HTMLElement, key: string): string =>
   getComputedStyle(host).direction === 'rtl' ? (MIRRORED.get(key) ?? key) : key;
 
 export interface TreeKeys {
@@ -257,7 +258,7 @@ export const renderOutline = (
         aria-current=${state.name === current ? 'true' : nothing}
         aria-selected=${selected}
         aria-description=${words(state, role, isPivot, marks)}
-        style="--depth:${row.depth}"
+        .style=${inlineStyle(`--depth:${row.depth}`)}
         @click=${(e: MouseEvent) => host._selectState(state.name, e.detail > 1)}
         @mousedown=${host._keepText}
         @dblclick=${() => host._goState(state.name)}

@@ -13,6 +13,7 @@ import {
   type Status,
 } from '../notation.ts';
 import { roleGlyph, statusGlyph, statusLabel, took } from './glyphs.ts';
+import { inlineStyle } from './inline-style.ts';
 
 const SLOW_MS = 150;
 
@@ -231,7 +232,7 @@ const renderResolveRow = (
           ? nothing
           : html`<span
               class="bar ${r.ok ? '' : 'failed'}"
-              style="inset-inline-start:${pct(r.start)};inline-size:max(2px, calc(${pct(r.end)} - ${pct(r.start)}))"
+              .style=${inlineStyle(`inset-inline-start:${pct(r.start)};inline-size:max(2px, calc(${pct(r.end)} - ${pct(r.start)}))`)}
             ></span>`
       }
     </div>

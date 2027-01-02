@@ -13,6 +13,13 @@ const reduceMotion: BrowserCommand<[reduce: boolean]> = async (
   await context.page.emulateMedia({ reducedMotion: reduce ? 'reduce' : null });
 };
 
+const forceColors: BrowserCommand<[force: boolean]> = async (
+  context,
+  force,
+) => {
+  await context.page.emulateMedia({ forcedColors: force ? 'active' : null });
+};
+
 // partition: every spec runs in exactly one project
 const allSpecs = ['src/specs/**/*.spec.ts'];
 
@@ -69,7 +76,7 @@ export default defineConfig({
             enabled: true,
             headless: true,
             provider: playwright({}),
-            commands: { reduceMotion },
+            commands: { reduceMotion, forceColors },
             instances: [
               { name: 'chrome', browser: 'chromium', headless: true },
               { name: 'firefox', browser: 'firefox', headless: true },

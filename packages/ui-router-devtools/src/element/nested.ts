@@ -46,6 +46,7 @@ import {
 import { placeChips, type Chip } from './chips.ts';
 import type { Avoid } from './popover.ts';
 import { facts, label, onTreeKey, words } from './tree.ts';
+import { inlineStyle } from './inline-style.ts';
 
 export { ZOOMS };
 
@@ -752,7 +753,7 @@ const renderBox = (view: View, item: Drawn, chain?: string): TemplateResult => {
     role="none"
     class="box ${boxClasses(view, item, kind)}"
     data-name=${box.name}
-    style="inset-inline-start:${item.x}px;inset-block-start:${item.y}px;inline-size:${item.width}px;block-size:${item.height}px;--indent:${placed.indent}px"
+    .style=${inlineStyle(`inset-inline-start:${item.x}px;inset-block-start:${item.y}px;inline-size:${item.width}px;block-size:${item.height}px;--indent:${placed.indent}px`)}
   >
     ${box.lead ? initialMark : nothing}${renderHead(view, box, state, kind, chain)}${
       kind === 'open'
@@ -885,7 +886,7 @@ export const renderNested = (
       class="nested ${STEP.get(options.metrics) ?? ''}"
       role="tree"
       aria-label="State map"
-      style="inline-size:${placed.width}px;block-size:${placed.height}px;translate:${at.x - from}px ${at.y}px"
+      .style=${inlineStyle(`inline-size:${placed.width}px;block-size:${placed.height}px;translate:${at.x - from}px ${at.y}px`)}
       @keydown=${onKey}
       @click=${select}
       @dblclick=${go}
@@ -895,7 +896,7 @@ export const renderNested = (
       <svg
         class="nedges"
         aria-hidden="true"
-        style="--uird-edge-delay:${moved ? SETTLE : 0}ms"
+        .style=${inlineStyle(`--uird-edge-delay:${moved ? SETTLE : 0}ms`)}
       >
         ${repeat(
           routed,

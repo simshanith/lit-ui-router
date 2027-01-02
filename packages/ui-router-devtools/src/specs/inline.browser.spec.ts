@@ -173,6 +173,122 @@ describe('the size tiers', () => {
     expect(tabs).toEqual(['1States', '2Transitions', '3Router']);
   });
 
+  describe('its tabs', () => {
+    const narrow = async (attributes: Record<string, string> = {}) => {
+      const element = await mount({
+        attributes,
+        width: 360,
+        height: 520,
+        router: makeRouter(),
+      });
+
+      const tabs = getAllByRole(getByRole(shadow(element), 'tablist'), 'tab');
+
+      const press = async (key: string, init: KeyboardEventInit = {}) => {
+        const event = new KeyboardEvent('keydown', {
+          key,
+          bubbles: true,
+          cancelable: true,
+          composed: true,
+          ...init,
+        });
+
+        element.shadowRoot?.activeElement?.dispatchEvent(event);
+        await element.updateComplete;
+
+        return event.defaultPrevented;
+      };
+
+      // The focused tab, which is also the one selected and the one tab stop.
+      const current = () => {
+        const at = tabs.findIndex(
+          (tab) => tab === element.shadowRoot?.activeElement,
+        );
+
+        expect(tabs.map((tab) => tab.ariaSelected)).toEqual(
+          tabs.map((_tab, index) => String(index === at)),
+        );
+        expect(tabs.map((tab) => tab.tabIndex)).toEqual(
+          tabs.map((_tab, index) => (index === at ? 0 : -1)),
+        );
+
+        return at;
+      };
+
+      tabs[0].focus();
+
+      return { element, tabs, press, current };
+    };
+
+    it('are one tab stop, moved and selected by the arrow, Home and End keys', async () => {
+      const { press, current } = await narrow();
+
+      expect(current()).toBe(0);
+
+      for (const [key, at] of [
+        ['ArrowRight', 1],
+        ['ArrowRight', 2],
+        ['ArrowRight', 0],
+        ['ArrowLeft', 2],
+        ['Home', 0],
+        ['End', 2],
+      ] as const) {
+        expect(await press(key)).toBe(true);
+        expect(current()).toBe(at);
+      }
+    });
+
+    it('follow the reading direction right to left', async () => {
+      const { press, current } = await narrow({ dir: 'rtl' });
+
+      await press('ArrowLeft');
+      expect(current()).toBe(1);
+      await press('ArrowRight');
+      expect(current()).toBe(0);
+    });
+
+    it("leave the browser's own shortcuts and other keys alone", async () => {
+      const { press, current } = await narrow();
+
+      expect(await press('ArrowLeft', { altKey: true })).toBe(false);
+      expect(await press('ArrowDown')).toBe(false);
+      expect(current()).toBe(0);
+    });
+
+    it('move the tab stop with a click', async () => {
+      const { element, tabs } = await narrow();
+
+      tabs[1].click();
+      await element.updateComplete;
+
+      expect(tabs.map((tab) => tab.tabIndex)).toEqual([-1, 0, -1]);
+    });
+
+    it.for([
+      ['nothing', '', ['pane-tree', 'pane-log', 'pane-router']],
+      ['the log', 'log', ['pane-tree', 'pane-router']],
+      ['the inspector', 'inspector', ['pane-tree', 'pane-log']],
+    ] as const)(
+      'each control the panel they show, with %s hidden',
+      async ([, hide, panels]) => {
+        const { element, tabs } = await narrow({ hide });
+        const shown: string[] = [];
+
+        for (const tab of tabs) {
+          tab.click();
+          await element.updateComplete;
+          // Only the selected tab's panel is displayed, so the role finds that one.
+          shown.push(getByRole(shadow(element), 'tabpanel').id);
+        }
+
+        expect(shown).toEqual(panels);
+        expect(tabs.map((tab) => tab.getAttribute('aria-controls'))).toEqual(
+          panels,
+        );
+      },
+    );
+  });
+
   it('stacks the states over the log when narrow and tall', async () => {
     const element = await mount({
       width: 560,

@@ -363,6 +363,8 @@ export const styles: CSSResult = css`
   .panel {
     /* The size tiers below query the panel's own box, fixed or in page flow; embed.ts holds the same bounds. */
     container: uird / size;
+    grid-template-columns: minmax(0, 1fr);
+    grid-template-rows: auto minmax(0, 1fr);
     position: fixed;
     inset: auto;
     margin: 0;
@@ -383,6 +385,7 @@ export const styles: CSSResult = css`
   }
 
   :host([inline]) .panel {
+    display: grid;
     position: relative;
     inset: auto;
     inline-size: 100%;
@@ -400,11 +403,9 @@ export const styles: CSSResult = css`
     display: none;
   }
 
-  .panel:popover-open,
-  :host([inline]) .panel {
+  /* Alone in its rule: a browser without Popover drops the whole selector list. */
+  .panel:popover-open {
     display: grid;
-    grid-template-columns: minmax(0, 1fr);
-    grid-template-rows: auto minmax(0, 1fr);
   }
 
   @media (width < 480px) {
@@ -537,11 +538,12 @@ export const styles: CSSResult = css`
 
   .strip-switch,
   .pane-switch {
-    gap: 24px;
+    column-gap: 24px;
   }
 
   .pane-switch {
     display: flex;
+    flex-wrap: wrap;
     grid-column: 2;
     justify-content: end;
     align-items: center;
@@ -675,8 +677,30 @@ export const styles: CSSResult = css`
     block-size: var(--uird-row);
   }
 
+  /* The switches take what the title leaves, and wrap to more rows when that is not enough. */
   .tree-pane {
-    grid-template-columns: minmax(0, 1fr) auto;
+    grid-template-columns: 1fr minmax(0, auto);
+  }
+
+  .tree-pane > .section {
+    align-items: start;
+    block-size: auto;
+    min-block-size: var(--uird-band);
+    padding-block-start: 6px;
+  }
+
+  .tree-pane > .pane-switch {
+    block-size: auto;
+    min-block-size: var(--uird-band);
+  }
+
+  .pane-switch > .switch {
+    align-items: center;
+    min-block-size: calc(var(--uird-band) - 1px);
+  }
+
+  .pane-switch button {
+    white-space: nowrap;
   }
 
   .tree-pane > .scroll {
@@ -858,6 +882,11 @@ export const styles: CSSResult = css`
 
     .tree-pane {
       grid-template-rows: auto minmax(0, 1fr);
+    }
+
+    /* No title shares the row here. */
+    .pane-switch {
+      grid-column: 1 / -1;
     }
 
     .body {
@@ -2130,6 +2159,11 @@ export const styles: CSSResult = css`
   @media (forced-colors: active) {
     :host {
       ${unsafeCSS(forcedTokenDeclarations())}
+    }
+
+    .switch button:disabled {
+      color: GrayText;
+      opacity: 1;
     }
 
     .nedge :is(.line, .cap),

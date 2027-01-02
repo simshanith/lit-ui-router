@@ -901,3 +901,61 @@ describe('the view path under the Map', () => {
     expect(getByRole(shadow(element), 'region', { name: 'list' })).toBeTruthy();
   });
 });
+
+describe('a narrow Map', () => {
+  // The switches, the scroll area and the path are layout boxes with no role of their own.
+  const expectInside = (element: UIRouterDevtools, path: HTMLElement) => {
+    const root = shadow(element);
+    const panel = root.querySelector('.panel')!.getBoundingClientRect();
+    const row = root.querySelector('.pane-switch')!;
+
+    for (const part of [
+      row,
+      path,
+      root.querySelector('.map-scroll')!,
+      ...row.querySelectorAll('button'),
+    ]) {
+      const { left, right } = part.getBoundingClientRect();
+
+      expect(left).toBeGreaterThanOrEqual(panel.left);
+      expect(right).toBeLessThanOrEqual(panel.right);
+    }
+  };
+
+  it.for([320, 390, 600])(
+    'keeps the switches and the path inside the panel in a %ipx viewport',
+    async (width) => {
+      const { element } = await mailMap(width);
+
+      expectInside(element, await pathOf(element));
+    },
+  );
+
+  it('keeps them inside an inline panel in the tabs tier', async () => {
+    const { router } = await mailMap(1280);
+    const panel = nextPanel();
+    panel.inline = true;
+    panel.style.cssText =
+      'display: block; inline-size: 360px; block-size: 520px';
+    panel.router = router;
+    document.body.append(panel);
+    await laidOut(panel);
+
+    expectInside(panel, await pathOf(panel));
+  });
+
+  it("keeps the switches clear of the pane's title in the side sheet", async () => {
+    const { element } = await mailMap(600);
+
+    const title = within(
+      getByRole(shadow(element), 'heading', { name: /States/ }),
+    ).getByText('States');
+
+    const { right } = title.getBoundingClientRect();
+
+    for (const button of shadow(element).querySelectorAll(
+      '.pane-switch button',
+    ))
+      expect(button.getBoundingClientRect().left).toBeGreaterThan(right);
+  });
+});

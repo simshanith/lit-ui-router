@@ -14,6 +14,10 @@ Devtools for any [UI-Router](https://ui-router.github.io) `@uirouter/core` or `u
 npm install --save-dev ui-router-devtools
 ```
 
+The panel needs Chrome 123, Edge 123, Firefox 125 or Safari 17.5, or later, for Popover and `light-dark()`. In a browser without Popover, the pill and the fixed panel aren't drawn and one console warning names those versions. The recorder, the reporters and an [inline panel](#embedding) still run.
+
+The panel works on a page whose Content Security Policy is `style-src 'self'`.
+
 ## The panel
 
 The outline marks what a declaration says about a state: a box in place of the ring for `abstract`, a dot and arrow for `redirectTo` (drawn on the rail into a default child), a circled H for `dsr` or `deepStateRedirect` from `@uirouter/dsr`, and a box split by a dashed line for `sticky` from `@uirouter/sticky-states`. The inspector names each in words.
@@ -113,19 +117,21 @@ const svg = renderMapSvg(
 console.log(svg);
 ```
 
-A state needs only its `name` and `parent`; a recorded `StateInfo` fits as it is, and `future`, `abstract`, `redirectTo`, `dsr` and `sticky` add the marks the Outline shows. Labels are measured with `measure(text, font)`, which defaults to `monoWidth`, an estimate for a monospace face; pass a real measure, such as a canvas's, for exact widths, and pass the same one to `renderMapSvg`. `folds` opens or closes compounds by hand, and `rtl` mirrors the layout. An edge to a state inside a closed compound is drawn to the compound. The figure is `role="img"` with a `<title>`, its accessible name, and a `<desc>` that states the tree and its edges in words; the `title` and `description` options replace them. It sets its colours in `style` attributes, with no `<style>` element, so it can sit in a Vue template.
+A state needs only its `name` and `parent`; a recorded `StateInfo` fits as it is, and `future`, `abstract`, `redirectTo`, `dsr` and `sticky` add the marks the Outline shows. Labels are measured with `measure(text, font)`, which defaults to `monoWidth`, an estimate for a monospace face; pass a real measure, such as a canvas's, for exact widths, and pass the same one to `renderMapSvg`. `folds` opens or closes compounds by hand, and `rtl` mirrors the layout. An edge to a state inside a closed compound is drawn to the compound. The figure is `role="img"` with a `<title>`, its accessible name, and a `<desc>` that states the tree and its edges in words; the `title` and `description` options replace them. It sets its colours in `style` attributes, with no `<style>` element, so it can sit in a Vue template. A page whose Content Security Policy is `style-src 'self'` refuses those attributes; allow them with `style-src-attr 'unsafe-inline'`.
 
 The entry also exports the edge router, for a page that draws its own boxes: `route(boxes, edges)` returns each edge's path, and `mapBoxes(layout)` turns a layout into the boxes it takes. `observedEdges(session)`, from the package root, turns a recorded session into edges `renderMapSvg` can draw.
 
 ## Colour tokens
 
-The panel's colours are `--uird-*` custom properties: `surface`, `surface-raised`, `ink`, `muted`, `rule`, `rule-strong`, `red`, `on-red`, `active`, `exit`, `active-wash`, `depth-1` to `depth-4` and `select`. `ui-router-devtools/tokens.css` declares them on `:root`, with the panel's system colours for the identity and selection tokens under `forced-colors: active`, so a page can draw in the panel's colours:
+The panel's colours are `--uird-*` custom properties: `surface`, `surface-raised`, `ink`, `muted`, `rule`, `rule-strong`, `red`, `on-red`, `active`, `exit`, `active-wash`, `depth-1` to `depth-4` and `select`. `ui-router-devtools/tokens.css` declares them on `:root`, and as system colours under `forced-colors: active`, so a page can draw in the panel's colours:
 
 ```css
 @import 'ui-router-devtools/tokens.css';
 ```
 
 Each pair is a `light-dark()` value, so it follows the `color-scheme` of the element that uses it. A site that switches schemes with a class sets `color-scheme` with it, as VitePress does on `html.dark`. `ui-router-devtools/tokens` exports the same values as data, `TOKENS`, with `tokenValue(name)` and `tokensCss()`; the element's own `:host` block is generated from it too. `renderMapSvg` falls back to these values where a page sets none.
+
+A figure from `renderMapSvg` needs the sheet to follow forced colours. Browsers don't force SVG colours, and the figure's own fallbacks can't read the media query. With the sheet, `forced-colors: active` draws the figure in `Canvas` and `CanvasText` even where the page sets its own `--uird-*` colours, and so does the panel, which needs no sheet. A `fault` edge is then told from an `ok` one by the figure's `<desc>` alone.
 
 ## Entry points
 

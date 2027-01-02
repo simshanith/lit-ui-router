@@ -19,6 +19,7 @@ import {
   type Size,
 } from './pack.ts';
 import { fitView, type View } from './viewport.ts';
+import { inlineStyle } from './inline-style.ts';
 
 export { viewMapStyles } from './viewmap-styles.ts';
 
@@ -292,7 +293,7 @@ const renderBox = (
     role="none"
     class=${boxClasses(scene, node.view, compound)}
     data-view=${node.view.id}
-    style="inset-inline-start:${item.x}px;inset-block-start:${item.y}px;inline-size:${item.width}px;block-size:${item.height}px"
+    .style=${inlineStyle(`inset-inline-start:${item.x}px;inset-block-start:${item.y}px;inline-size:${item.width}px;block-size:${item.height}px`)}
   >
     ${renderHead(scene, node)}${
       compound
@@ -521,7 +522,7 @@ const renderTree = (
     class="nested vm-boxes"
     role="tree"
     aria-labelledby=${label}
-    style="inline-size:${placed.width}px;block-size:${placed.height}px;margin-inline-start:${view.x}px;margin-block-start:${view.y}px"
+    .style=${inlineStyle(`inline-size:${placed.width}px;block-size:${placed.height}px;margin-inline-start:${view.x}px;margin-block-start:${view.y}px`)}
     @keydown=${(event: KeyboardEvent) => onKey(host, event, rows, scene.focus)}
   >
     ${
