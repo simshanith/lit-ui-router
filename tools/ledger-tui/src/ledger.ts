@@ -4,6 +4,8 @@ import { Cache, Context, Duration, Effect, Exit, Layer, Schema } from 'effect';
 import type { HttpClient } from 'effect/http';
 
 import {
+  DOCS_SITE,
+  NPM_REGISTRY,
   PackumentSchema,
   read,
   type RecordedVersion,
@@ -34,10 +36,7 @@ export type Package = typeof PackageSchema.Type;
 
 /** `null` for a package npm lacks, such as one not published yet. */
 const packageOf = Effect.fnUntraced(function* (name: string) {
-  const packument = yield* read(
-    new URL(encodeURIComponent(name), 'https://registry.npmjs.org/'),
-    PackumentSchema,
-  );
+  const packument = yield* read(NPM_REGISTRY, [name], PackumentSchema);
 
   if (!packument) return null;
 
@@ -88,11 +87,14 @@ export class Ledger extends Context.Service<
       Effect.gen(function* () {
         const packages = yield* keepAnswers(packageOf);
 
-        const versions = yield* keepAnswers((path: string) =>
-          read(
-            new URL(path, 'https://lit-ui-router.dev/releases/'),
-            RecordedVersionSchema,
-          ),
+        const versions = yield* keepAnswers(
+          ([name, version]: readonly [name: string, version: string]) =>
+            // The last, empty segment is the page's trailing slash.
+            read(
+              DOCS_SITE,
+              ['releases', name, version, ''],
+              RecordedVersionSchema,
+            ),
         );
 
         return {
@@ -103,11 +105,7 @@ export class Ledger extends Context.Service<
           ).pipe(
             Effect.map((found) => found.filter((entry) => entry !== null)),
           ),
-          version: (name, version) =>
-            Cache.get(
-              versions,
-              `${encodeURIComponent(name)}/${encodeURIComponent(version)}/`,
-            ),
+          version: (name, version) => Cache.get(versions, [name, version]),
         };
       }),
     );

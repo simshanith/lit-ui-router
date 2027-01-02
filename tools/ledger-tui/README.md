@@ -26,6 +26,11 @@ Enter or → opens the selected row, Esc, Backspace or ← goes up, `q` quits.
   package pages serve HTML only ([www/DEPLOY.md](../../www/DEPLOY.md)). The full
   list, `GET /ledger`, takes a GitHub Actions OIDC token, so the app never calls
   it.
+- **It contacts two hosts and no other**: `registry.npmjs.org` and
+  `lit-ui-router.dev`, the constants at the top of `src/sources.ts`. Every request
+  is an HTTPS GET built there from one of them and encoded path segments, so a
+  name or version from an answer stays inside its segment. No redirect is
+  followed, not even on the same host: it fails, naming the host it pointed at.
 - **npm decides what is listed.** A version the ledger has and npm lacks, such as
   one tagged whose publish failed, is not in the list; its page still opens from
   the command line. A version npm has and the ledger lacks is listed, and opening
