@@ -97,6 +97,7 @@ const isValid = (history?: Partial<MemoryHistory> | null): boolean =>
   (history.entries as (Partial<MemoryHistoryEntry> | null)[]).every((entry) =>
     isString(entry?.url),
   ) &&
+  Number.isInteger(history.index) &&
   history.entries[history.index!] !== undefined;
 
 /**
@@ -114,7 +115,10 @@ export class MemoryHistoryLocationService implements LocationServices {
   // The newest transition still running; not globals.transition, which waits for onBefore hooks.
   #running: Transition | undefined;
   // Each transition a url change led to, redirects included, with the history it goes to.
-  readonly #targets = new WeakMap<Transition, MemoryHistory | undefined>();
+  readonly #targets = new WeakMap<
+    Transition,
+    MemoryHistory | null | undefined
+  >();
   // Whether no transition was created since the last url change.
   #idle = true;
 
@@ -125,32 +129,37 @@ export class MemoryHistoryLocationService implements LocationServices {
     const { transitionService } = router;
 
     this.#stopTracking = [
-      transitionService.onCreate({}, (transition) => {
-        const from = transition.redirectedFrom();
-        const isUrl = transition.options().source === 'url';
-        this.#idle = false;
+      // Not onCreate: `lazyLoad()` creates a transition it never runs. Ahead of every other hook, so in the same turn.
+      transitionService.onBefore(
+        {},
+        (transition): undefined => {
+          const from = transition.redirectedFrom();
+          const isUrl = transition.options().source === 'url';
+          this.#idle = false;
 
-        // The one already going there carries on, to the entry of the newest move.
-        if (transition._ignoredReason() === 'SameAsPending') {
-          // SAFETY: that reason means there is one.
-          if (isUrl)
-            this.#targets.set(router.globals.transition!, this.#history);
+          this.#targets.set(
+            transition,
+            isUrl ? this.#history : from && this.#targets.get(from),
+          );
 
-          return;
-        }
+          // The one already going there carries on, to the entry of the newest move.
+          if (transition._ignoredReason() === 'SameAsPending') {
+            // SAFETY: that reason means there is one.
+            if (isUrl)
+              this.#targets.set(router.globals.transition!, this.#history);
 
-        this.#targets.set(
-          transition,
-          from ? this.#targets.get(from) : isUrl ? this.#history : undefined,
-        );
+            return;
+          }
 
-        const clear = () => {
-          if (this.#running === transition) this.#running = undefined;
-        };
+          const clear = () => {
+            if (this.#running === transition) this.#running = undefined;
+          };
 
-        this.#running = transition;
-        transition.promise.then(clear, clear);
-      }),
+          this.#running = transition;
+          transition.promise.then(clear, clear);
+        },
+        { priority: 1e5 },
+      ),
 
       // Ahead of the url-writing hook (9999): a newer refused navigation may have put the history back.
       transitionService.onSuccess(
@@ -208,7 +217,7 @@ export class MemoryHistoryLocationService implements LocationServices {
   /**
    * Moves to the previous entry, as Back does, and syncs it. Returns `false`
    * when there is none, which leaves the press to the host. A move to an
-   * entry of the current state aborts the transition in flight, as `go()` to
+   * entry of the current state aborts the newest transition in flight, as `go()` to
    * the current state does.
    */
   back(): boolean {
@@ -228,11 +237,15 @@ export class MemoryHistoryLocationService implements LocationServices {
    * index, so a refused Back leaves `[A, B]` at `B`. A move or a pushed url
    * that redirects to the current state counts as done, as on push-state: it
    * keeps its entry, with the router's url, so repeated Backs still run out. Notifies no
-   * listener. While a newer transition runs, it does nothing: that one
-   * settles the history.
+   * listener. While a newer transition runs, or one already going to the same
+   * state, it does nothing: that one settles the history.
    */
   rollback(url: string, transition: Transition): true {
-    if (this.#running && this.#running !== transition) return true;
+    if (
+      (this.#running && this.#running !== transition) ||
+      transition._ignoredReason() === 'SameAsPending'
+    )
+      return true;
 
     const target = this.#targets.get(transition);
 

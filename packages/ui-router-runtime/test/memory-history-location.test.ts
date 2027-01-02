@@ -5,6 +5,7 @@ import { setImmediate } from 'node:timers/promises';
 import { installLocation } from '../src/url-service.ts';
 import type { InstalledLocation } from '../src/url-service.ts';
 import { MemoryLocationConfig } from '../src/memory-location.ts';
+import { lazyLoadPlugin } from '../src/lazy-load.ts';
 import { memoryHistoryLocationPlugin } from '../src/location-memory-history.ts';
 import type { MemoryHistory } from '../src/location-memory-history.ts';
 import { MemoryHistoryLocationService } from '../src/memory-history-location.ts';
@@ -289,7 +290,10 @@ describe('memoryHistoryLocationPlugin', () => {
       { entries: ['/a'], index: 0 },
       { entries: [{ url: '/a' }, { url: 5 }], index: 0 },
       { entries: urls },
-      ...[9, -1, 0.5, Number.NaN].map((index) => ({ entries: urls, index })),
+      ...[9, -1, 0.5, Number.NaN, '1', 'length'].map((index) => ({
+        entries: urls,
+        index,
+      })),
     ];
 
     for (const save of damaged) {
@@ -548,6 +552,143 @@ describe('memoryHistoryLocationPlugin: overlapping navigations', () => {
 
     assert.equal(service.canGoBack, false);
     assert.equal(service.back(), false);
+    router.dispose();
+  });
+});
+
+// `lazyLoad()` creates a transition and never runs it.
+const preloading = async (index: number, ...urls: string[]) => {
+  const app = await started(index, ...urls);
+  const { stateRegistry, stateService } = app.router;
+  app.router.plugin(lazyLoadPlugin);
+  stateRegistry.register({
+    name: 'lazy',
+    url: '/lazy',
+    lazyLoad: () => Promise.resolve({}),
+  });
+
+  return { ...app, preload: () => stateService.lazyLoad('lazy') };
+};
+
+describe('memoryHistoryLocationPlugin: a preload beside a navigation', () => {
+  it('still puts a refused Back back', async () => {
+    const { router, service, preload } = await preloading(1, '/a', '/b');
+    const { hook, answer } = held();
+    router.transitionService.onStart({ from: 'b' }, hook);
+    service.back();
+    await setImmediate();
+    await preload();
+
+    answer(false);
+    await setImmediate();
+    assert.equal(at(router), 'b');
+    assert.equal(shown(service), '/a [/b]');
+    router.dispose();
+  });
+
+  it('still lets Back cancel a link', async () => {
+    const { router, service, preload } = await preloading(0, '/a');
+    const { hook, answer } = held();
+    router.transitionService.onStart({ to: 'c' }, hook);
+    router.urlService!.url('/c', false);
+    await setImmediate();
+    await preload();
+
+    assert.equal(service.back(), true);
+    answer(true);
+    await setImmediate();
+    assert.equal(at(router), 'a');
+    router.dispose();
+  });
+
+  it('still leaves Back to the host after a failed one', async () => {
+    const { router, service, preload } = await preloading(1, '/a', '/b');
+    router.transitionService.onStart({ from: 'b' }, () => {
+      throw new Error('offline');
+    });
+    service.back();
+    await setImmediate();
+    await preload();
+
+    assert.equal(service.canGoBack, false);
+    assert.equal(service.back(), false);
+    router.dispose();
+  });
+});
+
+describe('memoryHistoryLocationPlugin: several navigations held at once', () => {
+  // Each transition's hook waits for its own answer, in the order they were created.
+  const holding = (router: UIRouter, event: 'onBefore' | 'onStart') => {
+    const answers: ((value: boolean) => void)[] = [];
+
+    router.transitionService[event](
+      {},
+      () =>
+        new Promise<boolean>((resolve) => {
+          answers.push(resolve);
+        }),
+    );
+
+    return async (index: number, value: boolean) => {
+      answers[index](value);
+      await setImmediate();
+    };
+  };
+
+  it('moves with a second Back allowed after the first was refused', async () => {
+    const { router, service } = await started(2, '/a', '/a?', '/b');
+    const start = held();
+    router.transitionService.onStart({ from: 'b' }, start.hook);
+    service.back();
+    await setImmediate();
+
+    const answer = holding(router, 'onBefore');
+    service.back();
+    start.answer(false);
+    await setImmediate();
+    await answer(0, true);
+    start.answer(true);
+    await setImmediate();
+
+    assert.equal(at(router), 'a');
+    assert.equal(shown(service), '[/a] /a? /b');
+    router.dispose();
+  });
+
+  it('restores every entry when two Backs to one state end ignored and refused', async () => {
+    const { router, service } = await started(2, '/a', '/a?', '/b');
+    const start = held();
+    router.transitionService.onStart({ from: 'b' }, start.hook);
+    const answer = holding(router, 'onBefore');
+    service.back();
+    service.back();
+    await answer(0, true);
+    await answer(1, true);
+    start.answer(false);
+    await setImmediate();
+
+    assert.equal(at(router), 'b');
+    assert.equal(shown(service), '/a /a? [/b]');
+    router.dispose();
+  });
+
+  it('is not held up by a superseded one whose hook never ends', async () => {
+    const { router, service } = await started(0, '/a');
+    router.transitionService.onStart({ to: 'c' }, held().hook);
+    router.urlService!.url('/c', false);
+    await setImmediate();
+    await router.stateService.go('b');
+
+    router.urlService!.url('/b?utm=1', false);
+    await setImmediate();
+    const before = shown(service);
+    const allow = router.transitionService.onStart({}, () => false);
+    service.url('/a', false);
+    await setImmediate();
+    allow();
+
+    assert.equal(at(router), 'b');
+    assert.equal(shown(service), before);
     router.dispose();
   });
 });
