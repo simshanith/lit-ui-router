@@ -109,6 +109,9 @@ export class RouterStore<
 
   private deregister?: (() => void) | undefined = undefined;
 
+  /** Counts attachments, so a transition from an earlier one can tell. */
+  private attachment = 0;
+
   private static readonly stores = new WeakMap<
     RouterStoreRouter,
     RouterStore
@@ -137,12 +140,13 @@ export class RouterStore<
   constructor() {
     makeAutoObservable<
       RouterStore<TTransition, TRejection>,
-      'router' | 'deregister'
+      'router' | 'deregister' | 'attachment'
     >(
       this,
       {
         router: false,
         deregister: false,
+        attachment: false,
         // Not an action: reads inside actions are untracked, and this must
         // be trackable from observer renders.
         includes: false,
@@ -187,7 +191,13 @@ export class RouterStore<
       this.update,
     ) as () => void;
 
-    const untrack = trackTransitionStatus(router, this.setStatus);
+    const attachment = ++this.attachment;
+    // The transition an earlier attachment held pending no longer clears it.
+    this.pending = undefined;
+
+    const untrack = trackTransitionStatus(router, (status) => {
+      if (attachment === this.attachment) this.setStatus(status);
+    });
 
     const detach = () => {
       // A second call must not clear a later attachment, whose hooks would run on.
