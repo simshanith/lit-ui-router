@@ -8,7 +8,7 @@ The promise under check, from the `interceptTraverse` option's docs: the handler
 pnpm run test:model
 ```
 
-The run is not part of `test`, so no turbo task or CI job runs it.
+The run is not part of `test`. It is its own turbo task in the `ci:pull_request` graph, so a model that stops giving its expected result fails the PR.
 
 ## Actions
 
