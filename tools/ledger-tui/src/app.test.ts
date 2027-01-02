@@ -9,7 +9,7 @@ import { App, Navigate } from './app.ts';
 import { Ledger, latestReleases, releasesOf } from './ledger.ts';
 import { Router } from './router.ts';
 
-// OpenTuiPlay draws to an element tree, without OpenTUI's native library, so this runs on any Node.
+// OpenTuiPlay draws to an element tree, without OpenTUI's native library: text and focus, not layout.
 const layerAt = (path: string) =>
   Navigate.layer.pipe(
     Layer.provideMerge(Router.layer(path)),

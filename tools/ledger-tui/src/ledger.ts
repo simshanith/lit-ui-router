@@ -1,4 +1,4 @@
-// The release ledger as a service. The spike answers from a recorded snapshot;
+// The release ledger as a service, answered from a recorded snapshot:
 // the live GET /ledger needs a GitHub Actions OIDC token (tools/release/src/lib/ledger.ts).
 import {
   type LedgerSnapshot,

@@ -10,13 +10,20 @@ import { App, Navigate } from './app.ts';
 import { Ledger } from './ledger.ts';
 import { Router } from './router.ts';
 
-const main = async (argv: readonly string[]): Promise<void> => {
+/** The path the command line names, the package list without one, or `undefined` for more than one. */
+export const startPath = (argv: readonly string[]): string | undefined => {
   const { positionals } = parseArgs({
     args: [...argv],
     allowPositionals: true,
   });
 
-  if (positionals.length > 1) {
+  return positionals.length > 1 ? undefined : (positionals[0] ?? '/');
+};
+
+const main = async (argv: readonly string[]): Promise<void> => {
+  const path = startPath(argv);
+
+  if (path === undefined) {
     console.error('usage: ledger-tui [path]');
     process.exitCode = 2;
 
@@ -43,7 +50,7 @@ const main = async (argv: readonly string[]): Promise<void> => {
   await OpenTuiHost.run(App, {}).pipe(
     Effect.provide(
       Navigate.layer.pipe(
-        Layer.provideMerge(Router.layer(positionals[0] ?? '/')),
+        Layer.provideMerge(Router.layer(path)),
         Layer.provide(Ledger.fixture),
       ),
     ),

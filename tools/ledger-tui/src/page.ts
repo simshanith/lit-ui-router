@@ -4,7 +4,7 @@ import { UiSchema } from 'effect/ui';
 import type { TypedRouteSnapshot } from 'ui-router-effect';
 
 import { distTagsOf, latestReleases } from './ledger.ts';
-import { read, settledInjector } from './router.ts';
+import { read } from './router.ts';
 
 /** What the screen draws for a settled route: plain data, so it can sit in the component's Model. */
 export const Page = UiSchema.TaggedEnum({
@@ -25,7 +25,7 @@ export type Page = typeof Page.Type;
 export const settledPage = (route: TypedRouteSnapshot): Page | null => {
   if (!route.transition) return null;
 
-  const injector = settledInjector(route.transition);
+  const injector = route.transition.injector();
 
   if (route.includes('packages.package.release')) {
     const release = read(injector, 'release');

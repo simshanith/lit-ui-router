@@ -2,7 +2,7 @@
   "name": "@tools/ledger-tui",
   "version": "0.0.1",
   "private": true,
-  "description": "Spike: the release ledger in a terminal, drawn by Effect UI's OpenTUI renderer and routed by ui-router-effect",
+  "description": "The release ledger in a terminal, drawn by Effect UI's OpenTUI renderer and routed by ui-router-effect",
   "bin": {
     "ledger-tui": "./src/main.ts"
   },

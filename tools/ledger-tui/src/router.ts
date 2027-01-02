@@ -3,20 +3,21 @@ import { Context, Effect, Layer, Schema } from 'effect';
 import {
   declaredResolves,
   effectResolve,
-  errorRef,
-  pendingRef,
   type ResolveInjector,
-  type ResolveTransition,
-  routeRef,
-  type RouterTransition,
 } from 'ui-router-effect';
-import { UIRouter } from 'ui-router-runtime';
+import { type Transition, UIRouter } from 'ui-router-runtime';
 import { withPlugins } from 'ui-router-runtime/installed';
 import { memoryLocationPlugin } from 'ui-router-runtime/location/memory';
 import { resolvesPlugin } from 'ui-router-runtime/resolves';
 import { urlRulesPlugin } from 'ui-router-runtime/url-rules';
 
 import { Ledger, releasesOf } from './ledger.ts';
+
+declare module 'ui-router-effect' {
+  interface RouteTypes {
+    transition: Transition;
+  }
+}
 
 export class NotInLedger extends Schema.TaggedError<NotInLedger>()(
   'NotInLedger',
@@ -38,11 +39,6 @@ export const read = <K extends keyof Resolved>(
   injector: ResolveInjector,
   token: K,
 ): Resolved[K] => injector.get<Resolved[K]>(token);
-
-/** The injector of a settled transition. WORKAROUND: a route snapshot types its transition without one. */
-export const settledInjector = (transition: RouterTransition) =>
-  // SAFETY: resolvesPlugin gives every transition an injector.
-  (transition as ResolveTransition).injector();
 
 const states = [
   {
@@ -127,11 +123,6 @@ export class Router extends Context.Service<Router, LedgerRouter>()(
         );
 
         yield* declaredResolves<Ledger>(router);
-
-        // The refs watch from first use, and the app asks too late to see the first transition.
-        routeRef(router);
-        pendingRef(router);
-        errorRef(router);
 
         router.urlService.listen();
         router.urlService.sync();

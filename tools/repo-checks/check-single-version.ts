@@ -31,7 +31,7 @@ const ALLOWED: SplitAllowance[] = [
   },
   {
     name: 'diff',
-    why: '@opentui/core pins 9.0.0 exactly, under the ledger-tui spike; the release tooling takes the catalog 10',
+    why: '@opentui/core pins 9.0.0 exactly, under @tools/ledger-tui; the release tooling takes the catalog 10',
   },
   {
     name: 'effect',
