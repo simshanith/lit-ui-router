@@ -4,7 +4,7 @@
 // Usage: pullfrog-backoff.ts gate [--json | --json-out <file>]
 //        pullfrog-backoff.ts drain [--dry-run] [--json | --json-out <file>]
 //
-// env: GH_TOKEN, and GH_REPO outside a checkout.
+// env: GH_TOKEN, and GH_REPO outside a checkout; `gate` writes `deferred` to GITHUB_OUTPUT.
 import { parseArgs } from 'node:util';
 
 import {
@@ -14,7 +14,7 @@ import {
   type JsonOutput,
 } from '@tools/cli/json-output.ts';
 import { messageOf } from '@tools/shared/errors.ts';
-import { logError, logWarning } from '@tools/shared/gha.ts';
+import { logError, logWarning, runMain, setOutput } from '@tools/shared/gha.ts';
 import { ensureGh } from '@tools/shared/gh.ts';
 
 import {
@@ -25,7 +25,7 @@ import {
   type DrainPlan,
   type Verdict,
 } from './backoff.ts';
-import { readRuns, rerun } from './runs.ts';
+import { DEFERRED_PREFIX, readRuns, rerun } from './runs.ts';
 
 const usage =
   'usage: pullfrog-backoff.ts <gate | drain [--dry-run]> [--json | --json-out <file>]';
@@ -42,7 +42,10 @@ type Report = DrainPlan | { backoff: Backoff; verdict: Verdict };
 
 const toJson = (value: Report): string => `${JSON.stringify(value, null, 2)}\n`;
 
-/** Exits 1 to defer the run. Any breakage lets it through: a refusal costs less than a lost review. */
+/**
+ * Defers the run: the `deferred` output holds the agent job back, and exit 1 leaves
+ * the run red to be rerun. Any breakage lets it through: a refusal costs less than a lost review.
+ */
 async function gate(now: number, output: JsonOutput): Promise<void> {
   try {
     await ensureGh();
@@ -54,8 +57,10 @@ async function gate(now: number, output: JsonOutput): Promise<void> {
 
     if (verdict.kind === 'run') return;
 
+    await setOutput('deferred', 'true');
+
     logError(
-      `Deferred: OpenCode's free model is refusing runs. This run reruns by itself after ${utc(verdict.until)}; don't ask again.`,
+      `${DEFERRED_PREFIX}OpenCode's free model is refusing runs. This run reruns by itself after ${utc(verdict.until)}; don't ask again.`,
     );
 
     process.exitCode = 1;
@@ -64,6 +69,12 @@ async function gate(now: number, output: JsonOutput): Promise<void> {
   }
 }
 
+const describeVerdict = (verdict: Verdict): string =>
+  verdict.kind === 'give-up'
+    ? `given up (${verdict.reason}); rerun it by hand`
+    : verdict.kind;
+
+/** Reruns what is due. A failed read throws and reruns nothing: it could hide a refusal. */
 async function drain(
   now: number,
   dryRun: boolean,
@@ -77,7 +88,7 @@ async function drain(
 
   for (const { run, verdict } of plan.waiting)
     console.error(
-      `  ${run.id} (attempt ${run.attempt}) ${run.title}: ${verdict.kind}`,
+      `  ${run.id} (attempt ${run.attempt}) ${run.title}: ${describeVerdict(verdict)}`,
     );
 
   for (const { id, title } of plan.rerun) {
@@ -121,4 +132,4 @@ const main = async (argv: readonly string[]): Promise<void> => {
   process.exitCode = 2;
 };
 
-if (import.meta.main) await main(process.argv.slice(2));
+if (import.meta.main) runMain(() => main(process.argv.slice(2)));

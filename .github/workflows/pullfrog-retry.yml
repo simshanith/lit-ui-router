@@ -28,8 +28,9 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read # checkout of main's tools
-      # Read run logs and rerun failed jobs
+      # List runs and rerun failed jobs
       actions: write
+      checks: read # the jobs' error annotations, which name a refusal
     steps:
       - name: Checkout code
         uses: actions/checkout@v7

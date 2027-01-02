@@ -36,9 +36,8 @@ const run = (
   title: 'Review #1',
   createdAt: attempts[0]?.[0] ?? at('00:00:00'),
   attempt: attempts.length,
-  inFlight: false,
-  attempts: attempts.map(([startedAt, outcome], index) => ({
-    number: index + 1,
+  state: 'failed',
+  attempts: attempts.map(([startedAt, outcome]) => ({
     startedAt,
     endedAt: startedAt + MINUTE,
     outcome,
@@ -242,7 +241,7 @@ describe('planDrain', () => {
   it('sends no probe beside a run in flight', () => {
     const runs = [
       run([[at('03:37:00'), 'refused']]),
-      run([], { attempt: 1, inFlight: true }),
+      run([], { attempt: 1, state: 'in-flight' }),
     ];
 
     assert.deepEqual(planDrain(runs, at('04:30:00')).rerun, []);
@@ -264,9 +263,9 @@ describe('planDrain', () => {
     const runs = [
       run([[at('03:00:00'), 'served']]),
       run([[at('03:10:00'), 'other']]),
-      run([[at('03:20:00'), 'deferred']], { attempt: 2, inFlight: true }),
-      // Attempt 2 was cancelled, so it has no outcome
-      run([[at('03:30:00'), 'deferred']], { attempt: 2 }),
+      run([[at('03:20:00'), 'deferred']], { attempt: 2, state: 'in-flight' }),
+      // Attempt 2 was cancelled before a job said anything
+      run([[at('03:30:00'), 'deferred']], { attempt: 2, state: 'done' }),
     ];
 
     assert.deepEqual(planDrain(runs, at('05:00:00')).waiting, []);

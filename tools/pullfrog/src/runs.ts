@@ -1,16 +1,13 @@
 // Reads recent Pullfrog runs through gh, as argv arrays tests assert through an
-// injectable Exec, and says how each attempt ended.
+// injectable Exec, and says how each attempt ended. One listing and two GraphQL
+// queries cover up to 100 runs. Anything unreadable throws: a refusal that went
+// missing would read as a clear back-off.
 
-import { messageOf } from '@tools/shared/errors.ts';
 import { defaultCapture, type Exec } from '@tools/shared/exec.ts';
-import { logWarning } from '@tools/shared/gha.ts';
 import * as v from 'valibot';
 
 import {
-  lastReset,
   LOOKBACK_MS,
-  MAX_ATTEMPTS,
-  QUEUE_MS,
   type Attempt,
   type Outcome,
   type PullfrogRun,
@@ -18,15 +15,23 @@ import {
 
 export const WORKFLOW = 'pullfrog.yml';
 
-/** The job and step that call the model. */
+/** The job that calls the model. */
 export const AGENT_JOB = 'pullfrog';
 
-export const AGENT_STEP = 'Run agent';
-
-/** The job and step that defer a run; only this step failing means deferred. */
+/** The job that defers a run. */
 export const GATE_JOB = 'backoff';
 
-export const GATE_STEP = 'Check the back-off';
+/** How the gate's own error annotation starts, which tells a deferral from a broken gate. */
+export const DEFERRED_PREFIX = 'Deferred: ';
+
+/**
+ * The Pullfrog action's own error annotation for a refusal. Anchored: the error's
+ * name may also turn up in what the agent reads and prints.
+ */
+const REFUSED = /^action failed: .*FreeUsageLimitError/s;
+
+/** The most ids GraphQL's `nodes` takes. */
+const BATCH = 100;
 
 const TimeSchema = v.pipe(
   v.string(),
@@ -36,6 +41,7 @@ const TimeSchema = v.pipe(
 
 const RunSchema = v.object({
   id: v.number(),
+  node_id: v.string(),
   display_title: v.string(),
   run_attempt: v.number(),
   status: v.string(),
@@ -45,71 +51,101 @@ const RunSchema = v.object({
   updated_at: TimeSchema,
 });
 
-const StepSchema = v.object({
-  name: v.string(),
-  conclusion: v.nullable(v.string()),
-});
-
 const JobSchema = v.object({
+  id: v.string(),
   name: v.string(),
-  run_attempt: v.number(),
   conclusion: v.nullable(v.string()),
-  started_at: v.nullable(TimeSchema),
-  completed_at: v.nullable(TimeSchema),
-  steps: v.array(StepSchema),
+  startedAt: v.nullable(TimeSchema),
+  completedAt: v.nullable(TimeSchema),
 });
 
-/** Runs read at once; each costs one listing and a log per failed attempt. */
-const READ_CONCURRENCY = 8;
+/** A whole connection: a second page would hide a job or an annotation, so it is an error. */
+const wholeList = <const TSchema extends v.GenericSchema>(item: TSchema) =>
+  v.object({
+    pageInfo: v.object({ hasNextPage: v.literal(false) }),
+    nodes: v.array(item),
+  });
+
+const JobsSchema = v.object({
+  databaseId: v.number(),
+  checkSuite: v.object({ checkRuns: wholeList(JobSchema) }),
+});
+
+const AnnotationsSchema = v.object({
+  id: v.string(),
+  // A failed job always has one; none means they are not readable yet
+  annotations: v.pipe(
+    wholeList(
+      v.object({
+        annotationLevel: v.nullable(v.string()),
+        message: v.string(),
+      }),
+    ),
+    v.check(({ nodes }) => nodes.length > 0, 'a failed job has no annotations'),
+  ),
+});
 
 type ListedRun = v.InferOutput<typeof RunSchema>;
 
 type Job = v.InferOutput<typeof JobSchema>;
 
-/** `gh api` argv printing one JSON object per line, across every page. */
-const listArgs = (path: string, list: string): string[] => [
-  'api',
-  '--paginate',
-  `repos/{owner}/{repo}/actions/${path}`,
-  '--jq',
-  `.${list}[] | tojson`,
-];
-
+/** `gh api` argv printing one JSON run per line, across every page. */
 export const runListArgs = (since: number): string[] => {
   const created = encodeURIComponent(`>=${new Date(since).toISOString()}`);
 
-  return listArgs(
-    `workflows/${WORKFLOW}/runs?per_page=100&created=${created}`,
-    'workflow_runs',
-  );
+  return [
+    'api',
+    '--paginate',
+    `repos/{owner}/{repo}/actions/workflows/${WORKFLOW}/runs?per_page=100&created=${created}`,
+    '--jq',
+    '.workflow_runs[] | tojson',
+  ];
 };
 
-/** Every attempt's jobs in one listing. */
-export const jobListArgs = (runId: number): string[] =>
-  listArgs(`runs/${runId}/jobs?filter=all&per_page=100`, 'jobs');
+/** The jobs of every attempt; a job is a check run in its workflow run's check suite. */
+export const JOBS_QUERY = `query($ids: [ID!]!) {
+  nodes(ids: $ids) {
+    ... on WorkflowRun {
+      databaseId
+      checkSuite {
+        checkRuns(first: 100, filterBy: { checkType: ALL }) {
+          pageInfo { hasNextPage }
+          nodes { id name conclusion startedAt completedAt }
+        }
+      }
+    }
+  }
+}`;
 
-export const failedLogArgs = (runId: number, attempt: number): string[] => [
-  'run',
-  'view',
-  String(runId),
-  '--attempt',
-  String(attempt),
-  '--log-failed',
+export const ANNOTATIONS_QUERY = `query($ids: [ID!]!) {
+  nodes(ids: $ids) {
+    ... on CheckRun {
+      id
+      annotations(first: 100) {
+        pageInfo { hasNextPage }
+        nodes { annotationLevel message }
+      }
+    }
+  }
+}`;
+
+export const nodesArgs = (query: string, ids: readonly string[]): string[] => [
+  'api',
+  'graphql',
+  '-f',
+  `query=${query}`,
+  ...ids.flatMap((id) => ['-f', `ids[]=${id}`]),
+  '--jq',
+  '.data.nodes[] | tojson',
 ];
 
+/** The endpoint behind `gh run rerun --failed`, in one request instead of several. */
 export const rerunArgs = (runId: number): string[] => [
-  'run',
-  'rerun',
-  String(runId),
-  '--failed',
+  'api',
+  '--method',
+  'POST',
+  `repos/{owner}/{repo}/actions/runs/${runId}/rerun-failed-jobs`,
 ];
-
-/**
- * Whether a failed attempt's log shows the refusal. Only the action's own error
- * line counts: the agent may print the error's name while reviewing this code.
- */
-export const isRefusalLog = (log: string): boolean =>
-  /##\[error\]action failed: .*FreeUsageLimitError/.test(log);
 
 const parseLines = <const TSchema extends v.GenericSchema>(
   schema: TSchema,
@@ -120,121 +156,151 @@ const parseLines = <const TSchema extends v.GenericSchema>(
     .filter((line) => line !== '')
     .map((line) => v.parse(schema, JSON.parse(line)));
 
-const failedAt = (job: Job, name: string, step: string): boolean =>
-  job.name === name &&
-  job.conclusion === 'failure' &&
-  job.steps.some((s) => s.name === step && s.conclusion === 'failure');
-
-/** An unreadable log says nothing about the limit; it must not stop the other runs. */
-async function agentOutcome(
-  runId: number,
-  attempt: number,
+async function readNodes<const TSchema extends v.GenericSchema>(
+  query: string,
+  ids: readonly string[],
+  schema: TSchema,
   exec: Exec,
-): Promise<Outcome> {
-  try {
-    const { stdout } = await exec('gh', failedLogArgs(runId, attempt));
+): Promise<v.InferOutput<TSchema>[]> {
+  const nodes: v.InferOutput<TSchema>[] = [];
 
-    return isRefusalLog(stdout) ? 'refused' : 'other';
-  } catch (error: unknown) {
-    logWarning(
-      `could not read the log of run ${runId} attempt ${attempt}: ${messageOf(error)}`,
+  for (let i = 0; i < ids.length; i += BATCH) {
+    const batch = ids.slice(i, i + BATCH);
+    const { stdout } = await exec('gh', nodesArgs(query, batch));
+    nodes.push(...parseLines(schema, stdout));
+  }
+
+  if (nodes.length !== ids.length)
+    throw new Error(
+      `asked GitHub for ${ids.length} nodes, got ${nodes.length}`,
     );
 
-    return 'other';
-  }
+  return nodes;
 }
 
-async function readAttempt(
-  runId: number,
+const isFailedJob = (job: Job): boolean =>
+  job.conclusion === 'FAILURE' &&
+  (job.name === AGENT_JOB || job.name === GATE_JOB);
+
+/** What a finished job says about the limit; `undefined` when it says nothing and its run went on. */
+const outcomeOf = (
   job: Job,
+  errors: readonly string[],
+): Outcome | undefined => {
+  if (job.name === GATE_JOB) {
+    if (job.conclusion === 'CANCELLED') return 'other';
+
+    return errors.some((message) => message.startsWith(DEFERRED_PREFIX))
+      ? 'deferred'
+      : undefined;
+  }
+
+  if (job.name !== AGENT_JOB || job.conclusion === 'SKIPPED') return undefined;
+
+  if (job.conclusion === 'SUCCESS') return 'served';
+
+  return errors.some((message) => REFUSED.test(message)) ? 'refused' : 'other';
+};
+
+const readAttempt = (
+  job: Job,
+  errors: ReadonlyMap<string, readonly string[]>,
+): Attempt[] => {
+  const { startedAt, completedAt } = job;
+
+  if (startedAt === null || completedAt === null) return [];
+
+  const outcome = outcomeOf(job, errors.get(job.id) ?? []);
+
+  return outcome === undefined
+    ? []
+    : [{ startedAt, endedAt: completedAt, outcome }];
+};
+
+/** Every attempt of each run, oldest first, by run id. */
+async function readAttempts(
+  runs: readonly ListedRun[],
   exec: Exec,
-): Promise<Attempt[]> {
-  const { run_attempt: number, started_at, completed_at } = job;
+): Promise<Map<number, Attempt[]>> {
+  const jobsByRun = await readNodes(
+    JOBS_QUERY,
+    runs.map((run) => run.node_id),
+    JobsSchema,
+    exec,
+  );
 
-  if (started_at === null || completed_at === null) return [];
+  const failed = jobsByRun
+    .flatMap((run) => run.checkSuite.checkRuns.nodes)
+    .filter(isFailedJob);
 
-  const times = { number, startedAt: started_at, endedAt: completed_at };
+  const annotated = await readNodes(
+    ANNOTATIONS_QUERY,
+    failed.map((job) => job.id),
+    AnnotationsSchema,
+    exec,
+  );
 
-  if (failedAt(job, GATE_JOB, GATE_STEP))
-    return [{ ...times, outcome: 'deferred' }];
+  const errors = new Map(
+    annotated.map(({ id, annotations }) => [
+      id,
+      annotations.nodes.flatMap(({ annotationLevel, message }) =>
+        annotationLevel === 'FAILURE' ? [message] : [],
+      ),
+    ]),
+  );
 
-  if (failedAt(job, AGENT_JOB, AGENT_STEP))
-    return [{ ...times, outcome: await agentOutcome(runId, number, exec) }];
-
-  return [];
+  return new Map(
+    jobsByRun.map(({ databaseId, checkSuite }) => [
+      databaseId,
+      checkSuite.checkRuns.nodes
+        .flatMap((job) => readAttempt(job, errors))
+        .toSorted((a, b) => a.startedAt - b.startedAt),
+    ]),
+  );
 }
 
-async function readAttempts(runId: number, exec: Exec): Promise<Attempt[]> {
-  const { stdout } = await exec('gh', jobListArgs(runId));
-  const attempts: Attempt[] = [];
+const stateOf = (run: ListedRun): PullfrogRun['state'] => {
+  if (run.status !== 'completed') return 'in-flight';
 
-  for (const job of parseLines(JobSchema, stdout))
-    attempts.push(...(await readAttempt(runId, job, exec)));
+  return run.conclusion === 'failure' ? 'failed' : 'done';
+};
 
-  return attempts;
-}
-
-const isServed = (run: ListedRun): boolean => run.conclusion === 'success';
-
-async function readRun(run: ListedRun, exec: Exec): Promise<PullfrogRun> {
-  const attempts: Attempt[] = isServed(run)
-    ? [
-        {
-          number: run.run_attempt,
-          startedAt: run.run_started_at,
-          endedAt: run.updated_at,
-          outcome: 'served',
-        },
-      ]
-    : await readAttempts(run.id, exec);
-
-  return {
-    id: run.id,
-    title: run.display_title,
-    createdAt: run.created_at,
-    attempt: run.run_attempt,
-    inFlight: run.status !== 'completed',
-    attempts,
-  };
-}
-
-/** Whether a run that wasn't served can still matter: to the back-off, or as a waiting run. */
-const isRelevant = (run: ListedRun, clearedAt: number, now: number): boolean =>
-  run.status !== 'completed' ||
-  run.updated_at >= clearedAt ||
-  (run.conclusion === 'failure' &&
-    run.run_attempt < MAX_ATTEMPTS &&
-    now - run.created_at <= QUEUE_MS);
-
-/**
- * The recent runs, oldest first. Jobs and logs are read only for the runs that
- * can matter, so a day without a refusal costs one request.
- */
+/** The recent runs, oldest first. A lookback of served runs costs the listing alone. */
 export async function readRuns(
   now: number,
   exec: Exec = defaultCapture,
 ): Promise<PullfrogRun[]> {
   const { stdout } = await exec('gh', runListArgs(now - LOOKBACK_MS));
-
   const listed = parseLines(RunSchema, stdout).toSorted((a, b) => a.id - b.id);
 
-  const clearedAt = Math.max(
-    lastReset(now),
-    ...listed.filter(isServed).map((run) => run.updated_at),
+  const attempts = await readAttempts(
+    listed.filter(
+      ({ conclusion }) => conclusion !== 'success' && conclusion !== 'skipped',
+    ),
+    exec,
   );
 
-  const relevant = listed.filter(
-    (run) => isServed(run) || isRelevant(run, clearedAt, now),
-  );
+  return listed.map((run) => {
+    const served: Attempt[] =
+      run.conclusion === 'success'
+        ? [
+            {
+              startedAt: run.run_started_at,
+              endedAt: run.updated_at,
+              outcome: 'served',
+            },
+          ]
+        : [];
 
-  const runs: PullfrogRun[] = [];
-
-  for (let i = 0; i < relevant.length; i += READ_CONCURRENCY) {
-    const batch = relevant.slice(i, i + READ_CONCURRENCY);
-    runs.push(...(await Promise.all(batch.map((run) => readRun(run, exec)))));
-  }
-
-  return runs;
+    return {
+      id: run.id,
+      title: run.display_title,
+      createdAt: run.created_at,
+      attempt: run.run_attempt,
+      state: stateOf(run),
+      attempts: attempts.get(run.id) ?? served,
+    };
+  });
 }
 
 export async function rerun(

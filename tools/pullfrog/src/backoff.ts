@@ -43,20 +43,19 @@ export type Outcome = 'served' | 'refused' | 'deferred' | 'other';
 
 /** One finished attempt of a run; times are epoch milliseconds. */
 export type Attempt = {
-  readonly number: number;
   readonly startedAt: number;
   readonly endedAt: number;
   readonly outcome: Outcome;
 };
 
-/** One Pullfrog run with the attempts that have finished. */
+/** One Pullfrog run with the attempts that have finished, oldest first. */
 export type PullfrogRun = {
   readonly id: number;
   readonly title: string;
   readonly createdAt: number;
   /** The latest attempt's number, finished or not. */
   readonly attempt: number;
-  readonly inFlight: boolean;
+  readonly state: 'in-flight' | 'failed' | 'done';
   readonly attempts: readonly Attempt[];
 };
 
@@ -135,7 +134,10 @@ export const backoffAt = (
   };
 };
 
-/** Whether a run may call the model now, and if not, when. */
+/**
+ * Whether a run may call the model now, and if not, when. Once the delay is over
+ * every new run may, until one is refused; only reruns are held to a single probe.
+ */
 export const mayRun = (
   backoff: Backoff,
   now: number,
@@ -144,13 +146,13 @@ export const mayRun = (
     ? { kind: 'wait', until: backoff.until }
     : { kind: 'run' };
 
-/** Whether a run's latest attempt ended refused or deferred: the queue. */
+/** Whether a failed run's latest attempt ended refused or deferred: the queue. */
 export const isWaiting = (run: PullfrogRun): boolean => {
-  if (run.inFlight) return false;
+  if (run.state !== 'failed') return false;
 
-  const latest = run.attempts.find(({ number }) => number === run.attempt);
+  const latest = run.attempts.at(-1)?.outcome;
 
-  return latest?.outcome === 'refused' || latest?.outcome === 'deferred';
+  return latest === 'refused' || latest === 'deferred';
 };
 
 /** What happens to a waiting run. */
@@ -181,7 +183,7 @@ export type DrainPlan = {
 const rerunLimit = (backoff: Backoff, runs: readonly PullfrogRun[]): number => {
   if (backoff.kind === 'clear') return MAX_RERUNS_PER_DRAIN;
 
-  return runs.some((run) => run.inFlight) ? 0 : 1;
+  return runs.some((run) => run.state === 'in-flight') ? 0 : 1;
 };
 
 /** Plans a drain; runs with the fewest attempts go first, so probes don't spend one run's. */

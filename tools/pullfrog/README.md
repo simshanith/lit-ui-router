@@ -11,17 +11,51 @@ tools/pullfrog/src/pullfrog-backoff.ts drain --dry-run [--json]
 That prints the current state and what a drain would rerun. Run it inside a
 checkout, or set `GH_REPO`, so `gh` knows the repository.
 
-- `gate` runs first in [`pullfrog.yml`](../../.github/workflows/pullfrog.yml) and
-  fails the run while a back-off is in force. If the check itself breaks, the run
-  goes ahead.
+- `gate` runs in the `backoff` job of
+  [`pullfrog.yml`](../../.github/workflows/pullfrog.yml). During a back-off it sets
+  the `deferred` output, which holds the agent job back, and fails the run.
 - `drain` runs in [`pullfrog-retry.yml`](../../.github/workflows/pullfrog-retry.yml)
-  and reruns the refused and deferred runs that are due.
+  and reruns the refused and deferred runs that are due. It logs each run it has
+  given up on, by age or attempts, until that run leaves the lookback.
+
+## State
 
 Both derive the state from the recent runs of `pullfrog.yml`; nothing is stored.
 A run the model served clears the back-off, and so does the daily reset. Refusals
-of runs that were in flight together count as one. During a back-off, a drain
-sends one run, and only when no other is in flight. A refusal is recognised by the
-Pullfrog action's own error line in the failed log.
+of runs that were in flight together count as one.
+
+During a back-off, a drain reruns one run once the delay is over, and only when no
+other is in flight. New requests have no such limit: after the delay, every new run
+goes ahead until one is refused.
+
+## When a check breaks
+
+The gate fails open and the drain fails closed. If the gate can't read GitHub, or its
+job fails or times out in checkout, setup or install, the agent runs anyway; the run
+then ends red even when the review succeeds. A cancelled run, and a `backoff` job
+that GitHub never starts, do not reach the agent. If the drain can't read everything
+it needs, it fails and reruns nothing, since a missing refusal would look like a clear
+back-off.
+
+## What counts as a refusal
+
+An error annotation on the failed agent job that starts with the Pullfrog action's
+`action failed:` and names `FreeUsageLimitError`. Text in the log doesn't count, so
+a review that prints this code and then times out is not a refusal. An agent could
+still forge one if its raw output reached the log as an `::error::` workflow command
+in a run that also fails. That would delay other runs until the next served run or
+the reset, and rerun the forging one.
+
+## API use
+
+A check costs one REST request for each 100 runs in the lookback, one GraphQL request
+for each 100 of those that weren't served, and one for each 100 failed jobs, each
+worth one point. That came to four on the real runs of 20 December. A rerun costs one
+more REST request. `GITHUB_TOKEN` gets 1,000 REST requests and 1,000 GraphQL points an
+hour per repository. Simulating that day's 68 requests with the model refusing from 03:36
+until midnight, the busiest hour, after the reset, took 94 REST requests and 78 points.
+
+## Constants
 
 The reset time, the delays and the limits are the constants at the top of
 [`src/backoff.ts`](src/backoff.ts).

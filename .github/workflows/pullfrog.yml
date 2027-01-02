@@ -10,6 +10,8 @@
 #
 # `backoff` defers a run while the free model is refusing (tools/pullfrog); a deferred
 # run fails before the agent starts, and pullfrog-retry.yml reruns it when it is due.
+# Only its `deferred` output or its being skipped holds the agent back: a `backoff` job
+# that breaks in any other way lets the agent run.
 name: Pullfrog
 run-name: ${{ inputs.name || github.workflow }}
 
@@ -28,9 +30,10 @@ permissions: {}
 jobs:
   backoff:
     # Release and Dependabot PRs get no review. The prompt is Pullfrog's JSON payload,
-    # which names them: `labels` on a PR event, `issue_labels` on a comment.
+    # which names them: `labels` on a PR event, `issue_labels` on a comment. Only a prompt
+    # that starts like that payload is parsed; a hand-typed one may not be JSON.
     if: >-
-      !startsWith(inputs.prompt, '{')
+      !startsWith(inputs.prompt, '{"~pullfrog":')
       || !(contains(fromJSON(inputs.prompt).event.context.labels, 'release')
       || contains(fromJSON(inputs.prompt).event.context.issue_labels, 'release')
       || fromJSON(inputs.prompt).event.context.author == 'dependabot[bot]')
@@ -38,8 +41,11 @@ jobs:
     timeout-minutes: 10
     permissions:
       contents: read
-      # List recent runs and read their logs; a job of its own, so the agent never holds this token
+      # List recent runs and read their jobs' annotations; a job of its own, so the agent never holds this token
       actions: read
+      checks: read
+    outputs:
+      deferred: ${{ steps.gate.outputs.deferred }}
     steps:
       - name: Checkout code
         uses: actions/checkout@v7
@@ -52,6 +58,7 @@ jobs:
       - name: Install dependencies
         run: mise run setup --filter '@tools/pullfrog...'
       - name: Check the back-off
+        id: gate
         run: mise run //tools/pullfrog:gate
         env:
           GH_TOKEN: ${{ github.token }}
@@ -59,6 +66,10 @@ jobs:
 
   pullfrog:
     needs: backoff
+    if: >-
+      !cancelled()
+      && needs.backoff.result != 'skipped'
+      && needs.backoff.outputs.deferred != 'true'
     runs-on: ubuntu-26.04
     timeout-minutes: 40
     permissions:

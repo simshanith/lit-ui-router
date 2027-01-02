@@ -476,7 +476,7 @@ refused the run with its free-model limit (`FreeUsageLimitError`). Until the
 model serves a run again or the limit's daily reset, assumed to be 00:00 UTC,
 runs back off: a new run is deferred, failing in its `backoff` job before it
 reaches the model, and
-[`pullfrog-retry.yml`](../.github/workflows/pullfrog-retry.yml) sends one
+[`pullfrog-retry.yml`](../.github/workflows/pullfrog-retry.yml) reruns one
 waiting run at a time, with a growing delay after each refusal. Once the
 back-off clears, it reruns every run still waiting. So don't ask again: a new
 request only joins the queue, and starts a second review alongside the rerun.

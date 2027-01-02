@@ -7,248 +7,348 @@ import { workspaceRoot } from '@tools/bootstrap/root.ts';
 import type { Exec } from '@tools/shared/exec.ts';
 import { parse } from 'yaml';
 
+import { planDrain } from './backoff.ts';
 import {
   AGENT_JOB,
-  AGENT_STEP,
-  failedLogArgs,
+  ANNOTATIONS_QUERY,
   GATE_JOB,
-  GATE_STEP,
-  isRefusalLog,
-  jobListArgs,
+  JOBS_QUERY,
+  nodesArgs,
   readRuns,
   rerunArgs,
   runListArgs,
   WORKFLOW,
 } from './runs.ts';
 
-const NOW = Date.parse('2026-12-20T06:00:00Z');
+const NOW = Date.parse('2026-12-20T05:05:00Z');
 
-/** The error line of a run refused on 20 December, as `gh run view --log-failed` prints it. */
-const REFUSED_LOG =
-  'pullfrog\tUNKNOWN STEP\t2026-12-20T22:16:28.5579093Z ##[error]action failed: provider error: Free usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models. (429): {"type":"error","error":{"type":"FreeUsageLimitError","message":"Free usage limit reached."}}\n';
+/** The error annotation of a run refused on 20 December. */
+const REFUSED =
+  'action failed: provider error: Free usage limit reached. Connect a provider or subscribe to OpenCode Go to keep going, or switch models. (429): {"type":"error","error":{"type":"FreeUsageLimitError","message":"Free usage limit reached."}}';
 
-/** The listing fields a test varies. */
-type ListedFields = {
-  run_attempt?: number;
-  status?: string;
-  conclusion?: string | null;
-  created_at?: string;
-  updated_at?: string;
+const DEFERRED = "Deferred: OpenCode's free model is refusing runs.";
+
+/** One job of a run, with its error annotations when it failed. */
+type FakeJob = {
+  name: string;
+  conclusion: string | null;
+  errors?: readonly string[];
+  /** Minutes after 05:00. */
+  at?: number;
 };
 
-/** One line of the run listing. */
-const listedRun = (id: number, overrides: ListedFields = {}): string =>
+type FakeRun = {
+  id: number;
+  attempt?: number;
+  status?: string;
+  conclusion?: string | null;
+  jobs?: readonly FakeJob[];
+};
+
+const minute = (value: number): string => `2026-12-20T05:0${value}:00Z`;
+
+const listing = (run: FakeRun): string =>
   JSON.stringify({
-    id,
-    display_title: `Review #${id}`,
-    run_attempt: 1,
-    status: 'completed',
-    conclusion: 'failure',
-    created_at: '2026-12-20T05:00:00Z',
-    run_started_at: '2026-12-20T05:00:00Z',
-    updated_at: '2026-12-20T05:02:00Z',
+    id: run.id,
+    node_id: `run-${run.id}`,
+    display_title: `Review #${run.id}`,
+    run_attempt: run.attempt ?? 1,
+    status: run.status ?? 'completed',
+    conclusion: run.conclusion === undefined ? 'failure' : run.conclusion,
+    created_at: minute(0),
+    run_started_at: minute(0),
+    updated_at: minute(2),
     // The API returns more than the schema reads
     head_branch: 'main',
-    ...overrides,
   });
 
-/** One line of a run's job listing: a first attempt that failed at `step`. */
-const failedJob = (name: string, step: string): string =>
+const jobsNode = (run: FakeRun): string =>
   JSON.stringify({
-    name,
-    run_attempt: 1,
-    conclusion: 'failure',
-    started_at: '2026-12-20T05:00:10Z',
-    completed_at: '2026-12-20T05:01:50Z',
-    steps: [
-      { name: 'Checkout code', conclusion: 'success' },
-      { name: step, conclusion: 'failure' },
-    ],
+    databaseId: run.id,
+    checkSuite: {
+      checkRuns: {
+        pageInfo: { hasNextPage: false },
+        nodes: (run.jobs ?? []).map(({ name, conclusion, at = 0 }, index) => ({
+          id: `job-${run.id}-${index}`,
+          name,
+          conclusion,
+          startedAt: minute(at),
+          completedAt: conclusion === null ? null : minute(at + 1),
+        })),
+      },
+    },
   });
 
-const RUNNING_JOB = JSON.stringify({
-  name: AGENT_JOB,
-  run_attempt: 2,
-  conclusion: null,
-  started_at: '2026-12-20T05:10:10Z',
-  completed_at: null,
-  steps: [{ name: AGENT_STEP, conclusion: null }],
-});
+const annotationsNode = (id: string, errors: readonly string[]): string =>
+  JSON.stringify({
+    id,
+    annotations: {
+      pageInfo: { hasNextPage: false },
+      nodes: [
+        { annotationLevel: 'WARNING', message: `noise ${REFUSED}` },
+        ...errors.map((message) => ({ annotationLevel: 'FAILURE', message })),
+      ],
+    },
+  });
 
-/** A gh that answers by argv; an argv it doesn't know rejects. */
-const fakeGh = (answers: ReadonlyMap<string, string>) => {
-  const calls: string[] = [];
+/** A gh over `runs`; `broken` picks the query that fails, `calls` records the argv. */
+const fakeGh = (runs: readonly FakeRun[], broken?: string) => {
+  const calls: (readonly string[])[] = [];
+
+  const answer = (args: readonly string[]): string => {
+    if (!args.includes('graphql')) return runs.map(listing).join('\n');
+
+    const ids = args.flatMap((arg) =>
+      arg.startsWith('ids[]=') ? [arg.slice('ids[]='.length)] : [],
+    );
+
+    if (args.includes(`query=${JOBS_QUERY}`))
+      return runs
+        .flatMap((run) =>
+          ids.includes(`run-${run.id}`) ? [jobsNode(run)] : [],
+        )
+        .join('\n');
+
+    return ids
+      .map((id) => {
+        const [, run, job] = id.split('-').map(Number);
+        const fake = runs.find((r) => r.id === run)?.jobs?.[job ?? 0];
+
+        return annotationsNode(id, fake?.errors ?? []);
+      })
+      .join('\n');
+  };
 
   const exec: Exec = (_command, args) => {
-    const key = args.join(' ');
-    calls.push(key);
-    const stdout = answers.get(key);
+    calls.push(args);
 
-    if (stdout === undefined) return Promise.reject(new Error(`no ${key}`));
-
-    return Promise.resolve({ stdout, stderr: '' });
+    return broken !== undefined && args.includes(`query=${broken}`)
+      ? Promise.reject(new Error('HTTP 403: rate limit'))
+      : Promise.resolve({ stdout: answer(args), stderr: '' });
   };
 
   return { exec, calls };
 };
 
-const LIST = runListArgs(Date.parse('2026-12-17T00:00:00Z')).join(' ');
+const agentFailed = (error: string, at?: number): FakeJob => ({
+  name: AGENT_JOB,
+  conclusion: 'FAILURE',
+  errors: [error],
+  at,
+});
 
-const jobs = (id: number): string => jobListArgs(id).join(' ');
+const gateFailed = (error: string): FakeJob => ({
+  name: GATE_JOB,
+  conclusion: 'FAILURE',
+  errors: [error],
+});
 
-const log = (id: number, attempt = 1): string =>
-  failedLogArgs(id, attempt).join(' ');
+const AGENT_SKIPPED: FakeJob = { name: AGENT_JOB, conclusion: 'SKIPPED' };
+
+const outcomes = async (jobs: readonly FakeJob[]): Promise<string[]> => {
+  const [run] = await readRuns(NOW, fakeGh([{ id: 1, jobs }]).exec);
+
+  return (run?.attempts ?? []).map(({ outcome }) => outcome);
+};
 
 describe('argv', () => {
-  it('lists the runs of the workflow since a time, every attempt of a run, and a log', () => {
-    assert.equal(
-      LIST,
-      'api --paginate repos/{owner}/{repo}/actions/workflows/pullfrog.yml/runs?per_page=100&created=%3E%3D2026-12-17T00%3A00%3A00.000Z --jq .workflow_runs[] | tojson',
-    );
+  it('lists the runs of the workflow since a time', () => {
+    assert.deepEqual(runListArgs(Date.parse('2026-12-17T00:00:00Z')), [
+      'api',
+      '--paginate',
+      'repos/{owner}/{repo}/actions/workflows/pullfrog.yml/runs?per_page=100&created=%3E%3D2026-12-17T00%3A00%3A00.000Z',
+      '--jq',
+      '.workflow_runs[] | tojson',
+    ]);
+  });
 
-    assert.equal(
-      jobs(7),
-      'api --paginate repos/{owner}/{repo}/actions/runs/7/jobs?filter=all&per_page=100 --jq .jobs[] | tojson',
-    );
+  it('queries nodes by id, and reruns failed jobs in one request', () => {
+    assert.deepEqual(nodesArgs('q', ['a', 'b']), [
+      'api',
+      'graphql',
+      '-f',
+      'query=q',
+      '-f',
+      'ids[]=a',
+      '-f',
+      'ids[]=b',
+      '--jq',
+      '.data.nodes[] | tojson',
+    ]);
 
-    assert.equal(log(7, 2), 'run view 7 --attempt 2 --log-failed');
-    assert.deepEqual(rerunArgs(7), ['run', 'rerun', '7', '--failed']);
+    assert.deepEqual(rerunArgs(7), [
+      'api',
+      '--method',
+      'POST',
+      'repos/{owner}/{repo}/actions/runs/7/rerun-failed-jobs',
+    ]);
   });
 });
 
-describe('isRefusalLog', () => {
-  it("matches the action's error line", () => {
-    assert.equal(isRefusalLog(`setup\n${REFUSED_LOG}cleanup`), true);
+describe('an attempt', () => {
+  it("is refused by the action's own error", async () => {
+    assert.deepEqual(await outcomes([agentFailed(REFUSED)]), ['refused']);
   });
 
-  it('ignores the name in agent output and in another failure', () => {
-    assert.equal(
-      isRefusalLog(
-        '+ if (log.includes("FreeUsageLimitError"))\n##[error]action failed: timed out\n',
-      ),
-      false,
+  it('is not refused by a timeout whose message or log quotes the refusal', async () => {
+    const source = readFileSync(import.meta.filename, 'utf8');
+
+    for (const error of [
+      'action failed: timed out',
+      `${source}\n##[error]action failed: timed out`,
+      `quoting: ${REFUSED}`,
+    ])
+      assert.deepEqual(await outcomes([agentFailed(error)]), ['other']);
+  });
+
+  it('is deferred by the gate alone, and served when a broken gate let it through', async () => {
+    assert.deepEqual(await outcomes([gateFailed(DEFERRED), AGENT_SKIPPED]), [
+      'deferred',
+    ]);
+
+    const broken = gateFailed('Process completed with exit code 1.');
+
+    assert.deepEqual(
+      await outcomes([broken, { name: AGENT_JOB, conclusion: 'SUCCESS' }]),
+      ['served'],
+    );
+
+    assert.deepEqual(await outcomes([broken, agentFailed(REFUSED)]), [
+      'refused',
+    ]);
+  });
+
+  it('keeps its outcome when a later one is running, in start order', async () => {
+    assert.deepEqual(
+      await outcomes([
+        { name: AGENT_JOB, conclusion: null, at: 6 },
+        agentFailed(REFUSED, 4),
+        { name: AGENT_JOB, conclusion: 'SUCCESS', at: 2 },
+      ]),
+      ['served', 'refused'],
     );
   });
 });
 
 describe('readRuns', () => {
-  it('reads one listing when every run was served', async () => {
-    const { exec, calls } = fakeGh(
-      new Map([[LIST, listedRun(1, { conclusion: 'success' })]]),
-    );
-
-    const [run] = await readRuns(NOW, exec);
-
-    assert.deepEqual(calls, [LIST]);
-    assert.equal(run?.attempts[0]?.outcome, 'served');
-    assert.equal(run?.attempts[0]?.endedAt, Date.parse('2026-12-20T05:02:00Z'));
-  });
-
-  it('tells refused, deferred and other failures apart', async () => {
-    const { exec, calls } = fakeGh(
-      new Map([
-        [LIST, [4, 3, 2, 1].map((id) => listedRun(id)).join('\n')],
-        [jobs(1), failedJob(AGENT_JOB, AGENT_STEP)],
-        [log(1), REFUSED_LOG],
-        [jobs(2), failedJob(GATE_JOB, GATE_STEP)],
-        [jobs(3), failedJob(AGENT_JOB, AGENT_STEP)],
-        [log(3), '##[error]action failed: timed out'],
-        [jobs(4), failedJob(GATE_JOB, 'Install dependencies')],
-      ]),
-    );
+  it('reads one listing when every run was served or skipped', async () => {
+    const { exec, calls } = fakeGh([
+      { id: 1, conclusion: 'success' },
+      { id: 2, conclusion: 'skipped' },
+    ]);
 
     const runs = await readRuns(NOW, exec);
 
+    assert.equal(calls.length, 1);
     assert.deepEqual(
-      runs.map((run) => [run.id, run.attempts.map((a) => a.outcome)]),
-      [
-        [1, ['refused']],
-        [2, ['deferred']],
-        [3, ['other']],
-        [4, []],
-      ],
-    );
-
-    assert.equal(calls.includes(log(2)), false);
-  });
-
-  it('reads the earlier attempts of a run in flight', async () => {
-    const { exec } = fakeGh(
-      new Map([
-        [
-          LIST,
-          listedRun(1, {
-            status: 'in_progress',
-            conclusion: null,
-            run_attempt: 2,
-          }),
-        ],
-        [jobs(1), `${failedJob(AGENT_JOB, AGENT_STEP)}\n${RUNNING_JOB}`],
-        [log(1), REFUSED_LOG],
-      ]),
-    );
-
-    const [run] = await readRuns(NOW, exec);
-
-    assert.equal(run?.inFlight, true);
-    assert.deepEqual(
-      run?.attempts.map((a) => [a.number, a.outcome]),
-      [[1, 'refused']],
+      runs.map(({ attempts }) => attempts.map(({ outcome }) => outcome)),
+      [['served'], []],
     );
   });
 
-  it('skips runs too old to rerun or to count, and survives an unreadable log', async () => {
-    const old = {
-      created_at: '2026-12-18T05:00:00Z',
-      updated_at: '2026-12-18T05:02:00Z',
+  it('reads 100 failed runs in three requests', async () => {
+    const failed = Array.from({ length: 100 }, (_, id) => ({
+      id,
+      jobs: [agentFailed(REFUSED)],
+    }));
+
+    const { exec, calls } = fakeGh(failed);
+    await readRuns(NOW, exec);
+
+    assert.equal(calls.length, 3);
+  });
+
+  it('rejects when a query fails, so a refusal never goes missing', async () => {
+    const runs = [
+      { id: 1, jobs: [agentFailed(REFUSED)] },
+      ...[2, 3, 4, 5].map((id) => ({
+        id,
+        jobs: [gateFailed(DEFERRED), AGENT_SKIPPED],
+      })),
+    ];
+
+    const plan = planDrain(await readRuns(NOW, fakeGh(runs).exec), NOW);
+
+    assert.equal(plan.backoff.kind, 'backoff');
+    assert.deepEqual(plan.rerun, []);
+
+    for (const broken of [JOBS_QUERY, ANNOTATIONS_QUERY])
+      await assert.rejects(readRuns(NOW, fakeGh(runs, broken).exec), /403/);
+  });
+
+  it('rejects a partial answer', async () => {
+    const answerWith =
+      (line: string): Exec =>
+      (_command, args) =>
+        Promise.resolve({
+          stdout: args.includes('graphql') ? line : listing({ id: 1 }),
+          stderr: '',
+        });
+
+    for (const line of [
+      '',
+      'null',
+      jobsNode({ id: 1 }).replace('false', 'true'),
+    ])
+      await assert.rejects(readRuns(NOW, answerWith(line)));
+  });
+
+  it('rejects a failed job without annotations', async () => {
+    const { exec } = fakeGh([{ id: 1, jobs: [agentFailed(REFUSED)] }]);
+
+    const unannotated: Exec = async (command, args) => {
+      const result = await exec(command, args);
+
+      return args.includes(`query=${ANNOTATIONS_QUERY}`)
+        ? {
+            ...result,
+            stdout:
+              '{"id":"job-1-0","annotations":{"pageInfo":{"hasNextPage":false},"nodes":[]}}',
+          }
+        : result;
     };
 
-    const { exec, calls } = fakeGh(
-      new Map([
-        [LIST, `${listedRun(1, old)}\n${listedRun(2)}`],
-        [jobs(2), failedJob(AGENT_JOB, AGENT_STEP)],
-      ]),
-    );
-
-    const runs = await readRuns(NOW, exec);
-
-    assert.deepEqual(
-      runs.map((run) => [run.id, run.attempts[0]?.outcome]),
-      [[2, 'other']],
-    );
-
-    assert.equal(calls.includes(jobs(1)), false);
-  });
-
-  it('rejects an API shape it does not know', async () => {
-    const { exec } = fakeGh(new Map([[LIST, '{"id":1}']]));
-
-    await assert.rejects(readRuns(NOW, exec));
+    await assert.rejects(readRuns(NOW, unannotated), /no annotations/);
   });
 });
 
-describe('the workflows', () => {
+describe('pullfrog.yml', () => {
   type Workflow = {
-    name: string;
-    jobs: Record<string, { name?: string; steps: { name?: string }[] }>;
+    jobs: Record<
+      string,
+      {
+        name?: string;
+        needs?: string;
+        if?: string;
+        outputs?: Record<string, string>;
+      }
+    >;
   };
 
-  // SAFETY: a tracked workflow actionlint checks; a missing job or step fails the asserts below
-  const load = (file: string): Workflow =>
-    parse(
-      readFileSync(join(workspaceRoot, '.github/workflows', file), 'utf8'),
-    ) as Workflow;
+  // SAFETY: a tracked workflow actionlint checks; a missing job fails the asserts below
+  const { jobs } = parse(
+    readFileSync(join(workspaceRoot, '.github/workflows', WORKFLOW), 'utf8'),
+  ) as Workflow;
 
-  it('name the jobs and steps an attempt is read by', () => {
-    const { jobs: declared } = load(WORKFLOW);
-
-    for (const [job, step] of [
-      [AGENT_JOB, AGENT_STEP],
-      [GATE_JOB, GATE_STEP],
-    ] as const) {
+  it('reports the jobs under the names an attempt is read by', () => {
+    for (const job of [AGENT_JOB, GATE_JOB]) {
+      assert.ok(job in jobs);
       // An unnamed job reports under its id
-      assert.equal(declared[job]?.name, undefined);
-      assert.ok(declared[job]?.steps.some(({ name }) => name === step));
+      assert.equal(jobs[job]?.name, undefined);
     }
+  });
+
+  it('holds the agent back only for a deferral, a skip or a cancelled run', () => {
+    assert.equal(
+      jobs[GATE_JOB]?.outputs?.deferred,
+      '${{ steps.gate.outputs.deferred }}',
+    );
+
+    assert.equal(jobs[AGENT_JOB]?.needs, GATE_JOB);
+
+    assert.equal(
+      jobs[AGENT_JOB]?.if,
+      "!cancelled() && needs.backoff.result != 'skipped' && needs.backoff.outputs.deferred != 'true'",
+    );
   });
 });
