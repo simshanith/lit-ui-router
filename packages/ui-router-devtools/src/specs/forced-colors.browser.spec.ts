@@ -170,6 +170,7 @@ describe('under forced colours', () => {
 
     expect(fit.disabled).toBe(true);
     expect(getComputedStyle(fit).color).toBe(systemColour('GrayText'));
+    expect(getComputedStyle(fit).opacity).toBe('1');
     router.dispose();
   });
 });
