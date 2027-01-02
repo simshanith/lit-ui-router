@@ -1,4 +1,4 @@
-// The back-off decision: pure, from recent runs and a clock. Nothing is stored;
+// The back-off and the cap: pure, from recent runs and a clock. Nothing is stored;
 // every caller derives the same state from the same runs.
 
 const MINUTE = 60_000;
@@ -29,6 +29,12 @@ export const QUEUE_MS = 30 * HOUR;
 /** Attempts per run; a lone run probing a whole day at the delays above uses fewer. */
 export const MAX_ATTEMPTS = 12;
 
+/** Reviews at once, to keep bursts small: with 12 in flight on 2 January one was refused. */
+export const MAX_IN_FLIGHT = 5;
+
+/** Reviews started in any hour, loose on purpose: over 30 were served in one on 6 and 13 December. */
+export const MAX_PER_HOUR = 30;
+
 /** Reruns one drain starts once the back-off is clear; during one it sends a single probe. */
 export const MAX_RERUNS_PER_DRAIN = 3;
 
@@ -56,6 +62,15 @@ export type PullfrogRun = {
   /** The latest attempt's number, finished or not. */
   readonly attempt: number;
   readonly state: 'in-flight' | 'failed' | 'done';
+  /** When the latest attempt started, finished or not. */
+  readonly startedAt: number;
+  /**
+   * The latest attempt's claim on the model: its gate has yet to decide, its gate let
+   * it through and its agent job has not ended, or none.
+   */
+  readonly claim: 'undecided' | 'admitted' | 'none';
+  /** When each agent job started, over every attempt; a deferred attempt has none. */
+  readonly agentStarts: readonly number[];
   readonly attempts: readonly Attempt[];
 };
 
@@ -68,48 +83,61 @@ export type Backoff =
       readonly until: number;
     };
 
+/** What the cap counts, and how many more reviews may start. */
+export type Room = {
+  readonly inFlight: number;
+  readonly lastHour: number;
+  readonly free: number;
+};
+
 /** What happens to one waiting run. */
 export type Verdict =
   | { readonly kind: 'run' }
   | { readonly kind: 'wait'; readonly until: number }
+  | { readonly kind: 'full' }
   | { readonly kind: 'give-up'; readonly reason: 'age' | 'attempts' };
 
 /** The latest reset at or before `now`. */
 export const lastReset = (now: number): number =>
   Math.floor((now - RESET_UTC_MS) / DAY) * DAY + RESET_UTC_MS;
 
+/** From when a served run still matters: it can clear a refusal since the reset, or count in the hour. */
+export const servedCountsSince = (now: number): number =>
+  Math.min(lastReset(now), now - HOUR);
+
 /** The wait after `refusals` refusals in a row. */
 export const delayAfter = (refusals: number): number =>
   Math.min(BASE_DELAY_MS * DELAY_FACTOR ** (refusals - 1), MAX_DELAY_MS);
 
-/** The end of the last attempt the model served; 0 without one. */
-export const lastServed = (runs: readonly PullfrogRun[]): number =>
+/** The start of the last attempt the model served; 0 without one. */
+export const lastServedStart = (runs: readonly PullfrogRun[]): number =>
   Math.max(
     0,
     ...runs
       .flatMap((run) => run.attempts)
-      .flatMap(({ outcome, endedAt }) =>
-        outcome === 'served' ? [endedAt] : [],
+      .flatMap(({ outcome, startedAt }) =>
+        outcome === 'served' ? [startedAt] : [],
       ),
   );
 
 /**
- * The back-off in force. A reset or a served run clears it. Refusals of attempts
- * that were in flight together count once: only an attempt started after the
- * last counted refusal had a chance to know better.
+ * The back-off in force. A reset clears it, and so does a served attempt that
+ * started after the refusal; one already in flight says nothing about it. Refusals
+ * of attempts that were in flight together count once: only an attempt started
+ * after the last counted refusal had a chance to know better.
  */
 export const backoffAt = (
   runs: readonly PullfrogRun[],
   now: number,
 ): Backoff => {
   const reset = lastReset(now);
-  const served = lastServed(runs);
+  const served = lastServedStart(runs);
 
   const refused = runs
     .flatMap((run) => run.attempts)
     .filter(
       ({ outcome, endedAt }) =>
-        outcome === 'refused' && endedAt >= reset && endedAt > served,
+        outcome === 'refused' && endedAt >= reset && endedAt >= served,
     )
     .toSorted((a, b) => a.endedAt - b.endedAt);
 
@@ -134,17 +162,65 @@ export const backoffAt = (
   };
 };
 
+const startedBefore = (a: PullfrogRun, b: PullfrogRun): boolean =>
+  a.startedAt < b.startedAt || (a.startedAt === b.startedAt && a.id < b.id);
+
+/**
+ * The room under the cap, as the run `selfId` sees it from its own gate, or as a drain
+ * does without one. Gates that decide together rank themselves by start: each counts
+ * the undecided runs ahead of it, so a burst can't see itself as free room.
+ */
+export const roomAt = (
+  runs: readonly PullfrogRun[],
+  now: number,
+  selfId?: number,
+): Room => {
+  const self = runs.find(({ id }) => id === selfId);
+
+  const claims = runs.filter((run) => {
+    if (run.id === selfId || run.claim === 'none') return false;
+
+    return (
+      run.claim === 'admitted' || self === undefined || startedBefore(run, self)
+    );
+  });
+
+  // A claim whose agent job has not started yet will use the hour too
+  const pending = claims.filter(
+    (run) => !run.agentStarts.some((start) => start >= run.startedAt),
+  );
+
+  const started = runs
+    .flatMap((run) => run.agentStarts)
+    .filter((start) => start > now - HOUR);
+
+  const inFlight = claims.length;
+  const lastHour = started.length + pending.length;
+
+  return {
+    inFlight,
+    lastHour,
+    free: Math.max(
+      0,
+      Math.min(MAX_IN_FLIGHT - inFlight, MAX_PER_HOUR - lastHour),
+    ),
+  };
+};
+
 /**
  * Whether a run may call the model now, and if not, when. Once the delay is over
- * every new run may, until one is refused; only reruns are held to a single probe.
+ * every new run with room may, until one is refused; only reruns are held to a single probe.
  */
 export const mayRun = (
   backoff: Backoff,
+  room: Room,
   now: number,
-): Exclude<Verdict, { kind: 'give-up' }> =>
-  backoff.kind === 'backoff' && now < backoff.until
-    ? { kind: 'wait', until: backoff.until }
-    : { kind: 'run' };
+): Exclude<Verdict, { kind: 'give-up' }> => {
+  if (backoff.kind === 'backoff' && now < backoff.until)
+    return { kind: 'wait', until: backoff.until };
+
+  return room.free > 0 ? { kind: 'run' } : { kind: 'full' };
+};
 
 /** Whether a failed run's latest attempt ended refused or deferred: the queue. */
 export const isWaiting = (run: PullfrogRun): boolean => {
@@ -159,6 +235,7 @@ export const isWaiting = (run: PullfrogRun): boolean => {
 export const verdictFor = (
   run: PullfrogRun,
   backoff: Backoff,
+  room: Room,
   now: number,
 ): Verdict => {
   if (now - run.createdAt > QUEUE_MS) return { kind: 'give-up', reason: 'age' };
@@ -166,12 +243,13 @@ export const verdictFor = (
   if (run.attempt >= MAX_ATTEMPTS)
     return { kind: 'give-up', reason: 'attempts' };
 
-  return mayRun(backoff, now);
+  return mayRun(backoff, room, now);
 };
 
 /** One drain: the state it read, every waiting run's verdict, and the runs to rerun. */
 export type DrainPlan = {
   readonly backoff: Backoff;
+  readonly room: Room;
   readonly waiting: readonly {
     readonly run: PullfrogRun;
     readonly verdict: Verdict;
@@ -186,24 +264,32 @@ const rerunLimit = (backoff: Backoff, runs: readonly PullfrogRun[]): number => {
   return runs.some((run) => run.state === 'in-flight') ? 0 : 1;
 };
 
-/** Plans a drain; runs with the fewest attempts go first, so probes don't spend one run's. */
+/**
+ * Plans a drain. The oldest runs go first; during a back-off the ones with the fewest
+ * attempts do, so probes don't spend one run's.
+ */
 export const planDrain = (
   runs: readonly PullfrogRun[],
   now: number,
 ): DrainPlan => {
   const backoff = backoffAt(runs, now);
+  const room = roomAt(runs, now);
 
   const waiting = runs
     .filter(isWaiting)
-    .toSorted((a, b) => a.attempt - b.attempt || a.id - b.id)
-    .map((run) => ({ run, verdict: verdictFor(run, backoff, now) }));
+    .toSorted(
+      (a, b) =>
+        (backoff.kind === 'clear' ? 0 : a.attempt - b.attempt) || a.id - b.id,
+    )
+    .map((run) => ({ run, verdict: verdictFor(run, backoff, room, now) }));
 
   return {
     backoff,
+    room,
     waiting,
     rerun: waiting
       .filter(({ verdict }) => verdict.kind === 'run')
-      .slice(0, rerunLimit(backoff, runs))
+      .slice(0, Math.min(rerunLimit(backoff, runs), room.free))
       .map(({ run }) => run),
   };
 };

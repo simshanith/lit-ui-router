@@ -1,13 +1,15 @@
 // Reads recent Pullfrog runs through gh, as argv arrays tests assert through an
 // injectable Exec, and says how each attempt ended. One listing and two GraphQL
 // queries cover up to 100 runs. Anything unreadable throws: a refusal that went
-// missing would read as a clear back-off.
+// missing would read as a clear back-off. The gate alone carries on past a job GitHub
+// can't show yet, so the cap still holds.
 
 import { defaultCapture, type Exec } from '@tools/shared/exec.ts';
 import * as v from 'valibot';
 
 import {
   LOOKBACK_MS,
+  servedCountsSince,
   type Attempt,
   type Outcome,
   type PullfrogRun,
@@ -35,6 +37,12 @@ const REFUSED = /^action failed: .*FreeUsageLimitError/s;
  * none to show: a step can fail without one, and must not stop the drains for days.
  */
 export const ANNOTATION_GRACE_MS = 5 * 60_000;
+
+/**
+ * How long after its run ended a job GitHub lists as null counts as unreadable. After
+ * that it is left out: one stuck null must not stop the drains for the whole lookback.
+ */
+export const HIDDEN_JOB_GRACE_MS = 5 * 60_000;
 
 /** The most ids GraphQL's `nodes` takes. */
 const BATCH = 100;
@@ -75,8 +83,9 @@ const wholeList = <const TSchema extends v.GenericSchema>(item: TSchema) =>
 const JobsSchema = v.object({
   databaseId: v.number(),
   checkSuite: v.object({
-    agent: wholeList(JobSchema),
-    gate: wholeList(JobSchema),
+    // GitHub lists a job it is still creating as null
+    agent: wholeList(v.nullable(JobSchema)),
+    gate: wholeList(v.nullable(JobSchema)),
   }),
 });
 
@@ -188,19 +197,27 @@ async function readNodes<const TSchema extends v.GenericSchema>(
   return nodes;
 }
 
-/** Throws for a job that failed just now and shows no annotation yet. */
-const requireAnnotated = (
+/** Told of each job GitHub can't show in full yet; what it hides may be a refusal. */
+export type OnUnready = (message: string) => void;
+
+const refuseUnready: OnUnready = (message) => {
+  throw new Error(message);
+};
+
+/** Whether an agent job failed just now and shows no annotation yet. */
+const isUnannotated = (
   job: Job,
   errors: readonly string[] | undefined,
   now: number,
-): void => {
-  if (
-    errors?.length === 0 &&
-    job.completedAt !== null &&
-    now - job.completedAt < ANNOTATION_GRACE_MS
-  )
-    throw new Error(`the failed job ${job.id} has no error annotation yet`);
-};
+): boolean =>
+  job.name === AGENT_JOB &&
+  errors?.length === 0 &&
+  job.completedAt !== null &&
+  now - job.completedAt < ANNOTATION_GRACE_MS;
+
+/** Whether a job GitHub lists as null may still turn up. */
+const mayStillShow = (run: ListedRun, now: number): boolean =>
+  run.status !== 'completed' || now - run.updated_at < HIDDEN_JOB_GRACE_MS;
 
 /** What a finished job says about the limit; `undefined` when it says nothing and its run went on. */
 const outcomeOf = (
@@ -210,7 +227,11 @@ const outcomeOf = (
   if (job.name === GATE_JOB) {
     if (job.conclusion === 'CANCELLED') return 'other';
 
-    return errors.some((message) => message.startsWith(DEFERRED_PREFIX))
+    if (job.conclusion !== 'FAILURE') return undefined;
+
+    // No annotation yet reads as a deferral: a broken gate's run goes on to an agent job
+    return errors.length === 0 ||
+      errors.some((message) => message.startsWith(DEFERRED_PREFIX))
       ? 'deferred'
       : undefined;
   }
@@ -237,12 +258,95 @@ const readAttempt = (
     : [{ startedAt, endedAt: completedAt, outcome }];
 };
 
-/** Every attempt of each run, oldest first, by run id. */
-async function readAttempts(
+/** The run's agent jobs that ran or are running, without the skipped ones of deferred attempts. */
+const agentJobs = (jobs: readonly Job[]): Job[] =>
+  jobs.filter(
+    ({ name, conclusion }) => name === AGENT_JOB && conclusion !== 'SKIPPED',
+  );
+
+const stateOf = (run: ListedRun): PullfrogRun['state'] => {
+  if (run.status !== 'completed') return 'in-flight';
+
+  return run.conclusion === 'failure' ? 'failed' : 'done';
+};
+
+/** By start; a job without one is the newest. */
+const byStart = (a: Job, b: Job): number =>
+  (a.startedAt ?? Infinity) - (b.startedAt ?? Infinity);
+
+/** The latest attempt's claim on the model. A rerun keeps the gate job of an attempt that passed it. */
+const claimOf = (
+  run: ListedRun,
+  jobs: readonly Job[],
+  errors: ReadonlyMap<string, readonly string[]>,
+): PullfrogRun['claim'] => {
+  if (run.status === 'completed') return 'none';
+
+  const isCurrent = ({ startedAt }: Job): boolean =>
+    startedAt === null || startedAt >= run.run_started_at;
+
+  const agents = agentJobs(jobs).filter(isCurrent);
+
+  if (agents.length > 0)
+    return agents.some(({ conclusion }) => conclusion === null)
+      ? 'admitted'
+      : 'none';
+
+  const gate = jobs
+    .filter(({ name }) => name === GATE_JOB)
+    .toSorted(byStart)
+    .at(-1);
+
+  if (gate?.conclusion == null) return 'undecided';
+
+  // The run is a skipped one, or is being cancelled
+  if (gate.conclusion === 'SKIPPED' || gate.conclusion === 'CANCELLED')
+    return 'none';
+
+  if (outcomeOf(gate, errors.get(gate.id) ?? []) !== 'deferred')
+    return 'admitted';
+
+  // The rerun of a deferred run goes through the gate again
+  return isCurrent(gate) ? 'none' : 'undecided';
+};
+
+/**
+ * The deferral behind a gate job GitHub lists as null: pullfrog.yml skips the agent job
+ * of a failed run only then. A hidden agent job could have failed for any reason.
+ */
+const hiddenDeferral = (
+  run: ListedRun,
+  { agent, gate }: v.InferOutput<typeof JobsSchema>['checkSuite'],
+): Attempt[] => {
+  if (stateOf(run) !== 'failed' || !gate.nodes.includes(null)) return [];
+
+  const agents = agent.nodes.filter((job) => job !== null);
+
+  if (agents.length < agent.nodes.length) return [];
+
+  const latest = agents.toSorted(byStart).at(-1);
+
+  return latest?.conclusion === 'SKIPPED'
+    ? [
+        {
+          startedAt: run.run_started_at,
+          endedAt: run.updated_at,
+          outcome: 'deferred',
+        },
+      ]
+    : [];
+};
+
+/** What a run's jobs say about it. */
+type RunJobs = Pick<PullfrogRun, 'attempts' | 'agentStarts' | 'claim'>;
+
+/** What the jobs of every attempt say about each run, by run id. */
+async function readJobs(
   runs: readonly ListedRun[],
   now: number,
   exec: Exec,
-): Promise<Map<number, Attempt[]>> {
+  onUnready: OnUnready,
+): Promise<Map<number, RunJobs>> {
   const nodes = await readNodes(
     JOBS_QUERY,
     runs.map((run) => run.node_id),
@@ -250,10 +354,21 @@ async function readAttempts(
     exec,
   );
 
-  const jobsByRun = nodes.map(({ databaseId, checkSuite }) => ({
-    databaseId,
-    jobs: [...checkSuite.agent.nodes, ...checkSuite.gate.nodes],
-  }));
+  const listed = new Map(runs.map((run) => [run.id, run]));
+
+  const jobsByRun = nodes.map(({ databaseId, checkSuite }) => {
+    const all = [...checkSuite.agent.nodes, ...checkSuite.gate.nodes];
+    const jobs = all.filter((job) => job !== null);
+
+    if (jobs.length < all.length && mayStillShow(listed.get(databaseId)!, now))
+      onUnready(`run ${databaseId} has a job GitHub can't show yet`);
+
+    return {
+      databaseId,
+      jobs,
+      hidden: hiddenDeferral(listed.get(databaseId)!, checkSuite),
+    };
+  });
 
   const failed = jobsByRun
     .flatMap((run) => run.jobs)
@@ -275,38 +390,50 @@ async function readAttempts(
     ]),
   );
 
-  for (const job of failed) requireAnnotated(job, errors.get(job.id), now);
+  for (const job of failed)
+    if (isUnannotated(job, errors.get(job.id), now))
+      onUnready(`the failed job ${job.id} has no error annotation yet`);
 
   return new Map(
-    jobsByRun.map(({ databaseId, jobs }) => [
+    jobsByRun.map(({ databaseId, jobs, hidden }) => [
       databaseId,
-      jobs
-        .flatMap((job) => readAttempt(job, errors))
-        .toSorted((a, b) => a.startedAt - b.startedAt),
+      {
+        attempts: [
+          ...jobs.flatMap((job) => readAttempt(job, errors)),
+          ...hidden,
+        ].toSorted((a, b) => a.startedAt - b.startedAt),
+        agentStarts: agentJobs(jobs).flatMap(({ startedAt }) =>
+          startedAt === null ? [] : [startedAt],
+        ),
+        claim: claimOf(listed.get(databaseId)!, jobs, errors),
+      },
     ]),
   );
 }
 
-const stateOf = (run: ListedRun): PullfrogRun['state'] => {
-  if (run.status !== 'completed') return 'in-flight';
+/** Whether a run's jobs are worth a query: an old served run's own times will do. */
+const needsJobs = (run: ListedRun, now: number): boolean => {
+  if (run.conclusion === 'skipped') return false;
 
-  return run.conclusion === 'failure' ? 'failed' : 'done';
+  return (
+    run.conclusion !== 'success' || run.updated_at >= servedCountsSince(now)
+  );
 };
 
-/** The recent runs, oldest first. A lookback of served runs costs the listing alone. */
+/** The recent runs, oldest first. Rejects on an unready job, unless `onUnready` lets it pass. */
 export async function readRuns(
   now: number,
   exec: Exec = defaultCapture,
+  onUnready: OnUnready = refuseUnready,
 ): Promise<PullfrogRun[]> {
   const { stdout } = await exec('gh', runListArgs(now - LOOKBACK_MS));
   const listed = parseLines(RunSchema, stdout).toSorted((a, b) => a.id - b.id);
 
-  const attempts = await readAttempts(
-    listed.filter(
-      ({ conclusion }) => conclusion !== 'success' && conclusion !== 'skipped',
-    ),
+  const jobs = await readJobs(
+    listed.filter((run) => needsJobs(run, now)),
     now,
     exec,
+    onUnready,
   );
 
   return listed.map((run) => {
@@ -325,9 +452,14 @@ export async function readRuns(
       id: run.id,
       title: run.display_title,
       createdAt: run.created_at,
+      startedAt: run.run_started_at,
       attempt: run.run_attempt,
       state: stateOf(run),
-      attempts: attempts.get(run.id) ?? served,
+      ...(jobs.get(run.id) ?? {
+        attempts: served,
+        agentStarts: [],
+        claim: 'none',
+      }),
     };
   });
 }

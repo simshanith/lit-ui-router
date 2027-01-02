@@ -7,12 +7,13 @@ import { workspaceRoot } from '@tools/bootstrap/root.ts';
 import type { Exec } from '@tools/shared/exec.ts';
 import { parse } from 'yaml';
 
-import { planDrain } from './backoff.ts';
+import { backoffAt, MAX_IN_FLIGHT, planDrain, roomAt } from './backoff.ts';
 import {
   AGENT_JOB,
   ANNOTATION_GRACE_MS,
   ANNOTATIONS_QUERY,
   GATE_JOB,
+  HIDDEN_JOB_GRACE_MS,
   JOBS_QUERY,
   nodesArgs,
   readRuns,
@@ -36,6 +37,8 @@ type FakeJob = {
   errors?: readonly string[];
   /** Minutes after 05:00. */
   at?: number;
+  /** GitHub lists a job it is still creating as null. */
+  hidden?: boolean;
 };
 
 type FakeRun = {
@@ -43,6 +46,8 @@ type FakeRun = {
   attempt?: number;
   status?: string;
   conclusion?: string | null;
+  startedAt?: string;
+  updatedAt?: string;
   jobs?: readonly FakeJob[];
 };
 
@@ -57,24 +62,31 @@ const listing = (run: FakeRun): string =>
     status: run.status ?? 'completed',
     conclusion: run.conclusion === undefined ? 'failure' : run.conclusion,
     created_at: minute(0),
-    run_started_at: minute(0),
-    updated_at: minute(2),
+    run_started_at: run.startedAt ?? minute(0),
+    updated_at: run.updatedAt ?? minute(2),
     // The API returns more than the schema reads
     head_branch: 'main',
   });
 
 const jobsNode = (run: FakeRun): string => {
-  const jobs = (run.jobs ?? []).map(({ name, conclusion, at = 0 }, index) => ({
-    id: `job-${run.id}-${index}`,
-    name,
-    conclusion,
-    startedAt: minute(at),
-    completedAt: conclusion === null ? null : minute(at + 1),
-  }));
+  const jobs = (run.jobs ?? []).map(
+    ({ name, conclusion, at = 0, hidden = false }, index) => ({
+      name,
+      node: hidden
+        ? null
+        : {
+            id: `job-${run.id}-${index}`,
+            name,
+            conclusion,
+            startedAt: minute(at),
+            completedAt: conclusion === null ? null : minute(at + 1),
+          },
+    }),
+  );
 
   const named = (name: string) => ({
     pageInfo: { hasNextPage: false },
-    nodes: jobs.filter((job) => job.name === name),
+    nodes: jobs.filter((job) => job.name === name).map(({ node }) => node),
   });
 
   return JSON.stringify({
@@ -235,9 +247,9 @@ describe('an attempt', () => {
 });
 
 describe('readRuns', () => {
-  it('reads one listing when every run was served or skipped', async () => {
+  it('reads one listing when every run was skipped, or served before the reset and the last hour', async () => {
     const { exec, calls } = fakeGh([
-      { id: 1, conclusion: 'success' },
+      { id: 1, conclusion: 'success', updatedAt: '2026-12-19T23:59:59Z' },
       { id: 2, conclusion: 'skipped' },
     ]);
 
@@ -248,6 +260,31 @@ describe('readRuns', () => {
       runs.map(({ attempts }) => attempts.map(({ outcome }) => outcome)),
       [['served'], []],
     );
+  });
+
+  it('starts a served attempt when its agent job started, not its run', async () => {
+    const { exec, calls } = fakeGh([
+      {
+        id: 1,
+        conclusion: 'success',
+        jobs: [
+          { name: GATE_JOB, conclusion: 'SUCCESS' },
+          { name: AGENT_JOB, conclusion: 'SUCCESS', at: 1 },
+        ],
+      },
+    ]);
+
+    const [run] = await readRuns(NOW, exec);
+
+    assert.equal(calls.length, 2);
+
+    assert.deepEqual(run?.attempts, [
+      {
+        startedAt: Date.parse(minute(1)),
+        endedAt: Date.parse(minute(2)),
+        outcome: 'served',
+      },
+    ]);
   });
 
   it('reads 100 failed runs in three requests', async () => {
@@ -323,9 +360,276 @@ describe('readRuns', () => {
     );
   });
 
+  it('counts a run served before midnight in the hour after it', async () => {
+    const { exec } = fakeGh([
+      {
+        id: 1,
+        conclusion: 'success',
+        updatedAt: '2026-12-19T23:50:00Z',
+        jobs: [{ name: AGENT_JOB, conclusion: 'SUCCESS' }],
+      },
+    ]);
+
+    const [run] = await readRuns(Date.parse('2026-12-20T00:10:00Z'), exec);
+
+    assert.equal(run?.agentStarts.length, 1);
+  });
+
+  it('holds a burst to the cap while a fresh refusal has no annotation yet', async () => {
+    const now = Date.parse(minute(2));
+
+    const burst = Array.from({ length: 12 }, (_, i) => ({
+      id: 10 + i,
+      status: 'in_progress',
+      conclusion: null,
+      startedAt: `2026-12-20T05:01:${String(i + 10)}Z`,
+    }));
+
+    const { exec } = fakeGh([
+      { id: 1, jobs: [{ name: AGENT_JOB, conclusion: 'FAILURE' }] },
+      ...burst,
+    ]);
+
+    const notes: string[] = [];
+
+    const runs = await readRuns(now, exec, (message) => {
+      notes.push(message);
+    });
+
+    assert.match(notes.join(), /job-1-0 has no error annotation yet/);
+
+    assert.equal(
+      burst.filter(({ id }) => roomAt(runs, now, id).free > 0).length,
+      MAX_IN_FLIGHT,
+    );
+
+    await assert.rejects(readRuns(now, exec), /no error annotation yet/);
+  });
+
+  it('still counts a run with a job GitHub is creating, and stops a drain on it', async () => {
+    const { exec } = fakeGh([
+      {
+        id: 1,
+        status: 'in_progress',
+        conclusion: null,
+        jobs: [
+          { name: GATE_JOB, conclusion: 'SUCCESS' },
+          { name: AGENT_JOB, conclusion: null, hidden: true },
+        ],
+      },
+    ]);
+
+    const [run] = await readRuns(NOW, exec, () => {});
+
+    assert.equal(run?.claim, 'admitted');
+    await assert.rejects(readRuns(NOW, exec), /run 1 has a job GitHub/);
+  });
+
+  it('gives up on a job GitHub never shows once its run is over for a while', async () => {
+    assert.equal(HIDDEN_JOB_GRACE_MS, 5 * 60_000);
+
+    const { exec } = fakeGh([
+      {
+        id: 1,
+        jobs: [
+          { name: GATE_JOB, conclusion: 'SUCCESS' },
+          { name: AGENT_JOB, conclusion: 'FAILURE', hidden: true },
+        ],
+      },
+      { id: 2, jobs: [gateFailed(DEFERRED), AGENT_SKIPPED] },
+    ]);
+
+    const endedAt = Date.parse(minute(2));
+
+    await assert.rejects(
+      readRuns(endedAt + HIDDEN_JOB_GRACE_MS - 1, exec),
+      /run 1 has a job GitHub/,
+    );
+
+    for (const age of [HIDDEN_JOB_GRACE_MS, 29 * 60 * 60_000]) {
+      const now = endedAt + age;
+      const plan = planDrain(await readRuns(now, exec), now);
+
+      assert.deepEqual(
+        plan.rerun.map(({ id }) => id),
+        [2],
+      );
+    }
+  });
+
+  it('waits for a job GitHub is creating for as long as its run is in flight', async () => {
+    const { exec } = fakeGh([
+      {
+        id: 1,
+        status: 'in_progress',
+        conclusion: null,
+        jobs: [{ name: GATE_JOB, conclusion: null, hidden: true }],
+      },
+    ]);
+
+    const now = Date.parse(minute(2)) + 2 * HIDDEN_JOB_GRACE_MS;
+
+    await assert.rejects(readRuns(now, exec), /run 1 has a job GitHub/);
+  });
+
+  it('reruns a deferred run whose gate job GitHub never shows', async () => {
+    const now = Date.parse(minute(2)) + HIDDEN_JOB_GRACE_MS;
+    const hiddenGate = { ...gateFailed(DEFERRED), hidden: true };
+
+    const queued = async (jobs: readonly FakeJob[]): Promise<number> => {
+      const runs = await readRuns(now, fakeGh([{ id: 1, jobs }]).exec);
+
+      assert.equal(backoffAt(runs, now).kind, 'clear');
+
+      return planDrain(runs, now).rerun.length;
+    };
+
+    assert.equal(await queued([hiddenGate, AGENT_SKIPPED]), 1);
+
+    // An agent job that ran last, or is hidden too, may have failed for any reason
+    const ran = {
+      name: AGENT_JOB,
+      conclusion: 'FAILURE',
+      errors: ['x'],
+      at: 1,
+    };
+
+    const hiddenAgent = { ...ran, hidden: true };
+
+    assert.equal(await queued([hiddenGate, AGENT_SKIPPED, ran]), 0);
+    assert.equal(await queued([hiddenGate, hiddenAgent]), 0);
+    assert.equal(await queued([hiddenGate, AGENT_SKIPPED, hiddenAgent]), 0);
+  });
+
+  it('lets a run with a job GitHub never shows neither start nor clear a back-off', async () => {
+    const now = Date.parse(minute(2)) + HIDDEN_JOB_GRACE_MS;
+    const refused = { id: 1, jobs: [agentFailed(REFUSED)] };
+
+    for (const conclusion of ['failure', 'success', 'cancelled']) {
+      const hidden = {
+        id: 2,
+        conclusion,
+        jobs: [
+          { name: GATE_JOB, conclusion: 'SUCCESS' },
+          { name: AGENT_JOB, conclusion: 'SUCCESS', at: 1, hidden: true },
+        ],
+      };
+
+      const alone = await readRuns(now, fakeGh([hidden]).exec);
+
+      assert.deepEqual(alone[0]?.attempts, []);
+      assert.equal(backoffAt(alone, now).kind, 'clear');
+      assert.deepEqual(planDrain(alone, now).waiting, []);
+
+      const both = await readRuns(now, fakeGh([refused, hidden]).exec);
+
+      assert.equal(backoffAt(both, now).kind, 'backoff');
+    }
+  });
+
   it("asks for its own jobs by name, past other workflows' check runs", () => {
     for (const name of [AGENT_JOB, GATE_JOB])
       assert.ok(JOBS_QUERY.includes(`checkType: ALL, checkName: "${name}"`));
+  });
+});
+
+describe('the claim of a run in flight', () => {
+  const claim = async (
+    jobs: readonly FakeJob[],
+    overrides: Partial<FakeRun> = {},
+  ): Promise<string | undefined> => {
+    const inFlight = { status: 'in_progress', conclusion: null };
+
+    const [run] = await readRuns(
+      NOW,
+      fakeGh([{ id: 1, ...inFlight, jobs, ...overrides }]).exec,
+    );
+
+    return run?.claim;
+  };
+
+  const passed: FakeJob = { name: GATE_JOB, conclusion: 'SUCCESS' };
+
+  it('is undecided until the gate has answered', async () => {
+    assert.equal(await claim([]), 'undecided');
+
+    assert.equal(
+      await claim([{ name: GATE_JOB, conclusion: null }]),
+      'undecided',
+    );
+  });
+
+  it('is admitted from the gate to the end of the agent job, by a broken gate too', async () => {
+    const broken = gateFailed('Process completed with exit code 1.');
+    const running = { name: AGENT_JOB, conclusion: null, at: 1 };
+    const ended = { name: AGENT_JOB, conclusion: 'SUCCESS', at: 1 };
+
+    assert.equal(await claim([passed]), 'admitted');
+    assert.equal(await claim([broken]), 'admitted');
+    assert.equal(await claim([passed, running]), 'admitted');
+    assert.equal(await claim([passed, ended]), 'none');
+  });
+
+  it('is none for a deferred, skipped or finished run', async () => {
+    assert.equal(await claim([gateFailed(DEFERRED)]), 'none');
+    assert.equal(await claim([gateFailed(DEFERRED), AGENT_SKIPPED]), 'none');
+    assert.equal(
+      await claim([{ name: GATE_JOB, conclusion: 'SKIPPED' }]),
+      'none',
+    );
+
+    assert.equal(
+      await claim([passed], { status: 'completed', conclusion: 'failure' }),
+      'none',
+    );
+  });
+
+  it('goes by the latest attempt: through the gate again after a deferral, past it after a refusal', async () => {
+    const rerun = { attempt: 2, startedAt: minute(5) };
+
+    assert.equal(
+      await claim([gateFailed(DEFERRED), AGENT_SKIPPED], rerun),
+      'undecided',
+    );
+
+    assert.equal(
+      await claim([passed, agentFailed(REFUSED, 1)], rerun),
+      'admitted',
+    );
+  });
+});
+
+describe('a deferral', () => {
+  it('starts no agent job, and its rerun starts one', async () => {
+    const jobs = [gateFailed(DEFERRED), AGENT_SKIPPED];
+    const [deferred] = await readRuns(NOW, fakeGh([{ id: 1, jobs }]).exec);
+
+    assert.deepEqual(deferred?.agentStarts, []);
+
+    const [served] = await readRuns(
+      NOW,
+      fakeGh([
+        {
+          id: 1,
+          attempt: 2,
+          conclusion: 'success',
+          jobs: [...jobs, { name: AGENT_JOB, conclusion: 'SUCCESS', at: 3 }],
+        },
+      ]).exec,
+    );
+
+    assert.deepEqual(served?.agentStarts, [Date.parse(minute(3))]);
+  });
+
+  it('is read before its annotation shows, so a burst does not open the gate', async () => {
+    const unannotated = { name: GATE_JOB, conclusion: 'FAILURE' };
+
+    const [run] = await readRuns(
+      Date.parse(minute(1)),
+      fakeGh([{ id: 1, jobs: [unannotated, AGENT_SKIPPED] }]).exec,
+    );
+
+    assert.equal(run?.attempts.at(-1)?.outcome, 'deferred');
   });
 });
 
@@ -338,6 +642,7 @@ describe('pullfrog.yml', () => {
         needs?: string;
         if?: string;
         outputs?: Record<string, string>;
+        steps?: readonly { uses?: string; env?: Record<string, string> }[];
       }
     >;
   };
@@ -353,6 +658,14 @@ describe('pullfrog.yml', () => {
       // An unnamed job reports under its id
       assert.equal(jobs[job]?.name, undefined);
     }
+  });
+
+  it('runs the CLI release the pinned action ships', () => {
+    const agent = jobs[AGENT_JOB]?.steps?.find(({ uses }) =>
+      uses?.startsWith('pullfrog/pullfrog@'),
+    );
+
+    assert.equal(agent?.env?.PULLFROG_EXACT_VERSION, '1');
   });
 
   it('holds the agent back only for a deferral, a skip or a cancelled run', () => {

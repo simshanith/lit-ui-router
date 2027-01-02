@@ -1,7 +1,7 @@
 # Reruns the Pullfrog runs that OpenCode's free-model limit refused
-# (`FreeUsageLimitError`) and the ones pullfrog.yml deferred meanwhile. The failed runs
-# themselves are the queue and the back-off's only state, so a drain that is replaced
-# loses nothing; the next one sees the same runs. The schedule and its constants live in
+# (`FreeUsageLimitError`) and the ones pullfrog.yml deferred, in a back-off or at its cap.
+# The failed runs themselves are the queue and the only state, so a drain that is
+# replaced loses nothing; the next one sees the same runs. The schedule and its constants live in
 # tools/pullfrog/src/backoff.ts (mise task //tools/pullfrog:drain).
 name: Pullfrog retry
 

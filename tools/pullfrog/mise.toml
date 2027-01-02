@@ -3,7 +3,7 @@
 # env: GH_TOKEN, and GH_REPO outside a checkout.
 
 [tasks.gate]
-description = "Fail while OpenCode's free model is refusing Pullfrog runs, so a new run waits its turn"
+description = "Fail while OpenCode's free model is refusing Pullfrog runs or too many are running, so a new run waits its turn"
 run = "./src/pullfrog-backoff.ts gate"
 
 [tasks.drain]

@@ -2,7 +2,7 @@
   "name": "@tools/pullfrog",
   "version": "0.0.1",
   "private": true,
-  "description": "Backs Pullfrog runs off OpenCode's free-model limit: defers new runs while the model refuses, and reruns the refused and deferred ones",
+  "description": "Keeps Pullfrog runs within OpenCode's free-model limits: defers new runs while the model refuses or the cap is full, and reruns the refused and deferred ones",
   "type": "module",
   "scripts": {
     "format:check:oxfmt": "oxfmt --check \"**/*.{ts,json,md}\"",

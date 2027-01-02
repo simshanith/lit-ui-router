@@ -502,17 +502,24 @@ If no review arrives, look at the run instead of asking again.
 refused or deferred run ends red and is rerun, as described next. A run that was
 cancelled or failed for any other reason is not.
 
-A run that fails with Pullfrog's "out of credit" comment means OpenCode
-refused it with its free-model limit (`FreeUsageLimitError`). Until the
-model serves a run again or the limit's daily reset, assumed to be 00:00 UTC,
-runs back off: a new run is deferred, failing in its `backoff` job before it
-reaches the model, and
-[`pullfrog-retry.yml`](../.github/workflows/pullfrog-retry.yml) reruns one
-waiting run at a time, with a growing delay after each refusal. Once the
-back-off clears, it reruns every run still waiting. So don't ask again: a new
-request only joins the queue, and starts a second review alongside the rerun.
-The wait can last until the reset; note in the PR that the review is pending
-and carry on. The delays and limits are the constants in
+A request can be deferred: its run fails in the `backoff` job, before the agent
+starts, with a `Deferred:` error that gives the reason. On the PR, expect no
+progress and no review; Pullfrog may report the failed run in its opening comment.
+Two things defer a run:
+
+- **The cap.** Only a few reviews run at once, and only so many start in an hour. A
+  burst of requests can set off the free model's limit.
+- **The back-off.** A run that fails with Pullfrog's "out of credit" comment means
+  OpenCode refused it with its free-model limit (`FreeUsageLimitError`). Runs then wait,
+  longer after each refusal, until the model serves a run that started after the
+  refusal or the limit's daily reset, assumed to be 00:00 UTC.
+
+[`pullfrog-retry.yml`](../.github/workflows/pullfrog-retry.yml) reruns refused and
+deferred runs by itself: one at a time during a back-off, otherwise the oldest first as
+the cap leaves room. So wait, and don't ask again, even though Pullfrog's refusal
+comment says to re-trigger it: a new request only joins the queue, and starts a second
+review alongside the rerun. The wait can last until the reset; note in the PR that the
+review is pending and carry on. The delays and limits are the constants in
 [`tools/pullfrog`](../tools/pullfrog/README.md), which also prints the current state.
 Only a run it has given up on, by age or attempts, or one it does not retry needs
 `gh run rerun <id> --failed`.

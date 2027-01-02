@@ -1,10 +1,11 @@
 #!/usr/bin/env node
-// Backs Pullfrog runs off OpenCode's free-model limit (see README.md).
+// Backs Pullfrog runs off OpenCode's free-model limit, and caps them (see README.md).
 //
 // Usage: pullfrog-backoff.ts gate [--json | --json-out <file>]
 //        pullfrog-backoff.ts drain [--dry-run] [--json | --json-out <file>]
 //
-// env: GH_TOKEN, and GH_REPO outside a checkout; `gate` writes `deferred` to GITHUB_OUTPUT.
+// env: GH_TOKEN, and GH_REPO outside a checkout; `gate` reads GITHUB_RUN_ID, to leave
+//      its own run out of the cap, and writes `deferred` to GITHUB_OUTPUT.
 import { parseArgs } from 'node:util';
 
 import {
@@ -19,10 +20,14 @@ import { ensureGh } from '@tools/shared/gh.ts';
 
 import {
   backoffAt,
+  MAX_IN_FLIGHT,
+  MAX_PER_HOUR,
   mayRun,
   planDrain,
+  roomAt,
   type Backoff,
   type DrainPlan,
+  type Room,
   type Verdict,
 } from './backoff.ts';
 import { DEFERRED_PREFIX, readRuns, rerun } from './runs.ts';
@@ -37,8 +42,20 @@ const describeBackoff = (backoff: Backoff): string =>
     ? 'no refusal since the last reset or served run'
     : `${backoff.refusals} refusal(s) in a row, next call from ${utc(backoff.until)}`;
 
+const describeRoom = ({ inFlight, lastHour }: Room): string =>
+  `${inFlight} of ${MAX_IN_FLIGHT} reviews at once, ${lastHour} of ${MAX_PER_HOUR} in the last hour`;
+
+/** Why a run is deferred, and when it reruns. */
+const describeDeferral = (
+  verdict: Exclude<Verdict, { kind: 'run' | 'give-up' }>,
+  room: Room,
+): string =>
+  verdict.kind === 'wait'
+    ? `OpenCode's free model is refusing runs. This run reruns by itself after ${utc(verdict.until)}`
+    : `too many reviews (${describeRoom(room)}). This run reruns by itself when there is room`;
+
 /** What `--json` prints: the plan, or the gate's state and verdict. */
-type Report = DrainPlan | { backoff: Backoff; verdict: Verdict };
+type Report = DrainPlan | { backoff: Backoff; room: Room; verdict: Verdict };
 
 const toJson = (value: Report): string => `${JSON.stringify(value, null, 2)}\n`;
 
@@ -50,17 +67,23 @@ async function gate(now: number, output: JsonOutput): Promise<void> {
   try {
     await ensureGh();
 
-    const backoff = backoffAt(await readRuns(now), now);
-    const verdict = mayRun(backoff, now);
-    await writeJsonOutput(output, toJson({ backoff, verdict }));
+    const runs = await readRuns(now, undefined, (message) => {
+      logWarning(`${message}; a refusal may be missing`);
+    });
+
+    const backoff = backoffAt(runs, now);
+    const room = roomAt(runs, now, Number(process.env.GITHUB_RUN_ID));
+    const verdict = mayRun(backoff, room, now);
+    await writeJsonOutput(output, toJson({ backoff, room, verdict }));
     console.error(`pullfrog-backoff: ${describeBackoff(backoff)}`);
+    console.error(`pullfrog-backoff: ${describeRoom(room)}`);
 
     if (verdict.kind === 'run') return;
 
     await setOutput('deferred', 'true');
 
     logError(
-      `${DEFERRED_PREFIX}OpenCode's free model is refusing runs. This run reruns by itself after ${utc(verdict.until)}; don't ask again.`,
+      `${DEFERRED_PREFIX}${describeDeferral(verdict, room)}; don't ask again.`,
     );
 
     process.exitCode = 1;
@@ -85,6 +108,7 @@ async function drain(
   const plan = planDrain(await readRuns(now), now);
   await writeJsonOutput(output, toJson(plan));
   console.error(`pullfrog-backoff: ${describeBackoff(plan.backoff)}`);
+  console.error(`pullfrog-backoff: ${describeRoom(plan.room)}`);
 
   for (const { run, verdict } of plan.waiting)
     console.error(
