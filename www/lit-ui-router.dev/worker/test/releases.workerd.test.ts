@@ -1,5 +1,11 @@
 import assert from 'node:assert/strict';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+  mkdirSync,
+  mkdtempSync,
+  readFileSync,
+  rmSync,
+  writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { after, before, describe, it } from 'node:test';
@@ -30,7 +36,10 @@ const WranglerConfig = v.object({
   compatibility_date: v.string(),
   compatibility_flags: v.optional(v.array(v.string()), []),
   alias: v.record(v.string(), v.string()),
-  assets: v.object({ run_worker_first: v.array(v.string()) }),
+  assets: v.object({
+    not_found_handling: v.literal('404-page'),
+    run_worker_first: v.array(v.string()),
+  }),
   services: v.tuple([
     v.object({
       binding: v.string(),
@@ -54,6 +63,22 @@ for (const [name, notes] of Object.entries(FIXTURE_NOTES)) {
 
   mkdirSync(join(file, '..'), { recursive: true });
   writeFileSync(file, JSON.stringify(notes));
+}
+
+// A docs page with its Markdown copy, one without, a moved URL, and the site's own _headers.
+for (const [file, body] of Object.entries({
+  'introduction.html': '<title>Introduction</title>',
+  'introduction.md': '# Introduction\n',
+  'index.html': '<title>Home</title>',
+  'llms.txt': '# Index\n',
+  'guides/no-copy.html': '<title>No copy</title>',
+  'packages/ui-router-server.html': '<title>Server</title>',
+  '404.html': '<title>Not found</title>',
+  _redirects: '/packages/server /packages/ui-router-server 301\n',
+  _headers: readFileSync(join(SITE, 'public/_headers'), 'utf8'),
+})) {
+  mkdirSync(join(ASSETS, file, '..'), { recursive: true });
+  writeFileSync(join(ASSETS, file), body);
 }
 
 const [ledger, diffs] = site.services;
@@ -80,7 +105,7 @@ const server = createTestHarness({
         assets: {
           directory: ASSETS,
           binding: 'ASSETS',
-          run_worker_first: site.assets.run_worker_first,
+          ...site.assets,
         },
       },
     },
@@ -271,6 +296,77 @@ describe('the release pages in workerd', { timeout: 120_000 }, () => {
       level: 1,
       name: 'Not found',
     });
+  });
+});
+
+describe('the docs pages in workerd', { timeout: 120_000 }, () => {
+  const ask = (path: string, accept: string, method = 'GET') =>
+    server.fetch(path, {
+      method,
+      headers: { Accept: accept },
+      redirect: 'manual',
+    });
+
+  it('negotiates a page through run_worker_first, the assets binding, _headers and _redirects', async () => {
+    const markdown = await ask('/introduction', 'text/markdown');
+
+    assert.equal(markdown.status, 200);
+    assert.equal(
+      markdown.headers.get('Content-Type'),
+      'text/markdown; charset=utf-8',
+    );
+    assert.equal(markdown.headers.get('Vary'), 'Accept');
+    assert.equal(
+      markdown.headers.get('Cross-Origin-Opener-Policy'),
+      'same-origin',
+    );
+    assert.equal(await markdown.text(), '# Introduction\n');
+
+    const html = await ask('/introduction', '*/*');
+
+    assert.equal(html.headers.get('Vary'), 'Accept');
+    assert.equal(
+      html.headers.get('Link'),
+      '</llms.txt>; rel="describedby", </introduction>; rel="service-doc", </introduction.md>; rel="alternate"; type="text/markdown"',
+    );
+    assert.equal(html.headers.get('Cross-Origin-Opener-Policy'), 'same-origin');
+    assert.equal(parseHtml(await html.text()).title, 'Introduction');
+    assert.notEqual(markdown.headers.get('ETag'), html.headers.get('ETag'));
+
+    const home = await ask('/', 'text/markdown');
+
+    assert.equal(
+      home.headers.get('Content-Type'),
+      'text/markdown; charset=utf-8',
+    );
+    assert.equal(await home.text(), '# Index\n');
+
+    const head = await ask('/introduction', 'text/markdown', 'HEAD');
+
+    assert.equal(head.status, 200);
+    assert.equal(
+      head.headers.get('Content-Type'),
+      'text/markdown; charset=utf-8',
+    );
+    assert.equal(await head.text(), '');
+
+    const fallback = await ask('/guides/no-copy', 'text/markdown');
+
+    assert.equal(fallback.status, 200);
+    assert.equal(parseHtml(await fallback.text()).title, 'No copy');
+
+    // Passes without the `!/packages/server*` entry too, since the local binding applies _redirects; redirects.test.ts guards the entry.
+    for (const accept of ['text/markdown', '*/*']) {
+      const moved = await ask('/packages/server', accept);
+
+      assert.equal(moved.status, 301);
+      assert.equal(moved.headers.get('Location'), '/packages/ui-router-server');
+
+      const miss = await ask('/guides/nope', accept);
+
+      assert.equal(miss.status, 404);
+      assert.equal(parseHtml(await miss.text()).title, 'Not found');
+    }
   });
 });
 

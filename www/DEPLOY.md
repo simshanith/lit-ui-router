@@ -34,12 +34,12 @@ covers the rest.
 
 All of them live in the site package, `www/lit-ui-router.dev/`:
 
-| File              | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
-| ----------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `wrangler.jsonc`  | [Wrangler configuration](https://developers.cloudflare.com/workers/wrangler/configuration/) - defines worker name, entry point, assets directory, and routing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `worker/index.ts` | [Worker script](https://developers.cloudflare.com/workers/static-assets/routing/worker-script/) - runs first for the paths `run_worker_first` lists in `wrangler.jsonc`: it renders the release pages and their sitemap (`/releases/sitemap.xml`) and answers the `/gh` redirects from the tables in `worker/releases/routes.ts`, redirects `/main/` to the root, serves `ui-router-server` verdicts (shell, 302, or 404) for the sample-app and exhibit mounts in `sample-app-routes` (`apps/sample-app-routes/src/routes.ts`), and serves the shell unrouted under `/not-found-naive`; everything else serves static assets, misses fall back to `404.html` |
-| `public/_headers` | [Headers](https://developers.cloudflare.com/pages/configuration/headers/) - sets COOP, COEP, the security headers of `catalog/security-headers.ts` (which the worker adds to its own responses, since `_headers` reaches only static assets) and a `Link` header advertising `/llms.txt`, and caches `/assets/` for a year, where Vite names every file by a hash of its content                                                                                                                                                                                                                                                                              |
-| `catalog/`        | Site data the config, build and worker read: `navigation.ts` (sidebar and top nav), `packages.ts` (package roles), `redirects.ts` (moved docs URLs as [redirects](https://developers.cloudflare.com/workers/static-assets/redirects/); the build writes them to `dist/_redirects`, and the dev server answers them too) and `surfaces.ts` (each URL space's renderer, and whether the sitemap index (the build's `/sitemap.xml`, over `/sitemap-pages.xml` and each listed worker row's own), `llms.txt`, local search and the dead-link check include it; its test holds the worker rows to `run_worker_first`)                                              |
+| File              | Purpose                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                      |
+| ----------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `wrangler.jsonc`  | [Wrangler configuration](https://developers.cloudflare.com/workers/wrangler/configuration/) - defines worker name, entry point, assets directory, and routing                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                                |
+| `worker/index.ts` | [Worker script](https://developers.cloudflare.com/workers/static-assets/routing/worker-script/) - runs first for the paths `run_worker_first` lists in `wrangler.jsonc`: it renders the release pages and their sitemap (`/releases/sitemap.xml`) and answers the `/gh` redirects from the tables in `worker/releases/routes.ts`, redirects `/main/` to the root, serves `ui-router-server` verdicts (shell, 302, or 404) for the sample-app and exhibit mounts in `sample-app-routes` (`apps/sample-app-routes/src/routes.ts`), and serves the shell unrouted under `/not-found-naive`; it answers the docs pages as HTML or Markdown ([below](#markdown-for-agents)); everything else serves static assets, misses fall back to `404.html` |
+| `public/_headers` | [Headers](https://developers.cloudflare.com/pages/configuration/headers/) - sets COOP, COEP, the security headers of `catalog/security-headers.ts` (which the worker adds to its own responses, since `_headers` reaches only static assets) and a `Link` header advertising `/llms.txt`, and caches `/assets/` for a year, where Vite names every file by a hash of its content                                                                                                                                                                                                                                                                                                                                                             |
+| `catalog/`        | Site data the config, build and worker read: `navigation.ts` (sidebar and top nav), `packages.ts` (package roles), `redirects.ts` (moved docs URLs as [redirects](https://developers.cloudflare.com/workers/static-assets/redirects/); the build writes them to `dist/_redirects`, and the dev server answers them too) and `surfaces.ts` (each URL space's renderer, and whether the sitemap index (the build's `/sitemap.xml`, over `/sitemap-pages.xml` and each listed worker row's own), `llms.txt`, local search and the dead-link check include it; its test holds the worker rows, and the docs pages with a Markdown copy, to `run_worker_first`)                                                                                   |
 
 Package READMEs, manifests and shipped sources link the site, and a published tarball can't
 change. `.vitepress/test/published-links.test.ts` resolves each such link against the page
@@ -224,6 +224,22 @@ repository's branches.
 `branchUrl` and `commitUrl` for a PR's head. `post --check-run <id> --dry-run` and
 `retire --branch <branch> --dry-run` print what the workflow would do, through `gh`.
 
+### Markdown for agents
+
+The build writes a Markdown copy beside each docs page (`/guides/` is `/guides.md`), and the worker
+(`worker/docs-page.ts`) serves it at the page's own URL when the request's `Accept` names
+`text/markdown` and doesn't rank HTML above it. A wildcard alone gets HTML, as a browser does. The
+home page's copy is `/llms.txt`. The Markdown goes out as `text/markdown; charset=utf-8`, both
+versions carry `Vary: Accept`, and the HTML names its copy in a `Link` header with
+`rel="alternate"`. A page without a copy answers HTML; redirects and misses are the same for both.
+
+`run_worker_first` lists the docs pages, and its `!` entries leave the moved URLs under them to
+`_redirects`. Wrangler allows 100 entries of at most 100 characters and rejects one that a wildcard
+beside it already covers. Tests fail until a new page is listed there, and until a new redirect
+source under a listed wildcard has its `!` entry. The build fails on a page with no copy; the
+exceptions are the `catalog/surfaces.ts` rows with `llms: false`, `/site/` and the release stubs,
+which the assets binding answers without the worker.
+
 ### Unreleased docs alias at `/main/`
 
 The unprefixed URLs are the unreleased docs, built from `main`. `/main`, `/main/` and every
@@ -244,8 +260,8 @@ package line such as `lit-ui-router-mobx/v1` at `packages/<pkg>/vN.html` and und
 record of the upload, outside every line so the worker never serves it.
 
 Which paths are lines comes from `public/versions.json`, bundled into the worker: each of
-`others` owns its `path`, and each package line its page and reference. Every root must also be in
-`run_worker_first`, bare and with `/*`, or the assets binding answers before the worker; a test
+`others` owns its `path`, and each package line its page and reference. `run_worker_first` must also
+cover every root, bare and below it, or the assets binding answers before the worker; a test
 fails until it is. The route answers the way the assets binding answered for the snapshot:
 `auto-trailing-slash` HTML handling (`307` to the canonical URL, query kept), the nearest
 `404.html` up to the line's root at status 404, content types by extension, the object's ETag
@@ -366,9 +382,8 @@ To add a line:
 
 1. Add it to `packages` in `public/versions.json`: `"<pkg>": [{ "id": "v1", "tag": "<pkg>@1.5.1",
    "status": "frozen" }]`.
-2. Add its two roots, bare and with `/*`, to `run_worker_first` in `wrangler.jsonc` and to a
-   `snapshot-<pkg>-vN` row in `catalog/surfaces.ts`. That is four of the 100 entries Cloudflare
-   allows.
+2. Add its two roots, bare and with `/*`, to a `snapshot-<pkg>-vN` row in `catalog/surfaces.ts`.
+   `run_worker_first` covers them through `/packages/*` and `/reference/*`.
 3. Point the package page's "Still on 1.x?" tip at `/packages/<pkg>/vN`. Its Markdown copy shows the
    tip once the package has a line.
 4. Build this checkout's site: `mise exec -- turbo run build --filter=@www/lit-ui-router.dev`.

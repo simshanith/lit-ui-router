@@ -3082,9 +3082,6 @@ importers:
       playwright:
         specifier: 'catalog:'
         version: 1.65.2
-      valibot:
-        specifier: 'catalog:'
-        version: 1.6.0(typescript@7.1.2)
     devDependencies:
       '@types/node':
         specifier: 'catalog:'

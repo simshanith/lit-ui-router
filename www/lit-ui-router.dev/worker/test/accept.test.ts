@@ -3,7 +3,7 @@ import { describe, it } from 'node:test';
 
 import Negotiator from 'negotiator';
 
-import { preferredType, preferredTypes } from '../releases/accept.ts';
+import { preferredType, preferredTypes } from '../accept.ts';
 
 const HTML = 'text/html';
 

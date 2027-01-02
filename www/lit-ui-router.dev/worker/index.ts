@@ -5,6 +5,7 @@ import { hasAuthCookie } from 'sample-app-routes/auth-cookie';
 import { createServerRouter } from 'ui-router-server';
 import { createFetchHandler } from 'ui-router-server/fetch';
 
+import { serveDocsPage } from './docs-page.ts';
 import type { ReleaseDiffs } from './releases/diff-data.ts';
 import { isMainAliasPath, redirectMainAlias } from './main-alias.ts';
 import type { LedgerReader } from './releases/ledger.ts';
@@ -178,8 +179,8 @@ const site = {
     const response = await handler(request);
 
     // null is the adapter's pass-through: a notFound without a mount (the path
-    // isn't this router's), served however the assets binding would.
-    if (response === null) return env.ASSETS.fetch(request);
+    // isn't this router's), which leaves the docs pages.
+    if (response === null) return serveDocsPage(request, env.ASSETS);
 
     // Quarantine the teaching exhibits from crawlers, layered on the adapter's
     // output (the redirect Response it builds has no host hook of its own).

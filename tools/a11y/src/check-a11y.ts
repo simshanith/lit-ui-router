@@ -2,7 +2,7 @@
 // Runs axe-core over the served docs site and its sample-app mounts; any violation fails.
 // Usage: check-a11y <origin> [--json | --json-out <path>]   (origin: the wrangler dev server, e.g. http://localhost:8787)
 
-import { readdir, readFile, rm, stat } from 'node:fs/promises';
+import { readdir, rm, stat } from 'node:fs/promises';
 import { join, relative, sep } from 'node:path';
 
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
@@ -23,8 +23,7 @@ import {
   SCREENSHOT_DIR,
 } from './audit.ts';
 import { formatFinding } from './findings.ts';
-import { samplePages } from './pages.ts';
-import { runsWorkerFirst, workerFirstPatterns } from './worker-first.ts';
+import { isMountPath, samplePages } from './pages.ts';
 
 const SITE_DIR = join(workspaceRoot, 'www/lit-ui-router.dev');
 
@@ -42,6 +41,9 @@ const APPS: readonly AppMount[] = [
   { mount: '/app-signals', hash: false },
   { mount: '/app-hash', hash: true },
 ];
+
+/** Mounts whose shells are no docs page: the apps walked, and the signed-in exhibit's build. */
+const SHELL_MOUNTS = [...APPS.map(({ mount }) => mount), '/full-stack-app'];
 
 const USAGE = 'usage: check-a11y <origin> [--json | --json-out <path>]';
 
@@ -102,14 +104,10 @@ const main = async (): Promise<void> => {
   }
 
   // Mount shells are walked as apps below; examples are scanned inside the pages that frame them.
-  const patterns = workerFirstPatterns(
-    await readFile(join(SITE_DIR, 'wrangler.jsonc'), 'utf8'),
-  );
-
   const docsPaths = samplePages(
     (await htmlPaths()).filter(
       (path) =>
-        !runsWorkerFirst(patterns, path) && !path.startsWith('/examples/'),
+        !isMountPath(SHELL_MOUNTS, path) && !path.startsWith('/examples/'),
     ),
   );
 

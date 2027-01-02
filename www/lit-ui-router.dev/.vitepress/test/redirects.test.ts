@@ -5,7 +5,6 @@ import { dirname, join } from 'node:path';
 import { describe, it } from 'node:test';
 
 import { REDIRECTS } from '../../catalog/redirects.ts';
-import { SURFACES } from '../../catalog/surfaces.ts';
 import {
   builtProblems,
   MAIN_ALIAS,
@@ -20,6 +19,7 @@ import {
   tableProblems,
   workerFirstProblems,
 } from '../redirects.ts';
+import { WORKER_FIRST } from './worker-first.ts';
 
 describe('catalog/redirects.ts', () => {
   const lines = redirectLines(REDIRECTS);
@@ -122,14 +122,8 @@ describe('catalog/redirects.ts', () => {
     );
   });
 
-  // surfaces.test.ts holds the worker rows to wrangler.jsonc's run_worker_first.
-  it('sends no source to the worker, where _redirects never applies', () => {
-    const patterns = SURFACES.flatMap(({ renderer, paths }) =>
-      renderer === 'worker' ? paths : [],
-    );
-
-    assert.ok(patterns.length > 0);
-    assert.deepEqual(workerFirstProblems(lines, patterns), []);
+  it('sends no source to the worker, where _redirects is not documented to apply', () => {
+    assert.deepEqual(workerFirstProblems(lines, WORKER_FIRST), []);
   });
 });
 

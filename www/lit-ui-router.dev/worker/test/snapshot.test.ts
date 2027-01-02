@@ -7,6 +7,7 @@ import { describe, it } from 'node:test';
 import { readJsonc } from '@tools/shared/jsonc.ts';
 import * as v from 'valibot';
 
+import { runsWorkerFirst } from '../../.vitepress/surfaces.ts';
 import { ISOLATION_HEADERS } from '../../catalog/security-headers.ts';
 import worker from '../index.ts';
 import {
@@ -429,12 +430,12 @@ describe('the site config', () => {
   );
 
   it('runs the worker first for every root of every manifest line, bare and with its subpaths', () => {
-    const first = new Set(config.assets.run_worker_first);
+    const first = config.assets.run_worker_first;
 
     for (const { id, roots } of SNAPSHOT_LINES)
       for (const root of roots) {
-        assert.ok(first.has(root.slice(0, -1)), `${id}: ${root.slice(0, -1)}`);
-        assert.ok(first.has(`${root}*`), `${id}: ${root}*`);
+        for (const path of [root.slice(0, -1), root, `${root}x/y.md`])
+          assert.ok(runsWorkerFirst(first, path), `${id}: ${path}`);
       }
   });
 

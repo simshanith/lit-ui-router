@@ -18,6 +18,7 @@ import { renderForSearch } from './search-render.ts';
 import { SITE_SIDEBAR } from './sidebar.ts';
 import { writeSitemapIndex } from './sitemap.ts';
 import { aheadLines } from './lines.ts';
+import { copyProblems } from './markdown-copies.ts';
 import { packageManifests } from './package-index.ts';
 import { deadLinkIgnores, surfaceOf } from './surfaces.ts';
 import { stripInlineSvgStyles } from './svg-style.ts';
@@ -55,7 +56,7 @@ const config = {
     ]),
   ),
   // After the sitemap and the llms copies, so the check sees every emitted file.
-  buildEnd: async ({ outDir, site }: SiteConfig) => {
+  buildEnd: async ({ outDir, site, pages, rewrites }: SiteConfig) => {
     await writeSitemapIndex(outDir, baseUrl);
 
     const problems = [
@@ -63,6 +64,10 @@ const config = {
       ...(site.base === '/'
         ? await indexProblems(BUNDLED_MANIFEST, outDir)
         : []),
+      ...copyProblems(
+        pages.map((page) => rewrites.map[page] ?? page),
+        outDir,
+      ),
       // Each frozen snapshot's canonical links name main-site paths: a later move owes a redirect.
       ...snapshotLines(BUNDLED_MANIFEST).flatMap(({ id }) =>
         // A line's first bake reads this build before its manifest exists; the snapshot test requires one for each listed version and line.

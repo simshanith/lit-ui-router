@@ -10,7 +10,7 @@ import { isMalformedUrlError } from 'ui-router-server/ssr';
 import type { ResponseResolves } from 'ui-router-server/ssr';
 import { urlPatternCompiler } from 'ui-router-server/url-pattern/server';
 
-import { preferredType } from './accept.ts';
+import { preferredType } from '../accept.ts';
 import type { ReleaseDiffs } from './diff-data.ts';
 import { DIFF_SCRIPT, type PageHead, releaseDocument } from './document.ts';
 import { type Answer, cached, type EdgeCache } from './edge-cache.ts';
