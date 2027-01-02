@@ -7,11 +7,13 @@ import type { InstalledLocation } from '../src/url-service.ts';
 import { MemoryLocationConfig } from '../src/memory-location.ts';
 import { lazyLoadPlugin } from '../src/lazy-load.ts';
 import { memoryHistoryLocationPlugin } from '../src/location-memory-history.ts';
+import { pushStateLocationPlugin } from '../src/location-push-state.ts';
 import type { MemoryHistory } from '../src/location-memory-history.ts';
 import { MemoryHistoryLocationService } from '../src/memory-history-location.ts';
 import { UIRouter } from '../src/router.ts';
 import { urlRulesPlugin } from '../src/url-rules.ts';
 import type { UrlServiceWithRules } from '../src/url-rules.ts';
+import { createFakeBrowser } from './fake-browser.ts';
 
 const shown = ({ history }: MemoryHistoryLocationService): string =>
   history.entries
@@ -87,27 +89,6 @@ describe('memoryHistoryLocationPlugin', () => {
     assert.equal(at(router), 'a');
     assert.equal(shown(service), '[/a] /b');
     router.dispose();
-  });
-
-  it('goes Back to the state a url rule returns', async () => {
-    for (const result of ['state', 'target']) {
-      const { router, service } = setup(historyOf(1, '/old', '/b'));
-      const { stateService } = router;
-      // SAFETY: setup() installs the url rules.
-      const urlService = router.urlService as UrlServiceWithRules;
-      urlService.rules.when('/old', () =>
-        result === 'state' ? { state: 'a' } : stateService.target('a'),
-      );
-      urlService.sync();
-      await setImmediate();
-
-      assert.equal(service.back(), true);
-      await setImmediate();
-      assert.equal(at(router), 'a');
-      // As on push-state: such a rule's navigation writes its own entry.
-      assert.equal(shown(service), '/old [/a]');
-      router.dispose();
-    }
   });
 
   it("would turn [A, B] into [B, B] on core's replace", async () => {
@@ -878,6 +859,159 @@ describe('memoryHistoryLocationPlugin: a Back that fails with an error', () => {
     assert.equal(at(router), 'b');
     assert.equal(shown(service), '[/a] /b');
     assert.equal(service.canGoBack, false);
+    router.dispose();
+  });
+});
+
+describe('memoryHistoryLocationPlugin: a url rule that returns a state', () => {
+  type Rule = (
+    router: UIRouter,
+    urlRules: UrlServiceWithRules['rules'],
+  ) => void;
+
+  const addStates = (router: UIRouter, rule: Rule) => {
+    register(router);
+    router.plugin(lazyLoadPlugin);
+    const { stateRegistry } = router;
+    stateRegistry.register({ name: 'p', url: '/p', redirectTo: 'a' });
+    stateRegistry.register({
+      name: 'lazy.**',
+      url: '/lazy',
+      lazyLoad: () =>
+        Promise.resolve({ states: [{ name: 'lazy', url: '/lazy' }] }),
+    });
+    rule(router, router.plugin(urlRulesPlugin).urlService.rules);
+  };
+
+  // Each press: the state, the history, and whether Back was taken.
+  const presses = async (
+    router: UIRouter,
+    history: () => string,
+    back: () => boolean,
+  ) => {
+    router.urlService!.sync();
+    await setImmediate();
+    const seen = [`${at(router)} ${history()}`];
+
+    for (let press = 0; press < 5; press += 1) {
+      const taken = back();
+      await setImmediate();
+      seen.push(`${taken} ${at(router)} ${history()}`);
+    }
+
+    router.dispose();
+
+    return seen;
+  };
+
+  const onMemory = (rule: Rule, ...urls: string[]) => {
+    const router = new UIRouter();
+
+    const { service } = router.plugin(memoryHistoryLocationPlugin, {
+      history: historyOf(urls.length - 1, ...urls),
+    });
+
+    router.plugin(urlRulesPlugin);
+    addStates(router, rule);
+
+    return presses(
+      router,
+      () => shown(service),
+      () => service.back(),
+    );
+  };
+
+  const onPushState = (rule: Rule, ...urls: string[]) => {
+    const origin = 'https://example.test';
+    const entries = [...urls];
+    let index = entries.length - 1;
+    const fake = createFakeBrowser(origin + entries[index]);
+    const router = new UIRouter();
+    router.plugin(pushStateLocationPlugin, {
+      window: fake.window,
+      document: fake.document,
+    });
+    router.plugin(urlRulesPlugin);
+    addStates(router, rule);
+
+    // The fake only records the writes, so this keeps the browser's list.
+    const history = () => {
+      for (const { method, url } of fake.calls.splice(0)) {
+        if (method === 'pushState') entries.length = ++index;
+        entries[index] = url!;
+      }
+
+      return entries
+        .map((url, entry) => (entry === index ? `[${url}]` : url))
+        .join(' ');
+    };
+
+    return presses(router, history, () => {
+      if (index === 0) return false;
+
+      index -= 1;
+      fake.setLocation(origin + entries[index]);
+      fake.firePopState();
+
+      return true;
+    });
+  };
+
+  const rules = {
+    'when(), a state': (_router, urlRules) =>
+      urlRules.when('/old', () => ({ state: 'a' })),
+    'when(), a TargetState': ({ stateService }, urlRules) =>
+      urlRules.when('/old', () => stateService.target('a')),
+    'when(), the current state': (_router, urlRules) =>
+      urlRules.when('/old', () => ({ state: 'b' })),
+    'when(), a lazy state': (_router, urlRules) =>
+      urlRules.when('/old', () => ({ state: 'lazy' })),
+    'when(), a state that redirects': (_router, urlRules) =>
+      urlRules.when('/old', () => ({ state: 'p' })),
+    'otherwise(), a state': (_router, urlRules) =>
+      urlRules.otherwise({ state: 'a' }),
+    'otherwise(), a TargetState': ({ stateService }, urlRules) =>
+      urlRules.otherwise(() => stateService.target('a')),
+  } satisfies Record<string, Rule>;
+
+  for (const [name, rule] of Object.entries(rules))
+    it(`runs out of Backs press for press as push-state does: ${name}`, async () => {
+      for (const urls of [['/old', '/b'], ['/c', '/old', '/b'], ['/old']]) {
+        const seen = await onMemory(rule, ...urls);
+        assert.deepEqual(seen, await onPushState(rule, ...urls));
+        assert.match(seen.at(-1)!, /^false /);
+      }
+    });
+
+  it('lets Back take over a started navigation to the same state', async () => {
+    const { router, service } = setup(historyOf(1, '/old', '/b'));
+    router
+      .plugin(urlRulesPlugin)
+      .urlService.rules.when('/old', () => ({ state: 'c' }));
+    router.urlService!.sync();
+    await setImmediate();
+    const { hook, answer } = held();
+    router.transitionService.onStart({ to: 'c' }, hook);
+    const going = router.stateService.go('c');
+    await setImmediate();
+
+    service.back();
+    await setImmediate();
+    answer(true);
+    await going;
+    await setImmediate();
+    assert.equal(at(router), 'c');
+    assert.equal(shown(service), '/old [/c]');
+    router.dispose();
+  });
+
+  it('tells a later go() from a url whose listener threw', async () => {
+    const { router, service } = await started(0, '/a');
+    router.stateRegistry.register({ name: 'user', url: '/user/:id' });
+    assert.throws(() => router.urlService!.url('/user/%E0%A4%A', false));
+
+    await router.stateService.go('a');
+    assert.equal(shown(service), '[/a]');
     router.dispose();
   });
 });
