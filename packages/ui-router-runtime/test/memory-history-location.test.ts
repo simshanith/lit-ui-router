@@ -1005,6 +1005,24 @@ describe('memoryHistoryLocationPlugin: a url rule that returns a state', () => {
     router.dispose();
   });
 
+  it('keeps a Back whose rule returns the current url when it cancels a navigation', async () => {
+    const { router, service } = setup(historyOf(1, '/old', '/b'));
+    router.plugin(urlRulesPlugin).urlService.rules.when('/old', '/b');
+    router.urlService!.sync();
+    await setImmediate();
+    const { hook, answer } = held();
+    router.transitionService.onBefore({ to: 'c' }, hook);
+    const going = router.stateService.go('c').catch(() => undefined);
+
+    service.back();
+    answer(true);
+    await going;
+    await setImmediate();
+    assert.equal(at(router), 'b');
+    assert.equal(shown(service), '[/b] /b');
+    router.dispose();
+  });
+
   it('tells a later go() from a url whose listener threw', async () => {
     const { router, service } = await started(0, '/a');
     router.stateRegistry.register({ name: 'user', url: '/user/:id' });
