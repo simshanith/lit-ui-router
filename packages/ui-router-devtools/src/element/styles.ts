@@ -644,11 +644,6 @@ export const styles: CSSResult = css`
     border-block-end: 1px solid var(--uird-rule);
   }
 
-  .pane-switch {
-    block-size: auto;
-    min-block-size: var(--uird-band);
-  }
-
   .section .num {
     min-inline-size: 24px;
     color: var(--uird-muted);
@@ -691,6 +686,11 @@ export const styles: CSSResult = css`
     block-size: auto;
     min-block-size: var(--uird-band);
     padding-block-start: 6px;
+  }
+
+  .tree-pane > .pane-switch {
+    block-size: auto;
+    min-block-size: var(--uird-band);
   }
 
   .pane-switch > .switch {
