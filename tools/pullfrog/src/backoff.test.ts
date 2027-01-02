@@ -162,6 +162,60 @@ describe('backoffAt', () => {
     assert.equal(backoff.kind === 'backoff' && backoff.refusals, 1);
   });
 
+  it('stays engaged when a run that started before the refusal is served after it', () => {
+    // 2 January 2027: the agent jobs of the run served last and of the refused run
+    const jan = (time: string): number => Date.parse(`2027-01-02T${time}Z`);
+
+    const servedRun = run([], {
+      attempts: [
+        {
+          startedAt: jan('05:57:46'),
+          endedAt: jan('06:00:00'),
+          outcome: 'served',
+        },
+      ],
+    });
+
+    const refusedRun = run([], {
+      attempts: [
+        {
+          startedAt: jan('05:58:32'),
+          endedAt: jan('05:59:37'),
+          outcome: 'refused',
+        },
+      ],
+    });
+
+    const backoff = backoffAt([servedRun, refusedRun], jan('06:00:01'));
+
+    assert.deepEqual(backoff, {
+      kind: 'backoff',
+      refusals: 1,
+      until: jan('06:09:37'),
+    });
+
+    const later = run([[jan('06:09:37'), 'served']]);
+
+    assert.deepEqual(
+      backoffAt([servedRun, refusedRun, later], jan('06:11:00')),
+      { kind: 'clear' },
+    );
+  });
+
+  it('keeps only the refusals that came after the served run started', () => {
+    const runs = [
+      run([[at('03:37:00'), 'refused']]),
+      run([[at('03:50:00'), 'served']]),
+      run([[at('03:50:30'), 'refused']]),
+    ];
+
+    assert.deepEqual(backoffAt(runs, at('03:52:00')), {
+      kind: 'backoff',
+      refusals: 1,
+      until: at('04:01:30'),
+    });
+  });
+
   it('ignores runs that failed for another reason or were deferred', () => {
     const runs = [
       run([[at('03:37:00'), 'other']]),

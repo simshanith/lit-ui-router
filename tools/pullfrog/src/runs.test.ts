@@ -43,6 +43,7 @@ type FakeRun = {
   attempt?: number;
   status?: string;
   conclusion?: string | null;
+  updatedAt?: string;
   jobs?: readonly FakeJob[];
 };
 
@@ -58,7 +59,7 @@ const listing = (run: FakeRun): string =>
     conclusion: run.conclusion === undefined ? 'failure' : run.conclusion,
     created_at: minute(0),
     run_started_at: minute(0),
-    updated_at: minute(2),
+    updated_at: run.updatedAt ?? minute(2),
     // The API returns more than the schema reads
     head_branch: 'main',
   });
@@ -235,9 +236,9 @@ describe('an attempt', () => {
 });
 
 describe('readRuns', () => {
-  it('reads one listing when every run was served or skipped', async () => {
+  it('reads one listing when every run was skipped, or served before the reset', async () => {
     const { exec, calls } = fakeGh([
-      { id: 1, conclusion: 'success' },
+      { id: 1, conclusion: 'success', updatedAt: '2026-12-19T23:59:59Z' },
       { id: 2, conclusion: 'skipped' },
     ]);
 
@@ -248,6 +249,31 @@ describe('readRuns', () => {
       runs.map(({ attempts }) => attempts.map(({ outcome }) => outcome)),
       [['served'], []],
     );
+  });
+
+  it('starts a served attempt when its agent job started, not its run', async () => {
+    const { exec, calls } = fakeGh([
+      {
+        id: 1,
+        conclusion: 'success',
+        jobs: [
+          { name: GATE_JOB, conclusion: 'SUCCESS' },
+          { name: AGENT_JOB, conclusion: 'SUCCESS', at: 1 },
+        ],
+      },
+    ]);
+
+    const [run] = await readRuns(NOW, exec);
+
+    assert.equal(calls.length, 2);
+
+    assert.deepEqual(run?.attempts, [
+      {
+        startedAt: Date.parse(minute(1)),
+        endedAt: Date.parse(minute(2)),
+        outcome: 'served',
+      },
+    ]);
   });
 
   it('reads 100 failed runs in three requests', async () => {

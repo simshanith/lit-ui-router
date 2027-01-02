@@ -82,34 +82,35 @@ export const lastReset = (now: number): number =>
 export const delayAfter = (refusals: number): number =>
   Math.min(BASE_DELAY_MS * DELAY_FACTOR ** (refusals - 1), MAX_DELAY_MS);
 
-/** The end of the last attempt the model served; 0 without one. */
-export const lastServed = (runs: readonly PullfrogRun[]): number =>
+/** The start of the last attempt the model served; 0 without one. */
+export const lastServedStart = (runs: readonly PullfrogRun[]): number =>
   Math.max(
     0,
     ...runs
       .flatMap((run) => run.attempts)
-      .flatMap(({ outcome, endedAt }) =>
-        outcome === 'served' ? [endedAt] : [],
+      .flatMap(({ outcome, startedAt }) =>
+        outcome === 'served' ? [startedAt] : [],
       ),
   );
 
 /**
- * The back-off in force. A reset or a served run clears it. Refusals of attempts
- * that were in flight together count once: only an attempt started after the
- * last counted refusal had a chance to know better.
+ * The back-off in force. A reset clears it, and so does a served attempt that
+ * started after the refusal; one already in flight says nothing about it. Refusals
+ * of attempts that were in flight together count once: only an attempt started
+ * after the last counted refusal had a chance to know better.
  */
 export const backoffAt = (
   runs: readonly PullfrogRun[],
   now: number,
 ): Backoff => {
   const reset = lastReset(now);
-  const served = lastServed(runs);
+  const served = lastServedStart(runs);
 
   const refused = runs
     .flatMap((run) => run.attempts)
     .filter(
       ({ outcome, endedAt }) =>
-        outcome === 'refused' && endedAt >= reset && endedAt > served,
+        outcome === 'refused' && endedAt >= reset && endedAt >= served,
     )
     .toSorted((a, b) => a.endedAt - b.endedAt);
 

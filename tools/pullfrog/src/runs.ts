@@ -7,6 +7,7 @@ import { defaultCapture, type Exec } from '@tools/shared/exec.ts';
 import * as v from 'valibot';
 
 import {
+  lastReset,
   LOOKBACK_MS,
   type Attempt,
   type Outcome,
@@ -293,7 +294,17 @@ const stateOf = (run: ListedRun): PullfrogRun['state'] => {
   return run.conclusion === 'failure' ? 'failed' : 'done';
 };
 
-/** The recent runs, oldest first. A lookback of served runs costs the listing alone. */
+/**
+ * Whether a run's jobs are worth a query. A run served before the reset can't clear a
+ * refusal that still counts, so the listing's own times will do for it.
+ */
+const needsJobs = (run: ListedRun, now: number): boolean => {
+  if (run.conclusion === 'skipped') return false;
+
+  return run.conclusion !== 'success' || run.updated_at >= lastReset(now);
+};
+
+/** The recent runs, oldest first. */
 export async function readRuns(
   now: number,
   exec: Exec = defaultCapture,
@@ -302,9 +313,7 @@ export async function readRuns(
   const listed = parseLines(RunSchema, stdout).toSorted((a, b) => a.id - b.id);
 
   const attempts = await readAttempts(
-    listed.filter(
-      ({ conclusion }) => conclusion !== 'success' && conclusion !== 'skipped',
-    ),
+    listed.filter((run) => needsJobs(run, now)),
     now,
     exec,
   );
