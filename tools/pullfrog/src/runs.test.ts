@@ -10,6 +10,7 @@ import { parse } from 'yaml';
 import { planDrain } from './backoff.ts';
 import {
   AGENT_JOB,
+  ANNOTATION_GRACE_MS,
   ANNOTATIONS_QUERY,
   GATE_JOB,
   JOBS_QUERY,
@@ -62,22 +63,25 @@ const listing = (run: FakeRun): string =>
     head_branch: 'main',
   });
 
-const jobsNode = (run: FakeRun): string =>
-  JSON.stringify({
-    databaseId: run.id,
-    checkSuite: {
-      checkRuns: {
-        pageInfo: { hasNextPage: false },
-        nodes: (run.jobs ?? []).map(({ name, conclusion, at = 0 }, index) => ({
-          id: `job-${run.id}-${index}`,
-          name,
-          conclusion,
-          startedAt: minute(at),
-          completedAt: conclusion === null ? null : minute(at + 1),
-        })),
-      },
-    },
+const jobsNode = (run: FakeRun): string => {
+  const jobs = (run.jobs ?? []).map(({ name, conclusion, at = 0 }, index) => ({
+    id: `job-${run.id}-${index}`,
+    name,
+    conclusion,
+    startedAt: minute(at),
+    completedAt: conclusion === null ? null : minute(at + 1),
+  }));
+
+  const named = (name: string) => ({
+    pageInfo: { hasNextPage: false },
+    nodes: jobs.filter((job) => job.name === name),
   });
+
+  return JSON.stringify({
+    databaseId: run.id,
+    checkSuite: { agent: named(AGENT_JOB), gate: named(GATE_JOB) },
+  });
+};
 
 const annotationsNode = (id: string, errors: readonly string[]): string =>
   JSON.stringify({
@@ -293,22 +297,35 @@ describe('readRuns', () => {
       await assert.rejects(readRuns(NOW, answerWith(line)));
   });
 
-  it('rejects a failed job without annotations', async () => {
-    const { exec } = fakeGh([{ id: 1, jobs: [agentFailed(REFUSED)] }]);
+  it('waits for the annotations of a job that just failed, then reads it as another failure', async () => {
+    const unannotated = { name: AGENT_JOB, conclusion: 'FAILURE' };
 
-    const unannotated: Exec = async (command, args) => {
-      const result = await exec(command, args);
+    const { exec } = fakeGh([
+      { id: 1, jobs: [agentFailed(REFUSED)] },
+      { id: 2, jobs: [unannotated] },
+    ]);
 
-      return args.includes(`query=${ANNOTATIONS_QUERY}`)
-        ? {
-            ...result,
-            stdout:
-              '{"id":"job-1-0","annotations":{"pageInfo":{"hasNextPage":false},"nodes":[]}}',
-          }
-        : result;
-    };
+    const endedAt = Date.parse(minute(1));
 
-    await assert.rejects(readRuns(NOW, unannotated), /no annotations/);
+    await assert.rejects(
+      readRuns(endedAt + ANNOTATION_GRACE_MS - 1, exec),
+      /job-2-0 has no error annotation yet/,
+    );
+
+    const now = endedAt + ANNOTATION_GRACE_MS;
+    const plan = planDrain(await readRuns(now, exec), now);
+
+    // The old silent failure hides neither the refusal nor the run waiting on it
+    assert.equal(plan.backoff.kind, 'backoff');
+    assert.deepEqual(
+      plan.waiting.map(({ run, verdict }) => [run.id, verdict.kind]),
+      [[1, 'wait']],
+    );
+  });
+
+  it("asks for its own jobs by name, past other workflows' check runs", () => {
+    for (const name of [AGENT_JOB, GATE_JOB])
+      assert.ok(JOBS_QUERY.includes(`checkType: ALL, checkName: "${name}"`));
   });
 });
 

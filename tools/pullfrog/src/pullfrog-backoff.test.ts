@@ -21,7 +21,7 @@ const print = (value) => console.log(JSON.stringify(value));
 const pageInfo = { hasNextPage: false };
 if (args.includes('/rerun-failed-jobs')) console.error('RERAN');
 else if (args.includes('/workflows/')) print({ id: 1, node_id: 'r', display_title: 'Review #1', run_attempt: 1, status: 'completed', conclusion: 'failure', created_at: ago(Number(process.env.GH_AGE ?? 2) + 1), run_started_at: ago(3), updated_at: ago(2) });
-else if (args.includes('on WorkflowRun')) print({ databaseId: 1, checkSuite: { checkRuns: { pageInfo, nodes: [{ id: 'j', name: 'pullfrog', conclusion: 'FAILURE', startedAt: ago(3), completedAt: ago(2) }] } } });
+else if (args.includes('on WorkflowRun')) print({ databaseId: 1, checkSuite: { gate: { pageInfo, nodes: [] }, agent: { pageInfo, nodes: [{ id: 'j', name: 'pullfrog', conclusion: 'FAILURE', startedAt: ago(3), completedAt: ago(2) }] } } });
 else if (args.includes('on CheckRun')) {
   if (process.env.GH_BROKEN) process.exit(1);
   print({ id: 'j', annotations: { pageInfo, nodes: [{ annotationLevel: 'FAILURE', message: 'action failed: FreeUsageLimitError' }] } });

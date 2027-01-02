@@ -33,24 +33,33 @@ goes ahead until one is refused.
 The gate fails open and the drain fails closed. If the gate can't read GitHub, or its
 job fails or times out in checkout, setup or install, the agent runs anyway; the run
 then ends red even when the review succeeds. A cancelled run, and a `backoff` job
-that GitHub never starts, do not reach the agent. If the drain can't read everything
+that GitHub never starts, do not reach the agent. A run GitHub marks `cancelled`,
+which a job timeout can cause, is never retried. If the drain can't read everything
 it needs, it fails and reruns nothing, since a missing refusal would look like a clear
-back-off.
+back-off. A failed job with no error annotation counts as unreadable for five minutes,
+and after that as a failure that says nothing about the limit.
 
 ## What counts as a refusal
 
 An error annotation on the failed agent job that starts with the Pullfrog action's
 `action failed:` and names `FreeUsageLimitError`. Text in the log doesn't count, so
-a review that prints this code and then times out is not a refusal. An agent could
-still forge one if its raw output reached the log as an `::error::` workflow command
-in a run that also fails. That would delay other runs until the next served run or
-the reset, and rerun the forging one.
+a review that prints this code and then times out is not a refusal.
+
+Two limits come from how the runner makes annotations:
+
+- **A refusal can be forged.** The runner turns any log line that starts with an
+  `::error::` command into an annotation, and Pullfrog logs git output unmodified. So text in a
+  reviewed PR, such as a commit message or a file, can look like a refusal when that
+  run also fails. It buys a delay of up to four hours for other runs, cleared by the
+  next served run or the reset, and reruns of its own run, up to 12 attempts or 30 hours.
+- **A refusal can be hidden.** The runner keeps ten error annotations per step. After ten
+  earlier ones, a real refusal is lost and the run reads as failed for another reason.
 
 ## API use
 
 A check costs one REST request for each 100 runs in the lookback, one GraphQL request
 for each 100 of those that weren't served, and one for each 100 failed jobs, each
-worth one point. That came to four on the real runs of 20 December. A rerun costs one
+worth one or two points. That came to four on the real runs of 20 December. A rerun costs one
 more REST request. `GITHUB_TOKEN` gets 1,000 REST requests and 1,000 GraphQL points an
 hour per repository. Simulating that day's 68 requests with the model refusing from 03:36
 until midnight, the busiest hour, after the reset, took 94 REST requests and 78 points.

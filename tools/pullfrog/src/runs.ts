@@ -30,6 +30,12 @@ export const DEFERRED_PREFIX = 'Deferred: ';
  */
 const REFUSED = /^action failed: .*FreeUsageLimitError/s;
 
+/**
+ * How long a failed job without annotations counts as unreadable. After that it has
+ * none to show: a step can fail without one, and must not stop the drains for days.
+ */
+export const ANNOTATION_GRACE_MS = 5 * 60_000;
+
 /** The most ids GraphQL's `nodes` takes. */
 const BATCH = 100;
 
@@ -68,20 +74,19 @@ const wholeList = <const TSchema extends v.GenericSchema>(item: TSchema) =>
 
 const JobsSchema = v.object({
   databaseId: v.number(),
-  checkSuite: v.object({ checkRuns: wholeList(JobSchema) }),
+  checkSuite: v.object({
+    agent: wholeList(JobSchema),
+    gate: wholeList(JobSchema),
+  }),
 });
 
 const AnnotationsSchema = v.object({
   id: v.string(),
-  // A failed job always has one; none means they are not readable yet
-  annotations: v.pipe(
-    wholeList(
-      v.object({
-        annotationLevel: v.nullable(v.string()),
-        message: v.string(),
-      }),
-    ),
-    v.check(({ nodes }) => nodes.length > 0, 'a failed job has no annotations'),
+  annotations: wholeList(
+    v.object({
+      annotationLevel: v.nullable(v.string()),
+      message: v.string(),
+    }),
   ),
 });
 
@@ -102,19 +107,24 @@ export const runListArgs = (since: number): string[] => {
   ];
 };
 
-/** The jobs of every attempt; a job is a check run in its workflow run's check suite. */
+/**
+ * The two jobs of every attempt; a job is a check run in its workflow run's check
+ * suite. By name, because other workflows' check runs on the same commit join that suite.
+ */
 export const JOBS_QUERY = `query($ids: [ID!]!) {
   nodes(ids: $ids) {
     ... on WorkflowRun {
       databaseId
       checkSuite {
-        checkRuns(first: 100, filterBy: { checkType: ALL }) {
-          pageInfo { hasNextPage }
-          nodes { id name conclusion startedAt completedAt }
-        }
+        agent: checkRuns(first: 100, filterBy: { checkType: ALL, checkName: "${AGENT_JOB}" }) { ...jobs }
+        gate: checkRuns(first: 100, filterBy: { checkType: ALL, checkName: "${GATE_JOB}" }) { ...jobs }
       }
     }
   }
+}
+fragment jobs on CheckRunConnection {
+  pageInfo { hasNextPage }
+  nodes { id name conclusion startedAt completedAt }
 }`;
 
 export const ANNOTATIONS_QUERY = `query($ids: [ID!]!) {
@@ -178,9 +188,19 @@ async function readNodes<const TSchema extends v.GenericSchema>(
   return nodes;
 }
 
-const isFailedJob = (job: Job): boolean =>
-  job.conclusion === 'FAILURE' &&
-  (job.name === AGENT_JOB || job.name === GATE_JOB);
+/** Throws for a job that failed just now and shows no annotation yet. */
+const requireAnnotated = (
+  job: Job,
+  errors: readonly string[] | undefined,
+  now: number,
+): void => {
+  if (
+    errors?.length === 0 &&
+    job.completedAt !== null &&
+    now - job.completedAt < ANNOTATION_GRACE_MS
+  )
+    throw new Error(`the failed job ${job.id} has no error annotation yet`);
+};
 
 /** What a finished job says about the limit; `undefined` when it says nothing and its run went on. */
 const outcomeOf = (
@@ -220,18 +240,24 @@ const readAttempt = (
 /** Every attempt of each run, oldest first, by run id. */
 async function readAttempts(
   runs: readonly ListedRun[],
+  now: number,
   exec: Exec,
 ): Promise<Map<number, Attempt[]>> {
-  const jobsByRun = await readNodes(
+  const nodes = await readNodes(
     JOBS_QUERY,
     runs.map((run) => run.node_id),
     JobsSchema,
     exec,
   );
 
+  const jobsByRun = nodes.map(({ databaseId, checkSuite }) => ({
+    databaseId,
+    jobs: [...checkSuite.agent.nodes, ...checkSuite.gate.nodes],
+  }));
+
   const failed = jobsByRun
-    .flatMap((run) => run.checkSuite.checkRuns.nodes)
-    .filter(isFailedJob);
+    .flatMap((run) => run.jobs)
+    .filter((job) => job.conclusion === 'FAILURE');
 
   const annotated = await readNodes(
     ANNOTATIONS_QUERY,
@@ -249,10 +275,12 @@ async function readAttempts(
     ]),
   );
 
+  for (const job of failed) requireAnnotated(job, errors.get(job.id), now);
+
   return new Map(
-    jobsByRun.map(({ databaseId, checkSuite }) => [
+    jobsByRun.map(({ databaseId, jobs }) => [
       databaseId,
-      checkSuite.checkRuns.nodes
+      jobs
         .flatMap((job) => readAttempt(job, errors))
         .toSorted((a, b) => a.startedAt - b.startedAt),
     ]),
@@ -277,6 +305,7 @@ export async function readRuns(
     listed.filter(
       ({ conclusion }) => conclusion !== 'success' && conclusion !== 'skipped',
     ),
+    now,
     exec,
   );
 
