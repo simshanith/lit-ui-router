@@ -12,14 +12,14 @@
   "dependencies": {
     "@google/model-viewer": "^4.4.0",
     "effect": "^4.2.2",
-    "ui-router-effect": "^0.7.1",
+    "ui-router-effect": "^0.9.0",
     "ui-router-runtime": "^0.10.2"
   },
   "devDependencies": {
     "@types/node": "^24.0.0",
     "@uirouter/core": "^6.1.2",
     "typescript": "^7.0.2",
-    "ui-router-registry": "^0.13.0",
+    "ui-router-registry": "^0.14.0",
     "vite": "^8.4.1"
   },
   "devEngines": {
