@@ -1,0 +1,4 @@
+{
+  // For lint and IDE tooling: this RouteTypes augmentation is its own program.
+  "extends": "./tsconfig.fixture.json"
+}

@@ -1124,6 +1124,17 @@ type SnapshotDeclaration = 'data' extends keyof UIRouterAppTypes
     : never
   : StateDeclaration;
 
+// What the app declares for its router's transition. Only ./effect.ts fills it in, so the root doesn't export it.
+// oxlint-disable-next-line typescript/no-empty-object-type -- filled in by module augmentation
+export interface DeclaredTransitions {}
+
+type DeclaredTransition = DeclaredTransitions[keyof DeclaredTransitions];
+
+// Unexported, as an app's emitted declarations would otherwise name this file.
+type SnapshotTransition = [DeclaredTransition] extends [never]
+  ? Transition
+  : DeclaredTransition;
+
 /**
  * A typed view of the route snapshot the reactive packages share. Unnarrowed
  * it is one type, not a union per state; `includes(name)` narrows it to that
@@ -1145,8 +1156,12 @@ export interface TypedRouteSnapshot {
   readonly params: IsRegistered extends true
     ? Readonly<Record<never, never>>
     : RawParams;
-  /** The transition that produced this snapshot. */
-  readonly transition: Transition | undefined;
+  /**
+   * The transition that produced this snapshot: core's `Transition`, or the
+   * type the app declares in `ui-router-effect`'s `RouteTypes`, which
+   * `ui-router-registry/effect` reads.
+   */
+  readonly transition: SnapshotTransition | undefined;
 
   /** Narrows the snapshot to the states at or below `state`. */
   includes<N extends StateName>(state: N): this is ActiveSnapshot<N>;

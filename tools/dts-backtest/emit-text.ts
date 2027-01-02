@@ -28,6 +28,12 @@ const CORELESS_CONFIGS = [
   `coreless/${dir}/tsconfig.fixture.skiplib.nodenext.json`,
 ]);
 
+// Apps that declare the type of a snapshot's transition, whose programs skip no declaration on their own.
+const TRANSITION_CONFIGS = ['runtime', 'coreless'].flatMap((dir) => [
+  `registry-transition/${dir}/tsconfig.fixture.json`,
+  `registry-transition/${dir}/tsconfig.fixture.nodenext.json`,
+]);
+
 /** The declarations `version` emits for a project, by file name. */
 function emit(version: string, config: string): Map<string, string> {
   const outDir = mkdtempSync(join(tmpdir(), 'dts-emit-text-'));
@@ -42,6 +48,7 @@ function emit(version: string, config: string): Map<string, string> {
         '--noEmit',
         'false',
         '--emitDeclarationOnly',
+        '--skipLibCheck',
         '--rootDir',
         here,
         '--outDir',
@@ -114,7 +121,7 @@ const main = (): void => {
       'undeclared data prints as unknown',
     );
 
-    for (const config of CORELESS_CONFIGS)
+    for (const config of [...CORELESS_CONFIGS, ...TRANSITION_CONFIGS])
       report(
         version,
         privatePaths(emit(version, config)),

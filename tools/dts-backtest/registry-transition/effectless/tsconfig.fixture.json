@@ -1,0 +1,9 @@
+{
+  // A consumer without ui-router-effect. A path to a missing file would fall back to node_modules, so it maps to a file that is not a module.
+  "extends": "../../tsconfig.fixture.json",
+  "compilerOptions": {
+    "declaration": true,
+    "paths": { "ui-router-effect": ["./effect-is-absent.d.ts"] }
+  },
+  "include": ["*.ts"]
+}
