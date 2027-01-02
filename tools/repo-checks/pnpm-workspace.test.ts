@@ -1,6 +1,7 @@
 // Conventions pnpm-workspace.yaml holds that pnpm itself doesn't check: the
-// file stays bare, every override is scoped to a parent, and two entries
-// Dependabot likes to rewrite keep their shape.
+// file stays bare, every override is scoped to a parent, two entries
+// Dependabot likes to rewrite keep their shape, and the peer ranges it feeds
+// admit no prerelease.
 import assert from 'node:assert/strict';
 import { readFileSync } from 'node:fs';
 import { join } from 'node:path';
@@ -9,7 +10,12 @@ import semver from 'semver';
 import { CST, Lexer } from 'yaml';
 
 import { workspaceRoot } from '@tools/bootstrap/root.ts';
-import { catalogsOf, loadWorkspaceManifest } from '@tools/pnpm/workspace.ts';
+import { resolveCatalogSpec } from '@tools/pnpm/catalog.ts';
+import {
+  catalogsOf,
+  isPublishable,
+  loadWorkspace,
+} from '@tools/pnpm/workspace.ts';
 
 const FILE = 'pnpm-workspace.yaml';
 
@@ -26,7 +32,8 @@ const RUNTIME_FLOOR = '>=0.50.0';
 
 const text = readFileSync(join(workspaceRoot, FILE), 'utf8');
 
-const manifest = await loadWorkspaceManifest(workspaceRoot);
+const { members, workspaceManifest: manifest } =
+  await loadWorkspace(workspaceRoot);
 
 const catalogs = catalogsOf(manifest);
 
@@ -58,6 +65,30 @@ function notBare(source: string): string[] {
 
 /** pnpm's own `parent>child` split: the `>` of a range (`a@>=5 <6`) is no delimiter. */
 const namesParent = (selector: string): boolean => /[^ |@]>/.test(selector);
+
+/**
+ * Whether a comparator of the range names a prerelease, the only way semver
+ * matches one. `<2.0.0-0` is exempt: nothing sorts below `-0`, and it is how
+ * semver itself spells the top of `^1.0.0`.
+ */
+const admitsPrerelease = (range: string): boolean =>
+  new semver.Range(range).set.flat().some(({ operator, semver: bound }) => {
+    const tag = semver.prerelease(bound);
+
+    return tag !== null && !(operator === '<' && tag.join('.') === '0');
+  });
+
+/** Every peer range of a package on a stable version, `catalog:` specs resolved. */
+const peerRanges = members
+  .filter(isPublishable)
+  // a package still in prerelease may peer on the prerelease it was built with
+  .filter(({ manifest: { version } }) => !semver.prerelease(version ?? ''))
+  .flatMap(({ name, manifest: { peerDependencies = {} } }) =>
+    Object.entries(peerDependencies).map(([peer, spec]) => ({
+      peer: `${name} > ${peer} (${spec})`,
+      range: resolveCatalogSpec(spec, peer, catalogs) ?? 'not in the catalog',
+    })),
+  );
 
 describe('pnpm-workspace.yaml', () => {
   it('holds no comments, anchors or aliases', () => {
@@ -114,4 +145,47 @@ describe('pnpm-workspace.yaml', () => {
       `publishedDependencies narrows @oxc-project/runtime to ${range}; it has to admit all of ${RUNTIME_FLOOR}`,
     );
   });
+
+  it('feeds no released package a peer range that admits a prerelease', () => {
+    assert.notEqual(peerRanges.length, 0, 'no peer ranges found');
+
+    const unreadable = peerRanges.filter(
+      ({ range }) => semver.validRange(range) === null,
+    );
+
+    assert.deepEqual(unreadable, [], 'not semver ranges');
+
+    const found = peerRanges
+      .filter(({ range }) => admitsPrerelease(range))
+      .map(({ peer, range }) => `${peer}: ${range}`);
+
+    assert.deepEqual(
+      found,
+      [],
+      `these peer ranges admit a prerelease; raise each to the stable release:\n${found.join('\n')}`,
+    );
+  });
+});
+
+describe('admitsPrerelease', () => {
+  for (const range of [
+    '^1.0.0-rc.1',
+    '~1.2.0-beta.0',
+    '1.0.0-rc.1',
+    '>=2.0.0-0',
+    '<2.0.0-rc.1',
+    '^1.0.0 || ^2.0.0-alpha.1',
+  ]) {
+    it(`flags ${range}`, () => assert.ok(admitsPrerelease(range)));
+  }
+
+  for (const range of [
+    '^1.0.0',
+    '^0.9.0 || ^1.0.0',
+    '>=1.0.0 <2.0.0-0',
+    '>=1.0.0',
+    '*',
+  ]) {
+    it(`passes ${range}`, () => assert.ok(!admitsPrerelease(range)));
+  }
 });
