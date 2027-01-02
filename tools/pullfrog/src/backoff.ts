@@ -29,13 +29,10 @@ export const QUEUE_MS = 30 * HOUR;
 /** Attempts per run; a lone run probing a whole day at the delays above uses fewer. */
 export const MAX_ATTEMPTS = 12;
 
-/**
- * Reviews at once. Six and seven were served together on 2 January and 16 December;
- * with 12 in flight on 2 January one was refused.
- */
+/** Reviews at once, to keep bursts small: with 12 in flight on 2 January one was refused. */
 export const MAX_IN_FLIGHT = 5;
 
-/** Reviews started in any hour: as many as in the busiest hour of 16 December, which had no refusal. */
+/** Reviews started in any hour: the busiest hour of 16 December had as many and no refusal. */
 export const MAX_PER_HOUR = 15;
 
 /** Reruns one drain starts once the back-off is clear; during one it sends a single probe. */

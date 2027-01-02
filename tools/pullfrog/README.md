@@ -43,12 +43,21 @@ Without a back-off a drain reruns the oldest waiting runs, as many as there is r
 for and at most three. It runs after every Pullfrog run and every half hour. A new
 request doesn't queue behind the waiting runs: it takes any room it finds.
 
+The cap is for bursts like that of 2 January 2027, when one run was refused with 12 in
+flight; `src/burst.test.ts` replays it. It can't prevent a refusal under light load. On
+17 December 2026 one came with one other run in flight and 7 started in the hour, and
+on 19 December two came with at most one other in flight and 2 in the hour. Nor is the
+cap a measured limit: on 13 December 12 reviews ran together without a refusal.
+
 There is no lock, so the cap can be exceeded:
 
 - by one for each gate that reads GitHub's list before the other runs show in it;
 - by up to three when a drain reruns refused runs, which skip the gate, while new
   requests are deciding;
 - by any number of runs whose gate fails open.
+
+A refusal too fresh to show its annotation doesn't lift the cap, but the back-off
+starts only once the annotation shows. Until then, new requests run as the cap allows.
 
 ## When a check breaks
 
@@ -60,7 +69,8 @@ which a job timeout can cause, is never retried. If the drain can't read everyth
 it needs, it fails and reruns nothing, since a missing refusal would look like a clear
 back-off. A failed agent job with no error annotation counts as unreadable for five
 minutes, and after that as a failure that says nothing about the limit. A failed
-`backoff` job with none counts as a deferral.
+`backoff` job with none counts as a deferral. The gate carries on past a job that is
+unreadable in this way, or that GitHub is still creating, and applies the cap.
 
 ## What counts as a refusal
 
@@ -83,9 +93,10 @@ Two limits come from how the runner makes annotations:
 A check costs one REST request for each 100 runs in the lookback, one GraphQL request
 for each 100 of those that weren't served, or that ended since the reset or in the
 last hour, and one for each 100 failed jobs, each worth one or two points. That came
-to four on the real runs of 20 December. A rerun costs one more REST request. `GITHUB_TOKEN` gets 1,000 REST requests and 1,000 GraphQL points an
-hour per repository. Simulating that day's 68 requests with the model refusing from 03:36
+to four on the real runs of 20 December. A rerun costs one more REST request.
+`GITHUB_TOKEN` gets 1,000 REST requests and 1,000 GraphQL points an hour per repository. Simulating that day's 68 requests with the model refusing from 03:36
 until midnight, the busiest hour, after the reset, took 94 REST requests and 78 points.
+That simulation predates the cap, whose reruns and wider reads are not in it.
 
 ## Constants
 

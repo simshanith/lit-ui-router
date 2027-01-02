@@ -503,8 +503,8 @@ refused or deferred run ends red and is rerun, as described next. A run that was
 cancelled or failed for any other reason is not.
 
 A request can be deferred: its run fails in the `backoff` job, before the agent
-starts, with a `Deferred:` error that gives the reason. On the PR that looks like no
-progress and no review, and Pullfrog may report the failed run in its opening comment.
+starts, with a `Deferred:` error that gives the reason. On the PR, expect no
+progress and no review; Pullfrog may report the failed run in its opening comment.
 Two things defer a run:
 
 - **The cap.** Only a few reviews run at once, and only so many start in an hour. A
