@@ -20,6 +20,16 @@ export function globPattern(glob: string): RegExp {
   return pattern;
 }
 
+/** Whether `run_worker_first` patterns send a path to the worker: some pattern matches and no `!` one does. */
+export const runsWorkerFirst = (
+  patterns: readonly string[],
+  path: string,
+): boolean =>
+  patterns.some((glob) => globPattern(glob).test(path)) &&
+  !patterns.some(
+    (glob) => glob.startsWith('!') && globPattern(glob.slice(1)).test(path),
+  );
+
 /** A glob without `*` outranks every wildcard; wildcards rank by the text before their first `*`. */
 const specificity = (glob: string): number =>
   glob.includes('*') ? glob.indexOf('*') : Infinity;

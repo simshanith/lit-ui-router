@@ -248,3 +248,13 @@ export const preferredType = <Type extends string>(
   accept: string | null,
   offered: readonly Type[],
 ): Type | undefined => preferredTypes(accept, offered)[0];
+
+/** Whether an `Accept` header has a range naming `type` itself, as against a wildcard over it; its `q` is for `preferredType` to weigh. */
+export const namesType = (accept: string | null, type: string): boolean => {
+  const named = mediaType(member(type, 0, false));
+
+  return rangesOf(accept ?? '').some(
+    ({ range }) =>
+      range.type === named?.type && range.subtype === named.subtype,
+  );
+};

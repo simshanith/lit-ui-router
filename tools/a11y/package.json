@@ -19,8 +19,7 @@
     "@tools/bootstrap": "catalog:workspace",
     "@tools/cli": "catalog:workspace",
     "@tools/shared": "catalog:workspace",
-    "playwright": "catalog:",
-    "valibot": "catalog:"
+    "playwright": "catalog:"
   },
   "devDependencies": {
     "@types/node": "catalog:",

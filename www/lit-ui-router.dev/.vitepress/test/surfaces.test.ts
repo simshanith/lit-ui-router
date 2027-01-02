@@ -1,46 +1,27 @@
 import assert from 'node:assert/strict';
-import { globSync } from 'node:fs';
 import { join } from 'node:path';
 import { describe, it } from 'node:test';
 
-import { readJsonc } from '@tools/shared/jsonc.ts';
 import { mounts } from 'sample-app-routes';
-import * as v from 'valibot';
 
 import { type Surface, SURFACES } from '../../catalog/surfaces.ts';
 import { mounts as releaseMounts } from '../../worker/releases/routes.ts';
 import { LLMS_RELEASES } from '../llms.ts';
+import { hasMarkdownCopy } from '../markdown-copies.ts';
 import { RELEASES_PATH, releasesPath, STUB_DIR } from '../release-stubs.ts';
 import {
   deadLinkIgnores,
+  globPattern,
   pageUrl,
+  runsWorkerFirst,
   sourceGlob,
   surfaceIn,
   surfaceOf,
 } from '../surfaces.ts';
-import { VITEPRESS_IGNORE } from './page-sources.ts';
+import { sitePages } from './page-sources.ts';
+import { WORKER_FIRST } from './worker-first.ts';
 
 const site = join(import.meta.dirname, '../..');
-
-const WranglerAssets = v.object({
-  assets: v.object({
-    run_worker_first: v.optional(
-      v.union([
-        v.pipe(
-          v.boolean(),
-          v.transform((all) => (all ? ['/*'] : [])),
-        ),
-        v.array(v.string()),
-      ]),
-      [],
-    ),
-  }),
-});
-
-function runWorkerFirst(): string[] {
-  return readJsonc(join(site, 'wrangler.jsonc'), WranglerAssets).assets
-    .run_worker_first;
-}
 
 const workerPaths = SURFACES.flatMap(({ renderer, paths }) =>
   renderer === 'worker' ? paths : [],
@@ -51,6 +32,8 @@ const samples = (glob: string): string[] =>
   glob.includes('*')
     ? [glob.replaceAll('*', 'x'), glob.replaceAll('*', 'x/y')]
     : [glob];
+
+const pages = sitePages(site);
 
 const row = (id: string, ...paths: string[]): Surface => ({
   id,
@@ -69,8 +52,47 @@ describe('catalog/surfaces.ts', () => {
     assert.equal(new Set(ids).size, ids.length);
   });
 
-  it('lists exactly the run_worker_first patterns under its worker rows', () => {
-    assert.deepEqual([...workerPaths].sort(), runWorkerFirst().sort());
+  it('runs the worker first on every path of its worker rows', () => {
+    assert.deepEqual(
+      workerPaths
+        .flatMap(samples)
+        .filter((path) => !runsWorkerFirst(WORKER_FIRST, path)),
+      [],
+    );
+  });
+
+  it('runs the worker first on exactly the pages with a Markdown copy', () => {
+    for (const url of pages.map(pageUrl))
+      assert.equal(
+        runsWorkerFirst(WORKER_FIRST, url),
+        hasMarkdownCopy(url),
+        url,
+      );
+  });
+
+  it('lists no run_worker_first pattern that neither a worker row nor a page needs', () => {
+    const urls = pages.map(pageUrl);
+
+    assert.deepEqual(
+      WORKER_FIRST.filter(
+        (pattern) =>
+          !pattern.startsWith('!') &&
+          !workerPaths.some((path) => path === pattern) &&
+          !urls.some((url) => globPattern(pattern).test(url)),
+      ),
+      [],
+    );
+  });
+
+  it('excepts only the site page and the release stubs from having a Markdown copy', () => {
+    assert.deepEqual(
+      SURFACES.filter(
+        ({ renderer, llms }) =>
+          (renderer === 'vitepress' || renderer === 'typedoc') &&
+          llms === false,
+      ).map(({ id }) => id),
+      ['site', 'release-stubs'],
+    );
   });
 
   it('gives every server-routed mount a worker row, with its bare path and its subpaths', () => {
@@ -96,10 +118,7 @@ describe('catalog/surfaces.ts', () => {
   });
 
   it('renders every Markdown page in a row VitePress renders', () => {
-    const shadowed = globSync('**/*.md', {
-      cwd: site,
-      exclude: VITEPRESS_IGNORE,
-    }).flatMap((source) => {
+    const shadowed = pages.flatMap((source) => {
       const { id, renderer } = surfaceOf(pageUrl(source));
 
       return renderer === 'vitepress' || renderer === 'typedoc'
@@ -124,6 +143,16 @@ describe('catalog/surfaces.ts', () => {
       [...new Set(linked)],
       SURFACES.filter(({ llms }) => llms === 'section').map(({ id }) => id),
     );
+  });
+});
+
+describe('runsWorkerFirst', () => {
+  it('gives a path to the worker when a pattern matches, unless a ! one does too', () => {
+    const patterns = ['/docs/*', '!/docs/old*'];
+
+    assert.equal(runsWorkerFirst(patterns, '/docs/new'), true);
+    assert.equal(runsWorkerFirst(patterns, '/docs/old/page'), false);
+    assert.equal(runsWorkerFirst(patterns, '/other'), false);
   });
 });
 

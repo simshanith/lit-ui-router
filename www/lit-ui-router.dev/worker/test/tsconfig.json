@@ -12,6 +12,7 @@
   "include": ["*.ts", "../index.ts", "../worker-configuration.d.ts"],
   // lib.dom and the workers runtime types clash; tsconfig.dom.json checks these.
   "exclude": [
+    "docs-page.test.ts",
     "release-diff-router.test.ts",
     "releases.test.ts",
     "releases-json.test.ts",

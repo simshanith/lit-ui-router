@@ -500,9 +500,7 @@ describe('/gh (the GitHub release redirects)', () => {
 });
 
 describe('outside the mounts', () => {
-  it('passes a mountless path straight through to the assets binding', async () => {
-    // In production the worker never sees these (run_worker_first scopes it
-    // to the mounts); if one ever reaches it, the binding still answers.
+  it('leaves a path no mount owns to the docs pages', async () => {
     const res = await dispatch('/guides/');
     assert.deepEqual(assetCalls, ['/guides/']);
     assert.equal(res.status, 404);

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import { test } from 'node:test';
 
-import { samplePages } from './pages.ts';
+import { isMountPath, samplePages } from './pages.ts';
 
 test('samplePages keeps every page outside the API reference', () => {
   const paths = ['/', '/guides/', '/guides/a', '/guides/b', '/404'];
@@ -31,4 +31,13 @@ test('samplePages keeps the first API reference page of each kind', () => {
     '/reference/lit-ui-router/types/A',
     '/reference/ui-router-server/connect/',
   ]);
+});
+
+test('isMountPath matches a mount and what is below it, never a docs page', () => {
+  const mounts = ['/app'];
+
+  assert.equal(isMountPath(mounts, '/app'), true);
+  assert.equal(isMountPath(mounts, '/app/404'), true);
+  assert.equal(isMountPath(mounts, '/app-mobx'), false);
+  assert.equal(isMountPath(mounts, '/guides/'), false);
 });

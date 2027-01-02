@@ -5,6 +5,7 @@
     "lib": ["ES2022", "DOM", "DOM.Iterable"]
   },
   "include": [
+    "docs-page.test.ts",
     "release-diff-router.test.ts",
     "releases.test.ts",
     "releases-json.test.ts",

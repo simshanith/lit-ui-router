@@ -5,7 +5,7 @@ import type { RedirectLine } from 'ui-router-server/prerender';
 import type { Plugin } from 'vite';
 
 import { REDIRECTS } from '../catalog/redirects.ts';
-import { globPattern } from './surfaces.ts';
+import { runsWorkerFirst } from './surfaces.ts';
 
 // https://developers.cloudflare.com/workers/static-assets/redirects/
 export const LIMITS = { static: 2000, dynamic: 100, lineLength: 1000 } as const;
@@ -168,26 +168,16 @@ export function tableProblems(rules: readonly RedirectLine[]): string[] {
   );
 }
 
-/** Rules whose source `run_worker_first` (`true` read as `['/*']`) sends to the worker, where Cloudflare never applies `_redirects`. */
+/** Rules whose source `run_worker_first` (`true` read as `['/*']`) sends to the worker, where Cloudflare documents no `_redirects`. */
 export function workerFirstProblems(
   rules: readonly RedirectLine[],
   runWorkerFirst: readonly string[],
 ): string[] {
-  const included = runWorkerFirst.filter((pattern) => !pattern.startsWith('!'));
-
-  const excluded = runWorkerFirst.flatMap((pattern) =>
-    pattern.startsWith('!') ? [pattern.slice(1)] : [],
+  return rules.flatMap((rule) =>
+    runsWorkerFirst(runWorkerFirst, sampleSource(rule.from))
+      ? [`${redirectsLine(rule)}: run_worker_first`]
+      : [],
   );
-
-  const matches = (list: readonly string[], path: string) =>
-    list.some((pattern) => globPattern(pattern).test(path));
-
-  return rules.flatMap((rule) => {
-    const path = sampleSource(rule.from);
-    const shadowed = matches(included, path) && !matches(excluded, path);
-
-    return shadowed ? [`${redirectsLine(rule)}: run_worker_first`] : [];
-  });
 }
 
 /** The files a path could be served from, as Cloudflare's html_handling resolves it. */

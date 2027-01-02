@@ -1,3 +1,7 @@
+/** Whether a path is a mount's root or below it. */
+export const isMountPath = (mounts: readonly string[], path: string): boolean =>
+  mounts.some((mount) => path === mount || path.startsWith(`${mount}/`));
+
 /** The API reference page's layout: index pages by depth, leaf pages by their directory's name. */
 function pageKind(path: string): string {
   const segments = path.split('/');
