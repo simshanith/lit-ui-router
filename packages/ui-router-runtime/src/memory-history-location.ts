@@ -298,10 +298,11 @@ export class MemoryHistoryLocationService implements LocationServices {
 
     this.#history = { entries, index };
 
+    const older = this.#live();
     const isIdle = this.#notify(entry.url);
 
-    // Back wins over every other navigation, and over the one it started when that goes elsewhere.
-    for (const transition of this.#live())
+    // Back wins over every older navigation, but not over the one its own url rule starts.
+    for (const transition of older)
       if (this.#targets.get(transition) !== this.#history) transition.abort();
 
     if (isIdle) this.#settled = this.#history;

@@ -11,6 +11,7 @@ import type { MemoryHistory } from '../src/location-memory-history.ts';
 import { MemoryHistoryLocationService } from '../src/memory-history-location.ts';
 import { UIRouter } from '../src/router.ts';
 import { urlRulesPlugin } from '../src/url-rules.ts';
+import type { UrlServiceWithRules } from '../src/url-rules.ts';
 
 const shown = ({ history }: MemoryHistoryLocationService): string =>
   history.entries
@@ -86,6 +87,27 @@ describe('memoryHistoryLocationPlugin', () => {
     assert.equal(at(router), 'a');
     assert.equal(shown(service), '[/a] /b');
     router.dispose();
+  });
+
+  it('goes Back to the state a url rule returns', async () => {
+    for (const result of ['state', 'target']) {
+      const { router, service } = setup(historyOf(1, '/old', '/b'));
+      const { stateService } = router;
+      // SAFETY: setup() installs the url rules.
+      const urlService = router.urlService as UrlServiceWithRules;
+      urlService.rules.when('/old', () =>
+        result === 'state' ? { state: 'a' } : stateService.target('a'),
+      );
+      urlService.sync();
+      await setImmediate();
+
+      assert.equal(service.back(), true);
+      await setImmediate();
+      assert.equal(at(router), 'a');
+      // As on push-state: such a rule's navigation writes its own entry.
+      assert.equal(shown(service), '/old [/a]');
+      router.dispose();
+    }
   });
 
   it("would turn [A, B] into [B, B] on core's replace", async () => {
