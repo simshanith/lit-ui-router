@@ -95,4 +95,35 @@ describe('RouterSignals attached again', () => {
 
     expect(mirror.error.get()).toBe(failure);
   });
+
+  it.each([
+    { outcome: 'failure', result: 'throw', detail: new Error('refused') },
+    { outcome: 'no failure', result: 'abort', detail: undefined },
+  ])(
+    'reports $outcome when attached again from the onError hook of a transition that ended in $result',
+    async ({ result, detail }) => {
+      const router = createTestRouter(testStates);
+      router.stateService.defaultErrorHandler(() => {});
+      const mirror = new RouterSignals();
+      const detach = mirror.attach(router);
+      router.transitionService.onEnter({ entering: 'a' }, () => {
+        if (result === 'throw') throw new Error('refused');
+
+        return false;
+      });
+
+      let attached = 0;
+      router.transitionService.onError({}, () => {
+        detach();
+        mirror.attach(router);
+        attached += 1;
+      });
+      await router.stateService.go('a').catch(() => {});
+      await tick();
+
+      expect(attached).toBe(1);
+      expect(mirror.pending.get()).toBeUndefined();
+      expect(mirror.error.get()?.detail).toEqual(detail);
+    },
+  );
 });
