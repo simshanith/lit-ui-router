@@ -42,6 +42,7 @@ describe('RouterReactionController under a @lit/context ContextProvider', () => 
 
   afterEach(() => {
     root.remove();
+    vi.restoreAllMocks();
   });
 
   async function routerAt(name: string): Promise<UIRouterLit> {
