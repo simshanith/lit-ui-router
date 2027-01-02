@@ -101,7 +101,7 @@ const MIRRORED: ReadonlyMap<string, string> = new Map([
 ]);
 
 // Left and right arrows follow the reading direction.
-const logicalKey = (host: HTMLElement, key: string): string =>
+export const logicalKey = (host: HTMLElement, key: string): string =>
   getComputedStyle(host).direction === 'rtl' ? (MIRRORED.get(key) ?? key) : key;
 
 export interface TreeKeys {
