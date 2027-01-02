@@ -86,6 +86,8 @@ export class RouterRefController<T> extends RefController<
       const sought = delivered ?? subscribe(host, followed);
 
       if (!sought) {
+        // So a provider that mounts late is followed, even with the same router.
+        followed.router = undefined;
         warnMissingRouter(
           host,
           'RouterRefController',
@@ -147,7 +149,7 @@ type Route = readonly [SubscriptionRef.SubscriptionRef<TypedRouteSnapshot>];
 /** The router a {@link RouterRefController} follows, and its discovery subscription. */
 interface Followed {
   router: RouteRefRouter | undefined;
-  /** Drops the live subscription; a later answer's no-op never replaces it. */
+  /** Drops the live subscription, whichever provider holds it. */
   unsubscribe?: () => void;
   /** Rebinds to a router the provider hands over after the first answer. */
   deliver?: (router: RouteRefRouter) => void;
@@ -167,8 +169,26 @@ function subscribe(
   const router = requestRouter(host, {
     subscribe: true,
     callback: (next, drop) => {
-      if (answering) offered ??= drop;
-      else if (live && next) followed.deliver?.(next);
+      if (answering) {
+        offered ??= drop;
+
+        return;
+      }
+
+      if (!live) {
+        drop?.();
+
+        return;
+      }
+
+      // Another provider took this request over: the one before it would keep calling.
+      if (drop && drop !== offered) {
+        const previous = offered;
+        offered = drop;
+        previous?.();
+      }
+
+      if (next) followed.deliver?.(next);
     },
   });
 
