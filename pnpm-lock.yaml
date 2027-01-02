@@ -3576,6 +3576,12 @@ importers:
       '@opentui/core':
         specifier: 'catalog:'
         version: 0.9.19(typescript@7.1.2)(web-tree-sitter@0.25.10)
+      '@tools/bootstrap':
+        specifier: catalog:workspace
+        version: link:../bootstrap
+      '@tools/pnpm':
+        specifier: catalog:workspace
+        version: link:../pnpm
       '@tools/release-ledger':
         specifier: catalog:workspace
         version: link:../release-ledger

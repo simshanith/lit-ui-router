@@ -5,14 +5,14 @@ import { OpenTuiTest } from '@effect/ui-opentui/testing';
 import { Effect, Layer } from 'effect';
 
 import { App, Navigate } from './app.ts';
-import { Ledger } from './ledger.ts';
+import { fixtureLedger } from './fixture-http.ts';
 import { startPath } from './main.ts';
 import { Router } from './router.ts';
 
 const layerFor = (argv: readonly string[]) =>
   Navigate.layer.pipe(
     Layer.provideMerge(Router.layer(startPath(argv) ?? assert.fail())),
-    Layer.provide(Ledger.fixture),
+    Layer.provide(fixtureLedger),
   );
 
 // OpenTuiTest draws through OpenTUI's native library into memory, so these need no terminal.
@@ -26,13 +26,13 @@ const shows = (app: Opened, frame: string) =>
 const packages = `
 ┌─Release ledger───────────────────────────────────────────┐
 │    lit-ui-router  1.32.0                                 │
-│    released 2026-12-31                                   │
+│    on npm 2026-12-31                                     │
 │    lit-ui-router-mobx  2.1.0                             │
-│    released 2026-12-30                                   │
+│    on npm 2026-12-30                                     │
 │  ▶ ui-router-effect  0.7.1                               │
-│    released 2026-12-31                                   │
+│    on npm 2026-12-31                                     │
 │    ui-router-runtime  0.10.2                             │
-│    released 2027-01-01                                   │
+│    on npm 2027-01-01                                     │
 │                                                          │
 │ enter open  esc back  q quit                             │
 └──────────────────────────────────────────────────────────┘
@@ -41,13 +41,13 @@ const packages = `
 const releases = `
 ┌─ui-router-effect─────────────────────────────────────────┐
 │  ▶ 0.7.1                                                 │
-│    released 2026-12-31                                   │
+│    on npm 2026-12-31                                     │
 │    0.7.0                                                 │
-│    released 2026-12-28                                   │
+│    on npm 2026-12-28                                     │
 │    0.6.0                                                 │
-│    released 2026-12-27                                   │
+│    on npm 2026-12-27                                     │
 │    0.5.1                                                 │
-│    released 2026-12-23                                   │
+│    on npm 2026-12-23                                     │
 │                                                          │
 │ enter open  esc back  q quit                             │
 └──────────────────────────────────────────────────────────┘
