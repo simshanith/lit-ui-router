@@ -295,11 +295,12 @@ the settled route snapshot (typed by `RouteTypes`).
     where it succeeds.
   - When an `onInvalid` handler redirects a `go` to a target already in flight,
     `go` can't follow that transition: it succeeds at once with the state the
-    router is still in, even if that transition then fails. When the handler
-    redirects to the current state and another navigation moves the router
-    while an asynchronous `onBefore` hook holds that redirect, `go` succeeds with
-    the state the router moved to. If the router moves while the handler itself
-    runs, `go` fails with `TransitionSuperseded`, and `stateService.go` rejects.
+    router is still in, even if that transition then fails. Core's
+    `stateService.go` does the same. When the handler redirects to the current
+    state and another navigation moves the router while an asynchronous
+    `onBefore` hook holds that redirect, `go` succeeds with the state the router
+    moved to. If the router moves while the handler itself runs, `go` fails with
+    `TransitionSuperseded`, and `stateService.go` rejects.
   - Interrupting the `go` that started a navigation doesn't fail the ones
     following it: once the aborted transition settles they navigate again. They
     share one new run of the hooks, except that with an asynchronous `onBefore`

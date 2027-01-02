@@ -944,7 +944,10 @@ function runTrackedTransition(
  * settles). Redirects returned by `onInvalid` handlers are not aborted on
  * interruption (the fiber still exits immediately while the redirected
  * transition continues and writes its url), and their success snapshot is read
- * from the router when the redirect settles. A `go` cannot follow a navigation
+ * from the router when the redirect settles. When such a redirect's target is
+ * already in flight, `go` succeeds at once with the state the router is still
+ * in, even if that navigation then fails; core's `stateService.go` does the
+ * same. A `go` cannot follow a navigation
  * to the same target that is still in its `onBefore` hooks, because the router
  * has nothing in flight yet: both run, and one can supersede the other. The router's `defaultErrorHandler` is left
  * untouched, so it still logs a superseded or errored navigation whose failure
