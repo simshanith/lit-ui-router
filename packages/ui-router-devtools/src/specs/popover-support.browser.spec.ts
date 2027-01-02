@@ -93,7 +93,6 @@ describe('without Popover support', () => {
     document.body.append(element);
     await laidOut(element);
 
-    // The region's own box: `display` is what an unparsed `:popover-open` would lose it.
     const panel = element.shadowRoot!.querySelector('.panel')!;
     expect(getComputedStyle(panel).display).toBe('grid');
 
