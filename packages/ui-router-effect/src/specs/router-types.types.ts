@@ -58,9 +58,20 @@ import {
   type StateScopeRouter,
   type TransitionError,
   type TransitionStatusRouter,
+  type TypedRouteSnapshot,
 } from '../index.js';
 
 type Assignable<From, To> = [From] extends [To] ? true : false;
+
+type Equal<A, B> =
+  // oxlint-disable-next-line typescript/no-unnecessary-type-parameters -- the deferred T is the identity check
+  (<T>() => T extends A ? 1 : 2) extends <T>() => T extends B ? 1 : 2
+    ? true
+    : false;
+
+// `RouteTypes` is empty here; `tools/dts-backtest/route-transition` fills it in.
+export const undeclaredSnapshot: Equal<TypedRouteSnapshot, RouteSnapshot> =
+  true;
 
 export const coreRouteAssignable: Assignable<CoreRouter, RouteRefRouter> = true;
 

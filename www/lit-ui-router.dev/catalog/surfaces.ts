@@ -108,6 +108,21 @@ export const SURFACES = [
     deadLinks: 'ignore',
   },
   {
+    // The server package's current 0.x line, as released; the unversioned pages follow main.
+    id: 'snapshot-ui-router-server-v0',
+    paths: [
+      '/packages/ui-router-server/v0',
+      '/packages/ui-router-server/v0/*',
+      '/reference/ui-router-server/v0',
+      '/reference/ui-router-server/v0/*',
+    ],
+    renderer: 'worker',
+    sitemap: false,
+    llms: false,
+    search: false,
+    deadLinks: 'ignore',
+  },
+  {
     // The unreleased docs' alias: the worker redirects the whole prefix to the same path at the root.
     id: 'main-alias',
     paths: ['/main', '/main/*'],

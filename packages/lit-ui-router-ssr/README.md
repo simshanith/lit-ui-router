@@ -191,7 +191,7 @@ The `lit-ui-router` peer is `^1.28.0`: the server and the client take the elemen
 render from `lit-ui-router/view`, which core has from 1.28. From the same version `<ui-router>`
 holds a `subscribe: true` request made before it has a router, and answers it once it does.
 
-The `ui-router-server` peer is `^0.17.0`, the current server minor: while both packages are 0.x,
+The `ui-router-server` peer is `^0.18.0`, the current server minor: while both packages are 0.x,
 this peer tracks the server's latest minor alone. From 0.17 the server's `ssr` entries take a router
 of either kind and load neither. `prerender` asks its `redirectedTo` whether a page's `redirectTo`
 fired, and reads the status from the redirecting state's `redirectStatusCode`. This package
@@ -903,9 +903,9 @@ await bootstrap(router, root, page(router));
   applies to the whole program, so a core router does not type-check beside it. `responder` and
   `settle` take either router in any program.
 - **`urlRulesPlugin` and a location are required** wherever a url picks the state: `settle()`,
-  `prerender()` and `bootstrap()`. On the server, take `memoryLocationPlugin` from
-  `ui-router-runtime/location/memory`; `installServerLocation()` from `ui-router-server/location`
-  loads core.
+  `prerender()` and `bootstrap()`. On the server, `installServerLocation()` from
+  `ui-router-server/location/runtime` installs both; the one from `ui-router-server/location` loads
+  core.
 - **`resolvesPlugin` supplies resolves.** Without it, a state that declares `resolve` throws when it
   registers, a view's `resolves` holds only `$transition$`, and a response handler's `resolves` is
   empty.

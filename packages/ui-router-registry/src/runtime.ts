@@ -5,7 +5,8 @@
  * augments both can lose the states registered here.
  * The root's `TypedRouteSnapshot` and `RegisteredRouteTypes` aren't here:
  * their transition is core's `Transition` where core is installed, and
- * `FallbackTransition` where it isn't. It emits nothing.
+ * `FallbackTransition` where it isn't, unless the app declares another for
+ * `ui-router-registry/effect`. It emits nothing.
  *
  * @experimental
  * @module

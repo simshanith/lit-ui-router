@@ -15,7 +15,12 @@
   "githubPages": false,
   "treatWarningsAsErrors": true,
   "validation": { "notDocumented": true },
-  "intentionallyNotExported": ["ProvidedBy", "StateRequirements"],
+  "intentionallyNotExported": [
+    "DeclaredSnapshot",
+    "ProvidedBy",
+    "StateRequirements",
+    "WithTransition"
+  ],
   "entryFileName": "index",
   "useCodeBlocks": true,
   "expandObjects": true,
