@@ -1,0 +1,32 @@
+{
+  "name": "@tools/ledger-tui",
+  "version": "0.0.1",
+  "private": true,
+  "description": "The release ledger in a terminal, drawn by Effect UI's OpenTUI renderer and routed by ui-router-effect",
+  "bin": {
+    "ledger-tui": "./src/main.ts"
+  },
+  "type": "module",
+  "scripts": {
+    "format:check:oxfmt": "oxfmt --check \"**/*.{ts,json,md}\"",
+    "format:oxfmt": "oxfmt \"**/*.{ts,json,md}\"",
+    "lint:oxlint": "oxlint .",
+    "test": "node --test --test-reporter=@tools/shared/test-reporter.ts \"src/**/*.test.ts\"",
+    "typecheck:tsc": "tsc -p tsconfig.json --noEmit"
+  },
+  "dependencies": {
+    "@effect/ui-opentui": "catalog:",
+    "@opentui/core": "catalog:",
+    "@tools/release-ledger": "catalog:workspace",
+    "effect": "catalog:",
+    "ui-router-effect": "catalog:workspace",
+    "ui-router-runtime": "catalog:workspace"
+  },
+  "devDependencies": {
+    "@tools/shared": "catalog:workspace",
+    "@types/node": "catalog:",
+    "oxfmt": "catalog:",
+    "oxlint": "catalog:",
+    "typescript": "catalog:"
+  }
+}
